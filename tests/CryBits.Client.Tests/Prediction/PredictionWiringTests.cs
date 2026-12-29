@@ -15,7 +15,6 @@ using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Messages;
-using CryBits.Rendering.Views;
 using CryBits.Testing;
 
 namespace CryBits.Client.Tests.Prediction;

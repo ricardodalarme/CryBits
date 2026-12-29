@@ -19,7 +19,6 @@ using CryBits.Gameplay.Shared.Registration;
 using CryBits.Gameplay.Shared.Spells;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
-using CryBits.Rendering.Views;
 using CryBits.Server.Replication.Interest;
 using CryBits.Server.Replication.Snapshots;
 using CryBits.Server.Sessions.Drain;

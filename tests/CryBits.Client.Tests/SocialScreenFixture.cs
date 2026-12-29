@@ -17,7 +17,6 @@ using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
-using CryBits.Rendering.Views;
 using CryBits.Testing;
 
 namespace CryBits.Client.Tests;

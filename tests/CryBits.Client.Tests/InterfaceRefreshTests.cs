@@ -6,7 +6,6 @@ using CryBits.Client.Startup;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Registration;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests;
 

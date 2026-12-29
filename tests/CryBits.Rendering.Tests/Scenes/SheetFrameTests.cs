@@ -24,30 +24,16 @@ public sealed class SheetFrameTests
         var assets = new AssetCatalog([
             new AssetDescriptor(sprite, AssetKind.SpriteSheet, ContentHash.FromUtf8("sheet"), 96, 128, 0, 0, 0, []),
         ]);
-        var replica = new ReplicaWorld();
-        replica.Apply(
-            new ReplicaSnapshot(
-                serverTick: 1,
-                snapshotSequence: 1,
-                baselineSequence: 0,
-                ackInputSequence: 0,
-                keyframe: true,
-                [
-                    new ReplicaSpawn(
-                        new WireEntityId(1),
-                        EntityKey.New(),
-                        EntityKind.Player,
-                        ReplicaSets.Of(
-                            new PositionView(default, new WorldPosition(1024, 1024), facing),
-                            new AppearanceView(sprite, 0, 0, 0, 0),
-                            null
-                        )
-                    ),
-                ],
-                updates: [],
-                despawns: []
-            )
-        );
+        RenderActor[] actors =
+        [
+            new RenderActor
+            {
+                Key = EntityKey.New(),
+                Kind = EntityKind.Player,
+                Position = new PositionView(default, new WorldPosition(1024, 1024), facing),
+                Appearance = new AppearanceView(sprite, 0, 0, 0, 0),
+            },
+        ];
 
         var frame = new SceneBuilder(new MapSceneBuilder(assets), assets).Build(
             new SceneBuildRequest
@@ -55,7 +41,7 @@ public sealed class SheetFrameTests
                 Map = SceneFixture.Map(new MapId(Guid.NewGuid()), new ChunkCoord(0, 0)),
                 Revision = default,
                 Camera = new CameraView(0, 0, 1, 32, 320, 320),
-                Replica = replica,
+                Actors = actors,
             }
         );
 
@@ -81,30 +67,16 @@ public sealed class SheetFrameTests
                 []
             ),
         ]);
-        var replica = new ReplicaWorld();
-        replica.Apply(
-            new ReplicaSnapshot(
-                serverTick: 1,
-                snapshotSequence: 1,
-                baselineSequence: 0,
-                ackInputSequence: 0,
-                keyframe: true,
-                [
-                    new ReplicaSpawn(
-                        new WireEntityId(1),
-                        EntityKey.New(),
-                        EntityKind.Player,
-                        ReplicaSets.Of(
-                            new PositionView(default, new WorldPosition(1024, 1024), Direction.Down),
-                            new AppearanceView(sprite, 0, 0, 0, 0),
-                            null
-                        )
-                    ),
-                ],
-                updates: [],
-                despawns: []
-            )
-        );
+        RenderActor[] actors =
+        [
+            new RenderActor
+            {
+                Key = EntityKey.New(),
+                Kind = EntityKind.Player,
+                Position = new PositionView(default, new WorldPosition(1024, 1024), Direction.Down),
+                Appearance = new AppearanceView(sprite, 0, 0, 0, 0),
+            },
+        ];
 
         var frame = new SceneBuilder(new MapSceneBuilder(assets), assets).Build(
             new SceneBuildRequest
@@ -112,7 +84,7 @@ public sealed class SheetFrameTests
                 Map = SceneFixture.Map(new MapId(Guid.NewGuid()), new ChunkCoord(0, 0)),
                 Revision = default,
                 Camera = new CameraView(0, 0, 1, 32, 320, 320),
-                Replica = replica,
+                Actors = actors,
             }
         );
 
@@ -126,7 +98,7 @@ public sealed class SheetFrameTests
         var assets = new AssetCatalog([
             new AssetDescriptor(sprite, AssetKind.SpriteSheet, ContentHash.FromUtf8("sheet"), 96, 128, 0, 0, 0, []),
         ]);
-        var replica = SceneFixture.Replica(SceneFixture.Spawn(1, SceneFixture.KeyA, EntityKind.Player, 1, 1, sprite));
+        RenderActor[] actors = [SceneFixture.Actor(SceneFixture.KeyA, EntityKind.Player, 1, 1, sprite)];
 
         var frame = new SceneBuilder(new MapSceneBuilder(assets), assets).Build(
             new SceneBuildRequest
@@ -134,7 +106,7 @@ public sealed class SheetFrameTests
                 Map = SceneFixture.Map(new MapId(Guid.NewGuid()), new ChunkCoord(0, 0)),
                 Revision = default,
                 Camera = new CameraView(0, 0, 1, 32, 320, 320),
-                Replica = replica,
+                Actors = actors,
                 Flash = static _ => 200,
             }
         );

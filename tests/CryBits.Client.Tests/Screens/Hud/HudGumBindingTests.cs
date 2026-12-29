@@ -11,7 +11,6 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions.Stats;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests.Screens.Hud;
 

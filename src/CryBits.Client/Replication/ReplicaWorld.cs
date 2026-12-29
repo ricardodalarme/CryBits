@@ -1,8 +1,9 @@
 using System.Diagnostics.CodeAnalysis;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
+using CryBits.Rendering.Views;
 
-namespace CryBits.Rendering.Views;
+namespace CryBits.Client.Replication;
 
 /// <summary>
 /// Receives the entity-level changes one applied snapshot produced.

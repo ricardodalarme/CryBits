@@ -7,7 +7,6 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Networking.Snapshots;
-using CryBits.Rendering.Views;
 using CryBits.Server.Replication.Interest;
 using CryBits.Server.Replication.Snapshots;
 using CryBits.Simulation.Zones;

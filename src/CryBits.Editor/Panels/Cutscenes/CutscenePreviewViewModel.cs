@@ -6,7 +6,6 @@ using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Contracts.Modules;
-using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
@@ -16,7 +15,6 @@ using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Skia;
-using CryBits.Gameplay.Shared.Characters;
 using CryBits.Rendering.Animation;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.Cutscenes;
@@ -338,7 +336,7 @@ public sealed class CutscenePreviewViewModel : ViewModelBase, IMapCanvasSource
             .FirstOrDefault();
 
     // The map's creatures where they are placed, the watcher, and the actors.
-    private static (List<ReplicaEntity> Puppets, Dictionary<EntityKey, CharacterAnimationCue> Cues) Cast(
+    private static (List<RenderActor> Puppets, Dictionary<EntityKey, CharacterAnimationCue> Cues) Cast(
         ContentSnapshot game,
         MapContent map,
         WorldPosition watcher,
@@ -346,7 +344,7 @@ public sealed class CutscenePreviewViewModel : ViewModelBase, IMapCanvasSource
         ulong clock
     )
     {
-        var puppets = new List<ReplicaEntity>();
+        var puppets = new List<RenderActor>();
         var cues = new Dictionary<EntityKey, CharacterAnimationCue>();
         var replaced = actors
             .Where(static actor => actor.Replaces && !actor.Npc.IsEmpty)
@@ -362,23 +360,25 @@ public sealed class CutscenePreviewViewModel : ViewModelBase, IMapCanvasSource
             var key = Key();
             if (!replaced.Contains(placed.Npc) && game.Definitions.Npcs.TryGet(placed.Npc, out var npc))
             {
-                puppets.Add(
-                    ReplicaEntity.NpcPuppet(key, npc, map.Definition.Id, Centre(placed.Position), Direction.Down)
-                );
+                puppets.Add(RenderActor.NpcPuppet(key, npc, Centre(placed.Position), Direction.Down));
             }
         }
 
         var hero = game.Definitions.Classes.Items.FirstOrDefault();
-        ReplicaComponentSet Hero(WorldPosition at, Direction facing, bool walking) =>
-            ReplicaComponentSet.Of(
-                new Position(map.Definition.Id, at, facing),
-                new MovementState(0, MovementMode.Walk, 0, walking),
-                new Appearance(hero.Sprite, 0, 0, 0, 0)
-            );
+        RenderActor Hero(EntityKey key, WorldPosition at, Direction facing, bool walking, long walked = 0) =>
+            new()
+            {
+                Key = key,
+                Kind = EntityKind.Player,
+                Position = new PositionView(at.ToTile(), at, facing),
+                Movement = new MovementView(0, MovementPace.Walk, walking),
+                Appearance = new AppearanceView(hero!.Sprite, 0, 0, 0, 0),
+                Walked = walked,
+            };
 
         if (hero is not null && !actors.Any(static actor => actor.Npc.IsEmpty))
         {
-            puppets.Add(ReplicaEntity.Puppet(Key(), EntityKind.Player, Hero(watcher, Direction.Up, false)));
+            puppets.Add(Hero(Key(), watcher, Direction.Up, false));
         }
 
         foreach (var actor in actors)
@@ -391,14 +391,7 @@ public sealed class CutscenePreviewViewModel : ViewModelBase, IMapCanvasSource
                     continue;
                 }
 
-                puppets.Add(
-                    ReplicaEntity.Puppet(
-                        key,
-                        EntityKind.Player,
-                        Hero(actor.At, actor.Facing, actor.Walking),
-                        actor.Walked
-                    )
-                );
+                puppets.Add(Hero(key, actor.At, actor.Facing, actor.Walking, actor.Walked));
             }
             else
             {
@@ -407,17 +400,7 @@ public sealed class CutscenePreviewViewModel : ViewModelBase, IMapCanvasSource
                     continue;
                 }
 
-                puppets.Add(
-                    ReplicaEntity.NpcPuppet(
-                        key,
-                        npc,
-                        map.Definition.Id,
-                        actor.At,
-                        actor.Facing,
-                        actor.Walking,
-                        actor.Walked
-                    )
-                );
+                puppets.Add(RenderActor.NpcPuppet(key, npc, actor.At, actor.Facing, actor.Walking, actor.Walked));
             }
 
             if (CutsceneStage.Cue(actor, clock, TickRate.DefaultHertz) is { } cue)

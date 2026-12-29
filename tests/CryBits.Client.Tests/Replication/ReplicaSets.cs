@@ -1,3 +1,4 @@
+using CryBits.Client.Replication;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Characters;
@@ -5,7 +6,7 @@ using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Rendering.Views;
 
-namespace CryBits.Rendering.Tests;
+namespace CryBits.Client.Tests.Replication;
 
 /// <summary>Builds the component sets a snapshot would carry from what a test wants to see.</summary>
 internal static class ReplicaSets

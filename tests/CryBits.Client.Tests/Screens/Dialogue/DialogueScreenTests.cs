@@ -19,7 +19,6 @@ using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Messages;
-using CryBits.Rendering.Views;
 using CryBits.Testing;
 
 namespace CryBits.Client.Tests.Screens.Dialogue;

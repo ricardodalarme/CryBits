@@ -9,7 +9,6 @@ using CryBits.Client.Tests.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Registration;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests.Screens;
 

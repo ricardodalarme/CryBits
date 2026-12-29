@@ -11,7 +11,6 @@ using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Snapshots;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests.Screens.Boss;
 

@@ -3,6 +3,7 @@ using CryBits.Client.Events;
 using CryBits.Client.Modules;
 using CryBits.Client.MonoGame;
 using CryBits.Client.Prediction;
+using CryBits.Client.Replication;
 using CryBits.Client.Settings;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -261,7 +262,7 @@ internal sealed class WorldView : IDisposable
                 Map = map,
                 Revision = Content.Revision,
                 Camera = camera,
-                Replica = Replica,
+                Actors = Replica.Entities,
                 AnimationTick = AnimationTick,
                 AnimationCue = Effects.CueFor,
                 Placement = Effects.Pushed,
@@ -392,11 +393,11 @@ internal sealed class WorldView : IDisposable
     }
 
     // The player is drawn where the prediction has them, so also on the floor it has them on.
-    private int FloorOf(ReplicaEntity entity) =>
+    private int FloorOf(IRenderActor entity) =>
         entity.Key == PlayerKey && Prediction() is { } predicted ? predicted.Position.Floor : entity.Position.Floor;
 
     /// <summary>Where an entity is drawn this frame, on a whole art pixel so nothing shimmers.</summary>
-    public WorldPosition Placement(ReplicaEntity entity)
+    public WorldPosition Placement(IRenderActor entity)
     {
         if (entity.Key == PlayerKey && Prediction() is { } predicted)
         {

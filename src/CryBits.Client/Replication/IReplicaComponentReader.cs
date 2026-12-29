@@ -1,5 +1,3 @@
-using CryBits.Rendering.Views;
-
 namespace CryBits.Client.Replication;
 
 /// <summary>

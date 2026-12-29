@@ -22,7 +22,7 @@ public static class CharacterAnimationSelector
     /// <param name="tick">The shared animation clock tick.</param>
     /// <returns>The animation to play.</returns>
     public static CharacterAnimation Select(
-        ReplicaEntity entity,
+        IRenderActor entity,
         AssetDescriptor asset,
         CharacterAnimationCue? cue = null,
         ulong tick = 0
@@ -80,11 +80,11 @@ public static class CharacterAnimationSelector
     /// <summary>Chooses the animation implied by replicated movement and vitals.</summary>
     /// <param name="entity">The entity to inspect.</param>
     /// <returns>The state animation without a transient event cue.</returns>
-    public static CharacterAnimation BaseState(ReplicaEntity entity)
+    public static CharacterAnimation BaseState(IRenderActor entity)
     {
         ArgumentNullException.ThrowIfNull(entity);
 
-        if (entity.Vitals.MaxHp > 0 && entity.Vitals.Hp <= 0)
+        if (entity.IsDead)
         {
             return CharacterAnimation.Death;
         }
@@ -166,7 +166,7 @@ public static class CharacterAnimationSelector
     /// <param name="tick">The shared animation clock tick.</param>
     /// <returns>The animation, or <see langword="null"/> when the sheet cannot be drawn by name.</returns>
     public static PlayingAnimation? Playing(
-        ReplicaEntity entity,
+        IRenderActor entity,
         AssetDescriptor asset,
         CharacterAnimationCue? cue,
         ulong tick
@@ -307,7 +307,7 @@ public static class CharacterAnimationPlayer
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="worldUnitsPerPixel"/> is not positive.</exception>
     public static RectF? ResolveFrame(
-        ReplicaEntity entity,
+        IRenderActor entity,
         AssetDescriptor asset,
         CharacterAnimationCue? cue,
         ulong tick,
@@ -327,7 +327,7 @@ public static class CharacterAnimationPlayer
     /// The source rectangle, or <see langword="null"/> for an asset that is not a drawable sheet.
     /// </returns>
     public static RectF? ResolveFrame(
-        ReplicaEntity entity,
+        IRenderActor entity,
         AssetDescriptor asset,
         CharacterAnimationCue? cue,
         ulong tick,
@@ -365,7 +365,7 @@ public static class CharacterAnimationPlayer
     /// <param name="directions">The sheet's direction count.</param>
     /// <param name="entity">The entity whose heading or facing is used.</param>
     /// <returns>The zero-based direction row.</returns>
-    public static int DirectionIndex(SpriteSheetDirections directions, ReplicaEntity entity)
+    public static int DirectionIndex(SpriteSheetDirections directions, IRenderActor entity)
     {
         ArgumentNullException.ThrowIfNull(entity);
 
@@ -378,7 +378,7 @@ public static class CharacterAnimationPlayer
         };
     }
 
-    private static int FourDirection(ReplicaEntity entity)
+    private static int FourDirection(IRenderActor entity)
     {
         if (entity.Movement is { Heading: > 0 and <= 64 } movement)
         {
@@ -398,7 +398,7 @@ public static class CharacterAnimationPlayer
         };
     }
 
-    private static int EightDirection(ReplicaEntity entity)
+    private static int EightDirection(IRenderActor entity)
     {
         if (entity.Movement is { Heading: > 0 and <= 64 } movement)
         {
@@ -426,7 +426,7 @@ public static class CharacterAnimationPlayer
     /// <param name="worldUnitsPerPixel">How many world units one art pixel covers.</param>
     /// <returns>The zero-based picture.</returns>
     public static int Picture(
-        ReplicaEntity entity,
+        IRenderActor entity,
         AssetDescriptor asset,
         PlayingAnimation playing,
         WorldPosition shown,
@@ -456,7 +456,7 @@ public static class CharacterAnimationPlayer
         SpriteSheetAnimation clip,
         int direction,
         int framesPerDirection,
-        ReplicaEntity entity,
+        IRenderActor entity,
         WorldPosition shown,
         int worldUnitsPerPixel
     )
@@ -522,7 +522,7 @@ public static class CharacterAnimationPlayer
     }
 
     private static RectF? PlainSheetFrame(
-        ReplicaEntity entity,
+        IRenderActor entity,
         AssetDescriptor asset,
         WorldPosition shown,
         int worldUnitsPerPixel

@@ -1,5 +1,6 @@
 using CryBits.Client.Combat;
 using CryBits.Client.Events;
+using CryBits.Client.Replication;
 using CryBits.Client.Settings;
 using CryBits.Content.Definitions.Events;
 using CryBits.Content.Definitions.Npcs;
@@ -8,7 +9,6 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Client.World;
 

@@ -36,14 +36,14 @@ public sealed record SceneBuildRequest
     /// <summary>The camera the frame is built for.</summary>
     public required CameraView Camera { get; init; }
 
-    /// <summary>The replica to draw entities from, or <see langword="null"/> for map-only frames.</summary>
-    public ReplicaWorld? Replica { get; init; }
+    /// <summary>The actors to draw, or <see langword="null"/> for map-only frames.</summary>
+    public IReadOnlyCollection<IRenderActor>? Actors { get; init; }
 
     /// <summary>Characters drawn beside the replicated ones, such as the actors of a cutscene.</summary>
-    public IReadOnlyList<ReplicaEntity>? Puppets { get; init; }
+    public IReadOnlyList<IRenderActor>? Puppets { get; init; }
 
-    /// <summary>Which replicated entities are not drawn now, or <see langword="null"/> for none.</summary>
-    public Func<ReplicaEntity, bool>? Hidden { get; init; }
+    /// <summary>Which actors are not drawn now, or <see langword="null"/> for none.</summary>
+    public Func<IRenderActor, bool>? Hidden { get; init; }
 
     /// <summary>
     /// The shared animation clock tick used for character and animated tile frames. Hosts advance it
@@ -52,21 +52,21 @@ public sealed record SceneBuildRequest
     public ulong AnimationTick { get; init; }
 
     /// <summary>
-    /// Returns the transient one-shot animation cue for an entity, such as an attack or hurt reaction,
+    /// Returns the transient one-shot animation cue for an actor, such as an attack or hurt reaction,
     /// or <see langword="null"/> when none is active. The builder never reads an event stream itself.
     /// </summary>
-    public Func<ReplicaEntity, CharacterAnimationCue?>? AnimationCue { get; init; }
+    public Func<IRenderActor, CharacterAnimationCue?>? AnimationCue { get; init; }
 
-    /// <summary>Resolves a render position for an entity, or <see langword="null"/> for the replicated one.</summary>
-    public Func<ReplicaEntity, WorldPosition>? Placement { get; init; }
+    /// <summary>Resolves a render position for an actor, or <see langword="null"/> for the actor's own.</summary>
+    public Func<IRenderActor, WorldPosition>? Placement { get; init; }
 
-    /// <summary>The floor an entity is drawn on, when it differs from its last replicated one.</summary>
-    public Func<ReplicaEntity, int>? Floor { get; init; }
+    /// <summary>The floor an actor is drawn on, when it differs from its own.</summary>
+    public Func<IRenderActor, int>? Floor { get; init; }
 
     /// <summary>
     /// How strongly a character flashes white now, from zero to 255, or <see langword="null"/> for none.
     /// </summary>
-    public Func<ReplicaEntity, byte>? Flash { get; init; }
+    public Func<IRenderActor, byte>? Flash { get; init; }
 
     /// <summary>Extra commands appended above the fringe layer, or <see langword="null"/> for none.</summary>
     /// <remarks>

@@ -11,7 +11,6 @@ using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests.Screens.Minimap;
 

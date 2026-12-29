@@ -1,11 +1,11 @@
 using System.Buffers;
 using CryBits.Client.Commands;
 using CryBits.Client.Connection;
+using CryBits.Client.Replication;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Session;
 

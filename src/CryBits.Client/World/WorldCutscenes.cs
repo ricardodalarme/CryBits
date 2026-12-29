@@ -3,12 +3,9 @@ using CryBits.Content.Definitions.Cutscenes;
 using CryBits.Content.Definitions.Npcs;
 using CryBits.Content.Localization;
 using CryBits.Contracts.Modules;
-using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Cutscenes;
-using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Rendering.Animation;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.Cutscenes;
@@ -25,7 +22,7 @@ internal sealed class WorldCutscenes(WorldView view)
     private CutsceneWatch _watch;
     internal double SceneTicks { get; private set; }
     private double _heardTo;
-    internal List<ReplicaEntity> Puppets { get; } = [];
+    internal List<RenderActor> Puppets { get; } = [];
     private readonly Dictionary<EntityKey, CharacterAnimationCue> _puppetCues = [];
     private readonly Dictionary<string, EntityKey> _puppetKeys = [];
     private readonly HashSet<ContentId<NpcDefinition>> _replaced = [];
@@ -46,7 +43,7 @@ internal sealed class WorldCutscenes(WorldView view)
     internal CharacterAnimationCue? PuppetCue(EntityKey key) =>
         _puppetCues.TryGetValue(key, out var acting) ? acting : null;
 
-    internal bool Hidden(ReplicaEntity entity) =>
+    internal bool Hidden(IRenderActor entity) =>
         (_selfReplaced && entity.Key == view.PlayerKey) || (entity.Npc is { } kind && _replaced.Contains(kind));
 
     internal WorldPosition Focus(CutsceneDefinition scene, WorldPosition player) =>
@@ -117,11 +114,11 @@ internal sealed class WorldCutscenes(WorldView view)
         _heardTo = SceneTicks;
         foreach (var actor in CutsceneStage.Actors(Scene, SceneTicks))
         {
-            Stage(actor, watch.Map);
+            Stage(actor);
         }
     }
 
-    private void Stage(in ActorPose actor, MapId map)
+    private void Stage(in ActorPose actor)
     {
         if (!_puppetKeys.TryGetValue(actor.Name, out var key))
         {
@@ -131,22 +128,25 @@ internal sealed class WorldCutscenes(WorldView view)
 
         if (actor.Npc.IsEmpty)
         {
-            if (!view.Replica.TryGet(view.PlayerKey, out var self) || !self.TryGet(out Appearance worn))
+            if (!view.Replica.TryGet(view.PlayerKey, out var self) || !self.Appearance.HasSprite)
             {
                 return;
             }
 
             _selfReplaced = true;
-            self.TryGet(out PlayerProfile profile);
-            self.TryGet(out EquipmentState equipment);
-            var components = ReplicaComponentSet.Of(
-                new Position(map, actor.At, actor.Facing),
-                new MovementState(0, MovementMode.Walk, 0, actor.Walking),
-                worn,
-                profile,
-                equipment
+            Puppets.Add(
+                new RenderActor
+                {
+                    Key = key,
+                    Kind = EntityKind.Player,
+                    Position = new PositionView(actor.At.ToTile(), actor.At, actor.Facing),
+                    Movement = new MovementView(0, MovementPace.Walk, actor.Walking),
+                    Appearance = self.Appearance,
+                    ClassId = self.ClassId,
+                    Equipment = self.Equipment,
+                    Walked = actor.Walked,
+                }
             );
-            Puppets.Add(ReplicaEntity.Puppet(key, EntityKind.Player, components, actor.Walked));
         }
         else
         {
@@ -160,7 +160,7 @@ internal sealed class WorldCutscenes(WorldView view)
                 _replaced.Add(actor.Npc);
             }
 
-            Puppets.Add(ReplicaEntity.NpcPuppet(key, npc, map, actor.At, actor.Facing, actor.Walking, actor.Walked));
+            Puppets.Add(RenderActor.NpcPuppet(key, npc, actor.At, actor.Facing, actor.Walking, actor.Walked));
         }
 
         if (CutsceneStage.Cue(actor, view.AnimationTick, view.TickRate) is { } cue)

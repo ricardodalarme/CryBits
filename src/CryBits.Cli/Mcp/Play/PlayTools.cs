@@ -10,6 +10,7 @@ using CryBits.Client.Inventory;
 using CryBits.Client.Items;
 using CryBits.Client.Party;
 using CryBits.Client.Progression;
+using CryBits.Client.Replication;
 using CryBits.Client.Session;
 using CryBits.Client.Shops;
 using CryBits.Client.Spells;

@@ -8,7 +8,6 @@ using CryBits.Networking.Abstractions;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
-using CryBits.Rendering.Views;
 using CryBits.Server.Tests.Replication;
 using CryBits.Server.Tests.Sessions;
 using CryBits.Simulation.Scheduling;

@@ -13,7 +13,6 @@ using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Rendering.Views;
 using CryBits.Server.Replication.Snapshots;
 
 namespace CryBits.Server.Tests.Replication;

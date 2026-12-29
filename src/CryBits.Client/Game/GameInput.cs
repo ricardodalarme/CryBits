@@ -6,6 +6,7 @@ using CryBits.Client.Interface;
 using CryBits.Client.Inventory;
 using CryBits.Client.Menus;
 using CryBits.Client.Modules;
+using CryBits.Client.Replication;
 using CryBits.Client.Screens;
 using CryBits.Client.Startup;
 using CryBits.Content.Definitions;
@@ -18,7 +19,6 @@ using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Combat;
-using CryBits.Rendering.Views;
 using Keys = Microsoft.Xna.Framework.Input.Keys;
 
 namespace CryBits.Client.Game;

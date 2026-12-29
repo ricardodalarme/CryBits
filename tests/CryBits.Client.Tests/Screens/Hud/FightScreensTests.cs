@@ -7,7 +7,6 @@ using CryBits.Client.Settings;
 using CryBits.Client.Startup;
 using CryBits.Contracts.Commands;
 using CryBits.Core.Ids;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests.Screens.Hud;
 

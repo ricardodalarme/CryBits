@@ -2,7 +2,6 @@ using CryBits.Client.Replication;
 using CryBits.Client.Session;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Atmosphere;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests.Replication;
 

@@ -18,10 +18,11 @@ public sealed class SceneBuilderTests
     [Fact]
     public void Build_OrdersGroundEntitiesCharactersFringeAndOverlays()
     {
-        var replica = SceneFixture.Replica(
-            SceneFixture.Spawn(2, SceneFixture.KeyB, EntityKind.Player, 2, 2, SceneFixture.Character),
-            SceneFixture.Spawn(1, SceneFixture.KeyA, EntityKind.GroundItem, 2, 2, SceneFixture.Item)
-        );
+        RenderActor[] actors =
+        [
+            SceneFixture.Actor(SceneFixture.KeyB, EntityKind.Player, 2, 2, SceneFixture.Character),
+            SceneFixture.Actor(SceneFixture.KeyA, EntityKind.GroundItem, 2, 2, SceneFixture.Item),
+        ];
 
         var frame = Build(
             new SceneBuildRequest
@@ -29,7 +30,7 @@ public sealed class SceneBuilderTests
                 Map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0)),
                 Revision = SceneFixture.RevisionA,
                 Camera = Camera,
-                Replica = replica,
+                Actors = actors,
                 Overlays = Overlay(),
             }
         );
@@ -51,12 +52,12 @@ public sealed class SceneBuilderTests
     [Fact]
     public void Build_SortsEqualLayerAndYByDurableKey()
     {
-        var replica = SceneFixture.Replica(
-            SceneFixture.Spawn(7, SceneFixture.KeyB, EntityKind.Player, 3, 3, SceneFixture.Item),
-            SceneFixture.Spawn(8, SceneFixture.KeyA, EntityKind.Player, 3, 3, SceneFixture.Character)
+        var frame = Build(
+            Request(
+                SceneFixture.Actor(SceneFixture.KeyB, EntityKind.Player, 3, 3, SceneFixture.Item),
+                SceneFixture.Actor(SceneFixture.KeyA, EntityKind.Player, 3, 3, SceneFixture.Character)
+            )
         );
-
-        var frame = Build(Request(replica));
 
         var characters = frame
             .DrawList.Items.OfType<DrawSprite>()
@@ -71,9 +72,7 @@ public sealed class SceneBuilderTests
     [Fact]
     public void Build_UsesTheInjectedPlacementForInterpolation()
     {
-        var replica = SceneFixture.Replica(
-            SceneFixture.Spawn(1, SceneFixture.KeyA, EntityKind.Player, 2, 2, SceneFixture.Character)
-        );
+        RenderActor[] actors = [SceneFixture.Actor(SceneFixture.KeyA, EntityKind.Player, 2, 2, SceneFixture.Character)];
 
         var frame = Build(
             new SceneBuildRequest
@@ -81,7 +80,7 @@ public sealed class SceneBuilderTests
                 Map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0)),
                 Revision = SceneFixture.RevisionA,
                 Camera = Camera,
-                Replica = replica,
+                Actors = actors,
                 Placement = _ => new WorldPosition(4096, 5120),
             }
         );
@@ -97,19 +96,18 @@ public sealed class SceneBuilderTests
     [Fact]
     public void Build_SkipsEntitiesWithoutARenderableSprite()
     {
-        var replica = SceneFixture.Replica(
-            SceneFixture.Spawn(1, SceneFixture.KeyA, EntityKind.Player, 2, 2, AssetId.Empty),
-            SceneFixture.Spawn(
-                2,
-                SceneFixture.KeyB,
-                EntityKind.Player,
-                3,
-                3,
-                new AssetId(new Guid("00000000-0000-0000-0000-0000000000ff"))
+        var frame = Build(
+            Request(
+                SceneFixture.Actor(SceneFixture.KeyA, EntityKind.Player, 2, 2, AssetId.Empty),
+                SceneFixture.Actor(
+                    SceneFixture.KeyB,
+                    EntityKind.Player,
+                    3,
+                    3,
+                    new AssetId(new Guid("00000000-0000-0000-0000-0000000000ff"))
+                )
             )
         );
-
-        var frame = Build(Request(replica));
 
         Assert.DoesNotContain(frame.DrawList.Items.OfType<DrawSprite>(), sprite =>
             sprite.Layer == SceneLayers.Characters
@@ -168,12 +166,12 @@ public sealed class SceneBuilderTests
     [Fact]
     public void Build_GroundEntitySortsBeforeCharacterOnTheSameY()
     {
-        var replica = SceneFixture.Replica(
-            SceneFixture.Spawn(1, SceneFixture.KeyA, EntityKind.Effect, 2, 2, SceneFixture.Item),
-            SceneFixture.Spawn(2, SceneFixture.KeyB, EntityKind.Npc, 2, 2, SceneFixture.Character)
+        var frame = Build(
+            Request(
+                SceneFixture.Actor(SceneFixture.KeyA, EntityKind.Effect, 2, 2, SceneFixture.Item),
+                SceneFixture.Actor(SceneFixture.KeyB, EntityKind.Npc, 2, 2, SceneFixture.Character)
+            )
         );
-
-        var frame = Build(Request(replica));
 
         var entitySprites = frame
             .DrawList.Items.OfType<DrawSprite>()
@@ -242,7 +240,7 @@ public sealed class SceneBuilderTests
             SceneFixture.Descriptor(SceneFixture.Fringe, 64, 32),
             SceneFixture.Descriptor(sprite, 32, 32, pivotX: 4, pivotY: 8),
         ]);
-        var replica = SceneFixture.Replica(SceneFixture.Spawn(1, SceneFixture.KeyA, EntityKind.Player, 2, 2, sprite));
+        RenderActor[] actors = [SceneFixture.Actor(SceneFixture.KeyA, EntityKind.Player, 2, 2, sprite)];
 
         var frame = new SceneBuilder(new MapSceneBuilder(catalog), catalog).Build(
             new SceneBuildRequest
@@ -250,7 +248,7 @@ public sealed class SceneBuilderTests
                 Map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0)),
                 Revision = SceneFixture.RevisionA,
                 Camera = Camera,
-                Replica = replica,
+                Actors = actors,
             }
         );
 
@@ -287,9 +285,7 @@ public sealed class SceneBuilderTests
     [Fact]
     public void Build_CullsEntitiesAtTheViewportEdges()
     {
-        var replica = SceneFixture.Replica(
-            SceneFixture.Spawn(1, SceneFixture.KeyA, EntityKind.Player, 0, 0, SceneFixture.Character)
-        );
+        RenderActor[] actors = [SceneFixture.Actor(SceneFixture.KeyA, EntityKind.Player, 0, 0, SceneFixture.Character)];
         var edgeCamera = new CameraView(0, 0, 1, 1, 100, 100);
 
         var inside = Build(
@@ -298,7 +294,7 @@ public sealed class SceneBuilderTests
                 Map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0)),
                 Revision = SceneFixture.RevisionA,
                 Camera = edgeCamera,
-                Replica = replica,
+                Actors = actors,
                 Placement = _ => new WorldPosition(68, 0),
             }
         );
@@ -309,7 +305,7 @@ public sealed class SceneBuilderTests
                 Map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0)),
                 Revision = SceneFixture.RevisionA,
                 Camera = edgeCamera,
-                Replica = replica,
+                Actors = actors,
                 Placement = _ => new WorldPosition(100, 0),
             }
         );
@@ -379,13 +375,13 @@ public sealed class SceneBuilderTests
     private static SceneFrame Build(SceneBuildRequest request) =>
         new SceneBuilder(new MapSceneBuilder(SceneFixture.Assets), SceneFixture.Assets).Build(request);
 
-    private static SceneBuildRequest Request(ReplicaWorld replica) =>
+    private static SceneBuildRequest Request(params RenderActor[] actors) =>
         new()
         {
             Map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0)),
             Revision = SceneFixture.RevisionA,
             Camera = Camera,
-            Replica = replica,
+            Actors = actors,
         };
 
     private static DrawList Overlay()

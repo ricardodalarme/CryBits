@@ -128,52 +128,17 @@ internal static class SceneFixture
         );
     }
 
-    /// <summary>Builds a replica from a keyframe of spawn records.</summary>
-    public static ReplicaWorld Replica(params ReplicaSpawn[] spawns)
-    {
-        var world = new ReplicaWorld();
-        var result = world.Apply(
-            new ReplicaSnapshot(
-                serverTick: 1,
-                snapshotSequence: 1,
-                baselineSequence: 0,
-                ackInputSequence: 0,
-                keyframe: true,
-                spawns,
-                updates: [],
-                despawns: []
-            )
-        );
-
-        if (!result.Applied)
+    /// <summary>Creates a render actor at a tile position.</summary>
+    public static RenderActor Actor(EntityKey key, EntityKind kind, int tileX, int tileY, AssetId sprite) =>
+        new()
         {
-            throw new InvalidOperationException("The fixture replica rejected its keyframe.");
-        }
-
-        return world;
-    }
-
-    /// <summary>Creates a spawn at a tile position.</summary>
-    public static ReplicaSpawn Spawn(
-        uint wireId,
-        EntityKey key,
-        EntityKind kind,
-        int tileX,
-        int tileY,
-        AssetId sprite
-    ) =>
-        new(
-            new WireEntityId(wireId),
-            key,
-            kind,
-            ReplicaSets.Of(
-                new PositionView(
-                    new TilePosition(tileX, tileY),
-                    new WorldPosition(tileX * Tile, tileY * Tile),
-                    Direction.None
-                ),
-                new AppearanceView(sprite, 0, 0, 0, 0),
-                inventory: null
-            )
-        );
+            Key = key,
+            Kind = kind,
+            Position = new PositionView(
+                new TilePosition(tileX, tileY),
+                new WorldPosition(tileX * Tile, tileY * Tile),
+                Direction.None
+            ),
+            Appearance = new AppearanceView(sprite, 0, 0, 0, 0),
+        };
 }

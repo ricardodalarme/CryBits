@@ -1,7 +1,7 @@
 using CryBits.Client.Interface;
+using CryBits.Client.Replication;
 using CryBits.Client.Screens;
 using CryBits.Contracts.Modules;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Combat;
 

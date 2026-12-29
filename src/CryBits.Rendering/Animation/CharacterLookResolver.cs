@@ -63,7 +63,7 @@ public static class CharacterLookResolver
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="worldUnitsPerPixel"/> is not positive.</exception>
     public static ResolvedLookLayer[] ResolveLayers(
-        ReplicaEntity entity,
+        IRenderActor entity,
         AssetCatalog assets,
         DefinitionSet? definitions,
         CharacterAnimationCue? cue,
@@ -202,7 +202,7 @@ public static class CharacterLookResolver
     }
 
     // A pose named "sit" that the body's picture does not draw is shown by sinking the character.
-    private static bool Sits(ReplicaEntity entity, AssetCatalog assets, DefinitionSet? definitions) =>
+    private static bool Sits(IRenderActor entity, AssetCatalog assets, DefinitionSet? definitions) =>
         entity.Emote.Name == SitPose
         && entity.Movement is not { Moving: true }
         && assets.TryGet(BodySheet(entity, definitions), out var body)
@@ -304,7 +304,7 @@ public static class CharacterLookResolver
     /// <param name="entity">The entity.</param>
     /// <param name="definitions">The content definitions.</param>
     /// <returns>The sheet, or <see cref="AssetId.Empty"/> when nothing draws it.</returns>
-    public static AssetId BodySheet(ReplicaEntity entity, DefinitionSet? definitions)
+    public static AssetId BodySheet(IRenderActor entity, DefinitionSet? definitions)
     {
         ArgumentNullException.ThrowIfNull(entity);
         var layers = CollectLayers(entity, definitions);
@@ -319,14 +319,14 @@ public static class CharacterLookResolver
         return layers.Count == 0 ? default : layers[0].Layer.Sheet;
     }
 
-    private static List<LayerSource> CollectLayers(ReplicaEntity entity, DefinitionSet? definitions)
+    private static List<LayerSource> CollectLayers(IRenderActor entity, DefinitionSet? definitions)
     {
         var layers = new List<LayerSource>();
         ClassDefinition? characterClass = null;
         if (
             definitions is not null
-            && entity.Profile is { } profile
-            && definitions.Classes.TryGet(profile.Class, out var found)
+            && entity.ClassId is { } classId
+            && definitions.Classes.TryGet(classId, out var found)
         )
         {
             characterClass = found;
@@ -420,7 +420,7 @@ public static class CharacterLookResolver
         return layers;
     }
 
-    private static Direction Facing(ReplicaEntity entity) =>
+    private static Direction Facing(IRenderActor entity) =>
         entity.Position.Facing == Direction.None ? Direction.Down : entity.Position.Facing;
 
     private readonly record struct LayerSource(LookLayer Layer, int Sequence);

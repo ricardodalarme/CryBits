@@ -8,7 +8,6 @@ using CryBits.Client.Session;
 using CryBits.Client.Settings;
 using CryBits.Client.Startup;
 using CryBits.Core.Ids;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests.Screens.Settings;
 

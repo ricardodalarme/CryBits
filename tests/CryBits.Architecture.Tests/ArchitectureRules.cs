@@ -54,9 +54,7 @@ public sealed class ArchitectureRules
             "CryBits.Persistence",
         ],
         ["CryBits.Server.App"] = ["CryBits.Core", "CryBits.Server"],
-        // The one exception: Views/ReplicaEntity.cs reads built-in components until the replica reads
-        // declared components. RenderingUsesGameplayOnlyInReplicaEntity holds it to that file.
-        ["CryBits.Rendering"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Gameplay.Shared"],
+        ["CryBits.Rendering"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts"],
         ["CryBits.Client"] =
         [
             "CryBits.Core",
@@ -504,14 +502,6 @@ public sealed class ArchitectureRules
         Assert.DoesNotContain("CryBits.Simulation", clientReferences);
         Assert.DoesNotContain("CryBits.Gameplay.Server", clientReferences);
         Assert.DoesNotContain("Mining.Server", clientReferences);
-    }
-
-    // Rendering draws from plain actors. Until the replica reads declared components, this one file names
-    // the built-in components.
-    [Fact]
-    public void RenderingUsesGameplayOnlyInReplicaEntity()
-    {
-        Assert.Equal(["Views/ReplicaEntity.cs"], FilesNaming(FindRepositoryRoot(), "CryBits.Rendering", "Gameplay"));
     }
 
     // Only the startup, save and moderation folders compose or implement the built-in gameplay.

@@ -15,7 +15,6 @@ using CryBits.Gameplay.Shared.Maps;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Snapshots;
 using CryBits.Rendering.Map;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests.Screens.Minimap;
 

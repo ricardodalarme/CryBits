@@ -18,7 +18,6 @@ using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Gameplay.Shared.Party;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests.Events;
 

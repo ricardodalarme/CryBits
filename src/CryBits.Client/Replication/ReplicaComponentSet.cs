@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 
-namespace CryBits.Rendering.Views;
+namespace CryBits.Client.Replication;
 
 /// <summary>One component a snapshot carried: the struct itself, or a change to the one already held.</summary>
 public sealed class ReplicaComponent

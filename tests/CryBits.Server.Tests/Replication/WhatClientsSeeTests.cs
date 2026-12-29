@@ -12,7 +12,6 @@ using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Spells;
-using CryBits.Rendering.Views;
 using CryBits.Server.Replication.Snapshots;
 using CryBits.Simulation.Zones;
 

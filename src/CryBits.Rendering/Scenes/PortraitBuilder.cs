@@ -50,12 +50,7 @@ public static class PortraitBuilder
             return null;
         }
 
-        var entity = ReplicaEntity.Standing(
-            id,
-            characterClass.Sprite,
-            new ContentId<LookDefinition>(lookId),
-            equipment
-        );
+        var entity = RenderActor.Standing(id, characterClass.Sprite, new ContentId<LookDefinition>(lookId), equipment);
 
         var layers = CharacterLookResolver.ResolveLayers(
             entity,

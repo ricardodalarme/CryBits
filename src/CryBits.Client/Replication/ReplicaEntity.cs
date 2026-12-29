@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
-using CryBits.Content.Definitions.Items;
 using CryBits.Content.Definitions.Npcs;
+using CryBits.Content.Definitions.Statuses;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
@@ -19,8 +19,9 @@ using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Quests;
 using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Rendering.Views;
 
-namespace CryBits.Rendering.Views;
+namespace CryBits.Client.Replication;
 
 /// <summary>
 /// One entity in the presentation replica.
@@ -44,7 +45,7 @@ namespace CryBits.Rendering.Views;
 /// sequence and tick, which would corrupt the interpolation history.
 /// </para>
 /// </remarks>
-public sealed class ReplicaEntity
+public sealed class ReplicaEntity : IRenderActor
 {
     private readonly Dictionary<Type, object> _components = [];
 
@@ -84,6 +85,41 @@ public sealed class ReplicaEntity
 
     /// <summary>The health and mana pools.</summary>
     public VitalPools Vitals => Get<VitalPools>();
+
+    /// <inheritdoc />
+    public bool IsDead => Vitals is { MaxHp: > 0, Hp: <= 0 };
+
+    /// <inheritdoc />
+    public ContentId<ClassDefinition>? ClassId => Profile?.Class;
+
+    /// <inheritdoc />
+    public ImmutableArray<ContentId<StatusDefinition>> StatusIds
+    {
+        get
+        {
+            if (!field.IsDefault)
+            {
+                return field;
+            }
+
+            var active = ActiveStatuses;
+            if (active.IsEmpty)
+            {
+                field = [];
+                return field;
+            }
+
+            var ids = ImmutableArray.CreateBuilder<ContentId<StatusDefinition>>(active.Length);
+            foreach (var status in active)
+            {
+                ids.Add(status.StatusId);
+            }
+
+            field = ids.MoveToImmutable();
+            return field;
+        }
+        private set;
+    }
 
     /// <summary>The owner's content-defined vital pools.</summary>
     public CustomVitals CustomVitals => Get<CustomVitals>();
@@ -327,7 +363,7 @@ public sealed class ReplicaEntity
     /// The non-negative distance in world units travelled through the shown position. The newest sample
     /// matching the shown position is used when a retraced path matches several retained segments.
     /// </returns>
-    internal long TravelDistanceAt(WorldPosition shown)
+    public long TravelDistanceAt(WorldPosition shown)
     {
         if (!PositionHistory.HasSamples)
         {
@@ -366,86 +402,6 @@ public sealed class ReplicaEntity
 
         var previousCumulative = Math.Max(0, newestCumulative - lastSegment);
         return Math.Max(0, previousCumulative + Distance(previous, shown));
-    }
-
-    /// <summary>
-    /// Makes a character that is in no world, such as an actor of a cutscene: only what it takes to draw it.
-    /// </summary>
-    /// <param name="key">A name of its own among what is drawn.</param>
-    /// <param name="kind">What it looks like.</param>
-    /// <param name="components">Its look and placement.</param>
-    /// <param name="walked">How far it has walked, in world units.</param>
-    /// <returns>The character.</returns>
-    public static ReplicaEntity Puppet(
-        EntityKey key,
-        EntityKind kind,
-        in ReplicaComponentSet components,
-        long walked = 0
-    )
-    {
-        var entity = new ReplicaEntity(new WireEntityId(1), key, kind);
-        entity.ApplySpawn(components, serverTick: 0, sequence: 0);
-        entity.TravelledUnits = walked;
-        return entity;
-    }
-
-    /// <summary>Makes a <see cref="Puppet"/> that looks like a kind of NPC.</summary>
-    /// <param name="key">A name of its own among what is drawn.</param>
-    /// <param name="npc">The kind.</param>
-    /// <param name="map">The map it is on.</param>
-    /// <param name="at">Where it stands.</param>
-    /// <param name="facing">Which way it faces.</param>
-    /// <param name="walking">Whether it is walking.</param>
-    /// <param name="walked">How far it has walked, in world units.</param>
-    /// <returns>The character.</returns>
-    public static ReplicaEntity NpcPuppet(
-        EntityKey key,
-        NpcDefinition npc,
-        MapId map,
-        WorldPosition at,
-        Direction facing,
-        bool walking = false,
-        long walked = 0
-    )
-    {
-        ArgumentNullException.ThrowIfNull(npc);
-        var look = ReplicaComponentSet.Of(
-            new Position(map, at, facing),
-            new MovementState(0, MovementMode.Walk, 0, walking),
-            new Appearance(npc.Sprite, 0, 0, 0, 0),
-            new NpcState(npc.Id, default, -1, 0)
-        );
-        return Puppet(key, EntityKind.Npc, look, walked);
-    }
-
-    // A player that is in no world, holding only what it takes to draw it standing.
-    internal static ReplicaEntity Standing(
-        ContentId<ClassDefinition> characterClass,
-        AssetId sprite,
-        ContentId<LookDefinition> look,
-        IReadOnlyList<Guid> equipment
-    )
-    {
-        var worn = EquipmentState.Empty;
-        for (var index = 0; index < equipment.Count && index < EquipmentState.Capacity; index++)
-        {
-            if (equipment[index] != Guid.Empty)
-            {
-                worn = worn.With(index, new ItemStack(new ContentId<ItemDefinition>(equipment[index]), 1));
-            }
-        }
-
-        var entity = new ReplicaEntity(new WireEntityId(1), new EntityKey(Guid.Empty), EntityKind.Player);
-        entity.ApplySpawn(
-            ReplicaComponentSet.Of(
-                new PlayerProfile(default, characterClass, 0),
-                new Appearance(sprite, 0, 0, 0, 0, look),
-                worn
-            ),
-            serverTick: 0,
-            sequence: 0
-        );
-        return entity;
     }
 
     /// <summary>Re-identifies the entity under a new wire alias.</summary>
@@ -554,6 +510,11 @@ public sealed class ReplicaEntity
             var value = component.Over(_components.GetValueOrDefault(component.Type));
             _components[component.Type] = value;
             _shown.Remove(component.Type);
+            if (component.Type == typeof(ActiveStatuses))
+            {
+                StatusIds = default;
+            }
+
             if (value is Position position)
             {
                 Sample(

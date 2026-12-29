@@ -1,5 +1,6 @@
 using CryBits.Client.Combat;
 using CryBits.Client.Events;
+using CryBits.Client.Replication;
 using CryBits.Client.Spells;
 using CryBits.Content.Definitions.Combat;
 using CryBits.Core.Ids;

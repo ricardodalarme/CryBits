@@ -10,7 +10,6 @@ using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Map;
 using CryBits.Rendering.Scenes;
 using CryBits.Rendering.Tests.Scenes;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Rendering.Tests.Animation;
 
@@ -106,7 +105,6 @@ public sealed class AnimatedTileSceneTests
                 Revision = SceneFixture.RevisionA,
                 Camera = new CameraView(0, 0, 1, 32, 320, 320),
                 AnimationTick = tick,
-                Replica = new ReplicaWorld(),
             }
         );
 

@@ -2,7 +2,6 @@ using System.Buffers.Binary;
 using System.Collections.Immutable;
 using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Registration;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Replication;
 

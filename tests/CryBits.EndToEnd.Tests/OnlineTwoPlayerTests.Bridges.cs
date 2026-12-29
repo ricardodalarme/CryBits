@@ -1,10 +1,10 @@
 using System.Text.Json.Nodes;
 using CryBits.Client.Combat;
 using CryBits.Client.Events;
+using CryBits.Client.Replication;
 using CryBits.Client.Session;
 using CryBits.Contracts.Commands;
 using CryBits.Core.Math;
-using CryBits.Rendering.Views;
 
 namespace CryBits.EndToEnd.Tests;
 

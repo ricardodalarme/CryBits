@@ -5,7 +5,6 @@ using CryBits.Client.Replication;
 using CryBits.Client.Session;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Startup;
 

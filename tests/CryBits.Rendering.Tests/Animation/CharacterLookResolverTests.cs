@@ -9,11 +9,9 @@ using CryBits.Content.Definitions.Stats;
 using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Localization;
 using CryBits.Contracts.Modules;
-using CryBits.Core.Collections;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Gameplay.Shared.Chat;
 using CryBits.Rendering.Animation;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
@@ -336,47 +334,11 @@ public sealed class CharacterLookResolverTests
     [Fact]
     public void SceneBuilder_emits_a_draw_for_each_look_layer()
     {
-        var entity = Player(Direction.Down, Look);
-        var replica = new ReplicaWorld();
-        Assert.True(
-            replica
-                .Apply(
-                    new ReplicaSnapshot(
-                        serverTick: 1,
-                        snapshotSequence: 1,
-                        baselineSequence: 0,
-                        ackInputSequence: 0,
-                        keyframe: true,
-                        [
-                            new ReplicaSpawn(
-                                new WireEntityId(1),
-                                new EntityKey(Guid.Parse("00000000-0000-0000-0000-000000000301")),
-                                EntityKind.Player,
-                                ReplicaSets
-                                    .Of(
-                                        new PositionView(
-                                            default,
-                                            new WorldPosition(2 * 1024, 2 * 1024),
-                                            Direction.Down
-                                        ),
-                                        entity.Appearance,
-                                        null
-                                    )
-                                    .With(
-                                        new Gameplay.Shared.Characters.PlayerProfile(
-                                            FixedString64.From("Aria"),
-                                            Class,
-                                            0
-                                        )
-                                    )
-                            ),
-                        ],
-                        updates: [],
-                        despawns: []
-                    )
-                )
-                .Applied
-        );
+        var entity = Player(Direction.Down, Look) with
+        {
+            Key = new EntityKey(Guid.Parse("00000000-0000-0000-0000-000000000301")),
+            Position = new PositionView(default, new WorldPosition(2 * 1024, 2 * 1024), Direction.Down),
+        };
 
         var frame = new SceneBuilder(new MapSceneBuilder(Assets, 32), Assets, Definitions).Build(
             new SceneBuildRequest
@@ -384,7 +346,7 @@ public sealed class CharacterLookResolverTests
                 Map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0)),
                 Revision = SceneFixture.RevisionA,
                 Camera = new CameraView(0, 0, 1, 32, 800, 608),
-                Replica = replica,
+                Actors = [entity],
             }
         );
 
@@ -572,7 +534,7 @@ public sealed class CharacterLookResolverTests
                 Direction.Down,
                 new AppearanceView(FallbackSheet, 0, 0, 0, 0, Look),
                 new ProfileView("Aria", Class),
-                emote: new Emote(FixedString32.From("sit"), 1)
+                emote: new EmoteView("sit", 1)
             )
         );
 
@@ -581,7 +543,7 @@ public sealed class CharacterLookResolverTests
         Assert.Equal(stood.Y + stood.Height, sat.Y + sat.Height);
     }
 
-    private static ResolvedLookLayer[] Resolve(ReplicaEntity entity) =>
+    private static ResolvedLookLayer[] Resolve(IRenderActor entity) =>
         CharacterLookResolver.ResolveLayers(
             entity,
             Assets,
@@ -592,7 +554,7 @@ public sealed class CharacterLookResolverTests
             WorldUnitsPerPixel
         );
 
-    private static ReplicaEntity Player(
+    private static RenderActor Player(
         Direction facing,
         ContentId<LookDefinition> look,
         InventoryView? equipment = null
@@ -605,54 +567,24 @@ public sealed class CharacterLookResolverTests
             equipment
         );
 
-    private static ReplicaEntity Spawn(
+    private static RenderActor Spawn(
         EntityKind kind,
         Direction facing,
         AppearanceView appearance,
         ProfileView? profile,
         InventoryView? equipment = null,
-        Emote? emote = null
-    )
-    {
-        var replica = new ReplicaWorld();
-        var result = replica.Apply(
-            new ReplicaSnapshot(
-                serverTick: 1,
-                snapshotSequence: 1,
-                baselineSequence: 0,
-                ackInputSequence: 0,
-                keyframe: true,
-                [
-                    new ReplicaSpawn(
-                        new WireEntityId(1),
-                        new EntityKey(Guid.Parse("00000000-0000-0000-0000-000000000302")),
-                        kind,
-                        ReplicaSets
-                            .Of(new PositionView(default, new WorldPosition(0, 0), facing), appearance, null)
-                            .With(
-                                profile is { } named
-                                    ? new CryBits.Gameplay.Shared.Characters.PlayerProfile(
-                                        CryBits.Core.Collections.FixedString64.From(named.Name),
-                                        named.Class,
-                                        0
-                                    )
-                                    : null,
-                                ReplicaSets.Worn(equipment),
-                                emote
-                            )
-                    ),
-                ],
-                updates: [],
-                despawns: []
-            )
-        );
-        if (!result.Applied)
+        EmoteView emote = default
+    ) =>
+        new()
         {
-            throw new InvalidOperationException("Fixture keyframe was rejected.");
-        }
-
-        return replica.Entities.Single();
-    }
+            Key = new EntityKey(Guid.Parse("00000000-0000-0000-0000-000000000302")),
+            Kind = kind,
+            Position = new PositionView(default, new WorldPosition(0, 0), facing),
+            Appearance = appearance,
+            ClassId = profile?.Class,
+            Equipment = equipment,
+            Emote = emote,
+        };
 
     private static AssetDescriptor Sheet(AssetId id, string name)
     {

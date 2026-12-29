@@ -1,3 +1,4 @@
+using CryBits.Client.Replication;
 using CryBits.Client.Tests.Replication;
 using CryBits.Client.World;
 using CryBits.Content.Catalogs;
@@ -10,7 +11,6 @@ using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Gameplay.Shared.Spells;
 using CryBits.Rendering.Effects;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests;
 
@@ -124,7 +124,7 @@ public sealed class LastingVisualsTests
     private static ReplicaWorld World(params (ushort Id, byte[] Body)[] components)
     {
         var world = new ReplicaWorld();
-        var sync = new Client.Replication.ReplicaSynchronizer(world, SnapshotFactory.Zone);
+        var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone);
         var spawn = SnapshotFactory.Spawn(
             3,
             Caster,

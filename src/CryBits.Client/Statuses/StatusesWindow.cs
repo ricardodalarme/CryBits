@@ -2,12 +2,12 @@ using System.Globalization;
 using System.Text;
 using CryBits.Client.Combat;
 using CryBits.Client.Interface;
+using CryBits.Client.Replication;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
 using CryBits.Content.Definitions.Statuses;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Statuses;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Statuses;
 

@@ -2,6 +2,7 @@ using CryBits.Client.Combat;
 using CryBits.Client.Events;
 using CryBits.Client.Inventory;
 using CryBits.Client.Progression;
+using CryBits.Client.Replication;
 using CryBits.Client.Spells;
 using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
@@ -101,10 +102,10 @@ internal sealed class WorldEffects
 
     internal void EntityDespawned(EntityKey key) => _pictures.Remove(key);
 
-    internal CharacterAnimationCue? CueFor(ReplicaEntity entity) =>
-        _view.Cutscenes.PuppetCue(entity.Key) ?? _animationCues.CueFor(entity);
+    internal CharacterAnimationCue? CueFor(IRenderActor entity) =>
+        _view.Cutscenes.PuppetCue(entity.Key) ?? _animationCues.CueFor(entity.Key);
 
-    internal WorldPosition Pushed(ReplicaEntity entity)
+    internal WorldPosition Pushed(IRenderActor entity)
     {
         var at = _view.Placement(entity);
         var (x, y) = Feel.Push(entity.Key);

@@ -14,7 +14,6 @@ using CryBits.Core.Math;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests.Movement;
 

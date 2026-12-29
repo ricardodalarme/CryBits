@@ -11,6 +11,7 @@ using CryBits.Client.Dialogues;
 using CryBits.Client.Events;
 using CryBits.Client.Progression;
 using CryBits.Client.Quests;
+using CryBits.Client.Replication;
 using CryBits.Client.Shops;
 using CryBits.Client.Trade;
 using CryBits.Content.Catalogs;

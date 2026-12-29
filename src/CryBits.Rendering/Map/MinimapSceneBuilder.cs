@@ -111,7 +111,7 @@ public static class MinimapSceneBuilder
                 Map = map,
                 Revision = revision,
                 Camera = camera,
-                Replica = null,
+                Actors = null,
                 CullChunks = false,
             }
         );

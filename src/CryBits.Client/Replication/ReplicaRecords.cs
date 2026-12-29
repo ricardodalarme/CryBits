@@ -1,7 +1,7 @@
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 
-namespace CryBits.Rendering.Views;
+namespace CryBits.Client.Replication;
 
 /// <summary>
 /// A spawn record for the presentation replica.

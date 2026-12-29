@@ -15,7 +15,6 @@ using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Abstractions;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests;
 

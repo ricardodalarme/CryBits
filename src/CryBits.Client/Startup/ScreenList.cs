@@ -4,12 +4,12 @@ using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Client.Items;
 using CryBits.Client.Modules;
+using CryBits.Client.Replication;
 using CryBits.Client.Screens;
 using CryBits.Client.Session;
 using CryBits.Client.Settings;
 using CryBits.Content.Catalogs;
 using CryBits.Contracts.Commands;
-using CryBits.Rendering.Views;
 using Microsoft.Xna.Framework.Input;
 
 namespace CryBits.Client.Startup;

@@ -1,10 +1,12 @@
+using CryBits.Client.Replication;
 using CryBits.Client.World;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Statuses;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Areas;
-using CryBits.Rendering.Tests;
+using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests.Replication;
@@ -394,6 +396,49 @@ public sealed class ReplicaWorldTests
         Assert.Equal(0u, world.LastSnapshotSequence);
         Assert.Equal(0u, world.LastAckedInputSequence);
         Assert.False(world.TryGet(KeyA, out _));
+    }
+
+    [Fact]
+    public void StatusIds_CachesAndInvalidatesWhenActiveStatusesChange()
+    {
+        var world = new ReplicaWorld();
+        Assert.True(world.Apply(Delta(1, spawns: [Spawn(7, KeyA)])).Applied);
+        Assert.True(world.TryGet(KeyA, out var entity));
+
+        Assert.Empty(entity.StatusIds);
+
+        var burn = new ContentId<StatusDefinition>(Guid.Parse("00000000-0000-0000-0000-000000000701"));
+        var chill = new ContentId<StatusDefinition>(Guid.Parse("00000000-0000-0000-0000-000000000702"));
+        var withBurn = ActiveStatuses.Empty.WithSlot(0, new StatusInstance(burn, EntityKey.Empty, 100, 0, 0, 1));
+        Assert.True(
+            world
+                .Apply(Delta(2, updates: [new ReplicaUpdate(new WireEntityId(7), ReplicaComponentSet.Of(withBurn))]))
+                .Applied
+        );
+
+        var first = entity.StatusIds;
+        Assert.Equal([burn], first);
+        Assert.Equal(first, entity.StatusIds);
+
+        var withBoth = withBurn.WithSlot(1, new StatusInstance(chill, EntityKey.Empty, 120, 0, 0, 1));
+        Assert.True(
+            world
+                .Apply(Delta(3, updates: [new ReplicaUpdate(new WireEntityId(7), ReplicaComponentSet.Of(withBoth))]))
+                .Applied
+        );
+        Assert.Equal([burn, chill], entity.StatusIds);
+
+        Assert.True(
+            world
+                .Apply(
+                    Delta(
+                        4,
+                        updates: [new ReplicaUpdate(new WireEntityId(7), ReplicaComponentSet.Of(ActiveStatuses.Empty))]
+                    )
+                )
+                .Applied
+        );
+        Assert.Empty(entity.StatusIds);
     }
 
     private static ReplicaSnapshot Delta(

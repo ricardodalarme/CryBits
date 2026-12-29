@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using CryBits.Client.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Definitions.Combat;
@@ -11,7 +12,6 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Spells;
 using CryBits.Rendering.Effects;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Client.World;
 

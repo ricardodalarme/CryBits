@@ -1,9 +1,9 @@
+using CryBits.Client.Replication;
 using CryBits.Content.Definitions.Items;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Hotbar;
-using CryBits.Rendering.Tests;
 using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests.Replication;

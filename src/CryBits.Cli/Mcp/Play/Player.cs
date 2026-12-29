@@ -7,12 +7,12 @@ using CryBits.Client.Crafting;
 using CryBits.Client.Dialogues;
 using CryBits.Client.Events;
 using CryBits.Client.Login;
+using CryBits.Client.Replication;
 using CryBits.Client.Session;
 using CryBits.Client.Shops;
 using CryBits.Client.Startup;
 using CryBits.Content.Definitions.Dialogues;
 using CryBits.Core.Ids;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Cli.Mcp.Play;
 

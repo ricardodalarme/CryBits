@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using CryBits.Client.Events;
 using CryBits.Client.Party;
+using CryBits.Client.Replication;
 using CryBits.Client.Screens;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions.Combat;
@@ -11,7 +12,6 @@ using CryBits.Contracts.Movement.Collision;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Combat;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Combat;
 

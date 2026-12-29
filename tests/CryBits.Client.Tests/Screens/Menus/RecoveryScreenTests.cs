@@ -7,7 +7,6 @@ using CryBits.Content.Catalogs;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Networking.Messages;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests.Screens.Menus;
 

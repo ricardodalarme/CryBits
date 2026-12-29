@@ -212,7 +212,7 @@ public sealed class PartyTradeScreenTests
     [Fact]
     public void Party_events_show_invites_and_disband_and_window_actions_toggle()
     {
-        var world = new Rendering.Views.ReplicaWorld();
+        var world = new Client.Replication.ReplicaWorld();
         var runtime = new ClientRuntime(new Client.Replication.ReplicaSynchronizer(world, ZoneId.Empty));
         var live = new ScreenList(
             HostTestKit.Session(HostTestKit.OnlineOptions()),

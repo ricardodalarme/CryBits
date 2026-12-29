@@ -13,7 +13,6 @@ using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Quests;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Snapshots;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests.Screens.Quests;
 

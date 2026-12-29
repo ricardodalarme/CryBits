@@ -200,7 +200,7 @@ public sealed class SceneBuilder
     /// <param name="visible">The visible world rectangle.</param>
     private void AddEntities(DrawListBuilder builder, SceneBuildRequest request, WorldBounds visible)
     {
-        var present = request.Replica?.Entities ?? Enumerable.Empty<ReplicaEntity>();
+        var present = request.Actors ?? Enumerable.Empty<IRenderActor>();
         if (request.Hidden is { } hidden)
         {
             present = present.Where(entity => !hidden(entity));
@@ -212,14 +212,14 @@ public sealed class SceneBuilder
         }
 
         var worldUnitsPerPixel = Math.Max(1, _maps.ToWorldUnits(1));
-        var draws = new List<EntityDraw>(request.Replica?.Count ?? 0);
+        var draws = new List<EntityDraw>(request.Actors?.Count ?? 0);
         foreach (var entity in present)
         {
             var cue = request.AnimationCue?.Invoke(entity);
 
             // A slain creature stays in the snapshot until it respawns, but it is only visible while
             // its death clip plays; players keep their death frame.
-            var corpse = entity.Kind == EntityKind.Npc && entity.Vitals is { MaxHp: > 0, Hp: <= 0 };
+            var corpse = entity.Kind == EntityKind.Npc && entity.IsDead;
             if (
                 corpse
                 && (
@@ -345,13 +345,18 @@ public sealed class SceneBuilder
     }
 
     // The colour of the first status that has one, at half strength so the character stays readable.
-    private Rgba StatusTint(ReplicaEntity entity)
+    private Rgba StatusTint(IRenderActor entity)
     {
-        foreach (var status in entity.ActiveStatuses)
+        if (entity.StatusIds.IsDefaultOrEmpty)
+        {
+            return Rgba.White;
+        }
+
+        foreach (var statusId in entity.StatusIds)
         {
             if (
                 _definitions is not null
-                && _definitions.Get<StatusDefinition>().TryGet(status.StatusId, out var definition)
+                && _definitions.Get<StatusDefinition>().TryGet(statusId, out var definition)
                 && definition.Tint is { } tint
             )
             {

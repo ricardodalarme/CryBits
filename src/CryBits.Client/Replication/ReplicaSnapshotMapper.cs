@@ -1,6 +1,5 @@
 using CryBits.Contracts.Modules;
 using CryBits.Networking.Snapshots;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Replication;
 

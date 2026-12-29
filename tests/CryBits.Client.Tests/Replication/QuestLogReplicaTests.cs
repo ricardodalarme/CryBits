@@ -1,8 +1,8 @@
+using CryBits.Client.Replication;
 using CryBits.Content.Definitions.Quests;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Quests;
-using CryBits.Rendering.Tests;
 using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests.Replication;

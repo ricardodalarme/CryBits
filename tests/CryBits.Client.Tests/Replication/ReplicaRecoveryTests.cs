@@ -4,7 +4,6 @@ using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Snapshots;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests.Replication;
 
