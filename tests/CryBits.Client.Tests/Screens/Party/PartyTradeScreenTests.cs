@@ -6,11 +6,15 @@ using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
 using CryBits.Client.Trade;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Gameplay.Shared.Party;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Gameplay.Shared.Trade;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
@@ -827,20 +831,20 @@ public sealed class PartyTradeScreenTests
             SnapshotFactory.Spawn(
                 1,
                 SocialScreenFixture.Local,
-                Contracts.Common.EntityKind.Player,
+                EntityKind.Player,
                 SnapshotFactory.Set(
-                    (SnapshotComponentId.Position, SnapshotFactory.Position(4, 6, 4608, 6656, Direction.Down)),
-                    (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
+                    (ComponentId.Position, SnapshotFactory.Position(4, 6, 4608, 6656, Direction.Down)),
+                    (ComponentId.Movement, SnapshotFactory.Movement()),
                     (
-                        Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
+                        RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
                         SnapshotFactory.Vitals(100, 50, 100, 50)
                     ),
                     (
-                        SnapshotComponentId.Appearance,
+                        RpgShared.Model.Components.NumberOf<Appearance>(),
                         SnapshotFactory.Appearance(Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)
                     ),
                     (
-                        Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Characters.PlayerProfile>(),
+                        RpgShared.Model.Components.NumberOf<PlayerProfile>(),
                         SnapshotFactory.Profile(Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"), "Hero")
                     )
                 )
@@ -852,23 +856,23 @@ public sealed class PartyTradeScreenTests
                 SnapshotFactory.Spawn(
                     (uint)(10 + i),
                     others[i],
-                    Contracts.Common.EntityKind.Player,
+                    EntityKind.Player,
                     SnapshotFactory.Set(
                         (
-                            SnapshotComponentId.Position,
+                            ComponentId.Position,
                             SnapshotFactory.Position(5 + i, 6, ((5 + i) * 1024) + 512, 6656, Direction.Down)
                         ),
-                        (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
+                        (ComponentId.Movement, SnapshotFactory.Movement()),
                         (
-                            Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
+                            RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
                             SnapshotFactory.Vitals(100, 50, 100, 50)
                         ),
                         (
-                            SnapshotComponentId.Appearance,
+                            RpgShared.Model.Components.NumberOf<Appearance>(),
                             SnapshotFactory.Appearance(Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)
                         ),
                         (
-                            Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Characters.PlayerProfile>(),
+                            RpgShared.Model.Components.NumberOf<PlayerProfile>(),
                             SnapshotFactory.Profile(Guid.Parse("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"), names[i])
                         )
                     )

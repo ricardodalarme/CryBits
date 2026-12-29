@@ -7,15 +7,19 @@ using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Modules.Wire;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Dialogues;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Messages;
-using CryBits.Networking.Snapshots;
 using CryBits.Rendering.Views;
 using CryBits.Testing;
 
@@ -322,7 +326,7 @@ public sealed class DialogueScreenTests
             var profile = SnapshotFactory.Profile(classId, "Hero");
             var components = SnapshotFactory.Set(
                 (
-                    SnapshotComponentId.Position,
+                    ComponentId.Position,
                     SnapshotFactory.Position(
                         4,
                         6,
@@ -331,21 +335,18 @@ public sealed class DialogueScreenTests
                         Core.Math.Direction.Down
                     )
                 ),
-                (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
+                (ComponentId.Movement, SnapshotFactory.Movement()),
                 (
-                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
+                    RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
                     SnapshotFactory.Vitals(100, 50, 100, 50)
                 ),
                 (
-                    SnapshotComponentId.Appearance,
+                    RpgShared.Model.Components.NumberOf<Appearance>(),
                     SnapshotFactory.Appearance(Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)
                 ),
-                (
-                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Characters.PlayerProfile>(),
-                    profile
-                ),
-                (SnapshotComponentId.Inventory, SnapshotFactory.Inventory([])),
-                (SnapshotComponentId.Equipment, SnapshotFactory.Inventory([]))
+                (RpgShared.Model.Components.NumberOf<PlayerProfile>(), profile),
+                (RpgShared.Model.Components.NumberOf<InventoryState>(), SnapshotFactory.Inventory([])),
+                (RpgShared.Model.Components.NumberOf<EquipmentState>(), SnapshotFactory.Inventory([]))
             );
             fixture.EnqueueSnapshot(
                 SnapshotFactory.Encode(

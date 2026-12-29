@@ -1,9 +1,9 @@
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Collections;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Progression;
-using CryBits.Networking.Snapshots;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Server.Replication.Snapshots;
 using CryBits.Server.Tests.Integration;
 
@@ -23,13 +23,13 @@ public sealed class EffectiveStatsTests
         }
 
         var changed = default(BitSet256);
-        changed.Set(SnapshotComponentId.Equipment);
+        changed.Set(RpgShared.Model.Components.NumberOf<EquipmentState>());
         var result = ReplicationTestKit
             .Projection()
             .ProjectUpdate(zone, player, EntityKind.Player, changed, isOwner: true);
 
         // New equipment resends progression too: 2 strength spent on a base of 2.
-        Assert.True(result.Written.Has(SnapshotComponentId.Progression));
+        Assert.True(result.Written.Has(RpgShared.Model.Components.NumberOf<ProgressionState>()));
         var writer = new SnapshotComponentSetWriter();
         writer.Write(new ProgressionState(120, 3, 1, 4, 6, 8, 10, 12));
         writer.Write(zone.World.Read<EquipmentState>(player));

@@ -22,11 +22,11 @@ using CryBits.Networking.Messages;
 using CryBits.Networking.Security;
 using CryBits.Networking.Versioning;
 using CryBits.Persistence.Models;
-using CryBits.Server.Accounts;
 using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Accounts.Login;
 using CryBits.Server.Admin;
 using CryBits.Server.Metrics;
+using CryBits.Server.Moderation;
 using CryBits.Server.Options;
 using CryBits.Server.Replication;
 using CryBits.Server.Replication.Events;
@@ -293,7 +293,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         );
         Characters = characters
             ?? new CharacterService(StoreFactory, claims: Claims, moderation: Moderation, deletedCharacters: Deleted);
-        Spawner = spawnerFactory?.Invoke(Parties) ?? new CharacterSpawner(Parties);
+        Spawner = spawnerFactory?.Invoke(Parties) ?? new CharacterSpawner(CharacterSpawnHooks.Create(Parties));
         Worker = new RepositoryWriteWorker(CharactersRepository);
         Persistence = new TickCharacterPersistence(
             Worker,
@@ -1109,6 +1109,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             NullLogger<SessionHandshakePipeline>.Instance,
             Claims,
             remoteAddress: AttemptLimiter.AddressKey(RemoteAddress),
+            game: RpgShared.Model,
             bans: Bans,
             secureClaims: claims,
             stores: StoreFactory

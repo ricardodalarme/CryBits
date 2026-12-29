@@ -3,7 +3,7 @@ using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Modules;
 using CryBits.Content.Localization;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Scenes;

@@ -3,6 +3,7 @@ using CryBits.Core.Results;
 using CryBits.Persistence.Models;
 using CryBits.Server.Accounts.Login;
 using CryBits.Server.Admin.Roles;
+using CryBits.Server.Moderation;
 using CryBits.Server.Saving;
 using CryBits.Server.Zones;
 
@@ -24,7 +25,7 @@ internal sealed class MuteCommand : AdminCommandHandler
         IPersistenceStoreFactory? store,
         TimeProvider timeProvider,
         bool muted,
-        ContentHost? content = null
+        ContentHost? content
     )
     {
         _players = players;

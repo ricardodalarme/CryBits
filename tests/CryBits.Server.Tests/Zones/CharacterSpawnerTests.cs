@@ -324,7 +324,7 @@ public sealed class CharacterSpawnerTests
         var registry = new PartyRegistry(PartyRules.Default);
         Assert.True(registry.TryRead(saved.Write()));
 
-        var spawner = new CharacterSpawner(registry);
+        var spawner = new CharacterSpawner(CharacterSpawnHooks.Create(registry));
         var zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
         var entering = leaderEnters
             ? TestData.Character("Alice", characterId: LeaderId)

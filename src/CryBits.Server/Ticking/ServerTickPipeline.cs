@@ -127,6 +127,7 @@ public sealed class ServerTickPipeline : ITickStep
     /// <param name="shared">The state outside the zones that a cancelled zone tick takes its writes back from.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="rate"/> is not initialized.</exception>
+    // The pipeline receives the ordered steps and optional hooks in one place.
     public ServerTickPipeline(
         ICommandIngressStep ingress,
         IZoneTickSource zones,
@@ -134,9 +135,9 @@ public sealed class ServerTickPipeline : ITickStep
         IContentReadiness content,
         IPersistenceTickStep persistence,
         TickRate rate,
-        ILogger<ServerTickPipeline>? logger = null,
-        IReplicationTickStep? replication = null,
-        IEventFanOutStep? fanOut = null,
+        ILogger<ServerTickPipeline>? logger,
+        IReplicationTickStep? replication,
+        IEventFanOutStep? fanOut,
         ICharacterSpawnTickStep? spawnStep = null,
         IReadOnlyList<ITickUndo>? shared = null
     )

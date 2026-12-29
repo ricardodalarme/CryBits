@@ -108,34 +108,6 @@ public sealed class ArchitectureRules
     // The only project that may use LiteNetLib (ADR-063).
     private const string NetworkingProject = "CryBits.Networking";
 
-    private static readonly string[] ServerFilesUsingGameplay =
-    [
-        "Zones/CharacterSpawner.cs",
-        "Accounts/ISessionPresenceSink.cs",
-        "Admin/ModerationCache.cs",
-        "Replication/GameplayCommandMessageDecoder.cs",
-        "Replication/Interest/InterestManager.cs",
-        "Replication/PartyReplication.cs",
-        "Replication/Replicator.cs",
-        "Saving/CharacterEntry.cs",
-        "Saving/CharacterSaves.cs",
-        "Saving/ItemHistoryWriter.cs",
-        "Saving/Ledgers/ItemLedger.cs",
-        "Saving/JointSaves.cs",
-        "Saving/ServerItemHistoryJournal.cs",
-        "Saving/TickCharacterPersistence.cs",
-        "Saving/Ledgers/TradeLedger.cs",
-        "Setup/ProductionServerZoneLayout.cs",
-        "Setup/ServerChatRoutingQuery.cs",
-        "Setup/ServerCompositionExtensions.cs",
-        "Setup/ServerGameState.cs",
-        "Setup/UtcGameDay.cs",
-        "Setup/TickLoop.cs",
-        "Setup/TickLoopBuilder.cs",
-        "Zones/MapCopySet.cs",
-        "Replication/MapGuide.cs",
-    ];
-
     [Fact]
     public void CompiledAssemblies_RespectTheBoundaries()
     {
@@ -497,23 +469,21 @@ public sealed class ArchitectureRules
         Assert.Equal(["Views/ReplicaEntity.cs"], FilesNaming(FindRepositoryRoot(), "CryBits.Rendering", "Gameplay"));
     }
 
-    // The server needs some gameplay: parties, trades and item custody. This list may only get shorter.
+    // Only the startup, save and moderation folders compose or implement the built-in gameplay.
     [Fact]
-    public void ServerFilesThatUseTheServerGameplay_AreTheKnownOnes()
+    public void OnlySetupSavingAndModerationInTheServer_UseTheServerGameplay()
     {
         var found = FilesNaming(FindRepositoryRoot(), "CryBits.Server", "Gameplay.Server");
+        string[] allowed = ["Setup/", "Saving/", "Moderation/"];
+        var outside = found
+            .Where(file => !allowed.Any(folder => file.StartsWith(folder, StringComparison.Ordinal)))
+            .ToArray();
 
         Assert.True(
-            !found.Except(ServerFilesUsingGameplay).Any(),
-            "These Server files newly use Gameplay.Server. Reach it through a file that already does:"
+            outside.Length == 0,
+            "Only Setup, Saving and Moderation files in the server may name Gameplay.Server:"
                 + Environment.NewLine
-                + string.Join(Environment.NewLine, found.Except(ServerFilesUsingGameplay))
-        );
-        Assert.True(
-            !ServerFilesUsingGameplay.Except(found).Any(),
-            "These Server files no longer use Gameplay.Server. Delete them from the list:"
-                + Environment.NewLine
-                + string.Join(Environment.NewLine, ServerFilesUsingGameplay.Except(found))
+                + string.Join(Environment.NewLine, outside)
         );
     }
 

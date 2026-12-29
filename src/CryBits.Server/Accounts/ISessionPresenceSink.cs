@@ -1,6 +1,5 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Gameplay.Server.Party;
 
 namespace CryBits.Server.Accounts;
 
@@ -27,35 +26,4 @@ public interface ISessionPresenceSink
     /// <param name="tick">The authoritative tick of the release.</param>
     /// <returns><see langword="true"/> when the aggregate knew the character.</returns>
     bool SessionReleased(EntityKey characterKey, Tick tick);
-}
-
-/// <summary>
-/// Reports a released character to the world-scoped party registry.
-/// </summary>
-/// <remarks>
-/// <para>
-/// The party registry keeps an offline marker and a leader grace timer per member. Marking the member offline
-/// on release is what lets <see cref="PartyRegistry.Advance"/> dissolve an abandoned party instead of keeping
-/// it alive for the process lifetime.
-/// </para>
-/// <para>
-/// The call is idempotent: a repeated release of the same key does not extend the grace period, because the
-/// registry records the tick of the first disconnect only.
-/// </para>
-/// </remarks>
-public sealed class PartySessionPresence : ISessionPresenceSink
-{
-    /// <summary>Creates the seam over the world-scoped party registry.</summary>
-    /// <param name="parties">The registry every zone's party system shares.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="parties"/> is <see langword="null"/>.</exception>
-    public PartySessionPresence(PartyRegistry parties)
-    {
-        Parties = parties ?? throw new ArgumentNullException(nameof(parties));
-    }
-
-    /// <summary>The registry this seam reports to.</summary>
-    public PartyRegistry Parties { get; }
-
-    /// <inheritdoc />
-    public bool SessionReleased(EntityKey characterKey, Tick tick) => Parties.SetOffline(characterKey, tick);
 }

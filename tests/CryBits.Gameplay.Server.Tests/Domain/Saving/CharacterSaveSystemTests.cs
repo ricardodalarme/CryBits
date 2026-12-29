@@ -14,6 +14,7 @@ using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Quests;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
 
@@ -188,13 +189,18 @@ public sealed class CharacterSaveSystemTests
     }
 
     /// <summary>A missing position, vitals, progression, inventory, or equipment is an invariant failure.</summary>
+    public static TheoryData<ushort> RequiredComponents =>
+        [
+            ComponentId.Position,
+            RpgShared.Model.Components.NumberOf<Appearance>(),
+            RpgShared.Model.Components.NumberOf<ProgressionState>(),
+            RpgShared.Model.Components.NumberOf<InventoryState>(),
+            RpgShared.Model.Components.NumberOf<EquipmentState>(),
+        ];
+
     [Theory]
-    [InlineData(ComponentId.Position)]
-    [InlineData(ComponentId.Progression)]
-    [InlineData(ComponentId.Inventory)]
-    [InlineData(ComponentId.Equipment)]
-    [InlineData(ComponentId.Appearance)]
-    public void Each_required_component_is_an_invariant_failure(int componentId)
+    [MemberData(nameof(RequiredComponents))]
+    public void Each_required_component_is_an_invariant_failure(ushort componentId)
     {
         var content = DomainTestKit.Content();
         var world = DomainTestKit.NewWorld(content);
@@ -212,7 +218,7 @@ public sealed class CharacterSaveSystemTests
         Assert.Empty(sink.Saves);
         Assert.True(system.IsDegraded(key));
         Assert.Equal(1, system.InvariantViolationCount);
-        Assert.Contains((ushort)componentId, diagnostics.Missing);
+        Assert.Contains(componentId, diagnostics.Missing);
         Assert.False(system.TryGetLastKnownGood(key, out _));
     }
 
@@ -486,16 +492,14 @@ public sealed class CharacterSaveSystemTests
     }
 
     /// <summary>Removes one required component by identity.</summary>
-    private static bool RemoveComponent(World world, EntityHandle handle, int componentId) =>
-        componentId switch
-        {
-            ComponentId.Position => world.Remove<Position>(handle),
-            ComponentId.Appearance => world.Remove<Appearance>(handle),
-            ComponentId.Progression => world.Remove<ProgressionState>(handle),
-            ComponentId.Inventory => world.Remove<InventoryState>(handle),
-            ComponentId.Equipment => world.Remove<EquipmentState>(handle),
-            _ => throw new ArgumentOutOfRangeException(nameof(componentId), componentId, "Unknown component."),
-        };
+    private static bool RemoveComponent(World world, EntityHandle handle, ushort componentId) =>
+        componentId == ComponentId.Position ? world.Remove<Position>(handle)
+        : componentId == RpgShared.Model.Components.NumberOf<Appearance>() ? world.Remove<Appearance>(handle)
+        : componentId == RpgShared.Model.Components.NumberOf<ProgressionState>()
+            ? world.Remove<ProgressionState>(handle)
+        : componentId == RpgShared.Model.Components.NumberOf<InventoryState>() ? world.Remove<InventoryState>(handle)
+        : componentId == RpgShared.Model.Components.NumberOf<EquipmentState>() ? world.Remove<EquipmentState>(handle)
+        : throw new ArgumentOutOfRangeException(nameof(componentId), componentId, "Unknown component.");
 
     /// <summary>Overwrites one registered component of a fixture entity.</summary>
     private static void Overwrite<T>(World world, EntityHandle handle, T value)

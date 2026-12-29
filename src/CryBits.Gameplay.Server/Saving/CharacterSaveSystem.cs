@@ -820,7 +820,7 @@ public sealed class CharacterSaveSystem : ISystem
 
         if ((missing & RequiredComponents.Appearance) != 0)
         {
-            _diagnostics?.MissingRequiredComponent(key, handle, zone, ComponentId.Appearance);
+            _diagnostics?.MissingRequiredComponent(key, handle, zone, world.Components.Get<Appearance>().Id);
         }
 
         if ((missing & RequiredComponents.Vitals) != 0)
@@ -830,17 +830,17 @@ public sealed class CharacterSaveSystem : ISystem
 
         if ((missing & RequiredComponents.Progression) != 0)
         {
-            _diagnostics?.MissingRequiredComponent(key, handle, zone, ComponentId.Progression);
+            _diagnostics?.MissingRequiredComponent(key, handle, zone, world.Components.Get<ProgressionState>().Id);
         }
 
         if ((missing & RequiredComponents.Inventory) != 0)
         {
-            _diagnostics?.MissingRequiredComponent(key, handle, zone, ComponentId.Inventory);
+            _diagnostics?.MissingRequiredComponent(key, handle, zone, world.Components.Get<InventoryState>().Id);
         }
 
         if ((missing & RequiredComponents.Equipment) != 0)
         {
-            _diagnostics?.MissingRequiredComponent(key, handle, zone, ComponentId.Equipment);
+            _diagnostics?.MissingRequiredComponent(key, handle, zone, world.Components.Get<EquipmentState>().Id);
         }
 
         if ((missing & RequiredComponents.Hotbar) != 0)

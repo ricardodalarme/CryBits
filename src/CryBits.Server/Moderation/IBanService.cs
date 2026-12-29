@@ -1,13 +1,13 @@
 using CryBits.Core.Results;
 using CryBits.Persistence.Models;
-using CryBits.Server.Sessions;
+using CryBits.Server.Accounts;
 
-namespace CryBits.Server.Admin;
+namespace CryBits.Server.Moderation;
 
 /// <summary>Persistent ban checks and mutations owned by the server.</summary>
 public interface IBanService : ISessionBans
 {
-    // The three checks are declared again, so that who calls them here does not depend on Sessions.
+    // The three checks are declared again, so callers here do not depend on the session interface.
     /// <summary>Returns whether a peer address is banned.</summary>
     /// <param name="address">The peer address, or <see langword="null"/> when unknown.</param>
     /// <param name="cancellationToken">Cancels the database call.</param>

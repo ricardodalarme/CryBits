@@ -75,29 +75,6 @@ public sealed class ClientControlReader
 
                 break;
 
-            case MessageIds.MapExplored:
-                if (_decoder.TryRead(frame, out MapExplored explored))
-                {
-                    _runtime.Publish(ClientEvent.Explored(new MapId(explored.Map), explored.Chunks));
-                }
-
-                break;
-
-            case MessageIds.MapMarks:
-                if (_decoder.TryRead(frame, out MapMarks marks))
-                {
-                    _runtime.Publish(
-                        ClientEvent.MapMarked(
-                            marks.Tick,
-                            new MapId(marks.Map),
-                            marks.Marks.IsDefault ? [] : marks.Marks
-                        )
-                    );
-                    EventCount++;
-                }
-
-                break;
-
             case MessageIds.AdminCommandResult:
                 if (_decoder.TryRead(frame, out AdminCommandResult adminResult))
                 {

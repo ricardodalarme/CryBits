@@ -17,6 +17,7 @@ using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Accounts.Login;
 using CryBits.Server.Admin;
 using CryBits.Server.Admin.Roles;
+using CryBits.Server.Moderation;
 using CryBits.Server.Saving;
 using CryBits.Server.Sessions;
 using CryBits.Server.Setup;

@@ -31,6 +31,8 @@ internal sealed class AssignRoleCommand : AdminCommandHandler
 
     public override string Name => "assign-role";
 
+    public override bool IsStrongAction => true;
+
     public override AdminPermission Permission => AdminPermission.AssignRoles;
 
     public override async Task<Result<AdminResult>> RunAsync(AdminCommand command, CancellationToken cancellationToken)
@@ -211,6 +213,8 @@ internal sealed class RevokeRoleCommand : AdminCommandHandler
     }
 
     public override string Name => "revoke-role";
+
+    public override bool IsStrongAction => true;
 
     public override AdminPermission Permission => AdminPermission.AssignRoles;
 

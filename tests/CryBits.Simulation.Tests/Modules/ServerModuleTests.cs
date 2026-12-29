@@ -4,7 +4,6 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
@@ -16,6 +15,7 @@ using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Progression;
 using CryBits.Gameplay.Server.Registration;
 using CryBits.Gameplay.Server.Trade;
+using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Simulation.Buffers;
@@ -154,9 +154,9 @@ public sealed class ServerModuleTests
     [Fact]
     public void Module_components_are_numbered_above_the_engine()
     {
-        var components = new GameBuilder().Add<MiningShared>().Build().Components;
+        var components = new GameBuilder().Add<RpgShared>().Add<MiningShared>().Build().Components;
 
-        Assert.True(components.NumberOf<MiningSkill>() > ComponentId.Equipment);
+        Assert.True(components.NumberOf<MiningSkill>() > components.NumberOf<EquipmentState>());
         Assert.Throws<ModuleException>(() => new GameBuilder().AddComponent<OtherSkill>("mygame.other", 1));
     }
 

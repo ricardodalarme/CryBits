@@ -1,6 +1,6 @@
 using System.Buffers;
 using System.Runtime.InteropServices;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
@@ -99,7 +99,7 @@ public sealed class SnapshotBuilder
     /// <summary>Creates a builder for one zone.</summary>
     /// <param name="zone">The zone whose observers are replicated.</param>
     /// <param name="projection">How entities are projected for this game.</param>
-    /// <param name="codecOptions">The codec limits; <see cref="SnapshotCodecOptions.Default"/> when omitted.</param>
+    /// <param name="codecOptions">The codec limits and kind table; the projection's game with the default limits when omitted.</param>
     /// <param name="flowPolicy">The client-flow policy; <see cref="SnapshotClientFlowPolicy.Default"/> when omitted.</param>
     /// <param name="maxKeyframeResponseBytes">
     /// The largest keyframe payload this host will put in one response; <see cref="KeyframeFrame.MaxKeyframeBytes"/>
@@ -119,7 +119,7 @@ public sealed class SnapshotBuilder
 
         _zone = zone ?? throw new ArgumentNullException(nameof(zone));
         Projection = projection ?? throw new ArgumentNullException(nameof(projection));
-        CodecOptions = codecOptions ?? SnapshotCodecOptions.Default;
+        CodecOptions = codecOptions ?? SnapshotCodecOptions.For(Projection.Game);
         FlowPolicy = flowPolicy ?? SnapshotClientFlowPolicy.Default;
         FlowPolicy.Validate();
         MaxKeyframeResponseBytes =

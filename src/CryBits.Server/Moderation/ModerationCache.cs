@@ -2,9 +2,10 @@ using System.Collections.Concurrent;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Chat;
+using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Accounts.Login;
 
-namespace CryBits.Server.Admin;
+namespace CryBits.Server.Moderation;
 
 /// <summary>
 /// The in-memory view of account mutes that the chat system reads on the tick thread.
@@ -15,7 +16,7 @@ namespace CryBits.Server.Admin;
 /// <see cref="Persistence.Models.AccountRecord.MuteExpiresAt"/>), so it covers every character of the
 /// account and survives a restart. The cache answers <see cref="IChatModerationQuery.IsSilenced"/> without
 /// I/O, allocation, or a wall-clock read: selecting a character records which account owns it, and
-/// <see cref="AdminService"/> mutes accounts off the tick.
+/// <see cref="Admin.AdminService"/> mutes accounts off the tick.
 /// </para>
 /// <para>
 /// A timed mute becomes a tick deadline when it is recorded off the tick, and the authoritative tick calls
@@ -23,7 +24,7 @@ namespace CryBits.Server.Admin;
 /// command of a tick, and replaying or pausing ticks changes expiry only through ticks.
 /// </para>
 /// </remarks>
-public sealed class ModerationCache : IChatModerationQuery
+public sealed class ModerationCache : IChatModerationQuery, ICharacterModeration
 {
     private const long Permanent = long.MaxValue;
 

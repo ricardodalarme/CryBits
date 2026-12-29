@@ -16,10 +16,12 @@ public sealed class ServerModel
         GameModel game,
         ImmutableArray<SystemRegistration> systems,
         Dictionary<Type, IServerRegistry> registries,
-        ImmutableArray<Action<IEventDeliveryVisitor>> deliveries
+        ImmutableArray<Action<IEventDeliveryVisitor>> deliveries,
+        ImmutableArray<IEntityVisibilityRule> visibilityRules
     )
     {
         (Game, _systems, _registries, _deliveries) = (game, systems, registries, deliveries);
+        VisibilityRules = visibilityRules;
     }
 
     /// <summary>Visits the events that have their own audience rules.</summary>
@@ -34,6 +36,9 @@ public sealed class ServerModel
 
     /// <summary>The game this belongs to.</summary>
     public GameModel Game { get; }
+
+    /// <summary>The visibility rules features registered, asked for every candidate entity.</summary>
+    public ImmutableArray<IEntityVisibilityRule> VisibilityRules { get; }
 
     /// <summary>What one feature collected; an empty registry when no module used it.</summary>
     /// <typeparam name="T">The registry type.</typeparam>

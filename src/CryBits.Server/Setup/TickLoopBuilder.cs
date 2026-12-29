@@ -4,8 +4,8 @@ using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Server.Accounts;
 using CryBits.Server.Accounts.Characters;
-using CryBits.Server.Admin;
 using CryBits.Server.Metrics;
+using CryBits.Server.Moderation;
 using CryBits.Server.Operations;
 using CryBits.Server.Options;
 using CryBits.Server.Replication;
@@ -134,16 +134,14 @@ public static class TickLoopBuilder
         var tickSessions = new TickSessions(sessions);
         var observers = new ObserverDirectory();
         var router = new EventRouter(sessions, content, tickSessions, observers, sends, metrics, moduleEvents);
-        var partyReplication = new PartyReplication(world, observers, parties, router, logger);
-        var mapGuide = new MapGuide(world, content, variables, parties, observers, sends);
+        var partyNotices = new PartyNotices(parties, new PartyObserverPort(observers, router, world, logger));
+        var mapViews = new MapViews(new MapObserverPort(observers, router, world, content), variables, parties);
+        var groups = parties is null ? null : new PartyMapCopyGroups(parties);
         var replicator = new Replicator(
             tickSessions,
             observers,
             interest,
             persistence,
-            parties,
-            partyReplication,
-            mapGuide,
             tuning.FlowPolicy ?? SnapshotClientFlowPolicy.Default,
             game,
             server,
@@ -153,7 +151,16 @@ public static class TickLoopBuilder
             logger
         );
         var zonePlayers = new ZonePlayers(sessions);
-        var zoneReplication = new ZoneReplication(replicator, observers, interest, snapshots, router, sessions, sends);
+        var zoneReplication = new ZoneReplication(
+            replicator,
+            observers,
+            interest,
+            snapshots,
+            router,
+            sessions,
+            sends,
+            mapViews.Forget
+        );
         var directory = new ZoneDirectory(
             world,
             content,
@@ -172,7 +179,7 @@ public static class TickLoopBuilder
             layout,
             directory,
             locations,
-            parties,
+            groups,
             server,
             zoneReplication,
             logger
@@ -258,15 +265,15 @@ public static class TickLoopBuilder
             states,
             gameDay,
             deletedCharacters,
-            parties,
+            groups,
             online,
             moderation,
             interest,
             tickSessions,
             observers,
             replicator,
-            partyReplication,
-            mapGuide,
+            partyNotices,
+            mapViews,
             directory,
             copies,
             placement,

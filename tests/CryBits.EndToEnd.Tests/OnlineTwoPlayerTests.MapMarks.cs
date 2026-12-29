@@ -1,11 +1,9 @@
 using CryBits.Client.Events;
 using CryBits.Client.Session;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Maps;
-using CryBits.Networking.Messages;
 
 namespace CryBits.EndToEnd.Tests;
 

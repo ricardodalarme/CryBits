@@ -1,5 +1,5 @@
 using CryBits.Content.Assets;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;

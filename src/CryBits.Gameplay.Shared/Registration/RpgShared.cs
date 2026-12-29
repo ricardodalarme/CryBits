@@ -31,16 +31,21 @@ namespace CryBits.Gameplay.Shared.Registration;
 /// </summary>
 public sealed class RpgShared : IGameModule
 {
+    private const ushort AppearanceNumber = 3;
+    private const ushort ProgressionNumber = 4;
+    private const ushort InventoryNumber = 5;
+    private const ushort EquipmentNumber = 6;
+
     /// <inheritdoc />
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
         game.AddComponent<Position>("rpg.position", ComponentId.Position);
         game.AddComponent<MovementState>("rpg.movement", ComponentId.Movement);
-        game.AddComponent<Appearance>("rpg.appearance", ComponentId.Appearance);
-        game.AddComponent<ProgressionState>("rpg.progression", ComponentId.Progression);
-        game.AddComponent<InventoryState>("rpg.inventory", ComponentId.Inventory);
-        game.AddComponent<EquipmentState>("rpg.equipment", ComponentId.Equipment);
+        game.AddComponent<Appearance>("rpg.appearance", AppearanceNumber);
+        game.AddComponent<ProgressionState>("rpg.progression", ProgressionNumber);
+        game.AddComponent<InventoryState>("rpg.inventory", InventoryNumber);
+        game.AddComponent<EquipmentState>("rpg.equipment", EquipmentNumber);
         game.AddComponent<VitalPools>();
         game.AddComponent<PlayerProfile>();
         game.AddComponent<NpcState>();
@@ -81,7 +86,18 @@ public sealed class RpgShared : IGameModule
         game.AddComponent<Cutscenes.CutsceneWatch>();
         game.AddComponent<AreaFriends>();
         game.AddComponent<SummonState>();
+        game.AddEntityKind<PlayerProfile>(
+            EntityKind.Player,
+            typeof(Position),
+            typeof(MovementState),
+            typeof(Appearance)
+        );
+        game.AddEntityKind<NpcState>(EntityKind.Npc, typeof(Position), typeof(MovementState));
+        game.AddEntityKind<GroundItem>(EntityKind.GroundItem, typeof(Position));
+        game.AddEntityKind<Appearance>(EntityKind.Effect, typeof(Position), typeof(Appearance));
+        game.AddEntityKind<AreaView>(EntityKind.Area, typeof(Position));
         game.AddCommand<SetMapNote>();
+        game.AddEvent<MapMarks>().AddEvent<MapExplored>();
         game.Add<SpellsModule>();
         game.Add<BankModule>();
         game.Add<ChatModule>();

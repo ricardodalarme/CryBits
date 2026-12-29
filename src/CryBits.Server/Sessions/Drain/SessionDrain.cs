@@ -24,6 +24,7 @@ internal sealed class SessionDrain : IDisposable
     private CancellationTokenSource? _drainCancellation;
     private int _drainRan;
 
+    // The drain sequence needs its sink, close and callback seams together.
     public SessionDrain(
         SessionId id,
         IServerClock clock,

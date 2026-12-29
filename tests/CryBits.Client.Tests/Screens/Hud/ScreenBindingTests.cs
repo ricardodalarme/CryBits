@@ -7,6 +7,7 @@ using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Views;
@@ -57,7 +58,7 @@ public sealed class ScreenBindingTests
                 SnapshotFactory.Encode(
                     1,
                     keyframe: true,
-                    spawns: [SnapshotFactory.Spawn(7, PlayerKey, Contracts.Common.EntityKind.Player, components)],
+                    spawns: [SnapshotFactory.Spawn(7, PlayerKey, EntityKind.Player, components)],
                     map: ClientContentFixture.Map
                 )
             )

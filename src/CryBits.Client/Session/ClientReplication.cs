@@ -1,6 +1,7 @@
 using System.Buffers;
 using CryBits.Client.Connection;
 using CryBits.Client.Startup;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Handshake;
@@ -19,6 +20,7 @@ public sealed class ClientReplication : IDisposable
     private readonly ClientRuntime _runtime;
     private readonly ClientFrameDecoder _decoder;
     private readonly MoveInputHistory _moves;
+    private readonly SnapshotCodecOptions _codecOptions;
     private readonly Queue<ClientInboundFrame> _inbound = new();
     private readonly SemaphoreSlim _receiveGate = new(1, 1);
     private Task? _receiveLoop;
@@ -29,7 +31,8 @@ public sealed class ClientReplication : IDisposable
         ClientSession session,
         ClientRuntime runtime,
         ClientFrameDecoder decoder,
-        MoveInputHistory moves
+        MoveInputHistory moves,
+        GameModel game
     )
     {
         _link = link;
@@ -37,6 +40,7 @@ public sealed class ClientReplication : IDisposable
         _runtime = runtime;
         _decoder = decoder;
         _moves = moves;
+        _codecOptions = SnapshotCodecOptions.For(game);
     }
 
     /// <summary>The zone the server placed the player in, or empty.</summary>
@@ -175,7 +179,7 @@ public sealed class ClientReplication : IDisposable
             }
         }
 
-        var decoded = SnapshotCodec.Read(new ReadOnlySequence<byte>(payload));
+        var decoded = SnapshotCodec.Read(new ReadOnlySequence<byte>(payload), _codecOptions);
         if (!decoded.Success)
         {
             _decoder.Fail();

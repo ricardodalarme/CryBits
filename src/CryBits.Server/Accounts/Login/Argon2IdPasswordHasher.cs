@@ -135,7 +135,7 @@ public sealed class Argon2IdPasswordHasher : IPasswordHasher, IDisposable
 
     /// <summary>Creates the hasher.</summary>
     /// <param name="parameters">The cost parameters, or <see langword="null"/> for the defaults.</param>
-    public Argon2IdPasswordHasher(Argon2Parameters? parameters = null)
+    public Argon2IdPasswordHasher(Argon2Parameters? parameters)
     {
         _parameters = parameters ?? Argon2Parameters.Default;
         _parameters.Validate();

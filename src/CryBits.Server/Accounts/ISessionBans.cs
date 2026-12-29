@@ -1,4 +1,4 @@
-namespace CryBits.Server.Sessions;
+namespace CryBits.Server.Accounts;
 
 /// <summary>Whether someone who is connecting is banned. A check that cannot be proven answers that it is.</summary>
 public interface ISessionBans

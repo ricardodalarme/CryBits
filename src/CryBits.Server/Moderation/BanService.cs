@@ -3,7 +3,7 @@ using CryBits.Persistence.Models;
 using CryBits.Server.Accounts.Login;
 using CryBits.Server.Saving;
 
-namespace CryBits.Server.Admin;
+namespace CryBits.Server.Moderation;
 
 /// <summary>The durable ban service over the persistence scope seam.</summary>
 public sealed class BanService : IBanService

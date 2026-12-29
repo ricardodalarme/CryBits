@@ -341,7 +341,7 @@ internal sealed class ReplicationHarness
         Zone = ReplicationTestKit.NewZone(content);
         Content = content ?? ReplicationTestKit.NewContent();
         budget ??= new SnapshotBandwidthPolicy(24 * 1024, 8 * 1024);
-        Interest = new InterestManager(new InterestPolicy(radiusChunks, budget: budget));
+        Interest = new InterestManager(new InterestPolicy(radiusChunks, budget: budget), ReplicationTestKit.BuiltIn);
         Interest.RegisterZone(Zone);
 
         Session = ReplicationTestKit.NewSession(sessionSeed);

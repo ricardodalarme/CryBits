@@ -3,6 +3,7 @@ using CryBits.Core.Results;
 using CryBits.Persistence.Models;
 using CryBits.Server.Accounts.Login;
 using CryBits.Server.Admin.Roles;
+using CryBits.Server.Moderation;
 using Microsoft.Extensions.Logging;
 
 namespace CryBits.Server.Admin.Commands;
@@ -22,6 +23,8 @@ internal sealed class ResetAccountCommand : AdminCommandHandler
     }
 
     public override string Name => "reset-account";
+
+    public override bool IsStrongAction => true;
 
     public override AdminPermission Permission => AdminPermission.ResetAccount;
 

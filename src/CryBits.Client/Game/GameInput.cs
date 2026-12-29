@@ -8,7 +8,7 @@ using CryBits.Client.Screens.Menus;
 using CryBits.Client.Startup;
 using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;

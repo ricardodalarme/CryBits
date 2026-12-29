@@ -271,7 +271,7 @@ internal sealed class LoadWorld : IAsyncDisposable
         var interest = Interest = new InterestManager(new InterestPolicy(options.InterestRadiusChunks));
         var decoder = new GameplayCommandMessageDecoder(interest);
         var spawnRequests = new CharacterSpawnQueue(Math.Max(512, scenario.Players * 2));
-        var spawner = new CharacterSpawner(parties);
+        var spawner = new CharacterSpawner(CharacterSpawnHooks.Create(parties));
         Host = TickLoopBuilder.Build(
             _sessions,
             world,

@@ -1,11 +1,6 @@
-using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Areas;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Networking.Snapshots;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Modules;
@@ -82,17 +77,16 @@ public sealed class SnapshotProjection
     /// <param name="game">
     /// The game whose components clients see. Required: a default would silently leave out a game's own modules.
     /// </param>
-    /// <param name="spawnPolicy">Required-component policy; <see cref="SnapshotSpawnPolicy.Default"/> when omitted.</param>
-    public SnapshotProjection(ServerModel game, SnapshotSpawnPolicy? spawnPolicy = null)
+    public SnapshotProjection(ServerModel game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        SpawnPolicy = spawnPolicy ?? SnapshotSpawnPolicy.Default;
-        _components = SentComponent.Of(game.Game);
+        Game = game.Game;
+        _components = SentComponent.Of(Game);
         _views = game.Registry<ClientViews>();
     }
 
-    /// <summary>The required-component policy applied to spawns.</summary>
-    public SnapshotSpawnPolicy SpawnPolicy { get; }
+    /// <summary>The game whose entity-kind table this projection asks.</summary>
+    internal GameModel Game { get; }
 
     /// <summary>Classifies an entity by the marker component it owns.</summary>
     /// <param name="zone">The zone that owns the entity.</param>
@@ -102,46 +96,27 @@ public sealed class SnapshotProjection
     public bool TryClassify(ZoneState zone, EntityHandle handle, out EntityKind kind)
     {
         ArgumentNullException.ThrowIfNull(zone);
-        return TryClassify(zone.World, handle, out kind);
+        return TryClassify(Game, zone.World, handle, out kind);
     }
 
-    /// <summary>Classifies an entity by the marker component it owns.</summary>
+    /// <summary>Classifies an entity by the marker component its kind names.</summary>
+    /// <param name="game">The game whose entity-kind table is asked.</param>
     /// <param name="world">The world that owns the entity.</param>
     /// <param name="handle">The entity handle.</param>
     /// <param name="kind">The wire kind when the entity is classified.</param>
     /// <returns><see langword="true"/> when the entity has a replication kind.</returns>
-    internal static bool TryClassify(World world, EntityHandle handle, out EntityKind kind)
+    internal static bool TryClassify(GameModel game, World world, EntityHandle handle, out EntityKind kind)
     {
+        ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(world);
 
-        if (Has<PlayerProfile>(world, handle))
+        foreach (var rule in game.EntityKinds)
         {
-            kind = EntityKind.Player;
-            return true;
-        }
-
-        if (Has<NpcState>(world, handle))
-        {
-            kind = EntityKind.Npc;
-            return true;
-        }
-
-        if (Has<GroundItem>(world, handle))
-        {
-            kind = EntityKind.GroundItem;
-            return true;
-        }
-
-        if (Has<AreaView>(world, handle))
-        {
-            kind = EntityKind.Area;
-            return true;
-        }
-
-        if (Has<Appearance>(world, handle))
-        {
-            kind = EntityKind.Effect;
-            return true;
+            if (Has(world, handle, rule.Marker))
+            {
+                kind = rule.Kind;
+                return true;
+            }
         }
 
         kind = default;
@@ -179,7 +154,7 @@ public sealed class SnapshotProjection
             Write(component, in context, kind, baselines: null);
         }
 
-        var missing = SpawnPolicy.Required(kind);
+        var missing = Game.RequiredComponents(kind);
         missing.ExceptWith(_writer.Written);
         if (!missing.IsEmpty)
         {
@@ -273,10 +248,10 @@ public sealed class SnapshotProjection
     }
 
     /// <summary>Returns whether a live entity owns a registered component.</summary>
-    /// <typeparam name="T">The unmanaged component type.</typeparam>
     /// <param name="world">The world that owns the entity.</param>
     /// <param name="handle">The entity handle.</param>
+    /// <param name="id">The component number.</param>
     /// <returns><see langword="true"/> when the component is registered and present.</returns>
-    private static bool Has<T>(World world, EntityHandle handle)
-        where T : unmanaged => world.Components.TryGet<T>(out var column) && column.Has(handle);
+    private static bool Has(World world, EntityHandle handle, ushort id) =>
+        world.Components.TryGet(id, out var column) && column.Has(handle);
 }

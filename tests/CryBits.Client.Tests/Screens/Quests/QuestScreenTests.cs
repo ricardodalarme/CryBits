@@ -6,8 +6,13 @@ using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Quests;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Snapshots;
 using CryBits.Rendering.Views;
 
@@ -252,7 +257,7 @@ public sealed class QuestScreenTests
         var profile = SnapshotFactory.Profile(classId, "Hero");
         var components = SnapshotFactory.Set(
             (
-                SnapshotComponentId.Position,
+                ComponentId.Position,
                 SnapshotFactory.Position(
                     4,
                     6,
@@ -261,21 +266,18 @@ public sealed class QuestScreenTests
                     Core.Math.Direction.Down
                 )
             ),
-            (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
+            (ComponentId.Movement, SnapshotFactory.Movement()),
             (
-                Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
+                RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
                 SnapshotFactory.Vitals(100, 50, 100, 50)
             ),
             (
-                SnapshotComponentId.Appearance,
+                RpgShared.Model.Components.NumberOf<Appearance>(),
                 SnapshotFactory.Appearance(Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)
             ),
-            (
-                Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Characters.PlayerProfile>(),
-                profile
-            ),
-            (SnapshotComponentId.Inventory, SnapshotFactory.Inventory(inventory)),
-            (Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<QuestLog>(), QuestLogBody(log))
+            (RpgShared.Model.Components.NumberOf<PlayerProfile>(), profile),
+            (RpgShared.Model.Components.NumberOf<InventoryState>(), SnapshotFactory.Inventory(inventory)),
+            (RpgShared.Model.Components.NumberOf<QuestLog>(), QuestLogBody(log))
         );
         var applied = sync.Apply(
             SnapshotFactory.Decode(
@@ -283,7 +285,7 @@ public sealed class QuestScreenTests
                     1,
                     keyframe: true,
                     serverTick: 100,
-                    spawns: [SnapshotFactory.Spawn(7, Local, Contracts.Common.EntityKind.Player, components)],
+                    spawns: [SnapshotFactory.Spawn(7, Local, EntityKind.Player, components)],
                     map: ClientContentFixture.Map
                 )
             )
@@ -296,9 +298,7 @@ public sealed class QuestScreenTests
     {
         var update = new EntityUpdateSnapshot(
             new WireEntityId(7),
-            SnapshotFactory.Set(
-                (Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<QuestLog>(), QuestLogBody(log))
-            )
+            SnapshotFactory.Set((RpgShared.Model.Components.NumberOf<QuestLog>(), QuestLogBody(log)))
         );
         var result = sync.Apply(
             SnapshotFactory.Decode(
@@ -316,6 +316,6 @@ public sealed class QuestScreenTests
 
     private static byte[] QuestLogBody(QuestLog log)
     {
-        return Contracts.Modules.ComponentBytes.Of(in log).ToArray();
+        return ComponentBytes.Of(in log).ToArray();
     }
 }

@@ -6,11 +6,11 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Bank;
 using CryBits.Gameplay.Shared.Chat;
+using CryBits.Gameplay.Shared.Maps;
 using CryBits.Gameplay.Shared.Party;
 using CryBits.Gameplay.Shared.Social;
 using CryBits.Gameplay.Shared.Spells;
 using CryBits.Gameplay.Shared.Trade;
-using CryBits.Networking.Messages;
 
 namespace CryBits.Client.Events;
 

@@ -1,4 +1,4 @@
-namespace CryBits.Contracts.Modules;
+namespace CryBits.Gameplay.Shared.Maps;
 
 /// <summary>
 /// The shape of what a character has explored of a map: square cells of a few tiles, anchored to tile zero so

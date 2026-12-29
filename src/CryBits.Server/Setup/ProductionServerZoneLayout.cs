@@ -11,7 +11,7 @@ using CryBits.Gameplay.Server.Saving;
 using CryBits.Gameplay.Server.Trade;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Bank;
-using CryBits.Server.Admin;
+using CryBits.Server.Moderation;
 using CryBits.Server.Options;
 using CryBits.Server.Zones;
 using CryBits.Simulation.Ecs.Spatial;
@@ -134,6 +134,7 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
     /// <exception cref="InvalidOperationException">
     /// The production system graph does not validate, or an explicit item custody port was not supplied.
     /// </exception>
+    // A layout carries every gameplay service its zone definitions share.
     public ProductionServerZoneLayout(
         IEnumerable<ZoneId> zones,
         ICharacterSaveSink saveSink,

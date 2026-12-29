@@ -1,11 +1,11 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Networking.Snapshots;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Server.Replication.Snapshots;
 
 namespace CryBits.Server.Tests.Replication;
@@ -51,7 +51,7 @@ public sealed class VisibleEquipmentTests
         }
 
         var changed = default(BitSet256);
-        changed.Set(SnapshotComponentId.Equipment);
+        changed.Set(RpgShared.Model.Components.NumberOf<EquipmentState>());
         var result = ReplicationTestKit.Projection().ProjectUpdate(zone, player, EntityKind.Player, changed, isOwner);
 
         var writer = new SnapshotComponentSetWriter();

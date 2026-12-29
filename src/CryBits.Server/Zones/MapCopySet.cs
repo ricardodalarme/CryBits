@@ -3,7 +3,6 @@ using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Maps;
 using CryBits.Networking.Abstractions;
@@ -26,7 +25,7 @@ public sealed class MapCopySet
     private readonly IWorldRuntime _world;
     private readonly IContentReadiness _content;
     private readonly CharacterLocations _locations;
-    private readonly PartyRegistry? _parties;
+    private readonly IGroupMembership? _groups;
     private readonly IZoneReplication _replication;
     private readonly ILogger _logger;
 
@@ -36,7 +35,7 @@ public sealed class MapCopySet
         IZoneLayout layout,
         ZoneDirectory zones,
         CharacterLocations locations,
-        PartyRegistry? parties,
+        IGroupMembership? groups,
         ServerOptions options,
         IZoneReplication replication,
         ILogger logger
@@ -45,12 +44,12 @@ public sealed class MapCopySet
         _world = world;
         _content = content;
         _locations = locations;
-        _parties = parties;
+        _groups = groups;
         OpenCopies = new MapCopyDirectory(
             zones.Game,
             layout,
             world.FindZone,
-            parties is null ? null : new PartyMapCopyGroups(parties),
+            groups,
             new TickRate(options.TickRate),
             options.MaxMapCopies
         );
@@ -131,7 +130,7 @@ public sealed class MapCopySet
     /// <summary>Sends out every character in a party's copy that is no longer in that party.</summary>
     internal void ExpelFromCopies()
     {
-        if (OpenCopies.Count == 0 || _parties is null || _content.Snapshot is not { } content)
+        if (OpenCopies.Count == 0 || _groups is null || _content.Snapshot is not { } content)
         {
             return;
         }
@@ -141,7 +140,7 @@ public sealed class MapCopySet
             if (ShouldLeave(pair.Value) && SendOut(content, pair.Value))
             {
                 // A party of one breaks up, so whoever stayed did not leave it.
-                if (_parties.TryGetParty(new PartyId(OpenCopies.GroupOfCopy(pair.Value.Zone)), out _))
+                if (_groups.Exists(OpenCopies.GroupOfCopy(pair.Value.Zone)))
                 {
                     _replication.Notify(
                         pair.Key,
@@ -243,15 +242,4 @@ public sealed class MapCopySet
 
     private void LogClosed(ZoneId id, MapId map) =>
         _logger.LogInformation("Closed copy {ZoneId} of map {MapId}; {Count} open.", id, map, OpenCopies.Count);
-
-    private readonly record struct CopyKey(MapId Map, PartyId Party, EntityKey Player);
-
-    private sealed class MapCopy(CopyKey key, int resetSeconds)
-    {
-        public CopyKey Key { get; } = key;
-
-        public int ResetSeconds { get; } = resetSeconds;
-
-        public long? EmptySinceTick { get; set; }
-    }
 }

@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;

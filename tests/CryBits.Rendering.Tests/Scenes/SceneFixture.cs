@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;

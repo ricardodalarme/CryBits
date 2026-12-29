@@ -1,105 +1,93 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Death;
-using CryBits.Gameplay.Server.Maps;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Maps;
 using CryBits.Gameplay.Shared.Statuses;
-using CryBits.Networking.Abstractions;
-using CryBits.Networking.Messages;
-using CryBits.Server.Zones;
+using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Ecs;
 
-namespace CryBits.Server.Replication;
+namespace CryBits.Gameplay.Server.Maps;
 
-/// <summary>
-/// Tells each player what guides them on their map: explored fog, their party, landmarks and notes.
-/// </summary>
-internal sealed class MapGuide
+/// <summary>Tells each player what guides them on their map: explored fog, their party, landmarks and notes.</summary>
+public sealed class MapViews
 {
-    private readonly IWorldRuntime _world;
-    private readonly IContentReadiness _content;
-    private readonly VariableStore? _variables;
-    private readonly PartyRegistry? _parties;
-    private readonly ObserverDirectory _observers;
-    private readonly OutboundSends _sends;
-
-    internal MapGuide(
-        IWorldRuntime world,
-        IContentReadiness content,
-        VariableStore? variables,
-        PartyRegistry? parties,
-        ObserverDirectory observers,
-        OutboundSends sends
-    )
-    {
-        _world = world;
-        _content = content;
-        _variables = variables;
-        _parties = parties;
-        _observers = observers;
-        _sends = sends;
-    }
-
     // Marks only guide the way, so twice a second is enough.
     private const int MapMarkTicks = 15;
 
-    private readonly Dictionary<SessionId, ulong> _mapMarks = [];
-
+    private readonly IMapObservers _observers;
+    private readonly VariableStore? _variables;
+    private readonly PartyRegistry? _parties;
+    private readonly Dictionary<Guid, ulong> _mapMarks = [];
+    private readonly Dictionary<Guid, ToldFog> _mapFog = [];
     private readonly List<MapMark> _markScratch = [];
+    private readonly List<MapObserver> _observerScratch = [];
 
-    private readonly Dictionary<SessionId, ToldFog> _mapFog = [];
-
-    /// <summary>Forgets what a session was told.</summary>
-    public void Forget(SessionId session)
+    /// <summary>Creates the map view producer.</summary>
+    /// <param name="observers">The live observers of the host.</param>
+    /// <param name="variables">The world variable store, or <see langword="null"/>.</param>
+    /// <param name="parties">The world-scoped party registry, or <see langword="null"/>.</param>
+    public MapViews(IMapObservers observers, VariableStore? variables, PartyRegistry? parties)
     {
-        _mapMarks.Remove(session);
-        _mapFog.Remove(session);
+        _observers = observers ?? throw new ArgumentNullException(nameof(observers));
+        _variables = variables;
+        _parties = parties;
     }
 
-    // Each player is told where their party, the friendly characters they can see and their own death are
-    // on their map, and only when that changed. Monsters are never listed.
-    internal void Update(Tick tick)
+    /// <summary>
+    /// Forgets what a session was told, when it leaves the world. A move to another zone is not leaving: the
+    /// client still holds the marks, so a new place with none must say so.
+    /// </summary>
+    /// <param name="session">The observer's session identity value.</param>
+    public void Forget(Guid session)
     {
-        if (tick.Value % MapMarkTicks != 0 || _content.Snapshot is not { } content)
+        _ = _mapMarks.Remove(session);
+        _ = _mapFog.Remove(session);
+    }
+
+    /// <summary>Updates the map marks and explored fog of every live observer.</summary>
+    /// <param name="tick">The authoritative tick.</param>
+    public void Update(Tick tick)
+    {
+        if (tick.Value % MapMarkTicks != 0 || _observers.Content is not { } content)
         {
             return;
         }
 
-        foreach (var entry in _observers.Values)
+        _observers.Collect(_observerScratch);
+        foreach (var entry in _observerScratch)
         {
             if (
-                entry.Observer is null
-                || entry.CharacterKey.IsEmpty
-                || _world.FindZone(entry.Zone) is not { } zone
-                || !zone.World.Entities.IsAlive(entry.LocalPlayer)
-                || !zone.World.Has<Position>(entry.LocalPlayer)
+                !_observers.TryFindZone(entry.Zone, out var world)
+                || !world.Entities.IsAlive(entry.LocalPlayer)
+                || !world.Has<Position>(entry.LocalPlayer)
             )
             {
                 continue;
             }
 
-            var map = zone.World.Read<Position>(entry.LocalPlayer).Map;
-            UpdateMapFog(entry, map, content);
+            var map = world.Read<Position>(entry.LocalPlayer).Map;
+            UpdateMapFog(entry, map, content, tick);
             _markScratch.Clear();
             AddNoteMarks(entry, map);
             AddDeathMark(entry, map);
             AddPartyMarks(entry, map, content);
-            AddCharacterMarks(entry, zone.World, map, content);
+            AddCharacterMarks(entry, world, map, content);
 
-            var hash = PartyReplication.Mix(0xcbf29ce484222325UL, (uint)map.Value.GetHashCode());
+            var hash = Mix(0xcbf29ce484222325UL, (uint)map.Value.GetHashCode());
             foreach (var mark in _markScratch)
             {
-                hash = PartyReplication.Mix(hash, (ulong)mark.Kind);
-                hash = PartyReplication.Mix(hash, (uint)mark.Subject.GetHashCode());
-                hash = PartyReplication.Mix(hash, ((ulong)(uint)mark.X << 32) | (uint)mark.Y);
-                hash = PartyReplication.Mix(hash, (uint)mark.Text.GetHashCode(StringComparison.Ordinal));
+                hash = Mix(hash, (ulong)mark.Kind);
+                hash = Mix(hash, (uint)mark.Subject.GetHashCode());
+                hash = Mix(hash, ((ulong)(uint)mark.X << 32) | (uint)mark.Y);
+                hash = Mix(hash, (uint)mark.Text.GetHashCode(StringComparison.Ordinal));
             }
 
             var told = _mapMarks.TryGetValue(entry.Session, out var previous);
@@ -109,32 +97,31 @@ internal sealed class MapGuide
             }
 
             _mapMarks[entry.Session] = hash;
-            var message = new MapMarks(map.Value, [.. _markScratch], (ulong)tick.Value);
-            _sends.SendEvent(entry, entry.Emitter.EmitMapMarksAsync(message));
+            _observers.Send(entry.Session, new MapMarks(map.Value, [.. _markScratch], (ulong)tick.Value), tick);
         }
 
         _markScratch.Clear();
     }
 
     // Notes go first, so a crowded map never hides what the player wrote.
-    private void AddNoteMarks(ServerObserverReplication entry, MapId map)
+    private void AddNoteMarks(MapObserver entry, MapId map)
     {
         if (_variables is null)
         {
             return;
         }
 
-        foreach (var note in MapNotes.On(_variables, entry.CharacterKey, map))
+        foreach (var note in MapNotes.On(_variables, entry.Character, map))
         {
             _markScratch.Add(new MapMark(MapMarkKind.Note, Guid.Empty, note.Position.X, note.Position.Y, note.Text));
         }
     }
 
-    private void AddDeathMark(ServerObserverReplication entry, MapId map)
+    private void AddDeathMark(MapObserver entry, MapId map)
     {
         if (
             _variables is not null
-            && DeathPlace.TryGet(_variables, entry.CharacterKey, out var deathMap, out var tile)
+            && DeathPlace.TryGet(_variables, entry.Character, out var deathMap, out var tile)
             && deathMap == map
         )
         {
@@ -142,9 +129,9 @@ internal sealed class MapGuide
         }
     }
 
-    private void AddPartyMarks(ServerObserverReplication entry, MapId map, ContentSnapshot content)
+    private void AddPartyMarks(MapObserver entry, MapId map, ContentSnapshot content)
     {
-        if (_parties is null || !_parties.TryGetParty(entry.CharacterKey, out var view))
+        if (_parties is null || !_parties.TryGetParty(entry.Character, out var view))
         {
             return;
         }
@@ -155,19 +142,19 @@ internal sealed class MapGuide
 
             // Another copy of the same map is another place, so the zone has to match too.
             if (
-                member == entry.CharacterKey
+                member == entry.Character
                 || !_observers.TryFind(member, out var other)
                 || other.Zone != entry.Zone
-                || _world.FindZone(other.Zone) is not { } zone
-                || !zone.World.Entities.IsAlive(other.LocalPlayer)
-                || !zone.World.Has<Position>(other.LocalPlayer)
-                || IsInvisible(zone.World, other.LocalPlayer, content)
+                || !_observers.TryFindZone(other.Zone, out var world)
+                || !world.Entities.IsAlive(other.LocalPlayer)
+                || !world.Has<Position>(other.LocalPlayer)
+                || IsInvisible(world, other.LocalPlayer, content)
             )
             {
                 continue;
             }
 
-            var position = zone.World.Read<Position>(other.LocalPlayer);
+            var position = world.Read<Position>(other.LocalPlayer);
             if (position.Map == map)
             {
                 AddMark(MapMarkKind.Party, member.Value, position.Tile);
@@ -175,12 +162,7 @@ internal sealed class MapGuide
         }
     }
 
-    private void AddCharacterMarks(
-        ServerObserverReplication entry,
-        Simulation.Ecs.World world,
-        MapId map,
-        ContentSnapshot content
-    )
+    private void AddCharacterMarks(MapObserver entry, World world, MapId map, ContentSnapshot content)
     {
         if (!world.Components.TryGet<NpcState>(out _))
         {
@@ -194,12 +176,9 @@ internal sealed class MapGuide
                 position.Map != map
                 || !content.Definitions.Npcs.TryGet(world.Read<NpcState>(handle).Definition, out var npc)
                 || !npc.IsLandmark
-                || (
-                    world.Has<Gameplay.Shared.Vitals.VitalPools>(handle)
-                    && world.Read<Gameplay.Shared.Vitals.VitalPools>(handle).IsDead
-                )
+                || (world.Has<VitalPools>(handle) && world.Read<VitalPools>(handle).IsDead)
                 || NpcSight.Apart(world, entry.LocalPlayer, handle)
-                || IsUnderFog(entry.CharacterKey, map, position.Tile, content)
+                || IsUnderFog(entry.Character, map, position.Tile, content)
             )
             {
                 continue;
@@ -215,7 +194,7 @@ internal sealed class MapGuide
         && found.Definition.Minimap is { Enabled: true, Fog: true }
         && !Explored.Has(_variables, character, map, tile);
 
-    private static bool IsInvisible(Simulation.Ecs.World world, EntityHandle handle, ContentSnapshot content)
+    private static bool IsInvisible(World world, EntityHandle handle, ContentSnapshot content)
     {
         if (!world.Components.TryGet<ActiveStatuses>(out _) || !world.Has<ActiveStatuses>(handle))
         {
@@ -257,7 +236,7 @@ internal sealed class MapGuide
 
     // Each player is told what their character has explored of the map they stand on: everything on arrival,
     // then the chunks that changed.
-    private void UpdateMapFog(ServerObserverReplication entry, MapId map, ContentSnapshot content)
+    private void UpdateMapFog(MapObserver entry, MapId map, ContentSnapshot content, Tick tick)
     {
         if (
             _variables is null
@@ -268,7 +247,7 @@ internal sealed class MapGuide
             return;
         }
 
-        var character = entry.CharacterKey;
+        var character = entry.Character;
         if (!_mapFog.TryGetValue(entry.Session, out var told) || told.Map != map || told.Character != character)
         {
             told = new ToldFog(map, character, []);
@@ -292,11 +271,13 @@ internal sealed class MapGuide
 
         foreach (var part in changed.Chunk(MapExplored.MaxChunks))
         {
-            _sends.SendEvent(entry, entry.Emitter.EmitMapExploredAsync(new MapExplored(map.Value, [.. part])));
+            _observers.Send(entry.Session, new MapExplored(map.Value, [.. part]), tick);
         }
 
         static int ChunkAt(int tile) => ExploredCells.ChunkOf(ExploredCells.CellOf(tile));
     }
+
+    private static ulong Mix(ulong hash, ulong value) => unchecked((hash ^ value) * 1099511628211UL);
 
     private sealed record ToldFog(MapId Map, EntityKey Character, Dictionary<(int X, int Y), string> Chunks);
 }

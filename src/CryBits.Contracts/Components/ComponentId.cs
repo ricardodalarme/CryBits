@@ -11,16 +11,4 @@ public static class ComponentId
 
     /// <summary>Movement, sent compact.</summary>
     public const ushort Movement = 2;
-
-    /// <summary>Appearance; an NPC's and a ground item's is made from content.</summary>
-    public const ushort Appearance = 3;
-
-    /// <summary>Progression; the client sees attributes with equipment added.</summary>
-    public const ushort Progression = 4;
-
-    /// <summary>The bag, sent as changed slots.</summary>
-    public const ushort Inventory = 5;
-
-    /// <summary>Equipment; others see only what changes the look.</summary>
-    public const ushort Equipment = 6;
 }

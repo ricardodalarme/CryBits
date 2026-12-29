@@ -48,7 +48,6 @@ using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.EntityFrameworkCore.History;
 using CryBits.Persistence.Models;
-using CryBits.Server.Accounts;
 using CryBits.Server.Options;
 using CryBits.Server.Replication.Events;
 using CryBits.Server.Saving;
@@ -1106,18 +1105,18 @@ public sealed class ProductionZoneLayoutTests
             ComponentId.Position,
             ComponentId.Movement,
             RpgShared.Model.Components.NumberOf<VitalPools>(),
-            ComponentId.Appearance,
+            RpgShared.Model.Components.NumberOf<Appearance>(),
             RpgShared.Model.Components.NumberOf<PlayerProfile>(),
             RpgShared.Model.Components.NumberOf<NpcState>(),
             RpgShared.Model.Components.NumberOf<PathFollow>(),
             RpgShared.Model.Components.NumberOf<Aggro>(),
             RpgShared.Model.Components.NumberOf<AttackState>(),
-            ComponentId.Progression,
+            RpgShared.Model.Components.NumberOf<ProgressionState>(),
             RpgShared.Model.Components.NumberOf<Gameplay.Shared.Spawning.Spawn>(),
             RpgShared.Model.Components.NumberOf<ZoneTransfer>(),
             RpgShared.Model.Components.NumberOf<Gameplay.Shared.Cutscenes.CutsceneWatch>(),
-            ComponentId.Inventory,
-            ComponentId.Equipment,
+            RpgShared.Model.Components.NumberOf<InventoryState>(),
+            RpgShared.Model.Components.NumberOf<EquipmentState>(),
             RpgShared.Model.Components.NumberOf<HotbarState>(),
             RpgShared.Model.Components.NumberOf<ShopSession>(),
             RpgShared.Model.Components.NumberOf<Gameplay.Shared.Bank.BankSession>(),

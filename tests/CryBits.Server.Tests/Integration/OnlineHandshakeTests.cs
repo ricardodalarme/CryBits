@@ -196,7 +196,9 @@ public sealed class OnlineHandshakeTests
     public async Task A_failed_zone_transfer_rolls_back_the_target_copy()
     {
         await using var harness = new OnlineServerHarness(
-            spawnerFactory: parties => new MissingCombatSpawner(new CharacterSpawner(parties)),
+            spawnerFactory: parties => new MissingCombatSpawner(
+                new CharacterSpawner(CharacterSpawnHooks.Create(parties))
+            ),
             contentSnapshot: BuildWarpContent(),
             withSecondZone: true
         );
@@ -1202,7 +1204,8 @@ public sealed class OnlineHandshakeTests
     {
         public List<int> ThreadIds { get; } = [];
 
-        public ThreadRecordingSpawner Create(PartyRegistry parties) => new(new CharacterSpawner(parties), ThreadIds);
+        public ThreadRecordingSpawner Create(PartyRegistry parties) =>
+            new(new CharacterSpawner(CharacterSpawnHooks.Create(parties)), ThreadIds);
     }
 
     private static ContentSnapshot BuildWarpContent()

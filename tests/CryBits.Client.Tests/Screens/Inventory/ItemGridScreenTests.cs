@@ -13,11 +13,13 @@ using CryBits.Client.Tests.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
+using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Modules.Wire;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Inventory;
@@ -736,7 +738,7 @@ public sealed class ItemGridScreenTests
             var profile = SnapshotFactory.Profile(classId, "Hero");
             var components = SnapshotFactory.Set(
                 (
-                    SnapshotComponentId.Position,
+                    ComponentId.Position,
                     SnapshotFactory.Position(
                         4,
                         6,
@@ -745,18 +747,18 @@ public sealed class ItemGridScreenTests
                         Core.Math.Direction.Down
                     )
                 ),
-                (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
+                (ComponentId.Movement, SnapshotFactory.Movement()),
                 (
                     RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
                     SnapshotFactory.Vitals(100, 50, 100, 50)
                 ),
                 (
-                    SnapshotComponentId.Appearance,
+                    RpgShared.Model.Components.NumberOf<Appearance>(),
                     SnapshotFactory.Appearance(Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)
                 ),
-                (RpgShared.Model.Components.NumberOf<Gameplay.Shared.Characters.PlayerProfile>(), profile),
-                (SnapshotComponentId.Inventory, SnapshotFactory.Inventory(inventory)),
-                (SnapshotComponentId.Equipment, SnapshotFactory.Inventory(equipment)),
+                (RpgShared.Model.Components.NumberOf<PlayerProfile>(), profile),
+                (RpgShared.Model.Components.NumberOf<InventoryState>(), SnapshotFactory.Inventory(inventory)),
+                (RpgShared.Model.Components.NumberOf<EquipmentState>(), SnapshotFactory.Inventory(equipment)),
                 (RpgShared.Model.Components.NumberOf<HotbarState>(), SnapshotFactory.Hotbar(hotbar)),
                 (
                     RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.CustomVitals>(),
@@ -843,7 +845,7 @@ public sealed class ItemGridScreenTests
             var profile = SnapshotFactory.Profile(classId, "Hero");
             var components = SnapshotFactory.Set(
                 (
-                    SnapshotComponentId.Position,
+                    ComponentId.Position,
                     SnapshotFactory.Position(
                         4,
                         6,
@@ -852,18 +854,21 @@ public sealed class ItemGridScreenTests
                         Core.Math.Direction.Down
                     )
                 ),
-                (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
+                (ComponentId.Movement, SnapshotFactory.Movement()),
                 (
                     RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
                     SnapshotFactory.Vitals(100, 50, 100, 50)
                 ),
                 (
-                    SnapshotComponentId.Appearance,
+                    RpgShared.Model.Components.NumberOf<Appearance>(),
                     SnapshotFactory.Appearance(Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)
                 ),
-                (RpgShared.Model.Components.NumberOf<Gameplay.Shared.Characters.PlayerProfile>(), profile),
-                (SnapshotComponentId.Inventory, SnapshotFactory.Inventory(inventory)),
-                (SnapshotComponentId.Equipment, SnapshotFactory.Inventory(Slots(EquipmentState.Capacity, []))),
+                (RpgShared.Model.Components.NumberOf<PlayerProfile>(), profile),
+                (RpgShared.Model.Components.NumberOf<InventoryState>(), SnapshotFactory.Inventory(inventory)),
+                (
+                    RpgShared.Model.Components.NumberOf<EquipmentState>(),
+                    SnapshotFactory.Inventory(Slots(EquipmentState.Capacity, []))
+                ),
                 (RpgShared.Model.Components.NumberOf<HotbarState>(), SnapshotFactory.Hotbar(hotbar ?? []))
             );
             _sequence = 1;

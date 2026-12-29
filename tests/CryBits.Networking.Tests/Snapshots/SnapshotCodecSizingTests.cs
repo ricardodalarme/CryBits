@@ -1,5 +1,7 @@
 using System.Buffers;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Modules;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Snapshots;
 using static CryBits.Networking.Tests.Snapshots.SnapshotTestData;
 
@@ -14,7 +16,7 @@ public sealed class SnapshotCodecSizingTests
 {
     private static EntitySpawnSnapshot[] MixedSpawns() => [Spawn(9, KeyTwo, EntityKind.Npc), Spawn(2, KeyOne)];
 
-    private static EntityUpdateSnapshot[] MixedUpdates() => [Update(5, (SnapshotComponentId.Position, [0x0f]))];
+    private static EntityUpdateSnapshot[] MixedUpdates() => [Update(5, (ComponentId.Position, [0x0f]))];
 
     [Fact]
     public void EmptySnapshot_EncodedSizeIsHeaderPlusFourSectionCounts()
@@ -82,24 +84,20 @@ public sealed class SnapshotCodecSizingTests
     [Fact]
     public void Write_RejectsComponentSetPastTheU16LengthField()
     {
-        var oversized = ComponentSet((SnapshotComponentId.Position, new byte[ushort.MaxValue - 3]));
+        var oversized = ComponentSet((ComponentId.Position, new byte[ushort.MaxValue - 3]));
         Assert.Equal(ushort.MaxValue + 1, oversized.Length);
 
         Assert.Throws<ArgumentException>(() => Encode(Header(), [Spawn(1, KeyOne, components: oversized)]));
         Assert.Throws<ArgumentException>(() =>
-            Encode(Header(), updates: [Update(1, (SnapshotComponentId.Position, new byte[ushort.MaxValue - 3]))])
+            Encode(Header(), updates: [Update(1, (ComponentId.Position, new byte[ushort.MaxValue - 3]))])
         );
     }
 
-    private static SnapshotCodecOptions Options(int maxBytes)
-    {
-        return new SnapshotCodecOptions(
-            maxBytes,
-            SnapshotCodecOptions.MaxEntitiesPerSectionDefault,
-            SnapshotCodecOptions.MaxComponentsPerEntityDefault,
-            SnapshotSpawnPolicy.Default
-        );
-    }
+    private static SnapshotCodecOptions Options(int maxBytes) =>
+        SnapshotCodecOptions.For(RpgShared.Model) with
+        {
+            MaxSnapshotBytes = maxBytes,
+        };
 
     /// <summary>
     /// Buffer writer that hands out exactly the requested span, so reserving even
@@ -160,7 +158,7 @@ public sealed class SnapshotCodecSizingTests
 /// <summary>Keyframe/update coupling and encoder mask strictness.</summary>
 public sealed class SnapshotKeyframeContractTests
 {
-    private static EntityUpdateSnapshot[] OneUpdate() => [Update(5, (SnapshotComponentId.Position, [0x0f]))];
+    private static EntityUpdateSnapshot[] OneUpdate() => [Update(5, (ComponentId.Position, [0x0f]))];
 
     /// <summary>A keyframe's live set is its spawn set, so it cannot carry updates.</summary>
     [Fact]

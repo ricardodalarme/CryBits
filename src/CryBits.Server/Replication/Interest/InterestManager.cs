@@ -1,11 +1,15 @@
+using System.Collections.Immutable;
+using CryBits.Content.Catalogs;
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
-using CryBits.Gameplay.Server.Areas;
-using CryBits.Gameplay.Server.Vitals;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Abstractions;
 using CryBits.Server.Replication.Snapshots;
 using CryBits.Server.Sessions.Drain;
 using CryBits.Simulation.Ecs.Spatial;
+using CryBits.Simulation.Game;
+using CryBits.Simulation.Modules;
 using CryBits.Simulation.Zones;
 
 namespace CryBits.Server.Replication.Interest;
@@ -39,15 +43,25 @@ public sealed class InterestManager
 
     private readonly Dictionary<ZoneId, ZoneInterest> _zones = [];
     private readonly Dictionary<SessionId, ObserverInterest> _observers = [];
+    private readonly GameModel _game;
+    private readonly ImmutableArray<IEntityVisibilityRule> _visibility;
+    private readonly IGroupMembership? _groups;
+    private readonly EntityKey[] _groupMembers;
 
     /// <summary>Creates an interest manager.</summary>
     /// <param name="policy">
     /// The default policy for zones registered afterwards; <see cref="InterestPolicy.Default"/> when
     /// omitted.
     /// </param>
-    public InterestManager(InterestPolicy? policy = null)
+    /// <param name="game">The server game whose entity-kind table and visibility rules apply; the engine alone when omitted.</param>
+    /// <param name="groups">The groups that widen interest, or <see langword="null"/> when there are none.</param>
+    public InterestManager(InterestPolicy? policy = null, ServerModel? game = null, IGroupMembership? groups = null)
     {
         Policy = policy ?? InterestPolicy.Default;
+        _game = game?.Game ?? RpgShared.Model;
+        _visibility = game?.VisibilityRules ?? [];
+        _groups = groups;
+        _groupMembers = groups is null ? [] : new EntityKey[groups.MaxMembers];
     }
 
     /// <summary>The default policy applied to zones registered from now on.</summary>
@@ -294,6 +308,43 @@ public sealed class InterestManager
         observer.Reset(interest, position);
     }
 
+    private void UpdateGroup(ZoneInterest zone, ObserverInterest observer)
+    {
+        if (_groups is null || observer.GroupRevision == _groups.Revision)
+        {
+            return;
+        }
+
+        var local = observer.LocalPlayerHandle;
+        var count = 0;
+        if (zone.World.Entities.IsAlive(local))
+        {
+            count = _groups.CopyMembers(zone.World.Entities.Key(local), _groupMembers);
+        }
+
+        observer.SetParty(_groupMembers.AsSpan(0, count));
+        observer.GroupRevision = _groups.Revision;
+    }
+
+    private bool CanSee(
+        ContentSnapshot? content,
+        Simulation.Ecs.World world,
+        EntityHandle local,
+        EntityHandle candidate,
+        ReadOnlySpan<EntityKey> partyKeys
+    )
+    {
+        for (var index = 0; index < _visibility.Length; index++)
+        {
+            if (!_visibility[index].CanSee(content, world, local, candidate, partyKeys))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /// <summary>Replaces an observer's placement.</summary>
     /// <param name="session">The session identity.</param>
     /// <param name="position">The new authoritative placement.</param>
@@ -410,6 +461,7 @@ public sealed class InterestManager
 
         zone.BeginQuery();
         observer.RecomputeChunks(zone);
+        UpdateGroup(zone, observer);
         observer.ResolveParty(zone);
 
         var next = observer.NextEntities;
@@ -429,25 +481,17 @@ public sealed class InterestManager
 
         for (var i = next.Count - 1; i >= 0; i--)
         {
-            if (!SnapshotProjection.TryClassify(zone.World, next[i], out _))
+            if (!SnapshotProjection.TryClassify(_game, zone.World, next[i], out _))
             {
                 next.RemoveAt(i);
             }
         }
 
         var local = observer.LocalPlayerHandle;
-        for (var i = next.Count - 1; i >= 0; i--)
-        {
-            if (NpcSight.Apart(zone.World, local, next[i]))
-            {
-                next.RemoveAt(i);
-            }
-        }
-
         var partyKeys = observer.PartyKeys;
         for (var i = next.Count - 1; i >= 0; i--)
         {
-            if (TrapSight.Hidden(zone.PinnedContent, zone.World, local, partyKeys, next[i]))
+            if (!CanSee(zone.PinnedContent, zone.World, local, next[i], partyKeys))
             {
                 next.RemoveAt(i);
             }

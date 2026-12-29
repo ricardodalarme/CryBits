@@ -8,7 +8,7 @@ using CryBits.Client.Tests;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline;
 using CryBits.Content.Reading;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;

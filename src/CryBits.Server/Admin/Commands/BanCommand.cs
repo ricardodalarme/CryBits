@@ -2,6 +2,7 @@ using System.Globalization;
 using CryBits.Core.Results;
 using CryBits.Persistence.Models;
 using CryBits.Server.Admin.Roles;
+using CryBits.Server.Moderation;
 using CryBits.Server.Sessions;
 using CryBits.Server.Zones;
 
@@ -21,7 +22,7 @@ internal sealed class BanCommand : AdminCommandHandler
         AdminPlayers players,
         IBanService? bans,
         TimeProvider timeProvider,
-        ContentHost? content = null
+        ContentHost? content
     )
     {
         _sessions = sessions;
@@ -32,6 +33,8 @@ internal sealed class BanCommand : AdminCommandHandler
     }
 
     public override string Name => "ban";
+
+    public override bool IsStrongAction => true;
 
     public override AdminPermission Permission => AdminPermission.Ban;
 

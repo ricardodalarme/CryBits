@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Quests;
@@ -43,7 +44,7 @@ internal sealed class HudWatch(ScreenContext context)
         {
             foreach (var entity in context.World.Entities)
             {
-                if (entity.Kind == Contracts.Common.EntityKind.Player && entity.Key != context.Player.Key)
+                if (entity.Kind == EntityKind.Player && entity.Key != context.Player.Key)
                 {
                     nearbyHash = HashCode.Combine(nearbyHash, entity.Key, entity.Profile, entity.Vitals);
                 }

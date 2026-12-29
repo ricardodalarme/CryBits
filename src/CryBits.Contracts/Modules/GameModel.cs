@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Core.Collections;
 
 namespace CryBits.Contracts.Modules;
 
@@ -27,6 +28,7 @@ public sealed class GameModel
         Dictionary<Type, Action<DefinitionLoad, string>> loaders,
         Dictionary<Type, Action<IContractVisitor, string, ushort>> contracts,
         ContentVocabulary effects,
+        ImmutableArray<EntityKindRule> entityKinds,
         ImmutableArray<ushort> saved,
         ImmutableArray<ushort> owned,
         ImmutableArray<ushort> shown
@@ -39,6 +41,7 @@ public sealed class GameModel
         PublicComponents = [.. shown.Order()];
         _loaders = loaders;
         _definitionTypes = [.. definitions.OrderBy(d => d.Number).Select(d => (d.Name, d.Type))];
+        EntityKinds = entityKinds;
         Components = new NameTable("component", components);
         Commands = new NameTable("command", commands);
         Events = new NameTable("event", events);
@@ -64,6 +67,28 @@ public sealed class GameModel
     private readonly ImmutableArray<(string Name, Type Type)> _definitionTypes;
     private readonly ImmutableArray<(string, ushort, Action<IContractVisitor, string, ushort>)> _commandVisitors;
     private readonly ImmutableArray<(string, ushort, Action<IContractVisitor, string, ushort>)> _eventVisitors;
+
+    /// <summary>
+    /// The entity kinds, in the order an entity is classified: a marker that another kind also requires comes
+    /// last, so an entity with a marker of its own takes that kind.
+    /// </summary>
+    public ImmutableArray<EntityKindRule> EntityKinds { get; }
+
+    /// <summary>The components a spawn of <paramref name="kind"/> must carry, or an empty set.</summary>
+    /// <param name="kind">The wire kind.</param>
+    /// <returns>The required component numbers.</returns>
+    public BitSet256 RequiredComponents(EntityKind kind)
+    {
+        for (var index = 0; index < EntityKinds.Length; index++)
+        {
+            if (EntityKinds[index].Kind == kind)
+            {
+                return EntityKinds[index].Required;
+            }
+        }
+
+        return default;
+    }
 
     /// <summary>The numbers of the components marked <c>Saved</c>, in ascending order.</summary>
     public ImmutableArray<ushort> SavedComponents { get; }

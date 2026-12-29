@@ -321,6 +321,9 @@ public sealed class ObserverInterest
         _pending |= InterestRecomputeReason.Policy;
     }
 
+    /// <summary>The group membership revision last applied to this observer.</summary>
+    internal int GroupRevision { get; set; } = -1;
+
     /// <summary>Replaces the party membership keys.</summary>
     /// <param name="partyKeys">The party member entity keys; duplicates are ignored.</param>
     internal void SetParty(ReadOnlySpan<EntityKey> partyKeys)

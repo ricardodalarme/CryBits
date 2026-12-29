@@ -4,7 +4,7 @@ using CryBits.Client.Dialogues;
 using CryBits.Client.Shops;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;

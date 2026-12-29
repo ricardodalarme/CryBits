@@ -1,4 +1,5 @@
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Snapshots;
 using CryBits.Server.Replication.Snapshots;
 
@@ -15,12 +16,7 @@ public sealed class SnapshotPayloadTests
     public void ASnapshotAtTheConfiguredCeilingIsOnePayloadThatThePeerDecodes()
     {
         const int Ceiling = 4096;
-        var options = new SnapshotCodecOptions(
-            Ceiling,
-            SnapshotCodecOptions.MaxEntitiesPerSectionDefault,
-            SnapshotCodecOptions.MaxComponentsPerEntityDefault,
-            SnapshotSpawnPolicy.Default
-        );
+        var options = SnapshotCodecOptions.For(RpgShared.Model) with { MaxSnapshotBytes = Ceiling };
 
         var harness = new ReplicationHarness(radiusChunks: 2, budget: new SnapshotBandwidthPolicy(Ceiling, Ceiling));
         var builder = new SnapshotBuilder(harness.Zone, ReplicationTestKit.Projection(), codecOptions: options);

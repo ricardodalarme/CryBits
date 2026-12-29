@@ -1,8 +1,8 @@
 using System.Buffers;
 using System.Buffers.Binary;
-using CryBits.Contracts.Common;
-using CryBits.Core.Collections;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Snapshots;
 
 namespace CryBits.Networking.Tests.Snapshots;
@@ -104,19 +104,26 @@ internal static class SnapshotTestData
             spawns ?? [],
             updates ?? [],
             despawns ?? [],
-            options ?? SnapshotCodecOptions.Default
+            options ?? SnapshotCodecOptions.For(RpgShared.Model)
         );
         return writer.WrittenSpan.ToArray();
     }
 
     internal static SnapshotReadResult Decode(ReadOnlySpan<byte> payload)
     {
-        return SnapshotCodec.Read(new ReadOnlySequence<byte>(payload.ToArray()));
+        return SnapshotCodec.Read(
+            new ReadOnlySequence<byte>(payload.ToArray()),
+            SnapshotCodecOptions.For(RpgShared.Model)
+        );
     }
 
     internal static SnapshotReadResult Decode(ReadOnlySpan<byte> payload, SnapshotAliasTable aliases)
     {
-        return SnapshotCodec.Read(new ReadOnlySequence<byte>(payload.ToArray()), aliases);
+        return SnapshotCodec.Read(
+            new ReadOnlySequence<byte>(payload.ToArray()),
+            aliases,
+            SnapshotCodecOptions.For(RpgShared.Model)
+        );
     }
 
     internal static ReadOnlySequence<byte> MultiSegment(byte[] payload, int splitAt)
@@ -147,14 +154,6 @@ internal static class SnapshotTestData
             var next = new MemorySegment(memory) { RunningIndex = RunningIndex + Memory.Length };
             Next = next;
             return next;
-        }
-    }
-
-    internal sealed record NoRequirementsPolicy : SnapshotSpawnPolicy
-    {
-        public override BitSet256 Required(EntityKind kind)
-        {
-            return default;
         }
     }
 }

@@ -40,7 +40,7 @@ public sealed class ServerChatRoutingQuery : IChatRoutingQuery
     /// <param name="trades">The trade registry of the zone whose chat is validated.</param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <param name="online">Who is in the world, or <see langword="null"/> when only zones are known.</param>
-    public ServerChatRoutingQuery(IPartyQuery parties, TradeRegistry trades, OnlinePlayers? online = null)
+    public ServerChatRoutingQuery(IPartyQuery parties, TradeRegistry trades, OnlinePlayers? online)
     {
         _online = online;
         _parties = parties ?? throw new ArgumentNullException(nameof(parties));

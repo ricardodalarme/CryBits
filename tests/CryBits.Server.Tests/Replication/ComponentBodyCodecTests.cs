@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using CryBits.Client.Replication;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
@@ -10,8 +11,8 @@ using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Networking.Snapshots;
 using CryBits.Rendering.Views;
 using CryBits.Server.Replication.Snapshots;
 
@@ -220,15 +221,15 @@ public sealed class ComponentBodyCodecTests
         writer.Write(new VitalPools(1, 2, 3, 4));
 
         Assert.Equal(2, writer.Written.Count);
-        Assert.True(writer.Written.Has(SnapshotComponentId.Position));
+        Assert.True(writer.Written.Has(ComponentId.Position));
         Assert.Equal(2, writer.Count);
         Assert.Equal((2 * 4) + 9 + 13, writer.Length);
 
         var set = writer.ToMemory().ToArray();
-        Assert.Equal(SnapshotComponentId.Position, BinaryPrimitives.ReadUInt16LittleEndian(set));
+        Assert.Equal(ComponentId.Position, BinaryPrimitives.ReadUInt16LittleEndian(set));
         Assert.Equal(9, BinaryPrimitives.ReadUInt16LittleEndian(set.AsSpan(2)));
         Assert.Equal(
-            Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<VitalPools>(),
+            RpgShared.Model.Components.NumberOf<VitalPools>(),
             BinaryPrimitives.ReadUInt16LittleEndian(set.AsSpan(4 + 9))
         );
 
@@ -421,12 +422,16 @@ public sealed class ComponentBodyCodecTests
     [Fact]
     public void Owner_only_components_never_reach_other_players()
     {
-        ushort[] ownerOnly = [SnapshotComponentId.Inventory, SnapshotComponentId.Progression];
+        ushort[] ownerOnly =
+        [
+            RpgShared.Model.Components.NumberOf<InventoryState>(),
+            RpgShared.Model.Components.NumberOf<ProgressionState>(),
+        ];
 
         foreach (var id in ownerOnly)
         {
-            Assert.Contains(id, Gameplay.Shared.Registration.RpgShared.Model.OwnerComponents);
-            Assert.DoesNotContain(id, Gameplay.Shared.Registration.RpgShared.Model.PublicComponents);
+            Assert.Contains(id, RpgShared.Model.OwnerComponents);
+            Assert.DoesNotContain(id, RpgShared.Model.PublicComponents);
         }
 
         // Prove end-to-end through SnapshotBuilder that another player never receives owner-only components

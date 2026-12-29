@@ -27,20 +27,6 @@ public sealed class GameplayEventEmitter
     public ValueTask<bool> EmitModuleAsync(ModuleEvent message, CancellationToken cancellationToken = default) =>
         EmitMessageAsync(MessageIds.ModuleEvent, message, cancellationToken);
 
-    /// <summary>Emits the marks of this observer's map.</summary>
-    /// <param name="message">Marks already chosen for this observer.</param>
-    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
-    /// <returns><see langword="true"/> when the message was framed.</returns>
-    public ValueTask<bool> EmitMapMarksAsync(MapMarks message, CancellationToken cancellationToken = default) =>
-        EmitMessageAsync(MessageIds.MapMarks, message, cancellationToken);
-
-    /// <summary>Emits what this observer has explored of its map.</summary>
-    /// <param name="message">Chunks of the observer's own character.</param>
-    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
-    /// <returns><see langword="true"/> when the message was framed.</returns>
-    public ValueTask<bool> EmitMapExploredAsync(MapExplored message, CancellationToken cancellationToken = default) =>
-        EmitMessageAsync(MessageIds.MapExplored, message, cancellationToken);
-
     private async ValueTask<bool> EmitMessageAsync(
         ushort messageId,
         object message,

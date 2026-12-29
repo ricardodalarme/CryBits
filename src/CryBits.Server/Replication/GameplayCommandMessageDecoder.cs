@@ -1,7 +1,7 @@
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
-using CryBits.Gameplay.Server.Registration;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Messages;
 using CryBits.Server.Replication.Interest;
 using CryBits.Server.Replication.Snapshots;
@@ -31,7 +31,7 @@ public sealed class GameplayCommandMessageDecoder : ICommandMessageDecoder
     public GameplayCommandMessageDecoder(InterestManager interest, ModuleCommandDecoder? modules = null)
     {
         Interest = interest ?? throw new ArgumentNullException(nameof(interest));
-        _modules = modules ?? new ModuleCommandDecoder(RpgServer.CreateDefaultGame());
+        _modules = modules ?? new ModuleCommandDecoder(RpgShared.Model);
     }
 
     /// <summary>The interest manager whose alias tables resolve the acting entity and every target.</summary>

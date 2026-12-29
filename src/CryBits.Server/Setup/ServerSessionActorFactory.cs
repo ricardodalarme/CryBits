@@ -4,6 +4,7 @@ using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Accounts.Login;
 using CryBits.Server.Admin;
 using CryBits.Server.Metrics;
+using CryBits.Server.Moderation;
 using CryBits.Server.Options;
 using CryBits.Server.Saving;
 using CryBits.Server.Sessions;
@@ -68,6 +69,7 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
     /// <param name="bans">The persistent ban checker, or <see langword="null"/> when bans are not enforced.</param>
     /// <param name="stores">The persistence seam used to validate connect-token claims, or <see langword="null"/> in tests.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
+    // The factory creates sessions with every seam a session needs.
     public ServerSessionActorFactory(
         IServerClock clock,
         ISessionDrainSteps drainSteps,
@@ -80,12 +82,12 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
         IOptions<ServerOptions> options,
         ILoggerFactory loggerFactory,
         ServerMetrics metrics,
-        CharacterClaims? claims = null,
-        GameModel? game = null,
-        AccountSessionGate? accountGate = null,
-        Func<IAdminService?>? admin = null,
-        IBanService? bans = null,
-        IPersistenceStoreFactory? stores = null
+        CharacterClaims? claims,
+        GameModel? game,
+        AccountSessionGate? accountGate,
+        Func<IAdminService?>? admin,
+        IBanService? bans,
+        IPersistenceStoreFactory? stores
     )
     {
         _admin = admin ?? (static () => null);

@@ -1,11 +1,12 @@
 using CryBits.Client.Replication;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Networking.Snapshots;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests.Replication;
@@ -52,14 +53,14 @@ public sealed class ReplicaSnapshotMapperTests
                     key,
                     EntityKind.Player,
                     SnapshotFactory.Set(
-                        (SnapshotComponentId.Position, SnapshotFactory.Position(1, 1, 1024, 1024, Direction.Down)),
-                        (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
+                        (ComponentId.Position, SnapshotFactory.Position(1, 1, 1024, 1024, Direction.Down)),
+                        (ComponentId.Movement, SnapshotFactory.Movement()),
                         (
-                            SnapshotComponentId.Appearance,
+                            RpgShared.Model.Components.NumberOf<Appearance>(),
                             SnapshotFactory.Appearance(Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)
                         ),
                         (
-                            Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<PlayerProfile>(),
+                            RpgShared.Model.Components.NumberOf<PlayerProfile>(),
                             SnapshotFactory.Profile(classId, "Hero", "[GM]", 0xFF102030, 3)
                         )
                     )
@@ -92,12 +93,12 @@ public sealed class ReplicaSnapshotMapperTests
                     SnapshotFactory.NewKey(0x22),
                     EntityKind.GroundItem,
                     SnapshotFactory.Set(
-                        (SnapshotComponentId.Position, SnapshotFactory.Position(1, 1, 1024, 1024, Direction.Up)),
-                        (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(Guid.Empty, 1, 0, 0, 0)),
+                        (ComponentId.Position, SnapshotFactory.Position(1, 1, 1024, 1024, Direction.Up)),
                         (
-                            Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.GroundItems.GroundItem>(),
-                            [0x00]
+                            RpgShared.Model.Components.NumberOf<Appearance>(),
+                            SnapshotFactory.Appearance(Guid.Empty, 1, 0, 0, 0)
                         ),
+                        (RpgShared.Model.Components.NumberOf<Gameplay.Shared.GroundItems.GroundItem>(), [0x00]),
                         (99, [0xDE, 0xAD, 0xBE, 0xEF])
                     )
                 ),
@@ -131,12 +132,9 @@ public sealed class ReplicaSnapshotMapperTests
                     SnapshotFactory.NewKey(0x33),
                     EntityKind.GroundItem,
                     SnapshotFactory.Set(
-                        (SnapshotComponentId.Position, SnapshotFactory.Position(1, 1, 1024, 1024, Direction.Up)),
-                        (SnapshotComponentId.Appearance, [0x00, 0x01, 0x02]),
-                        (
-                            Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.GroundItems.GroundItem>(),
-                            [0x00]
-                        )
+                        (ComponentId.Position, SnapshotFactory.Position(1, 1, 1024, 1024, Direction.Up)),
+                        (RpgShared.Model.Components.NumberOf<Appearance>(), [0x00, 0x01, 0x02]),
+                        (RpgShared.Model.Components.NumberOf<Gameplay.Shared.GroundItems.GroundItem>(), [0x00])
                     )
                 ),
             ]
@@ -187,13 +185,13 @@ public sealed class ReplicaSnapshotMapperTests
                     SnapshotFactory.NewKey(0x55),
                     EntityKind.GroundItem,
                     SnapshotFactory.Set(
-                        (SnapshotComponentId.Position, SnapshotFactory.Position(1, 1, 1024, 1024, Direction.Up)),
-                        (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(Guid.Empty, 0, 0, 0, 0)),
+                        (ComponentId.Position, SnapshotFactory.Position(1, 1, 1024, 1024, Direction.Up)),
                         (
-                            Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.GroundItems.GroundItem>(),
-                            [0x00]
+                            RpgShared.Model.Components.NumberOf<Appearance>(),
+                            SnapshotFactory.Appearance(Guid.Empty, 0, 0, 0, 0)
                         ),
-                        (SnapshotComponentId.Inventory, inventoryBody)
+                        (RpgShared.Model.Components.NumberOf<Gameplay.Shared.GroundItems.GroundItem>(), [0x00]),
+                        (RpgShared.Model.Components.NumberOf<InventoryState>(), inventoryBody)
                     )
                 ),
             ]

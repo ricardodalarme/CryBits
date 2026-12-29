@@ -1,9 +1,10 @@
 using CryBits.Core.Time;
+using CryBits.Gameplay.Server.Maps;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Server.Accounts.Characters;
-using CryBits.Server.Admin;
 using CryBits.Server.Metrics;
+using CryBits.Server.Moderation;
 using CryBits.Server.Operations;
 using CryBits.Server.Options;
 using CryBits.Server.Replication;
@@ -85,15 +86,15 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
     private readonly TickRecorder? _recorder;
     private readonly SavedStates _states;
     private readonly DeletedCharacters? _deletedCharacters;
-    private readonly PartyRegistry? _parties;
+    private readonly IGroupMembership? _groups;
     private readonly OnlinePlayers? _online;
     private readonly IWorldRuntime _world;
     private readonly UtcGameDay? _gameDay;
     private readonly ServerTickPipeline _pipeline;
     private readonly ServerTickDriver _driver;
     private readonly TickSessions _tickSessions;
-    private readonly PartyReplication _partyReplication;
-    private readonly MapGuide _mapGuide;
+    private readonly PartyNotices _partyNotices;
+    private readonly MapViews _mapViews;
     private readonly ModerationCache? _moderation;
 
     private int _started;
@@ -107,6 +108,7 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
     private Task? _loop;
 
     /// <summary>Takes the finished objects a tick runs. <see cref="TickLoopBuilder"/> builds them.</summary>
+    // The loop receives the objects TickLoopBuilder built; splitting them would hide the tick order.
     internal TickLoop(
         ISessionManager sessions,
         IWorldRuntime world,
@@ -120,15 +122,15 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         SavedStates states,
         UtcGameDay? gameDay,
         DeletedCharacters? deletedCharacters,
-        PartyRegistry? parties,
+        IGroupMembership? groups,
         OnlinePlayers? online,
         ModerationCache? moderation,
         InterestManager interest,
         TickSessions tickSessions,
         ObserverDirectory observers,
         Replicator replicator,
-        PartyReplication partyReplication,
-        MapGuide mapGuide,
+        PartyNotices partyNotices,
+        MapViews mapViews,
         ZoneDirectory directory,
         MapCopySet copies,
         PlayerPlacement placement,
@@ -148,15 +150,15 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         _states = states;
         _gameDay = gameDay;
         _deletedCharacters = deletedCharacters;
-        _parties = parties;
+        _groups = groups;
         _online = online;
         _moderation = moderation;
         Interest = interest;
         _tickSessions = tickSessions;
         Observers = observers;
         Replicator = replicator;
-        _partyReplication = partyReplication;
-        _mapGuide = mapGuide;
+        _partyNotices = partyNotices;
+        _mapViews = mapViews;
         Directory = directory;
         Copies = copies;
         Placement = placement;
@@ -369,9 +371,9 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         NameOnlinePlayers();
 
         var result = _pipeline.Execute(tick);
-        _partyReplication.EmitChanges();
-        _partyReplication.UpdateRosters(tick);
-        _mapGuide.Update(tick);
+        _partyNotices.EmitChanges();
+        _partyNotices.UpdateRosters(tick);
+        _mapViews.Update(tick);
 
         var faulted = _pipeline.FaultedZones;
         for (var index = 0; index < faulted.Count; index++)
@@ -424,7 +426,7 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
     {
         while (_deletedCharacters?.TryTake(out var character) == true)
         {
-            _ = _parties?.TryLeave(tick, character, out _);
+            _ = _groups?.Remove(character, tick);
         }
     }
 

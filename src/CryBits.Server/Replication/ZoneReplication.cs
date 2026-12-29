@@ -24,7 +24,8 @@ internal sealed class ZoneReplication(
     ISnapshotService snapshots,
     EventRouter router,
     ISessionManager sessions,
-    OutboundSends sends
+    OutboundSends sends,
+    Action<Guid> forgetMapView
 ) : IZoneReplication
 {
     public void Open(ZoneState zone)
@@ -60,6 +61,7 @@ internal sealed class ZoneReplication(
     {
         var removed = replicator.TryRemoveObserver(session, out var entry);
         character = removed ? entry.CharacterKey : default;
+        forgetMapView(session.Value);
         return removed;
     }
 

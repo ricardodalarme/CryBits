@@ -14,6 +14,7 @@ using CryBits.Server.Accounts.Login;
 using CryBits.Server.Admin;
 using CryBits.Server.Admin.Roles;
 using CryBits.Server.Metrics;
+using CryBits.Server.Moderation;
 using CryBits.Server.Operations;
 using CryBits.Server.Options;
 using CryBits.Server.Replication;
@@ -83,6 +84,7 @@ public static class ServerCompositionExtensions
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<IOptions<ServerOptions>>().Value.CreateTickRate()
         ));
+        services.TryAddSingleton<ICharacterModeration>(provider => provider.GetRequiredService<ModerationCache>());
         services.TryAddSingleton<OnlinePlayers>();
         services.TryAddSingleton<AdminTeleportQueue>();
         services.TryAddSingleton<StaffProfileRefreshQueue>();
@@ -326,7 +328,14 @@ public static class ServerCompositionExtensions
         // actor from the observer's reverse alias map and enforces the sequenced decode overload. The
         // unbound placeholder is deliberately not registered, so a host cannot silently keep rejecting
         // every command while reporting that the channel is bound.
-        services.TryAddSingleton(static _ => new InterestManager());
+        services.TryAddSingleton(static provider => new PartyMapCopyGroups(
+            provider.GetRequiredService<PartyRegistry>()
+        ));
+        services.TryAddSingleton<IGroupMembership>(provider => provider.GetRequiredService<PartyMapCopyGroups>());
+        services.TryAddSingleton(provider => new InterestManager(
+            game: provider.GetRequiredService<GameModel>().Server(),
+            groups: provider.GetRequiredService<IGroupMembership>()
+        ));
         services.TryAddSingleton(provider => new ModuleCommandDecoder(provider.GetRequiredService<GameModel>()));
         services.TryAddSingleton(provider => new ModuleEventDispatcher(provider.GetRequiredService<GameModel>()));
         services.TryAddSingleton<ICommandMessageDecoder>(provider => new GameplayCommandMessageDecoder(
@@ -421,9 +430,11 @@ public static class ServerCompositionExtensions
         // The spawn producer materializes the selected character into the zone world and restores its party
         // into the same explicit world-scoped registry the presence sink and production zone systems use.
         services.TryAddSingleton<ICharacterSpawner>(provider => new CharacterSpawner(
-            provider.GetRequiredService<PartyRegistry>(),
+            CharacterSpawnHooks.Create(
+                provider.GetRequiredService<PartyRegistry>(),
+                provider.GetRequiredService<VariableStore>()
+            ),
             provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<CharacterSpawner>>(),
-            provider.GetRequiredService<VariableStore>(),
             provider.GetRequiredService<IOptions<ServerOptions>>().Value.CreateTickRate()
         ));
 

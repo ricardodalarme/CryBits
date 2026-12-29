@@ -1,7 +1,7 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Globalization;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 
@@ -103,7 +103,7 @@ public static class SnapshotCodec
     /// <param name="spawns">Spawn records, in wire order.</param>
     /// <param name="updates">Update records, in wire order.</param>
     /// <param name="despawns">Despawn records, in wire order.</param>
-    /// <param name="options">Encoder limits and replication policy.</param>
+    /// <param name="options">Encoder limits and the game whose spawn requirements apply.</param>
     /// <exception cref="ArgumentNullException"><paramref name="writer"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">The snapshot is inconsistent with the wire contract.</exception>
     public static void Write(
@@ -160,7 +160,7 @@ public static class SnapshotCodec
             aliases[spawn.Id.Value] = spawn.Key;
 
             var present = ScanComponentsForWrite(spawn.Components.Span, options, nameof(spawns));
-            var missing = options.SpawnPolicy.Required(spawn.Kind);
+            var missing = Required(options, spawn.Kind);
             missing.ExceptWith(present);
             if (!missing.IsEmpty)
             {
@@ -278,7 +278,7 @@ public static class SnapshotCodec
 
     /// <summary>Decodes one snapshot with explicit limits.</summary>
     /// <param name="payload">Snapshot payload, exactly as encoded.</param>
-    /// <param name="options">Decoder limits and replication policy.</param>
+    /// <param name="options">Decoder limits and the game whose spawn requirements apply.</param>
     /// <returns>The decoded snapshot or a structured failure. Never throws for malformed input.</returns>
     public static SnapshotReadResult Read(ReadOnlySequence<byte> payload, SnapshotCodecOptions options)
     {
@@ -318,7 +318,7 @@ public static class SnapshotCodec
     /// <summary>Decodes one snapshot with explicit limits and a session alias table.</summary>
     /// <param name="payload">Snapshot payload, exactly as encoded.</param>
     /// <param name="aliases">Session alias table used to reject unknown aliases.</param>
-    /// <param name="options">Decoder limits and replication policy.</param>
+    /// <param name="options">Decoder limits and the game whose spawn requirements apply.</param>
     /// <returns>The decoded snapshot or a structured failure. Never throws for malformed input.</returns>
     public static SnapshotReadResult Read(
         ReadOnlySequence<byte> payload,
@@ -654,7 +654,7 @@ public static class SnapshotCodec
                 return false;
             }
 
-            var missing = options.SpawnPolicy.Required(kind);
+            var missing = Required(options, kind);
             missing.ExceptWith(present);
             if (!missing.IsEmpty)
             {
@@ -1113,9 +1113,10 @@ public static class SnapshotCodec
                     + "."
             );
         }
-
-        ArgumentNullException.ThrowIfNull(options.SpawnPolicy);
     }
+
+    private static BitSet256 Required(SnapshotCodecOptions options, EntityKind kind) =>
+        options.Game?.RequiredComponents(kind) ?? default;
 
     private static SnapshotReadResult Failure(SnapshotError? error)
     {

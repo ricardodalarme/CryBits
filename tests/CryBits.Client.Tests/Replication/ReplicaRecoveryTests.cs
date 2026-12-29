@@ -1,5 +1,9 @@
 using CryBits.Client.Replication;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Snapshots;
 using CryBits.Rendering.Views;
 
@@ -196,7 +200,7 @@ public sealed class ReplicaRecoveryTests
                 SnapshotFactory.Encode(
                     1,
                     keyframe: true,
-                    spawns: [SnapshotFactory.Spawn(7, key, Contracts.Common.EntityKind.Player, CorruptComponents())]
+                    spawns: [SnapshotFactory.Spawn(7, key, EntityKind.Player, CorruptComponents())]
                 )
             )
         );
@@ -484,17 +488,14 @@ public sealed class ReplicaRecoveryTests
     {
         // A player spawn needs the full required mask, but the position body is too short to decode.
         return SnapshotFactory.Set(
-            (SnapshotComponentId.Position, [0x01, 0x02]),
-            (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
+            (ComponentId.Position, [0x01, 0x02]),
+            (ComponentId.Movement, SnapshotFactory.Movement()),
             (
-                Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
+                RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
                 SnapshotFactory.Vitals(100, 50, 100, 50)
             ),
-            (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(Guid.Empty, 0, 0, 0, 0)),
-            (
-                Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Characters.PlayerProfile>(),
-                [0x01]
-            )
+            (RpgShared.Model.Components.NumberOf<Appearance>(), SnapshotFactory.Appearance(Guid.Empty, 0, 0, 0, 0)),
+            (RpgShared.Model.Components.NumberOf<PlayerProfile>(), [0x01])
         );
     }
 

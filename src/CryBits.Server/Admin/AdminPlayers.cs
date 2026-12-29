@@ -4,6 +4,7 @@ using CryBits.Core.Results;
 using CryBits.Persistence.Models;
 using CryBits.Server.Accounts;
 using CryBits.Server.Admin.Roles;
+using CryBits.Server.Moderation;
 using CryBits.Server.Saving;
 using CryBits.Server.Sessions;
 using CryBits.Server.Zones;
@@ -18,7 +19,7 @@ internal sealed class AdminPlayers
     private readonly ContentHost? _content;
     private readonly StaffRoleResolver _roles;
 
-    public AdminPlayers(ISessionManager sessions, IPersistenceStoreFactory? store, ContentHost? content = null)
+    public AdminPlayers(ISessionManager sessions, IPersistenceStoreFactory? store, ContentHost? content)
     {
         _sessions = sessions;
         _store = store;

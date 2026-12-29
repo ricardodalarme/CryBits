@@ -3,12 +3,12 @@ using System.Text;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;
 using CryBits.Networking.Messages;
-using CryBits.Persistence.Models;
 using CryBits.Server.Accounts.Login;
 using CryBits.Server.Admin.Commands;
 using CryBits.Server.Admin.Reports;
 using CryBits.Server.Admin.Roles;
 using CryBits.Server.Metrics;
+using CryBits.Server.Moderation;
 using CryBits.Server.Saving;
 using CryBits.Server.Sessions;
 using CryBits.Server.Ticking;
@@ -237,6 +237,12 @@ public sealed class HostAdminAuthorization : IAdminAuthorization
     /// <summary>The requester name the local host console uses.</summary>
     public const string HostRequester = "host";
 
+    /// <summary>Whether a requester is the local host console.</summary>
+    /// <param name="requestedBy">The requester name.</param>
+    /// <returns><see langword="true"/> when it is the host console.</returns>
+    public static bool IsHost(string? requestedBy) =>
+        string.Equals(requestedBy, HostRequester, StringComparison.Ordinal);
+
     /// <inheritdoc />
     public Result Authorize(AdminCommand command, AdminPermission required)
     {
@@ -282,24 +288,14 @@ public interface IAdminService : IStaffCommands
 /// </remarks>
 public sealed class AdminService : IAdminService
 {
-    private const int MaxRecentAuditKeys = 32;
-    private const int MaxPendingApprovals = 256;
-    private static readonly TimeSpan AuditCoalesceWindow = TimeSpan.FromMinutes(1);
-    private static readonly TimeSpan ApprovalWindow = TimeSpan.FromMinutes(5);
-
-    private readonly Lock _approvalGate = new();
-    private readonly Dictionary<string, PendingApproval> _approvals = [with(StringComparer.Ordinal)];
-    private readonly Lock _auditCoalesceGate = new();
-    private readonly Dictionary<(string Requester, string Bucket, string ErrorCode), DateTimeOffset> _recentAudits = [];
+    private readonly AdminApprovals _approvals;
+    private readonly AdminAuditLog _audit;
     private readonly Dictionary<string, AdminCommandHandler> _commands;
     private readonly IAdminAuthorization _authorization;
     private readonly StaffRoleResolver _roles;
     private readonly ReportBoard _reports;
     private readonly ILogger<AdminService> _logger;
-    private readonly IPersistenceStoreFactory? _store;
-    private readonly ContentHost? _content;
     private readonly ServerTelemetry? _telemetry;
-    private readonly TimeProvider _timeProvider;
     private readonly StaffProfileRefreshQueue? _staffProfiles;
 
     /// <summary>Creates the service.</summary>
@@ -321,6 +317,7 @@ public sealed class AdminService : IAdminService
     /// <param name="development">Whether development-only commands are allowed.</param>
     /// <param name="staffProfiles">The tick-boundary queue that refreshes online profiles after a role change, or <see langword="null"/>.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
+    // Every admin command dependency meets here so the command table, approvals and audit share one composition.
     public AdminService(
         ISessionManager sessions,
         IWorldRuntime world,
@@ -345,13 +342,13 @@ public sealed class AdminService : IAdminService
         ArgumentNullException.ThrowIfNull(world);
         _authorization = authorization ?? new RoleAdminAuthorization(content);
         _logger = logger ?? NullLogger<AdminService>.Instance;
-        _store = store;
-        _content = content;
         _telemetry = telemetry;
-        _timeProvider = timeProvider ?? TimeProvider.System;
         _staffProfiles = staffProfiles;
         _roles = new StaffRoleResolver(store, content);
         _reports = new ReportBoard();
+        var resolvedTime = timeProvider ?? TimeProvider.System;
+        _approvals = new AdminApprovals(resolvedTime, content);
+        _audit = new AdminAuditLog(_logger, store, content, resolvedTime);
 
         var players = new AdminPlayers(sessions, store, content);
         AdminCommandHandler[] commands =
@@ -360,10 +357,10 @@ public sealed class AdminService : IAdminService
             new SessionsCommand(sessions),
             new ResetAccountCommand(recovery, players, _logger),
             new KickCommand(sessions, players),
-            new BanCommand(sessions, players, bans, _timeProvider, content),
+            new BanCommand(sessions, players, bans, resolvedTime, content),
             new UnbanCommand(players, bans),
-            new MuteCommand(players, moderation, store, _timeProvider, muted: true, content),
-            new MuteCommand(players, moderation, store, _timeProvider, muted: false, content),
+            new MuteCommand(players, moderation, store, resolvedTime, muted: true, content),
+            new MuteCommand(players, moderation, store, resolvedTime, muted: false, content),
             new TeleportCommand(sessions, players, teleports, content, world),
             new AnnounceCommand(sessions, content, _logger),
             new SaveAllCommand(sessions, tickPersistence),
@@ -371,9 +368,9 @@ public sealed class AdminService : IAdminService
             new PauseCommand(tickControl, development),
             new ResumeCommand(tickControl, development),
             new StepCommand(tickControl, development),
-            new ReportCommand(_reports, _timeProvider, content),
-            new ReportsCommand(_reports, _timeProvider, content),
-            new AssignRoleCommand(players, store, content, _timeProvider),
+            new ReportCommand(_reports, resolvedTime, content),
+            new ReportsCommand(_reports, resolvedTime, content),
+            new AssignRoleCommand(players, store, content, resolvedTime),
             new RevokeRoleCommand(players, store),
         ];
         _commands = commands.ToDictionary(static command => command.Name, StringComparer.OrdinalIgnoreCase);
@@ -388,7 +385,7 @@ public sealed class AdminService : IAdminService
         ArgumentNullException.ThrowIfNull(command);
 
         var name = command.Name?.Trim() ?? string.Empty;
-        var role = IsHost(command.RequestedBy)
+        var role = HostAdminAuthorization.IsHost(command.RequestedBy)
             ? RoleAdminAuthorization.HostRole
             : AdminPermissions.RoleFor(command.AccessLevel);
 
@@ -401,7 +398,8 @@ public sealed class AdminService : IAdminService
                 AdminErrors.InvalidArguments,
                 message
             );
-            return await AuditFailureAwareAsync(
+            return await _audit
+                .AuditFailureAwareAsync(
                     command,
                     role,
                     "invalid",
@@ -414,7 +412,8 @@ public sealed class AdminService : IAdminService
 
         if (command.ArgumentError is not null)
         {
-            return await AuditFailureAwareAsync(
+            return await _audit
+                .AuditFailureAwareAsync(
                     command,
                     role,
                     "invalid",
@@ -428,7 +427,7 @@ public sealed class AdminService : IAdminService
         _ = _commands.TryGetValue(name, out var handler);
         var required = handler?.Permission ?? AdminPermission.None;
         StaffResolution resolution;
-        if (IsHost(command.RequestedBy))
+        if (HostAdminAuthorization.IsHost(command.RequestedBy))
         {
             resolution = StaffRoleResolver.Host;
         }
@@ -445,7 +444,8 @@ public sealed class AdminService : IAdminService
                 .ConfigureAwait(false);
             if (resolved.IsFailure)
             {
-                return await AuditFailureAwareAsync(
+                return await _audit
+                    .AuditFailureAwareAsync(
                         command,
                         role,
                         "denied",
@@ -485,11 +485,12 @@ public sealed class AdminService : IAdminService
             _logger.LogWarning(
                 "Admin command {Command} for {Target} requested by {Requester} was refused with {ErrorCode}.",
                 name,
-                TargetOf(command),
+                AdminAuditLog.TargetOf(command),
                 command.RequestedBy,
                 authorized.Error.Code
             );
-            return await AuditFailureAwareAsync(
+            return await _audit
+                .AuditFailureAwareAsync(
                     command,
                     role,
                     "denied",
@@ -500,18 +501,24 @@ public sealed class AdminService : IAdminService
                 .ConfigureAwait(false);
         }
 
-        if (handler is not null && !IsHost(command.RequestedBy) && resolution.NeedsSecondStaff && IsStrongAction(name))
+        if (
+            handler is not null
+            && !HostAdminAuthorization.IsHost(command.RequestedBy)
+            && resolution.NeedsSecondStaff
+            && handler.IsStrongAction
+        )
         {
-            var hold = HoldForSecondStaff(command, name);
+            var hold = _approvals.HoldForSecondStaff(command, name);
             if (hold is not null)
             {
                 _logger.LogInformation(
                     "Admin command {Command} for {Target} requested by {Requester} is waiting for a second member of staff.",
                     name,
-                    TargetOf(command),
+                    AdminAuditLog.TargetOf(command),
                     command.RequestedBy
                 );
-                return await AuditFailureAwareAsync(
+                return await _audit
+                    .AuditFailureAwareAsync(
                         command,
                         role,
                         "pending",
@@ -554,7 +561,7 @@ public sealed class AdminService : IAdminService
             _logger.LogInformation(
                 "Admin command {Command} for {Target} was requested by {Requester} and succeeded.",
                 name,
-                TargetOf(command),
+                AdminAuditLog.TargetOf(command),
                 command.RequestedBy
             );
         }
@@ -563,7 +570,7 @@ public sealed class AdminService : IAdminService
             _logger.LogWarning(
                 "Admin command {Command} for {Target} requested by {Requester} failed with {ErrorCode}.",
                 name,
-                TargetOf(command),
+                AdminAuditLog.TargetOf(command),
                 command.RequestedBy,
                 errorCode
             );
@@ -574,257 +581,11 @@ public sealed class AdminService : IAdminService
             QueueStaffProfileRefresh(name, result.Value);
         }
 
-        result = await AuditFailureAwareAsync(command, role, outcome, errorCode, result, cancellationToken)
+        result = await _audit
+            .AuditFailureAwareAsync(command, role, outcome, errorCode, result, cancellationToken)
             .ConfigureAwait(false);
         _telemetry?.RecordAdminCommand(name, outcome, errorCode, activity);
         return result;
-    }
-
-    private static bool IsStrongAction(string name) =>
-        name.ToLowerInvariant() switch
-        {
-            "ban" or "reset-account" or "reload-content" or "assign-role" or "revoke-role" => true,
-            _ => false,
-        };
-
-    // Returns the waiting result when the action needs a second different member of staff, or null when
-    // the matching pending action exists and this requester's call is the second one.
-    private AdminResult? HoldForSecondStaff(AdminCommand command, string name)
-    {
-        var requester =
-            command.RequesterAccountId != Guid.Empty
-                ? "a:" + command.RequesterAccountId.ToString("D")
-                : "r:" + command.RequestedBy;
-        var key = name.ToLowerInvariant() + "\u001f" + string.Join('\u001f', command.Arguments);
-        var now = _timeProvider.GetUtcNow();
-        lock (_approvalGate)
-        {
-            List<string>? expired = null;
-            PendingApproval? oldest = null;
-            string? oldestKey = null;
-            foreach (var pair in _approvals)
-            {
-                if (now - pair.Value.CreatedAt > ApprovalWindow)
-                {
-                    expired ??= [];
-                    expired.Add(pair.Key);
-                }
-                else if (oldest is null || pair.Value.CreatedAt < oldest.CreatedAt)
-                {
-                    oldest = pair.Value;
-                    oldestKey = pair.Key;
-                }
-            }
-
-            if (expired is not null)
-            {
-                foreach (var stale in expired)
-                {
-                    _approvals.Remove(stale);
-                }
-            }
-
-            if (_approvals.TryGetValue(key, out var pending))
-            {
-                if (!string.Equals(pending.Requester, requester, StringComparison.Ordinal))
-                {
-                    _approvals.Remove(key);
-                    return null;
-                }
-
-                return Waiting(command);
-            }
-
-            if (_approvals.Count >= MaxPendingApprovals && oldestKey is not null)
-            {
-                _approvals.Remove(oldestKey);
-            }
-
-            _approvals[key] = new PendingApproval(requester, now);
-            return Waiting(command);
-        }
-
-        AdminResult Waiting(AdminCommand current)
-        {
-            var message = AdminRefusals.Localized(
-                _content?.Snapshot,
-                "admin.approval.needed",
-                "This action needs a second member of staff to run the same command within 5 minutes."
-            );
-            return new AdminResult(
-                message,
-                new Dictionary<string, string>(StringComparer.Ordinal)
-                {
-                    ["command"] = current.Name,
-                    ["approval"] = "waiting",
-                }
-            );
-        }
-    }
-
-    private sealed record PendingApproval(string Requester, DateTimeOffset CreatedAt);
-
-    private async Task<Result<AdminResult>> AuditFailureAwareAsync(
-        AdminCommand command,
-        AdminRole role,
-        string outcome,
-        string errorCode,
-        Result<AdminResult> result,
-        CancellationToken cancellationToken
-    )
-    {
-        var audited = await AuditAsync(command, role, outcome, errorCode, cancellationToken).ConfigureAwait(false);
-        if (audited.IsFailure && result.IsSuccess)
-        {
-            return Result<AdminResult>.Fail(audited.Error);
-        }
-
-        return result;
-    }
-
-    private async Task<Result> AuditAsync(
-        AdminCommand command,
-        AdminRole role,
-        string outcome,
-        string errorCode,
-        CancellationToken cancellationToken
-    )
-    {
-        // A player report is ordinary player traffic, not an administrative act: auditing every one would
-        // let a hostile client turn allowed reports or rate-limit refusals into unbounded database writes.
-        if (
-            !IsHost(command.RequestedBy)
-            && string.Equals(command.Name?.Trim(), "report", StringComparison.OrdinalIgnoreCase)
-        )
-        {
-            return Result.Ok();
-        }
-
-        var (roleId, roleName) = ContentRoleOf(command.StaffRoleId);
-        var record = new AdminAuditRecord(
-            Guid.CreateVersion7(),
-            _timeProvider.GetUtcNow(),
-            Truncate(
-                string.IsNullOrWhiteSpace(command.RequestedBy) ? "unknown" : command.RequestedBy,
-                AdminAuditRecord.MaxTextLength
-            ),
-            command.RequesterAccountId,
-            (byte)role,
-            Truncate(
-                string.IsNullOrWhiteSpace(command.Name) ? "unknown" : command.Name.Trim(),
-                AdminAuditRecord.MaxTextLength
-            ),
-            TargetOf(command),
-            outcome,
-            Truncate(errorCode ?? string.Empty, AdminAuditRecord.MaxTextLength),
-            roleId,
-            roleName
-        );
-
-        if (_store is null)
-        {
-            return Result.Ok();
-        }
-
-        var coalesced =
-            string.Equals(outcome, "denied", StringComparison.Ordinal)
-            || string.Equals(errorCode, AdminErrors.UnknownCommand, StringComparison.Ordinal);
-        if (coalesced && !TryReserveCoalescedAudit(record, outcome))
-        {
-            return Result.Ok();
-        }
-
-        try
-        {
-            await using var scope = await _store.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
-            var written = await scope.AdminAudit.RecordAsync(record, cancellationToken).ConfigureAwait(false);
-            if (written.IsFailure)
-            {
-                _logger.LogError(
-                    "Recording the admin audit for {Command} requested by {Requester} failed with {ErrorCode}.",
-                    record.Command,
-                    record.Requester,
-                    written.Error.Code
-                );
-                return Result.Fail(
-                    AdminErrors.PersistenceFailedError($"The admin audit could not be recorded: {written.Error.Code}.")
-                );
-            }
-
-            return Result.Ok();
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            _logger.LogError(
-                exception,
-                "Recording the admin audit for {Command} requested by {Requester} threw.",
-                record.Command,
-                record.Requester
-            );
-            return Result.Fail(AdminErrors.PersistenceFailedError("The admin audit could not be recorded."));
-        }
-    }
-
-    private bool TryReserveCoalescedAudit(AdminAuditRecord record, string outcome)
-    {
-        var now = _timeProvider.GetUtcNow();
-        var key = (
-            record.Requester,
-            string.Equals(record.ErrorCode, AdminErrors.UnknownCommand, StringComparison.Ordinal)
-                ? "unknown"
-                : record.Command,
-            record.ErrorCode
-        );
-
-        lock (_auditCoalesceGate)
-        {
-            List<(string Requester, string Bucket, string ErrorCode)>? expired = null;
-            foreach (var pair in _recentAudits)
-            {
-                if (now - pair.Value >= AuditCoalesceWindow)
-                {
-                    expired ??= [];
-                    expired.Add(pair.Key);
-                }
-            }
-
-            if (expired is not null)
-            {
-                foreach (var stale in expired)
-                {
-                    _recentAudits.Remove(stale);
-                }
-            }
-
-            if (_recentAudits.ContainsKey(key))
-            {
-                _logger.LogDebug(
-                    "Coalesced the {Outcome} admin audit for {Command} requested by {Requester}.",
-                    outcome,
-                    record.Command,
-                    record.Requester
-                );
-                return false;
-            }
-
-            if (_recentAudits.Count >= MaxRecentAuditKeys)
-            {
-                _logger.LogWarning(
-                    "Suppressed the {Outcome} admin audit for {Command} requested by {Requester}; the audit coalescing table is full.",
-                    outcome,
-                    record.Command,
-                    record.Requester
-                );
-                return false;
-            }
-
-            _recentAudits[key] = now;
-            return true;
-        }
     }
 
     private void QueueStaffProfileRefresh(string name, AdminResult result)
@@ -871,54 +632,4 @@ public sealed class AdminService : IAdminService
             }
         }
     }
-
-    private (Guid RoleId, string RoleName) ContentRoleOf(Guid roleId)
-    {
-        if (roleId == Guid.Empty)
-        {
-            return (Guid.Empty, string.Empty);
-        }
-
-        var content = _content?.Snapshot;
-        if (content is null)
-        {
-            return (roleId, string.Empty);
-        }
-
-        foreach (var role in content.Definitions.StaffRoles.All)
-        {
-            if (role.Id.Value == roleId)
-            {
-                var name =
-                    content.Localization.TryGet(role.Name, out var localized) && !string.IsNullOrWhiteSpace(localized)
-                        ? localized
-                        : role.Name.Value;
-                return (roleId, Truncate(name, AdminAuditRecord.MaxTextLength));
-            }
-        }
-
-        return (roleId, string.Empty);
-    }
-
-    private static string TargetOf(AdminCommand command)
-    {
-        if (command.Arguments.Count == 0)
-        {
-            return string.Empty;
-        }
-
-        var joined = string.Join(
-            ' ',
-            command
-                .Arguments.Where(static argument => !string.IsNullOrWhiteSpace(argument))
-                .Select(static argument => argument.Trim())
-        );
-        return Truncate(joined, AdminAuditRecord.MaxTextLength);
-    }
-
-    private static string Truncate(string value, int maxLength) =>
-        value.Length <= maxLength ? value : value[..maxLength];
-
-    private static bool IsHost(string? requestedBy) =>
-        string.Equals(requestedBy, HostAdminAuthorization.HostRequester, StringComparison.Ordinal);
 }

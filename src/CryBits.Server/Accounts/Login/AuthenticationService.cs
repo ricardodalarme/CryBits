@@ -1,6 +1,5 @@
 using CryBits.Core.Results;
 using CryBits.Persistence.Models;
-using CryBits.Server.Admin;
 using CryBits.Server.Saving;
 
 namespace CryBits.Server.Accounts.Login;
@@ -99,7 +98,7 @@ public sealed class AuthenticationService : IAuthenticationService
     private readonly TimeProvider _timeProvider;
     private readonly AttemptLimiter _failures;
     private readonly AttemptLimiter _addressFailures;
-    private readonly IBanService? _bans;
+    private readonly ISessionBans? _bans;
 
     /// <summary>Creates the service.</summary>
     /// <param name="storeFactory">The persistence scope factory.</param>
@@ -111,7 +110,7 @@ public sealed class AuthenticationService : IAuthenticationService
         IPersistenceStoreFactory storeFactory,
         IPasswordHasher passwordHasher,
         TimeProvider? timeProvider = null,
-        IBanService? bans = null
+        ISessionBans? bans = null
     )
     {
         _storeFactory = storeFactory ?? throw new ArgumentNullException(nameof(storeFactory));

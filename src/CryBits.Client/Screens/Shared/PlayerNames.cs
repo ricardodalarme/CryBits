@@ -1,4 +1,4 @@
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 
 namespace CryBits.Client.Screens.Shared;

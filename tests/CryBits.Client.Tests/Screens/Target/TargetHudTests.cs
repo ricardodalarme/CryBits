@@ -9,9 +9,12 @@ using CryBits.Client.Tests.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Snapshots;
 using CryBits.Rendering.Views;
 
@@ -584,7 +587,7 @@ public sealed class TargetHudTests
             EntityKind.Player,
             SnapshotFactory.Set(
                 (
-                    SnapshotComponentId.Position,
+                    ComponentId.Position,
                     SnapshotFactory.Position(
                         tileX,
                         tileY,
@@ -593,17 +596,17 @@ public sealed class TargetHudTests
                         Direction.Down
                     )
                 ),
-                (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
+                (ComponentId.Movement, SnapshotFactory.Movement()),
                 (
-                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
+                    RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
                     SnapshotFactory.Vitals(100, 50, 100, 50)
                 ),
                 (
-                    SnapshotComponentId.Appearance,
+                    RpgShared.Model.Components.NumberOf<Appearance>(),
                     SnapshotFactory.Appearance(Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)
                 ),
                 (
-                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Characters.PlayerProfile>(),
+                    RpgShared.Model.Components.NumberOf<PlayerProfile>(),
                     SnapshotFactory.Profile(Guid.Parse("33333333-3333-3333-3333-333333333333"), "Ally")
                 )
             )
@@ -616,7 +619,7 @@ public sealed class TargetHudTests
             EntityKind.Player,
             SnapshotFactory.Set(
                 (
-                    SnapshotComponentId.Position,
+                    ComponentId.Position,
                     SnapshotFactory.Position(
                         tileX,
                         tileY,
@@ -625,17 +628,17 @@ public sealed class TargetHudTests
                         Direction.Down
                     )
                 ),
-                (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
+                (ComponentId.Movement, SnapshotFactory.Movement()),
                 (
-                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
+                    RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
                     SnapshotFactory.Vitals(100, 50, 100, 50)
                 ),
                 (
-                    SnapshotComponentId.Appearance,
+                    RpgShared.Model.Components.NumberOf<Appearance>(),
                     SnapshotFactory.Appearance(Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)
                 ),
                 (
-                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Characters.PlayerProfile>(),
+                    RpgShared.Model.Components.NumberOf<PlayerProfile>(),
                     SnapshotFactory.Profile(Guid.Parse("33333333-3333-3333-3333-333333333333"), "Hero")
                 )
             )
@@ -658,7 +661,7 @@ public sealed class TargetHudTests
             EntityKind.Npc,
             SnapshotFactory.Set(
                 (
-                    SnapshotComponentId.Position,
+                    ComponentId.Position,
                     SnapshotFactory.Position(
                         tileX,
                         tileY,
@@ -667,19 +670,16 @@ public sealed class TargetHudTests
                         Direction.Left
                     )
                 ),
-                (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
+                (ComponentId.Movement, SnapshotFactory.Movement()),
                 (
-                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
+                    RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
                     SnapshotFactory.Vitals(hp, 0, 40, 0)
                 ),
                 (
-                    SnapshotComponentId.Appearance,
+                    RpgShared.Model.Components.NumberOf<Appearance>(),
                     SnapshotFactory.Appearance(Guid.Parse("22222222-2222-2222-2222-222222222222"), 0, 0, 0, 0)
                 ),
-                (
-                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Ai.NpcState>(),
-                    npcState
-                )
+                (RpgShared.Model.Components.NumberOf<Gameplay.Shared.Ai.NpcState>(), npcState)
             )
         );
     }

@@ -1,4 +1,4 @@
-namespace CryBits.Contracts.Common;
+namespace CryBits.Contracts.Modules;
 
 /// <summary>
 /// The kind of thing an entity represents.

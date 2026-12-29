@@ -1,6 +1,9 @@
 using System.Buffers;
 using System.Buffers.Binary;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Modules;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Snapshots;
 using static CryBits.Networking.Tests.Snapshots.SnapshotTestData;
 
@@ -65,11 +68,8 @@ public sealed class SnapshotCodecTests
     {
         var update = Update(
             5,
-            (SnapshotComponentId.Position, [1, 2, 3]),
-            (
-                Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
-                [4, 5]
-            )
+            (ComponentId.Position, [1, 2, 3]),
+            (RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(), [4, 5])
         );
 
         var result = Decode(Encode(Header(), updates: [update]));
@@ -96,13 +96,7 @@ public sealed class SnapshotCodecTests
         EntitySpawnSnapshot[] spawns = [Spawn(2, KeyTwo, EntityKind.Npc), Spawn(1, KeyOne, EntityKind.Player)];
         EntityUpdateSnapshot[] updates =
         [
-            Update(
-                3,
-                (
-                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
-                    [9, 9]
-                )
-            ),
+            Update(3, (RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(), [9, 9])),
         ];
         EntityDespawnSnapshot[] despawns = [Despawn(4)];
 
@@ -121,7 +115,7 @@ public sealed class SnapshotCodecTests
     public void SameInput_ProducesIdenticalBytes()
     {
         EntitySpawnSnapshot[] spawns = [Spawn(2, KeyTwo, EntityKind.Npc), Spawn(1, KeyOne)];
-        EntityUpdateSnapshot[] updates = [Update(3, (SnapshotComponentId.Position, [7]))];
+        EntityUpdateSnapshot[] updates = [Update(3, (ComponentId.Position, [7]))];
 
         var first = Encode(Header(), spawns, updates, [Despawn(4)]);
         var second = Encode(Header(), spawns, updates, [Despawn(4)]);
@@ -142,17 +136,11 @@ public sealed class SnapshotCodecTests
     public void UnknownComponentId_IsSkippedSafely()
     {
         var components = ComponentSet(
-            (SnapshotComponentId.Position, [1]),
-            (SnapshotComponentId.Movement, [2]),
-            (
-                Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
-                [3]
-            ),
-            (SnapshotComponentId.Appearance, [4]),
-            (
-                Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Characters.PlayerProfile>(),
-                [5]
-            ),
+            (ComponentId.Position, [1]),
+            (ComponentId.Movement, [2]),
+            (RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(), [3]),
+            (RpgShared.Model.Components.NumberOf<Appearance>(), [4]),
+            (RpgShared.Model.Components.NumberOf<PlayerProfile>(), [5]),
             (60_000, [0xde, 0xad])
         );
 
@@ -227,13 +215,8 @@ public sealed class SnapshotCodecTests
     [Fact]
     public void SpawnMissingRequiredComponent_IsRejected()
     {
-        var components = ComponentSet((SnapshotComponentId.Position, [1]));
-        SnapshotCodecOptions permissive = new(
-            SnapshotCodec.MaxSnapshotBytes,
-            SnapshotCodecOptions.MaxEntitiesPerSectionDefault,
-            SnapshotCodecOptions.MaxComponentsPerEntityDefault,
-            new NoRequirementsPolicy()
-        );
+        var components = ComponentSet((ComponentId.Position, [1]));
+        var permissive = SnapshotCodecOptions.Default;
         var payload = Encode(Header(), [Spawn(1, KeyOne, components: components)], options: permissive);
 
         var result = Decode(payload);
@@ -245,7 +228,7 @@ public sealed class SnapshotCodecTests
     [Fact]
     public void Write_RejectsSpawnMissingRequiredComponent()
     {
-        var spawn = Spawn(1, KeyOne, components: ComponentSet((SnapshotComponentId.Position, [1])));
+        var spawn = Spawn(1, KeyOne, components: ComponentSet((ComponentId.Position, [1])));
 
         Assert.Throws<ArgumentException>(() => Encode(Header(), [spawn]));
     }
@@ -265,12 +248,7 @@ public sealed class SnapshotCodecTests
     [Fact]
     public void Write_RejectsOversizeSnapshot()
     {
-        var options = new SnapshotCodecOptions(
-            40,
-            SnapshotCodecOptions.MaxEntitiesPerSectionDefault,
-            SnapshotCodecOptions.MaxComponentsPerEntityDefault,
-            SnapshotSpawnPolicy.Default
-        );
+        var options = SnapshotCodecOptions.For(RpgShared.Model) with { MaxSnapshotBytes = 40 };
 
         Assert.Throws<ArgumentException>(() => Encode(Header(), [Spawn(1, KeyOne)], options: options));
     }
@@ -372,12 +350,7 @@ public sealed class SnapshotCodecTests
     [Fact]
     public void EveryTruncation_IsRejectedWithoutThrowing()
     {
-        var payload = Encode(
-            Header(),
-            [Spawn(1, KeyOne)],
-            [Update(3, (SnapshotComponentId.Position, [1]))],
-            [Despawn(4)]
-        );
+        var payload = Encode(Header(), [Spawn(1, KeyOne)], [Update(3, (ComponentId.Position, [1]))], [Despawn(4)]);
 
         for (var length = 0; length < payload.Length; length++)
         {

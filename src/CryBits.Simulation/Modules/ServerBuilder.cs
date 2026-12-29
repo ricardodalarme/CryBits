@@ -29,6 +29,7 @@ public sealed class ServerBuilder : GamePartBuilder
     private readonly Dictionary<Type, IServerRegistry> _registries = [];
     private readonly List<(string First, string Then)> _orders = [];
     private readonly List<(string Module, Type Sent, Action<IEventDeliveryVisitor> Visit)> _deliveries = [];
+    private readonly List<IEntityVisibilityRule> _visibilityRules = [];
 
     /// <summary>
     /// Says what clients are sent for a component, when that takes content or other components. One view per
@@ -94,6 +95,15 @@ public sealed class ServerBuilder : GamePartBuilder
                 return audience(in fact, viewer);
             }
         );
+    }
+
+    /// <summary>Adds a rule a feature uses to hide an entity from a player.</summary>
+    /// <param name="rule">The rule.</param>
+    public ServerBuilder AddVisibilityRule(IEntityVisibilityRule rule)
+    {
+        ArgumentNullException.ThrowIfNull(rule);
+        _visibilityRules.Add(rule);
+        return this;
     }
 
     /// <summary>
@@ -237,7 +247,8 @@ public sealed class ServerBuilder : GamePartBuilder
                     .OrderBy(s => s.Name, StringComparer.Ordinal),
             ],
             [with(_registries)],
-            [.. _deliveries.Select(d => d.Visit)]
+            [.. _deliveries.Select(d => d.Visit)],
+            [.. _visibilityRules]
         );
 
         // Fails at startup, not on the first zone. Systems that need services are checked with the first zone.

@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Common;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
@@ -12,6 +11,7 @@ using CryBits.Gameplay.Shared.Areas;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Quests;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Gameplay.Shared.Spells;
@@ -72,15 +72,15 @@ public sealed class SnapshotBuilderTests
         var spawn = ReplicationHarness.Decode(result).Spawns[0];
         var ids = ReplicationTestKit.EntryIds(spawn.Components.Span);
 
-        Assert.Contains(SnapshotComponentId.Position, ids);
-        Assert.Contains(SnapshotComponentId.Movement, ids);
+        Assert.Contains(ComponentId.Position, ids);
+        Assert.Contains(ComponentId.Movement, ids);
         Assert.Contains(RpgShared.Model.Components.NumberOf<VitalPools>(), ids);
-        Assert.Contains(SnapshotComponentId.Appearance, ids);
+        Assert.Contains(RpgShared.Model.Components.NumberOf<Appearance>(), ids);
         Assert.Contains(RpgShared.Model.Components.NumberOf<PlayerProfile>(), ids);
-        Assert.Contains(SnapshotComponentId.Inventory, ids);
-        Assert.Contains(SnapshotComponentId.Equipment, ids);
+        Assert.Contains(RpgShared.Model.Components.NumberOf<InventoryState>(), ids);
+        Assert.Contains(RpgShared.Model.Components.NumberOf<EquipmentState>(), ids);
         Assert.Contains(RpgShared.Model.Components.NumberOf<Gameplay.Shared.Hotbar.HotbarState>(), ids);
-        Assert.Contains(SnapshotComponentId.Progression, ids);
+        Assert.Contains(RpgShared.Model.Components.NumberOf<ProgressionState>(), ids);
         Assert.DoesNotContain(RpgShared.Model.Components.NumberOf<AreaFriends>(), ids);
         Assert.DoesNotContain(RpgShared.Model.Components.NumberOf<Gameplay.Shared.Combat.AttackState>(), ids);
         Assert.DoesNotContain(RpgShared.Model.Components.NumberOf<Aggro>(), ids);
@@ -105,11 +105,11 @@ public sealed class SnapshotBuilderTests
 
         var ids = ReplicationTestKit.EntryIds(spawn.Components.Span);
         Assert.Contains(RpgShared.Model.Components.NumberOf<PlayerProfile>(), ids);
-        Assert.Contains(SnapshotComponentId.Equipment, ids);
+        Assert.Contains(RpgShared.Model.Components.NumberOf<EquipmentState>(), ids);
         Assert.DoesNotContain(RpgShared.Model.Components.NumberOf<AreaFriends>(), ids);
-        Assert.DoesNotContain(SnapshotComponentId.Inventory, ids);
+        Assert.DoesNotContain(RpgShared.Model.Components.NumberOf<InventoryState>(), ids);
         Assert.DoesNotContain(RpgShared.Model.Components.NumberOf<Gameplay.Shared.Hotbar.HotbarState>(), ids);
-        Assert.DoesNotContain(SnapshotComponentId.Progression, ids);
+        Assert.DoesNotContain(RpgShared.Model.Components.NumberOf<ProgressionState>(), ids);
     }
 
     [Fact]
@@ -158,7 +158,7 @@ public sealed class SnapshotBuilderTests
 
         Assert.True(
             WireSets.TryRead(
-                FindEntry(npc.Components.Span, SnapshotComponentId.Appearance),
+                FindEntry(npc.Components.Span, RpgShared.Model.Components.NumberOf<Appearance>()),
                 out Appearance npcAppearance
             )
         );
@@ -166,7 +166,7 @@ public sealed class SnapshotBuilderTests
 
         Assert.True(
             WireSets.TryRead(
-                FindEntry(item.Components.Span, SnapshotComponentId.Appearance),
+                FindEntry(item.Components.Span, RpgShared.Model.Components.NumberOf<Appearance>()),
                 out Appearance itemAppearance
             )
         );
@@ -188,7 +188,10 @@ public sealed class SnapshotBuilderTests
 
         var spawn = decoded.Spawns.Single(record => record.Key == harness.Zone.World.Entities.Key(npc));
         Assert.Equal(EntityKind.Npc, spawn.Kind);
-        Assert.DoesNotContain(SnapshotComponentId.Appearance, ReplicationTestKit.EntryIds(spawn.Components.Span));
+        Assert.DoesNotContain(
+            RpgShared.Model.Components.NumberOf<Appearance>(),
+            ReplicationTestKit.EntryIds(spawn.Components.Span)
+        );
         Assert.True(decoded.Success);
     }
 
@@ -217,11 +220,11 @@ public sealed class SnapshotBuilderTests
 
         var update = ReplicationHarness.Decode(changed).Updates.Single(record => record.Id == alias);
         var ids = ReplicationTestKit.EntryIds(update.Components.Span);
-        Assert.Contains(SnapshotComponentId.Appearance, ids);
-        Assert.Contains(SnapshotComponentId.Equipment, ids);
+        Assert.Contains(RpgShared.Model.Components.NumberOf<Appearance>(), ids);
+        Assert.Contains(RpgShared.Model.Components.NumberOf<EquipmentState>(), ids);
         Assert.True(
             WireSets.TryRead(
-                FindEntry(update.Components.Span, SnapshotComponentId.Appearance),
+                FindEntry(update.Components.Span, RpgShared.Model.Components.NumberOf<Appearance>()),
                 out Appearance appearance
             )
         );
@@ -273,23 +276,10 @@ public sealed class SnapshotBuilderTests
 
         var update = ReplicationHarness.Decode(second).Updates.Single();
         Assert.Equal(harness.AliasOf(npc), update.Id);
-        Assert.Equal(new[] { SnapshotComponentId.Position }, ReplicationTestKit.EntryIds(update.Components.Span));
+        Assert.Equal(new[] { ComponentId.Position }, ReplicationTestKit.EntryIds(update.Components.Span));
 
         Assert.True(WireSets.TryRead(update.Components.Span[4..], out Position position));
         Assert.Equal(new TilePosition(12, 10), position.Tile);
-    }
-
-    [Fact]
-    public void WireComponentNumbersMatchTheSimulationNumbers()
-    {
-        // The server projects the changed simulation components straight onto wire ids.
-        foreach (var wire in typeof(SnapshotComponentId).GetFields().Where(static field => field.Name != "Highest"))
-        {
-            if (typeof(ComponentId).GetField(wire.Name) is { } simulation)
-            {
-                Assert.Equal((wire.Name, simulation.GetRawConstantValue()), (wire.Name, wire.GetRawConstantValue()));
-            }
-        }
     }
 
     [Fact]
@@ -348,7 +338,7 @@ public sealed class SnapshotBuilderTests
 
         var update = ReplicationHarness.Decode(fourth).Updates.Single();
         Assert.Equal(
-            new[] { SnapshotComponentId.Position, RpgShared.Model.Components.NumberOf<VitalPools>() }.Order(),
+            new[] { ComponentId.Position, RpgShared.Model.Components.NumberOf<VitalPools>() }.Order(),
             ReplicationTestKit.EntryIds(update.Components.Span)
         );
         Assert.Equal(2, ReplicationTestKit.EntryIds(update.Components.Span).Length);
@@ -542,7 +532,7 @@ public sealed class SnapshotBuilderTests
         var spawn = decoded.Spawns.Single(record => record.Key == harness.Zone.World.Entities.Key(effect));
         Assert.Equal(EntityKind.Effect, spawn.Kind);
         Assert.Equal(
-            new[] { SnapshotComponentId.Position, SnapshotComponentId.Appearance },
+            new[] { ComponentId.Position, RpgShared.Model.Components.NumberOf<Appearance>() },
             ReplicationTestKit.EntryIds(spawn.Components.Span)
         );
     }
@@ -563,10 +553,13 @@ public sealed class SnapshotBuilderTests
 
         var update = Assert.Single(ReplicationHarness.Decode(second).Updates);
         Assert.Equal(harness.AliasOf(harness.LocalPlayer), update.Id);
-        Assert.Equal(new[] { SnapshotComponentId.Inventory }, ReplicationTestKit.EntryIds(update.Components.Span));
+        Assert.Equal(
+            new[] { RpgShared.Model.Components.NumberOf<InventoryState>() },
+            ReplicationTestKit.EntryIds(update.Components.Span)
+        );
         Assert.True(
             WireSets.TryReadOver(
-                FindEntry(update.Components.Span, SnapshotComponentId.Inventory),
+                FindEntry(update.Components.Span, RpgShared.Model.Components.NumberOf<InventoryState>()),
                 InventoryState.Empty,
                 out var inventory
             )
@@ -640,12 +633,10 @@ public sealed class SnapshotBuilderTests
         var builder = new SnapshotBuilder(
             harness.Zone,
             ReplicationTestKit.Projection(),
-            codecOptions: new SnapshotCodecOptions(
-                64,
-                SnapshotCodecOptions.MaxEntitiesPerSectionDefault,
-                SnapshotCodecOptions.MaxComponentsPerEntityDefault,
-                SnapshotSpawnPolicy.Default
-            )
+            codecOptions: SnapshotCodecOptions.For(RpgShared.Model) with
+            {
+                MaxSnapshotBytes = 64,
+            }
         );
 
         var result = builder.Build(harness.Observer);

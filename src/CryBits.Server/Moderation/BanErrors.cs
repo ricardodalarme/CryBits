@@ -1,6 +1,6 @@
 using CryBits.Core.Results;
 
-namespace CryBits.Server.Admin;
+namespace CryBits.Server.Moderation;
 
 /// <summary>Stable ban service failures.</summary>
 public static class BanErrors

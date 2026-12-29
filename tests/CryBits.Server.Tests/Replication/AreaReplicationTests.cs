@@ -4,7 +4,7 @@ using CryBits.Client.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
@@ -52,7 +52,7 @@ public sealed class AreaReplicationTests
         var areaSpawn = Assert.Single(decoded.Spawns, spawn => spawn.Kind == EntityKind.Area);
         Assert.Equal(harness.AliasOf(area), areaSpawn.Id);
         var areaComponents = ReplicationTestKit.EntryIds(areaSpawn.Components.Span);
-        Assert.Contains(SnapshotComponentId.Position, areaComponents);
+        Assert.Contains(ComponentId.Position, areaComponents);
         Assert.Contains(RpgShared.Model.Components.NumberOf<AreaView>(), areaComponents);
 
         harness.AckAll();
@@ -159,7 +159,7 @@ public sealed class AreaReplicationTests
         );
         Assert.Equal(EntityKind.Area, spawn.Kind);
         var components = ReplicationTestKit.EntryIds(spawn.Components.Span);
-        Assert.Contains(SnapshotComponentId.Position, components);
+        Assert.Contains(ComponentId.Position, components);
         Assert.Contains(RpgShared.Model.Components.NumberOf<AreaView>(), components);
     }
 

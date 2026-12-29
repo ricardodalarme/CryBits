@@ -1,6 +1,5 @@
 using System.Buffers;
 using CryBits.Contracts.Common;
-using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Shared.Vitals;
@@ -10,7 +9,6 @@ using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
 using CryBits.Server.Metrics;
 using CryBits.Server.Options;
-using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Game;
 using Microsoft.Extensions.Logging;
 
@@ -83,9 +81,6 @@ public interface ICommandIngressStep
 /// </remarks>
 public sealed class ServerIngress : ICommandIngressStep
 {
-    private const int ChannelCount = 4;
-    private const int MaxPendingMoveInputs = 8;
-
     private readonly ISessionCommandSource _source;
     private readonly ISessionManager _sessions;
     private readonly IZoneTickSource _zones;
@@ -99,6 +94,7 @@ public sealed class ServerIngress : ICommandIngressStep
     private readonly ILogger<ServerIngress> _logger;
     private readonly Dictionary<SessionId, SessionIngressState> _states = [];
     private readonly ZoneActorIndex _actors = new();
+    private readonly MovementIngress _movement;
     private readonly List<SessionId> _pruneScratch = [];
 
     private SessionActor[] _sessionScratch = new SessionActor[16];
@@ -125,6 +121,7 @@ public sealed class ServerIngress : ICommandIngressStep
     /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The options are out of range.</exception>
+    // Ingress binds the queue, sessions, zones, decoder and outbound seams in one place.
     public ServerIngress(
         ISessionCommandSource source,
         ISessionManager sessions,
@@ -161,6 +158,7 @@ public sealed class ServerIngress : ICommandIngressStep
         _options.Validate();
         _metrics = metrics;
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<ServerIngress>.Instance;
+        _movement = new MovementIngress(this, _zones, _decoder, _actors, _metrics);
     }
 
     /// <summary>The commands still queued after the last drain.</summary>
@@ -242,7 +240,7 @@ public sealed class ServerIngress : ICommandIngressStep
                 }
             }
 
-            EmitPendingMove(actor, state);
+            _movement.EmitPendingMove(actor, state.Movement);
 
             if (saturated)
             {
@@ -286,7 +284,7 @@ public sealed class ServerIngress : ICommandIngressStep
 
         if (command.Channel == ChannelKind.Movement)
         {
-            return ProcessMovementBundle(in command, actor, state, tick);
+            return _movement.ProcessBundle(in command, actor, state, tick);
         }
 
         var frame = FrameCodec.Read(new ReadOnlySequence<byte>(command.Payload));
@@ -322,7 +320,7 @@ public sealed class ServerIngress : ICommandIngressStep
 
         if (header.MessageId == MessageIds.Move)
         {
-            return ProcessMove(in command, in header, frame.Payload, actor, state, tick);
+            return _movement.ProcessMove(in command, in header, frame.Payload, actor, state, tick);
         }
 
         if (command.Channel != ChannelKind.Commands || header.Channel != MessageChannel.Commands)
@@ -493,276 +491,6 @@ public sealed class ServerIngress : ICommandIngressStep
         }
     }
 
-    /// <summary>The most movement inputs one message may repeat.</summary>
-    private const int MaxMovementFrames = 4;
-
-    /// <summary>Parses one unreliable movement bundle and queues each fresh input.</summary>
-    /// <param name="command">The queued movement payload.</param>
-    /// <param name="actor">The session that sent the bundle.</param>
-    /// <param name="state">The session's ingress bookkeeping.</param>
-    /// <param name="tick">The tick being drained.</param>
-    /// <returns>Whether any fresh input was queued.</returns>
-    private CommandOutcome ProcessMovementBundle(
-        in SessionCommand command,
-        SessionActor actor,
-        SessionIngressState state,
-        Tick tick
-    )
-    {
-        ReadOnlySequence<byte> remaining = new(command.Payload);
-        var aggregate = CommandOutcome.Ignored;
-        var frames = 0;
-
-        while (remaining.Length > 0)
-        {
-            // A repeated input costs no rate budget, so the number one message may carry is bounded.
-            if (++frames > MaxMovementFrames)
-            {
-                _metrics?.DecodeFailed();
-                return Reject(
-                    actor.Id,
-                    EntityHandle.None,
-                    0,
-                    CommandRejectionReason.InvalidMessage,
-                    tick,
-                    decoded: false,
-                    protocolCode: ProtocolErrorCode.BadFrame
-                );
-            }
-
-            var frame = FrameCodec.ReadFirst(remaining, out var consumed);
-            if (!frame.Success)
-            {
-                _metrics?.DecodeFailed();
-                return Reject(
-                    actor.Id,
-                    EntityHandle.None,
-                    0,
-                    CommandRejectionReason.InvalidMessage,
-                    tick,
-                    decoded: false,
-                    protocolCode: ProtocolErrorCode.BadFrame
-                );
-            }
-
-            remaining = consumed >= remaining.Length ? ReadOnlySequence<byte>.Empty : remaining.Slice(consumed);
-            if (frame.Header.MessageId != MessageIds.Move || frame.Header.Channel != MessageChannel.Commands)
-            {
-                return Reject(
-                    actor.Id,
-                    EntityHandle.None,
-                    frame.Header.Sequence,
-                    CommandRejectionReason.InvalidMessage,
-                    tick,
-                    decoded: false,
-                    protocolCode: ProtocolErrorCode.UnknownMessage
-                );
-            }
-
-            var moveHeader = frame.Header;
-            var outcome = ProcessMove(in command, in moveHeader, frame.Payload, actor, state, tick);
-            if (outcome == CommandOutcome.SessionInvalid)
-            {
-                return outcome;
-            }
-
-            if (outcome is CommandOutcome.Rejected or CommandOutcome.DecodeFailed)
-            {
-                return outcome;
-            }
-
-            if (outcome == CommandOutcome.Accepted)
-            {
-                aggregate = CommandOutcome.Accepted;
-            }
-        }
-
-        return aggregate;
-    }
-
-    /// <summary>Validates and queues one movement input, ignoring already processed sequences.</summary>
-    /// <param name="command">The enclosing queued payload.</param>
-    /// <param name="header">The frame header.</param>
-    /// <param name="payload">The frame payload.</param>
-    /// <param name="actor">The acting session.</param>
-    /// <param name="state">The session's ingress bookkeeping.</param>
-    /// <param name="tick">The tick being drained.</param>
-    /// <returns>The frame outcome.</returns>
-    private CommandOutcome ProcessMove(
-        in SessionCommand command,
-        in FrameHeader header,
-        ReadOnlySequence<byte> payload,
-        SessionActor actor,
-        SessionIngressState state,
-        Tick tick
-    )
-    {
-        if (
-            command.Channel is not (ChannelKind.Movement or ChannelKind.Commands)
-            || header.Channel != MessageChannel.Commands
-        )
-        {
-            return Reject(
-                actor.Id,
-                EntityHandle.None,
-                header.Sequence,
-                CommandRejectionReason.Unauthorized,
-                tick,
-                protocolCode: ProtocolErrorCode.BadFrame
-            );
-        }
-
-        if (header.Sequence == 0)
-        {
-            return Reject(
-                actor.Id,
-                EntityHandle.None,
-                header.Sequence,
-                CommandRejectionReason.InvalidSequence,
-                tick,
-                protocolCode: ProtocolErrorCode.InvalidState
-            );
-        }
-
-        if (actor.State != SessionState.Active || actor.Character is null)
-        {
-            CloseSession(actor, SessionCloseReason.NotReady, "it sent a command outside the Active state");
-            return CommandOutcome.SessionInvalid;
-        }
-
-        if (actor.Observer.Zone.IsEmpty || !_zones.TryGet(actor.Observer.Zone, out var plan))
-        {
-            CloseSession(actor, SessionCloseReason.InternalError, "its observed zone is not simulated");
-            return CommandOutcome.SessionInvalid;
-        }
-
-        if (
-            !_actors.TryResolve(plan.Zone, tick, actor.Character.Key, out var handle)
-            || !plan.Zone.World.Entities.IsAlive(handle)
-        )
-        {
-            return Reject(
-                actor.Id,
-                EntityHandle.None,
-                header.Sequence,
-                CommandRejectionReason.InvalidState,
-                tick,
-                protocolCode: ProtocolErrorCode.InvalidState
-            );
-        }
-
-        if (state.MoveZone != plan.Zone.Id)
-        {
-            state.MoveZone = plan.Zone.Id;
-            state.LastMoveSequence = 0;
-            state.PendingMoves.Clear();
-        }
-
-        if (state.LastMoveSequence != 0 && unchecked((int)(header.Sequence - state.LastMoveSequence)) <= 0)
-        {
-            return CommandOutcome.Ignored;
-        }
-
-        if (!state.TryConsumeToken())
-        {
-            return Reject(actor.Id, EntityHandle.None, header.Sequence, CommandRejectionReason.RateLimited, tick);
-        }
-
-        var body =
-            payload.IsEmpty ? ReadOnlyMemory<byte>.Empty
-            : payload.IsSingleSegment ? payload.First
-            : payload.ToArray();
-        var decoded = new CommandFrame(
-            actor.Id,
-            plan.Zone.Id,
-            handle,
-            header.Sequence,
-            header.Channel,
-            header.MessageId,
-            body
-        );
-
-        state.MoveScratch.Clear();
-        CommandDecodeStatus status;
-        try
-        {
-            status = _decoder.Decode(in decoded, state.MoveScratch);
-        }
-        catch (CommandValidationException exception)
-        {
-            state.MoveScratch.Clear();
-            if (exception.Reason is CommandRejectionReason.Unauthorized or CommandRejectionReason.UnknownTarget)
-            {
-                state.LastMoveSequence = header.Sequence;
-                _metrics?.Rejected(exception.Reason);
-                return CommandOutcome.Ignored;
-            }
-
-            return Reject(actor.Id, handle, header.Sequence, exception.Reason, tick);
-        }
-
-        switch (status)
-        {
-            case CommandDecodeStatus.Decoded:
-                state.LastMoveSequence = header.Sequence;
-                var moves = state.MoveScratch.Get<MoveCommand>();
-                if (moves.Length == 1)
-                {
-                    var pending = new PendingMove(plan.Zone.Id, moves[0]);
-                    if (state.PendingMoves.Count >= MaxPendingMoveInputs)
-                    {
-                        state.PendingMoves.Dequeue();
-                    }
-
-                    state.PendingMoves.Enqueue(pending);
-                    state.MoveScratch.Clear();
-                    _metrics?.Accepted();
-                    return CommandOutcome.Accepted;
-                }
-
-                state.MoveScratch.Clear();
-                _metrics?.Accepted();
-                return CommandOutcome.Accepted;
-
-            case CommandDecodeStatus.UnknownMessage:
-            case CommandDecodeStatus.MalformedPayload:
-            default:
-                state.MoveScratch.Clear();
-                _metrics?.DecodeFailed();
-                return Reject(
-                    actor.Id,
-                    handle,
-                    header.Sequence,
-                    CommandRejectionReason.InvalidMessage,
-                    tick,
-                    decoded: false
-                );
-        }
-    }
-
-    /// <summary>Appends at most one queued movement input to the zone boundary for this tick.</summary>
-    /// <param name="actor">The session that owns the queue.</param>
-    /// <param name="state">The session's ingress bookkeeping.</param>
-    private void EmitPendingMove(SessionActor actor, SessionIngressState state)
-    {
-        while (state.PendingMoves.Count > 0)
-        {
-            var pending = state.PendingMoves.Dequeue();
-            if (
-                actor.State != SessionState.Active
-                || actor.Observer.Zone != pending.Zone
-                || !_zones.TryGet(pending.Zone, out var plan)
-                || !plan.Zone.World.Entities.IsAlive(pending.Command.Actor)
-            )
-            {
-                continue;
-            }
-
-            plan.Boundary.Commands.Add(pending.Command);
-            return;
-        }
-    }
-
     /// <summary>Routes one keyframe request to the replication host.</summary>
     /// <param name="command">The queued session command the frame arrived in.</param>
     /// <param name="header">The decoded frame header.</param>
@@ -846,7 +574,7 @@ public sealed class ServerIngress : ICommandIngressStep
     /// typed event instead, and rate limiting is deliberately silent.
     /// </param>
     /// <returns>What the rejection produced.</returns>
-    private CommandOutcome Reject(
+    internal CommandOutcome Reject(
         SessionId sessionId,
         EntityHandle actor,
         uint sequence,
@@ -893,7 +621,7 @@ public sealed class ServerIngress : ICommandIngressStep
         };
 
     /// <summary>Closes a session through the actor's public abort request.</summary>
-    private void CloseSession(SessionActor actor, SessionCloseReason reason, string detail)
+    internal void CloseSession(SessionActor actor, SessionCloseReason reason, string detail)
     {
         if (actor.IsLeaving)
         {
@@ -1017,110 +745,4 @@ public sealed class ServerIngress : ICommandIngressStep
             return x.Id.Value.CompareTo(y.Id.Value);
         }
     }
-
-    /// <summary>The per-session sequence, budget, and saturation state.</summary>
-    private sealed class SessionIngressState
-    {
-        private readonly Dictionary<ushort, (long Second, int Count)> _sent = [];
-
-        public bool TryCount(CommandPolicy policy, long second)
-        {
-            var (last, count) = _sent.GetValueOrDefault(policy.Command);
-            count = last == second ? count : 0;
-            if (count >= policy.PerSecond)
-            {
-                return false;
-            }
-
-            _sent[policy.Command] = (second, count + 1);
-            return true;
-        }
-
-        private readonly uint[] _lastSequence = new uint[ChannelCount];
-
-        public Queue<PendingMove> PendingMoves { get; } = new();
-
-        public CommandBuffer MoveScratch { get; } = new();
-
-        public uint LastMoveSequence { get; set; }
-
-        public ZoneId MoveZone { get; set; }
-
-        public int Tokens { get; private set; }
-
-        public int Remainder { get; private set; }
-
-        public int SaturatedTicks { get; set; }
-
-        /// <summary>Refills the token bucket for one tick.</summary>
-        public void Refill(ServerIngressOptions options, int hertz)
-        {
-            var tokens = options.CommandsPerSecond / hertz;
-            Remainder += options.CommandsPerSecond % hertz;
-
-            if (Remainder >= hertz)
-            {
-                Remainder -= hertz;
-                tokens++;
-            }
-
-            Tokens = Math.Min(options.BurstCapacity, Tokens + tokens);
-        }
-
-        /// <summary>Spends one token, or reports that the session is over its budget.</summary>
-        public bool TryConsumeToken()
-        {
-            if (Tokens <= 0)
-            {
-                return false;
-            }
-
-            Tokens--;
-            return true;
-        }
-
-        /// <summary>Advances the per-channel sequence, rejecting a zero, duplicate, or regressed frame.</summary>
-        public bool TryAdvanceSequence(int channelIndex, uint sequence)
-        {
-            if (sequence == 0 || (uint)channelIndex >= (uint)_lastSequence.Length)
-            {
-                return false;
-            }
-
-            if (sequence <= _lastSequence[channelIndex])
-            {
-                return false;
-            }
-
-            _lastSequence[channelIndex] = sequence;
-            return true;
-        }
-    }
-
-    /// <summary>What one command produced.</summary>
-    private enum CommandOutcome
-    {
-        /// <summary>The typed command was appended.</summary>
-        Accepted = 0,
-
-        /// <summary>The command was rejected and the session kept its state.</summary>
-        Rejected = 1,
-
-        /// <summary>The frame could not be decoded and the command was rejected.</summary>
-        DecodeFailed = 2,
-
-        /// <summary>The session was closed because it could not command.</summary>
-        SessionInvalid = 3,
-
-        /// <summary>A keyframe request was routed to the replication host.</summary>
-        KeyframeRequested = 4,
-
-        /// <summary>A duplicate or stale movement input was ignored without a rejection.</summary>
-        Ignored = 5,
-    }
-
-    /// <summary>One validated movement input waiting for a tick boundary slot.</summary>
-    /// <param name="Zone">The zone the input belongs to.</param>
-    /// <param name="Command">The typed movement command.</param>
-    private readonly record struct PendingMove(ZoneId Zone, MoveCommand Command);
 }

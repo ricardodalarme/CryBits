@@ -24,8 +24,6 @@ public static class MessageRegistry
         Define<KeyframeRequest>(MessageIds.KeyframeRequest, MessageChannel.Control),
         Define<KeyframeResponse>(MessageIds.KeyframeResponse, MessageChannel.Bulk),
         Define<Move>(MessageIds.Move, MessageChannel.Commands),
-        Define<MapMarks>(MessageIds.MapMarks, MessageChannel.Control),
-        Define<MapExplored>(MessageIds.MapExplored, MessageChannel.Control),
         Define<ServerNotice>(MessageIds.ServerNotice, MessageChannel.Control),
         Define<StaffLoginChallenge>(MessageIds.StaffLoginChallenge, MessageChannel.Control),
         Define<StaffLoginConfirm>(MessageIds.StaffLoginConfirm, MessageChannel.Control),

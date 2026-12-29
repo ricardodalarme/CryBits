@@ -6,6 +6,7 @@ using CryBits.Networking.Messages;
 using CryBits.Persistence.Models;
 using CryBits.Server.Admin;
 using CryBits.Server.Admin.Roles;
+using CryBits.Server.Moderation;
 using CryBits.Server.Tests.Integration;
 
 namespace CryBits.Server.Tests.Admin.Roles;

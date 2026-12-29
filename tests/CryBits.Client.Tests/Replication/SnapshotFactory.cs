@@ -1,13 +1,14 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Snapshots;
 
 namespace CryBits.Client.Tests.Replication;
@@ -81,10 +82,7 @@ internal static class SnapshotFactory
                     )
                 ),
                 (2, Movement()),
-                (
-                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
-                    Vitals(100, 50, 100, 50)
-                ),
+                (RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(), Vitals(100, 50, 100, 50)),
                 (3, Appearance(Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
                 (99, [0x01, 0x02])
             )
@@ -100,10 +98,7 @@ internal static class SnapshotFactory
             Set(
                 (1, Position(tileX, tileY, tileX * WorldUnits.PerTile, tileY * WorldUnits.PerTile, Direction.None)),
                 (3, Appearance(Guid.Parse("33333333-3333-3333-3333-333333333333"), 0, 0, 0, 0)),
-                (
-                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.GroundItems.GroundItem>(),
-                    [0x00]
-                )
+                (RpgShared.Model.Components.NumberOf<Gameplay.Shared.GroundItems.GroundItem>(), [0x00])
             )
         );
     }
@@ -272,9 +267,7 @@ internal readonly record struct ReplicaComponentMask(byte[] Body)
     public static ReplicaComponentMask Position(int tileX, int tileY, int worldX, int worldY, Direction facing)
     {
         return new ReplicaComponentMask(
-            SnapshotFactory.Set(
-                (SnapshotComponentId.Position, SnapshotFactory.Position(tileX, tileY, worldX, worldY, facing))
-            )
+            SnapshotFactory.Set((ComponentId.Position, SnapshotFactory.Position(tileX, tileY, worldX, worldY, facing)))
         );
     }
 
@@ -283,7 +276,7 @@ internal readonly record struct ReplicaComponentMask(byte[] Body)
         return new ReplicaComponentMask(
             SnapshotFactory.Set(
                 (
-                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
+                    RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
                     SnapshotFactory.Vitals(hp, mp, maxHp, maxMp)
                 )
             )
@@ -293,26 +286,25 @@ internal readonly record struct ReplicaComponentMask(byte[] Body)
     public static ReplicaComponentMask Inventory(params (Guid? Item, int Amount)[] slots)
     {
         return new ReplicaComponentMask(
-            SnapshotFactory.Set((SnapshotComponentId.Inventory, SnapshotFactory.Inventory(slots)))
+            SnapshotFactory.Set(
+                (RpgShared.Model.Components.NumberOf<InventoryState>(), SnapshotFactory.Inventory(slots))
+            )
         );
     }
 
     public static ReplicaComponentMask Equipment(params (Guid? Item, int Amount)[] slots)
     {
         return new ReplicaComponentMask(
-            SnapshotFactory.Set((SnapshotComponentId.Equipment, SnapshotFactory.Equipment(slots)))
+            SnapshotFactory.Set(
+                (RpgShared.Model.Components.NumberOf<EquipmentState>(), SnapshotFactory.Equipment(slots))
+            )
         );
     }
 
     public static ReplicaComponentMask Hotbar(params (int Index, Guid Item, SlotType Type)[] slots)
     {
         return new ReplicaComponentMask(
-            SnapshotFactory.Set(
-                (
-                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<HotbarState>(),
-                    SnapshotFactory.Hotbar(slots)
-                )
-            )
+            SnapshotFactory.Set((RpgShared.Model.Components.NumberOf<HotbarState>(), SnapshotFactory.Hotbar(slots)))
         );
     }
 
@@ -320,7 +312,7 @@ internal readonly record struct ReplicaComponentMask(byte[] Body)
         new(
             SnapshotFactory.Set(
                 (
-                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Spells.Spellbook>(),
+                    RpgShared.Model.Components.NumberOf<Gameplay.Shared.Spells.Spellbook>(),
                     SnapshotFactory.Spellbook(known)
                 )
             )

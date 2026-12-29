@@ -1,5 +1,5 @@
 using CryBits.Persistence.Models;
 
-namespace CryBits.Server.Admin;
+namespace CryBits.Server.Moderation;
 
 internal readonly record struct BanTarget(BanKind Kind, string Key);

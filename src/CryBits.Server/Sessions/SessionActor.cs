@@ -119,6 +119,7 @@ public sealed class SessionActor : IAsyncDisposable
     /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="inboxCapacity"/> is not positive.</exception>
+    // One session owns its transport, drain and handshake seams; they are passed once at creation.
     public SessionActor(
         SessionId id,
         IServerClock clock,

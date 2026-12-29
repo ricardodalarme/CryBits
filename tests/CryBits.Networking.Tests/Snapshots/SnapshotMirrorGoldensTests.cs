@@ -1,4 +1,10 @@
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Modules;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Snapshots;
 
 namespace CryBits.Networking.Tests.Snapshots;
@@ -7,9 +13,10 @@ namespace CryBits.Networking.Tests.Snapshots;
 /// Goldens that pin the snapshot wire identities.
 /// </summary>
 /// <remarks>
-/// <see cref="EntityKind"/> is the shared contract enum; <see cref="SnapshotComponentId"/> and
-/// <see cref="SnapshotFlags"/> are protocol-local wire values. These goldens pin the wire numbers, so a
-/// renumbering is a deliberate protocol revision rather than a silent drift.
+/// <see cref="EntityKind"/> is the shared contract enum; the component numbers are the ones
+/// <see cref="RpgShared"/> gives the built-in components, and <see cref="SnapshotFlags"/> is a protocol
+/// wire value. These goldens pin the wire numbers, so a renumbering is a deliberate protocol revision
+/// rather than a silent drift.
 /// </remarks>
 public sealed class SnapshotMirrorGoldensTests
 {
@@ -24,16 +31,15 @@ public sealed class SnapshotMirrorGoldensTests
         Assert.Equal(expected, (byte)kind);
     }
 
-    [Theory]
-    [InlineData(SnapshotComponentId.Position, 1)]
-    [InlineData(SnapshotComponentId.Movement, 2)]
-    [InlineData(SnapshotComponentId.Appearance, 3)]
-    [InlineData(SnapshotComponentId.Progression, 4)]
-    [InlineData(SnapshotComponentId.Inventory, 5)]
-    [InlineData(SnapshotComponentId.Equipment, 6)]
-    public void ComponentId_NumericValuesArePinned(ushort actual, ushort expected)
+    [Fact]
+    public void ComponentNumbers_ArePinned()
     {
-        Assert.Equal(expected, actual);
+        Assert.Equal(1, ComponentId.Position);
+        Assert.Equal(2, ComponentId.Movement);
+        Assert.Equal(3, RpgShared.Model.Components.NumberOf<Appearance>());
+        Assert.Equal(4, RpgShared.Model.Components.NumberOf<ProgressionState>());
+        Assert.Equal(5, RpgShared.Model.Components.NumberOf<InventoryState>());
+        Assert.Equal(6, RpgShared.Model.Components.NumberOf<EquipmentState>());
     }
 
     [Fact]
@@ -46,11 +52,11 @@ public sealed class SnapshotMirrorGoldensTests
     }
 
     [Fact]
-    public void DefaultSpawnPolicy_GroundItem_RequiresPosition()
+    public void RpgShared_GroundItem_RequiresPosition()
     {
-        var required = SnapshotSpawnPolicy.Default.Required(EntityKind.GroundItem);
+        var required = RpgShared.Model.RequiredComponents(EntityKind.GroundItem);
 
         Assert.Equal(1, required.Count);
-        Assert.True(required.Has(SnapshotComponentId.Position));
+        Assert.True(required.Has(ComponentId.Position));
     }
 }

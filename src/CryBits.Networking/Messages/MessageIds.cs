@@ -45,11 +45,8 @@ public static class MessageIds
     public const ushort AccountActionAuthenticate = 119;
     public const ushort AccountActionAuthenticated = 120;
 
-    /// <summary>The marks of the player's map.</summary>
-    public const ushort MapMarks = 121;
+    // 121 and 122 were the map marks and explored messages, retired when maps became an event route.
 
-    /// <summary>What a character has explored of its map.</summary>
-    public const ushort MapExplored = 122;
     public const ushort ServerNotice = 123;
 
     /// <summary>A selected staff character must confirm the login before the content manifest.</summary>

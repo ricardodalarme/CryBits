@@ -90,8 +90,8 @@ public sealed class HandshakeCompositionTests
         );
         services.RemoveAll<ICharacterService>();
         services.AddSingleton<ICharacterService>(characters);
-        services.RemoveAll<Server.Admin.IBanService>();
-        services.AddSingleton<Server.Admin.IBanService>(new NoBans());
+        services.RemoveAll<Server.Moderation.IBanService>();
+        services.AddSingleton<Server.Moderation.IBanService>(new NoBans());
 
         await using var provider = services.BuildServiceProvider();
         EntityKey[] members =
@@ -198,7 +198,7 @@ public sealed class HandshakeCompositionTests
         await Task.CompletedTask;
     }
 
-    private sealed class NoBans : Server.Admin.IBanService
+    private sealed class NoBans : Server.Moderation.IBanService
     {
         public Task<bool> IsAddressBannedAsync(string? address, CancellationToken cancellationToken = default) =>
             Task.FromResult(false);
@@ -218,14 +218,18 @@ public sealed class HandshakeCompositionTests
         ) =>
             Task.FromResult(
                 Result<BanRecord>.Fail(
-                    Server.Admin.BanErrors.PersistenceFailedError(PersistenceErrors.InvalidStateError("bans disabled"))
+                    Server.Moderation.BanErrors.PersistenceFailedError(
+                        PersistenceErrors.InvalidStateError("bans disabled")
+                    )
                 )
             );
 
         public Task<Result> UnbanAsync(BanKind kind, string target, CancellationToken cancellationToken = default) =>
             Task.FromResult(
                 Result.Fail(
-                    Server.Admin.BanErrors.PersistenceFailedError(PersistenceErrors.InvalidStateError("bans disabled"))
+                    Server.Moderation.BanErrors.PersistenceFailedError(
+                        PersistenceErrors.InvalidStateError("bans disabled")
+                    )
                 )
             );
 

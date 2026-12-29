@@ -11,7 +11,6 @@ using CryBits.Networking.Errors;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Security;
 using CryBits.Networking.Versioning;
-using CryBits.Server.Admin;
 using CryBits.Server.Options;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -58,7 +57,7 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
     private readonly IAuthenticationService _authentication;
     private readonly IRegistrationService? _registration;
     private readonly IAccountRecoveryService? _recovery;
-    private readonly IBanService? _bans;
+    private readonly ISessionBans? _bans;
     private readonly GameModel? _game;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<LoginEndpoint> _logger;
@@ -83,7 +82,7 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
         IAuthenticationService authentication,
         IRegistrationService? registration,
         IAccountRecoveryService? recovery,
-        IBanService? bans,
+        ISessionBans? bans,
         GameModel? game,
         TimeProvider timeProvider,
         ILogger<LoginEndpoint>? logger = null

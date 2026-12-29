@@ -10,16 +10,10 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Results;
 using CryBits.Core.Time;
-using CryBits.Gameplay.Server.Death;
-using CryBits.Gameplay.Server.Events;
-using CryBits.Gameplay.Server.Party;
-using CryBits.Gameplay.Server.Variables;
-using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Dialogues;
-using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Events;
 using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Inventory;
@@ -74,26 +68,22 @@ public sealed class CharacterSpawner : ICharacterSpawner
 {
     private const int FreeSearchRadiusTiles = 8;
 
-    private readonly PartyRegistry? _parties;
-    private readonly VariableStore? _variables;
+    private readonly IReadOnlyList<ICharacterSpawnHook> _hooks;
     private readonly TickRate _rate;
     private readonly ILogger<CharacterSpawner> _logger;
 
     /// <summary>Creates the spawn producer.</summary>
-    /// <param name="parties">The world-scoped party registry, or <see langword="null"/> when the host has no parties.</param>
+    /// <param name="hooks">The feature hooks called in order, or the built-in hooks when omitted.</param>
     /// <param name="logger">The logger, or <see langword="null"/> for a null logger.</param>
-    /// <param name="variables">The variable store restored from saved character variable sections, or <see langword="null"/>.</param>
     /// <param name="rate">The tick rate of the server, or <see cref="TickRate.Default"/>.</param>
     public CharacterSpawner(
-        PartyRegistry? parties = null,
+        IReadOnlyList<ICharacterSpawnHook>? hooks = null,
         ILogger<CharacterSpawner>? logger = null,
-        VariableStore? variables = null,
         TickRate? rate = null
     )
     {
+        _hooks = hooks ?? CharacterSpawnHooks.Create();
         _rate = rate ?? TickRate.Default;
-        _parties = parties;
-        _variables = variables;
         _logger = logger ?? NullLogger<CharacterSpawner>.Instance;
     }
 
@@ -196,11 +186,7 @@ public sealed class CharacterSpawner : ICharacterSpawner
             inventory = inventory.WithSlot(slot.Slot, new ItemStack(slot.Item, slot.Amount));
         }
 
-        var equipment = RestoreEquipment(spawn, content);
         var movement = new MovementState(0, MovementMode.Walk, 0, Moving: false);
-
-        // Everything a save does not replace. The saved sections are applied over it.
-        var appearance = new Appearance(classDefinition.Sprite, Palette: 0, Gender: 0, Hair: 0, Body: 0);
 
         var handle = EntityHandle.None;
         var indexed = false;
@@ -213,16 +199,13 @@ public sealed class CharacterSpawner : ICharacterSpawner
                 & zone.World.Add(handle, movement)
                 & zone.World.Add(handle, profile)
                 & zone.World.Add(handle, default(VitalPools))
-                & zone.World.Add(handle, appearance)
                 & zone.World.Add(handle, default(ProgressionState))
                 & zone.World.Add(handle, inventory)
-                & zone.World.Add(handle, equipment)
                 & zone.World.Add(handle, HotbarState.Empty)
                 & zone.World.Add(handle, default(ShopSession))
                 & zone.World.Add(handle, default(ZoneTransfer))
                 & zone.World.Add(handle, default(DialogueSession))
                 & zone.World.Add(handle, new AttackState(EntityHandle.None, 0, content.Rules.Combat.AttackCycleTicks))
-                & zone.World.Add(handle, CustomVitalsRules.CreateFromContent(content, saved: null))
                 & zone.World.Add(handle, new MapAreaContact(0))
                 & zone.World.Add(handle, ActiveStatuses.Empty)
                 & zone.World.Add(handle, Emote.None)
@@ -234,6 +217,16 @@ public sealed class CharacterSpawner : ICharacterSpawner
             {
                 Rollback(zone, handle, indexed: false);
                 return Result<EntityHandle>.Fail(CharacterErrors.MissingStateError("player components"));
+            }
+
+            var context = new CharacterSpawnContext(zone, content, spawn, handle, classDefinition, tick, _logger);
+            foreach (var hook in _hooks)
+            {
+                if (hook.Prepare(in context) is { } prepareError)
+                {
+                    Rollback(zone, handle, indexed: false);
+                    return Result<EntityHandle>.Fail(CharacterErrors.MissingStateError(prepareError));
+                }
             }
 
             foreach (var column in zone.World.Components.All)
@@ -257,20 +250,22 @@ public sealed class CharacterSpawner : ICharacterSpawner
                 return Result<EntityHandle>.Fail(CharacterErrors.MissingStateError(nameof(VitalPools)));
             }
 
-            // A save at no health was written after its death was charged.
-            if (vitals.IsDead)
+            foreach (var hook in _hooks)
             {
-                zone.World.Add(handle, DeathSystem.LoadedDead(content, classDefinition, position.Map));
+                if (hook.Restore(in context) is { } restoreError)
+                {
+                    Rollback(zone, handle, indexed: false);
+                    return Result<EntityHandle>.Fail(CharacterErrors.MissingStateError(restoreError));
+                }
             }
-
-            KeepLookOfClass(zone.World, handle, classDefinition);
-            zone.World.Add(handle, BuildNameStyle(spawn));
-            LoggedIn(content, spawn);
 
             zone.Spatial.Add(handle, position, collidable: false);
             indexed = true;
 
-            _ = _parties?.SetOnline(spawn.Key);
+            foreach (var hook in _hooks)
+            {
+                hook.Entered(in context);
+            }
 
             return Result<EntityHandle>.Ok(handle);
         }
@@ -289,81 +284,13 @@ public sealed class CharacterSpawner : ICharacterSpawner
         }
     }
 
-    private EquipmentState RestoreEquipment(CharacterSpawnRequest spawn, ContentSnapshot content)
-    {
-        var result = EquipmentState.Empty;
-        foreach (var slot in spawn.State.Equipment)
-        {
-            if (!slot.IsEmpty)
-            {
-                result = result.With(slot.Slot, new ItemStack(slot.Item, 1));
-            }
-        }
-
-        foreach (var slot in spawn.State.CustomEquipment)
-        {
-            var index = EquipmentSlotCatalog.IndexOf(content.Definitions, slot.SlotKey, slot.Copy);
-            if (index is < EquipmentSlotCatalog.BuiltInCapacity or >= EquipmentState.Capacity)
-            {
-                _logger.LogWarning(
-                    "The saved equipment slot '{SlotKey}#{Copy}' of character {CharacterId} is no longer defined by the content and is ignored.",
-                    slot.SlotKey,
-                    slot.Copy,
-                    spawn.CharacterId
-                );
-                continue;
-            }
-
-            result = result.With(index, new ItemStack(slot.Item, 1));
-        }
-
-        return result;
-    }
-
-    // After a change of class the saved look may not be one the class offers.
-    private static void KeepLookOfClass(
-        Simulation.Ecs.World world,
-        EntityHandle handle,
-        ClassDefinition classDefinition
-    )
-    {
-        var look = world.Read<Appearance>(handle).Look;
-        if (!look.IsEmpty && !classDefinition.Looks.IsEmpty && !classDefinition.TryGetLook(look.Value, out _))
-        {
-            using var write = world.Write<Appearance>(handle);
-            write.Value = write.Value with { Look = classDefinition.Looks[0].Id };
-        }
-    }
-
     /// <inheritdoc />
-    public void Returned(ContentSnapshot content, CharacterSpawnRequest spawn) => LoggedIn(content, spawn);
-
-    // Tells events that the character joined the game.
-    private void LoggedIn(ContentSnapshot content, CharacterSpawnRequest spawn)
+    public void Returned(ContentSnapshot content, CharacterSpawnRequest spawn)
     {
-        if (_variables is not null)
+        foreach (var hook in _hooks)
         {
-            EventTriggers.LoggedIn(
-                _variables,
-                content,
-                new EntityKey(spawn.CharacterId),
-                isNew: spawn.State.PlayedTicks == 0
-            );
+            hook.Returned(content, spawn);
         }
-    }
-
-    // The title and name colour are remembered as variables, so they are read after those are restored.
-    private NameStyle BuildNameStyle(CharacterSpawnRequest spawn)
-    {
-        var character = new EntityKey(spawn.CharacterId);
-        return _variables is null
-            ? default
-            : new NameStyle(
-                FixedString64.From(
-                    _variables.GetText(VariableScope.Character, spawn.CharacterId, NameStyle.TitleVariable)
-                ),
-                (uint)_variables.GetCharacterNumber(character, NameStyle.ColorVariable)
-            );
     }
 
     /// <summary>Applies the saved sections.</summary>
@@ -379,9 +306,6 @@ public sealed class CharacterSpawner : ICharacterSpawner
         Tick tick
     )
     {
-        // The saved section is the truth for this character: values left from an earlier session go.
-        _variables?.ClearOwner(VariableScope.Character, spawn.CharacterId);
-
         var nowUtc = TimeProvider.System.GetUtcNow();
         var away = nowUtc > spawn.State.LastSeenAt ? nowUtc - spawn.State.LastSeenAt : TimeSpan.Zero;
         var scope = new SaveScope(content, tick, _rate.TicksFor(away), (kind, key) =>
@@ -394,22 +318,6 @@ public sealed class CharacterSpawner : ICharacterSpawner
         );
         foreach (var section in spawn.State.Sections)
         {
-            if (string.Equals(section.Name, VariableStore.CharacterSectionName, StringComparison.Ordinal))
-            {
-                if (
-                    _variables is not null
-                    && !_variables.TryRestoreCharacterSection(new EntityKey(spawn.CharacterId), section.Data)
-                )
-                {
-                    _logger.LogWarning(
-                        "The saved variables of character {CharacterId} could not all be read. What was read is used, the saved data is kept as it is, and changes made to variables in this session are not saved.",
-                        spawn.CharacterId
-                    );
-                }
-
-                continue;
-            }
-
             var saved = new Contracts.Modules.ModuleSaveSection(section.Name, section.Version, section.Data);
             if (
                 !zone.World.Components.TryRestoreSaved(zone.World, handle, in scope, saved)

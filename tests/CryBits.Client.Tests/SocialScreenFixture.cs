@@ -7,11 +7,15 @@ using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Contracts.Common;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Modules.Wire;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
@@ -170,7 +174,7 @@ internal sealed class SocialScreenFixture : IAsyncDisposable
         var localProfile = SnapshotFactory.Profile(classId, "Hero");
         var localComponents = SnapshotFactory.Set(
             (
-                SnapshotComponentId.Position,
+                ComponentId.Position,
                 SnapshotFactory.Position(
                     4,
                     6,
@@ -179,20 +183,17 @@ internal sealed class SocialScreenFixture : IAsyncDisposable
                     Core.Math.Direction.Down
                 )
             ),
-            (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
+            (ComponentId.Movement, SnapshotFactory.Movement()),
             (
-                Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
+                RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
                 SnapshotFactory.Vitals(100, 50, 100, 50)
             ),
             (
-                SnapshotComponentId.Appearance,
+                RpgShared.Model.Components.NumberOf<Appearance>(),
                 SnapshotFactory.Appearance(Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)
             ),
-            (
-                Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Characters.PlayerProfile>(),
-                localProfile
-            ),
-            (SnapshotComponentId.Inventory, SnapshotFactory.Inventory(inventory))
+            (RpgShared.Model.Components.NumberOf<PlayerProfile>(), localProfile),
+            (RpgShared.Model.Components.NumberOf<InventoryState>(), SnapshotFactory.Inventory(inventory))
         );
         var spawns = new List<EntitySpawnSnapshot>
         {
@@ -203,7 +204,7 @@ internal sealed class SocialScreenFixture : IAsyncDisposable
             var otherProfile = SnapshotFactory.Profile(classId, "Friend");
             var otherComponents = SnapshotFactory.Set(
                 (
-                    SnapshotComponentId.Position,
+                    ComponentId.Position,
                     SnapshotFactory.Position(
                         5,
                         6,
@@ -212,19 +213,16 @@ internal sealed class SocialScreenFixture : IAsyncDisposable
                         Core.Math.Direction.Left
                     )
                 ),
-                (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
+                (ComponentId.Movement, SnapshotFactory.Movement()),
                 (
-                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
+                    RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
                     SnapshotFactory.Vitals(80, 30, 100, 50)
                 ),
                 (
-                    SnapshotComponentId.Appearance,
+                    RpgShared.Model.Components.NumberOf<Appearance>(),
                     SnapshotFactory.Appearance(Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)
                 ),
-                (
-                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Characters.PlayerProfile>(),
-                    otherProfile
-                )
+                (RpgShared.Model.Components.NumberOf<PlayerProfile>(), otherProfile)
             );
             spawns.Add(SnapshotFactory.Spawn(OtherAlias, Other, EntityKind.Player, otherComponents));
         }

@@ -1,7 +1,6 @@
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Gameplay.Server.Party;
 using CryBits.Networking.Abstractions;
 using CryBits.Server.Metrics;
 using CryBits.Server.Options;
@@ -27,9 +26,6 @@ public sealed class Replicator : IReplicationTickStep, IKeyframeRequestSink
     private readonly ObserverDirectory _observers;
     private readonly InterestManager _interest;
     private readonly TickCharacterPersistence _persistence;
-    private readonly PartyRegistry? _parties;
-    private readonly PartyReplication _partyReplication;
-    private readonly MapGuide _mapGuide;
     private readonly SnapshotClientFlowPolicy _flowPolicy;
     private readonly ServerModel _game;
     private readonly ServerOptions _options;
@@ -38,14 +34,12 @@ public sealed class Replicator : IReplicationTickStep, IKeyframeRequestSink
     private readonly OutboundSends _sends;
     private readonly ILogger _logger;
 
+    // Replication binds the tick sessions, observers, interest, persistence and outbound seams once per host.
     internal Replicator(
         TickSessions tickSessions,
         ObserverDirectory observers,
         InterestManager interest,
         TickCharacterPersistence persistence,
-        PartyRegistry? parties,
-        PartyReplication partyReplication,
-        MapGuide mapGuide,
         SnapshotClientFlowPolicy flowPolicy,
         ServerModel game,
         ServerOptions options,
@@ -59,9 +53,6 @@ public sealed class Replicator : IReplicationTickStep, IKeyframeRequestSink
         _observers = observers;
         _interest = interest;
         _persistence = persistence;
-        _parties = parties;
-        _partyReplication = partyReplication;
-        _mapGuide = mapGuide;
         _flowPolicy = flowPolicy;
         _game = game;
         _options = options;
@@ -91,8 +82,6 @@ public sealed class Replicator : IReplicationTickStep, IKeyframeRequestSink
     internal bool TryRemoveObserver(SessionId session, out ServerObserverReplication entry)
     {
         _keyframeRequests.Remove(session);
-        _partyReplication.Forget(session);
-        _mapGuide.Forget(session);
         return _observers.Remove(session, out entry);
     }
 
@@ -111,7 +100,6 @@ public sealed class Replicator : IReplicationTickStep, IKeyframeRequestSink
     {
         _ = _observers.Remove(session, out _);
         _keyframeRequests.Remove(session);
-        _partyReplication.Forget(session);
         Release(session);
     }
 
@@ -200,14 +188,6 @@ public sealed class Replicator : IReplicationTickStep, IKeyframeRequestSink
         if (!_interest.TryGetObserver(actor.Id, out var observer))
         {
             return;
-        }
-
-        if (_parties is not null && entry.PartyRevision != _parties.Revision)
-        {
-            Span<EntityKey> partyKeys = stackalloc EntityKey[PartyRegistry.MaxMembers];
-            var partyCount = _parties.CopyPartyMembers(character.Key, partyKeys);
-            _interest.SetParty(actor.Id, partyKeys[..partyCount]);
-            entry.PartyRevision = _parties.Revision;
         }
 
         _ = _interest.SyncFrom(actor.Id, actor.Observer, position);

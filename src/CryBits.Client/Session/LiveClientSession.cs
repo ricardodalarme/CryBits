@@ -87,7 +87,7 @@ public sealed class LiveClientSession : IAsyncDisposable
 
         Decoder = new ClientFrameDecoder();
         Link = new ClientLink(connections, options, modules, contractHash, Session, Decoder, clock);
-        Replication = new ClientReplication(Link, Session, Runtime, Decoder, _moves);
+        Replication = new ClientReplication(Link, Session, Runtime, Decoder, _moves, modules.Model);
         Messages = new ClientControlReader(Runtime, activeContent, modules, Decoder, Replication);
         Commands = new ClientCommands(Link, Session, Runtime, LocalPlayer, modules, _moves);
         Characters = new ClientCharacters(

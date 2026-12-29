@@ -2,6 +2,7 @@ using System.Reflection;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules.Wire;
+using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 
 namespace CryBits.Contracts.Modules;
@@ -22,8 +23,11 @@ public sealed class GameBuilder
     private readonly Dictionary<Type, GamePartBuilder> _parts = [];
     private readonly Dictionary<Type, Action<DefinitionLoad, string>> _loaders = [];
     private readonly Dictionary<Type, Action<IContractVisitor, string, ushort>> _contracts = [];
+    private readonly List<EntityKindRegistration> _entityKinds = [];
     private ContentVocabulary _vocabulary = ContentVocabulary.BuiltIn;
     private bool _built;
+
+    private sealed record EntityKindRegistration(string Owner, EntityKind Kind, Type Marker, Type[] Required);
 
     /// <summary>The module being configured, or <see langword="null"/> when the program registers directly.</summary>
     public Type? CurrentModule { get; private set; }
@@ -77,6 +81,33 @@ public sealed class GameBuilder
     /// <summary>Adds a component whose number is already published in saves and on the wire.</summary>
     public GameBuilder AddComponent<T>(string name, ushort number)
         where T : unmanaged => AddComponentCore<T>(name, number);
+
+    /// <summary>
+    /// Says which component marks an entity kind and which components its spawn must carry.
+    /// </summary>
+    /// <typeparam name="TMarker">The component present on an entity of this kind.</typeparam>
+    /// <param name="kind">The entity kind.</param>
+    /// <param name="required">The components a spawn of this kind must carry.</param>
+    /// <remarks>
+    /// A marker that another kind also requires as a spawn component is checked after the kinds whose marker
+    /// is their own, so an entity carrying both takes the more specific kind.
+    /// </remarks>
+    /// <exception cref="ModuleException">The kind is not a declared <see cref="EntityKind"/>.</exception>
+    public GameBuilder AddEntityKind<TMarker>(EntityKind kind, params Type[] required)
+        where TMarker : unmanaged
+    {
+        ThrowIfBuilt();
+        ArgumentNullException.ThrowIfNull(required);
+        if (!Enum.IsDefined(kind))
+        {
+            throw new ModuleException($"{CurrentModule?.Name ?? "(program)"}: entity kind {kind} does not exist.");
+        }
+
+        _entityKinds.Add(
+            new EntityKindRegistration(CurrentModule?.Name ?? "(program)", kind, typeof(TMarker), [.. required])
+        );
+        return this;
+    }
 
     /// <summary>Adds a command named by its <see cref="CommandAttribute"/>.</summary>
     public GameBuilder AddCommand<T>()
@@ -192,7 +223,7 @@ public sealed class GameBuilder
         ThrowIfBuilt();
         _built = true;
 
-        var components = _components.Freeze(ComponentId.Equipment);
+        var components = _components.Freeze(ComponentId.Movement);
         if (components.Length > 0 && components[^1].Number > 255)
         {
             throw new ModuleException($"A game holds at most 255 components; this one needs {components[^1].Number}.");
@@ -241,6 +272,7 @@ public sealed class GameBuilder
             _loaders,
             _contracts,
             _vocabulary,
+            [.. BuildEntityKinds(components)],
             [
                 .. components
                     .Where(c => c.Type.GetCustomAttribute<ComponentAttribute>() is { Saved: true })
@@ -265,6 +297,59 @@ public sealed class GameBuilder
         }
 
         return model;
+    }
+
+    private EntityKindRule[] BuildEntityKinds((string Name, Type Type, ushort Number)[] components)
+    {
+        var numbers = components.ToDictionary(c => c.Type, c => c.Number);
+        var rules = new List<(string Owner, EntityKind Kind, ushort Marker, BitSet256 Required)>();
+        foreach (var registration in _entityKinds)
+        {
+            if (!numbers.TryGetValue(registration.Marker, out var marker))
+            {
+                throw new ModuleException(
+                    $"{registration.Owner}: entity kind {registration.Kind} is marked by {registration.Marker.Name}, which is not a registered component."
+                );
+            }
+
+            if (rules.Any(rule => rule.Kind == registration.Kind))
+            {
+                throw new ModuleException(
+                    $"{registration.Owner}: entity kind {registration.Kind} is already registered by {rules.First(rule => rule.Kind == registration.Kind).Owner}."
+                );
+            }
+
+            if (rules.Any(rule => rule.Marker == marker))
+            {
+                throw new ModuleException(
+                    $"{registration.Owner}: component {registration.Marker.Name} already marks entity kind {rules.First(rule => rule.Marker == marker).Kind}."
+                );
+            }
+
+            var required = default(BitSet256);
+            foreach (var type in registration.Required)
+            {
+                if (!numbers.TryGetValue(type, out var number))
+                {
+                    throw new ModuleException(
+                        $"{registration.Owner}: entity kind {registration.Kind} requires {type.Name}, which is not a registered component."
+                    );
+                }
+
+                required.Set(number);
+            }
+
+            rules.Add((registration.Owner, registration.Kind, marker, required));
+        }
+
+        // A marker another kind also requires is a fallback, so it is checked after the specific markers.
+        return
+        [
+            .. rules
+                .OrderBy(rule => rules.Any(other => other.Kind != rule.Kind && other.Required.Has(rule.Marker)) ? 1 : 0)
+                .ThenBy(rule => rule.Kind)
+                .Select(rule => new EntityKindRule(rule.Kind, rule.Marker, rule.Required)),
+        ];
     }
 
     // Looks through every field, so a handle inside a nested struct or an inline array counts.

@@ -19,6 +19,8 @@ internal sealed class ReloadContentCommand : AdminCommandHandler
 
     public override string Name => "reload-content";
 
+    public override bool IsStrongAction => true;
+
     public override AdminPermission Permission => AdminPermission.ReloadContent;
 
     public override Task<Result<AdminResult>> RunAsync(AdminCommand command, CancellationToken cancellationToken) =>

@@ -1,9 +1,9 @@
 using System.Globalization;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Variables;
+using CryBits.Gameplay.Shared.Maps;
 
 namespace CryBits.Gameplay.Server.Maps;
 

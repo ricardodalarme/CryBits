@@ -101,7 +101,7 @@ public sealed class CustomEffectRoundTripTests
         var world = new World();
         world.Components.Register<Position>(ComponentId.Position);
         world.Components.Register<VitalPools>(RpgShared.Model.Components.NumberOf<VitalPools>());
-        world.Components.Register<InventoryState>(ComponentId.Inventory);
+        world.Components.Register<InventoryState>(RpgShared.Model.Components.NumberOf<InventoryState>());
         var player = world.Create(new EntityKey(new Guid(1, 0, 0, new byte[8])));
         var map = new MapId(CompilerTestWorkspace.FirstMapId);
         world.Add(player, new Position(map, new TilePosition(1, 1).ToWorldCenter(), Direction.Right));

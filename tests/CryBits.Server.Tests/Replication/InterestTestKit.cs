@@ -38,7 +38,9 @@ internal static class InterestTestKit
         var content = revision is { } value ? ContentSnapshot.Empty.WithRevision(value) : ContentSnapshot.Empty;
         var zone = new ZoneState(new ZoneId(zoneId), content);
         zone.World.Components.Register<Position>(ComponentId.Position);
-        zone.World.Components.Register<Appearance>(ComponentId.Appearance);
+        zone.World.Components.Register<Appearance>(
+            Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Appearance>()
+        );
         return zone;
     }
 

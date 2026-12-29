@@ -1,5 +1,5 @@
 using System.Buffers;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
 using CryBits.Networking.Snapshots;
 using static CryBits.Networking.Tests.Snapshots.SnapshotTestData;
 

@@ -6,7 +6,7 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Networking.Messages;
+using CryBits.Gameplay.Shared.Maps;
 using CryBits.Rendering.Map;
 using Gum.DataTypes;
 using Gum.Forms.Controls;

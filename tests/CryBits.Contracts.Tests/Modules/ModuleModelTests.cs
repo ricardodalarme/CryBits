@@ -24,6 +24,12 @@ public readonly record struct SavedFlag(int Value);
 [Component("mygame.flag", SeenBy = Audience.Owner)]
 public readonly record struct OwnerFlag(int Value);
 
+[Component("mygame.marker")]
+public readonly record struct KindMarker(int Value);
+
+[Component("mygame.trait")]
+public readonly record struct KindTrait(int Value);
+
 [Command("mygame.zeta")]
 public readonly partial record struct ZetaCommand(int Amount);
 
@@ -79,6 +85,28 @@ public sealed class ModuleModelTests
         Assert.DoesNotContain(" owner", plainLine, StringComparison.Ordinal);
         Assert.EndsWith(" saved", Assert.Single(saved.Contract), StringComparison.Ordinal);
         Assert.EndsWith(" owner bytes 4", Assert.Single(owned.Contract), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Entity_kind_rules_are_independent_of_registration_order()
+    {
+        var one = new GameBuilder()
+            .AddComponent<KindMarker>()
+            .AddComponent<KindTrait>()
+            .AddEntityKind<KindMarker>(EntityKind.Player, typeof(KindTrait))
+            .AddEntityKind<KindTrait>(EntityKind.Effect)
+            .Build();
+        var two = new GameBuilder()
+            .AddComponent<KindTrait>()
+            .AddComponent<KindMarker>()
+            .AddEntityKind<KindTrait>(EntityKind.Effect)
+            .AddEntityKind<KindMarker>(EntityKind.Player, typeof(KindTrait))
+            .Build();
+
+        Assert.Equal(one.EntityKinds, two.EntityKinds);
+        Assert.Equal(EntityKind.Player, one.EntityKinds[0].Kind);
+        Assert.Equal(EntityKind.Effect, one.EntityKinds[1].Kind);
+        Assert.True(one.EntityKinds[0].Required.Has(one.Components.NumberOf<KindTrait>()));
     }
 
     [Fact]

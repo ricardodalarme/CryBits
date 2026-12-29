@@ -29,7 +29,7 @@ public sealed class InterestManagerTests
         zone.World.Components.Register<HiddenNpcs>(
             Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<HiddenNpcs>()
         );
-        var manager = new InterestManager();
+        var manager = new InterestManager(game: ReplicationTestKit.BuiltIn);
         _ = manager.RegisterZone(zone);
         var kind = new ContentId<NpcDefinition>(Guid.Parse("55555555-5555-5555-5555-555555555555"));
         var npc = InterestTestKit.Spawn(zone, 11, 10);

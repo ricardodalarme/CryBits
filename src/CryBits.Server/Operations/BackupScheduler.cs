@@ -33,8 +33,8 @@ public sealed class BackupScheduler : IHostedService, IAsyncDisposable
     public BackupScheduler(
         ServerBackupService backups,
         ServerOptions options,
-        ILogger<BackupScheduler>? logger = null,
-        TimeProvider? timeProvider = null
+        ILogger<BackupScheduler>? logger,
+        TimeProvider? timeProvider
     )
     {
         _backups = backups ?? throw new ArgumentNullException(nameof(backups));

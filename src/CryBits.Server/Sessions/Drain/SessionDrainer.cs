@@ -1,5 +1,4 @@
 using CryBits.Networking.Abstractions;
-using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Saving;
 using Microsoft.Extensions.Logging;
 

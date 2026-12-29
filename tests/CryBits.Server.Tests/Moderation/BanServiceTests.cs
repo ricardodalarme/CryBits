@@ -4,10 +4,10 @@ using CryBits.Networking.Messages;
 using CryBits.Persistence.Models;
 using CryBits.Persistence.Repositories;
 using CryBits.Server.Accounts.Login;
-using CryBits.Server.Admin;
+using CryBits.Server.Moderation;
 using CryBits.Server.Saving;
 
-namespace CryBits.Server.Tests.Admin;
+namespace CryBits.Server.Tests.Moderation;
 
 /// <summary>Verifies durable ban lookup normalization and fail-closed storage behavior.</summary>
 public sealed class BanServiceTests

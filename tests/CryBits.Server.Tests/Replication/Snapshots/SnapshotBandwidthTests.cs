@@ -1,3 +1,4 @@
+using CryBits.Contracts.Components;
 using CryBits.Core.Ids;
 using CryBits.Networking.Snapshots;
 using CryBits.Server.Replication.Interest;
@@ -250,7 +251,7 @@ public sealed class SnapshotBandwidthTests
             new[]
             {
                 Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
-                SnapshotComponentId.Position,
+                ComponentId.Position,
             }.Order(),
             ReplicationTestKit.EntryIds(update.Components.Span)
         );

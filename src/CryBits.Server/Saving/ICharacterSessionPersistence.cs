@@ -1,7 +1,6 @@
 using CryBits.Core.Results;
-using CryBits.Server.Saving;
 
-namespace CryBits.Server.Accounts.Characters;
+namespace CryBits.Server.Saving;
 
 /// <summary>
 /// Queues a character snapshot during a drain.

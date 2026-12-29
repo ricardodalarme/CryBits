@@ -1,6 +1,5 @@
 using CryBits.Networking.Messages;
 using CryBits.Persistence.Models;
-using CryBits.Server.Admin;
 using CryBits.Server.Saving;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -70,7 +69,7 @@ public sealed class RegistrationService : IRegistrationService
     private readonly bool _open;
     private readonly AttemptLimiter _limiter;
     private readonly AttemptLimiter _addressLimiter;
-    private readonly IBanService? _bans;
+    private readonly ISessionBans? _bans;
     private readonly ILogger<RegistrationService> _logger;
 
     /// <summary>Creates the service.</summary>
@@ -86,7 +85,7 @@ public sealed class RegistrationService : IRegistrationService
         bool open = true,
         TimeProvider? timeProvider = null,
         ILogger<RegistrationService>? logger = null,
-        IBanService? bans = null
+        ISessionBans? bans = null
     )
     {
         _storeFactory = storeFactory ?? throw new ArgumentNullException(nameof(storeFactory));

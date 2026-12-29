@@ -18,8 +18,10 @@ using CryBits.Client.Statuses;
 using CryBits.Client.Trade;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
+using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Areas;
 using CryBits.Gameplay.Shared.Effects;
+using CryBits.Gameplay.Shared.Maps;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Gameplay.Shared.Spells;
 
@@ -54,6 +56,20 @@ public sealed class BuiltInWindows : IClientModule
         client
             // Prediction reads a refusal before any handler; the screens show nothing for it.
             .HandleEvent<CommandRejectedEvent>(static (_, _) => { })
+            .HandleEvent<MapMarks>(
+                static (marks, events) =>
+                    events.Publish(
+                        ClientEvent.MapMarked(
+                            marks.Tick,
+                            new MapId(marks.Map),
+                            marks.Marks.IsDefault ? [] : marks.Marks
+                        )
+                    )
+            )
+            .HandleEvent<MapExplored>(
+                static (explored, events) =>
+                    events.Publish(ClientEvent.Explored(new MapId(explored.Map), explored.Chunks))
+            )
             .HandleEvent<VisualCueEvent>(
                 static (cue, events) =>
                     events.Publish(

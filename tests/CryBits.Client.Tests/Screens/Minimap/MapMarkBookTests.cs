@@ -8,10 +8,13 @@ using CryBits.Client.Tests.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Networking.Messages;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Maps;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Snapshots;
 using CryBits.Rendering.Map;
 using CryBits.Rendering.Views;
@@ -171,16 +174,19 @@ public sealed class MapMarkBookTests
             EntityKind.Npc,
             SnapshotFactory.Set(
                 (
-                    SnapshotComponentId.Position,
+                    ComponentId.Position,
                     SnapshotFactory.Position(x, y, (x * 1024) + 512, (y * 1024) + 512, Direction.Left)
                 ),
-                (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
+                (ComponentId.Movement, SnapshotFactory.Movement()),
                 (
-                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
+                    RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
                     SnapshotFactory.Vitals(hp, 0, 40, 0)
                 ),
-                (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(Guid.NewGuid(), 0, 0, 0, 0)),
-                (Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Ai.NpcState>(), state)
+                (
+                    RpgShared.Model.Components.NumberOf<Appearance>(),
+                    SnapshotFactory.Appearance(Guid.NewGuid(), 0, 0, 0, 0)
+                ),
+                (RpgShared.Model.Components.NumberOf<Gameplay.Shared.Ai.NpcState>(), state)
             )
         );
     }

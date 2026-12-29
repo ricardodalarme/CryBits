@@ -2,11 +2,9 @@ using System.Collections.Immutable;
 using CryBits.Client.Events;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Maps;
-using CryBits.Networking.Messages;
 using CryBits.Rendering.Map;
 
 namespace CryBits.Client.Maps;

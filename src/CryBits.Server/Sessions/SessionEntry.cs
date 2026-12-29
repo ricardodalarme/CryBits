@@ -32,6 +32,7 @@ internal sealed class SessionEntry
     private SessionCharacter? _character;
     private EntityKey _pendingSpawnKey = EntityKey.Empty;
 
+    // The entry step needs the session, gate, handshake and spawn seams together.
     public SessionEntry(
         SessionId id,
         IServerClock clock,

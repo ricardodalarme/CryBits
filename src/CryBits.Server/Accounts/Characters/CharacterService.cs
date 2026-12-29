@@ -11,7 +11,6 @@ using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Persistence.Models;
 using CryBits.Server.Accounts.Login;
-using CryBits.Server.Admin;
 using CryBits.Server.Saving;
 using CryBits.Server.Saving.Ledgers;
 using Microsoft.Extensions.Logging;
@@ -34,7 +33,7 @@ public sealed class CharacterService : ICharacterService, IDisposable
     private readonly IPersistenceStoreFactory _storeFactory;
     private readonly TimeProvider _timeProvider;
     private readonly CharacterClaims _claims;
-    private readonly ModerationCache? _moderation;
+    private readonly ICharacterModeration? _moderation;
     private readonly DeletedCharacters? _deleted;
     private readonly BankLedger? _banks;
     private readonly ILogger<CharacterService> _logger;
@@ -55,7 +54,7 @@ public sealed class CharacterService : ICharacterService, IDisposable
         IPersistenceStoreFactory storeFactory,
         TimeProvider? timeProvider = null,
         CharacterClaims? claims = null,
-        ModerationCache? moderation = null,
+        ICharacterModeration? moderation = null,
         DeletedCharacters? deletedCharacters = null,
         BankLedger? banks = null,
         ILogger<CharacterService>? logger = null

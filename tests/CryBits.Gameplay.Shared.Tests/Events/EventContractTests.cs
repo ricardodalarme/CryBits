@@ -1,6 +1,7 @@
 using System.Reflection;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
@@ -256,7 +257,7 @@ public sealed class EventContractTests
                 && type.Namespace != "CryBits.Gameplay.Shared.Spells"
                 && type.IsValueType
                 && !type.IsEnum
-                && type.GetCustomAttribute<Contracts.Modules.CommandAttribute>() is null
+                && type.GetCustomAttribute<CommandAttribute>() is null
             )
             .Select(type => type.Name)
             .OrderBy(name => name, StringComparer.Ordinal);

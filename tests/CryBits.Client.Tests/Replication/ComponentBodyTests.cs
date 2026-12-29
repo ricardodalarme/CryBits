@@ -3,7 +3,7 @@ using CryBits.Client.Replication;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Progression;
-using CryBits.Networking.Snapshots;
+using CryBits.Gameplay.Shared.Registration;
 
 namespace CryBits.Client.Tests.Replication;
 
@@ -24,7 +24,10 @@ public sealed class ComponentBodyTests
         var look = Guid.Parse("77777777-7777-7777-7777-777777777777");
 
         var set = ReplicaComponentReader.Default.Read(
-            Entry(SnapshotComponentId.Appearance, SnapshotFactory.Appearance(sprite, 7, 1, 2, 3, look))
+            Entry(
+                RpgShared.Model.Components.NumberOf<Appearance>(),
+                SnapshotFactory.Appearance(sprite, 7, 1, 2, 3, look)
+            )
         );
 
         var appearance = Assert.NotNull(set.Find<Appearance>());
@@ -48,10 +51,10 @@ public sealed class ComponentBodyTests
 
         var set = ReplicaComponentReader.Default.Read([
             .. Entry(
-                Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<PlayerProfile>(),
+                RpgShared.Model.Components.NumberOf<PlayerProfile>(),
                 Contracts.Modules.ComponentBytes.Of(in profile).ToArray()
             ),
-            .. Entry(SnapshotComponentId.Progression, progression),
+            .. Entry(RpgShared.Model.Components.NumberOf<ProgressionState>(), progression),
         ]);
 
         Assert.Equal(profile, set.Find<PlayerProfile>());
@@ -75,7 +78,9 @@ public sealed class ComponentBodyTests
         BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(19), 7);
         body[23] = 2 | 0x80;
 
-        var set = ReplicaComponentReader.Default.Read(Entry(SnapshotComponentId.Inventory, body));
+        var set = ReplicaComponentReader.Default.Read(
+            Entry(RpgShared.Model.Components.NumberOf<InventoryState>(), body)
+        );
         var applied = (InventoryState)Assert.Single(set.Components).Over(baseline);
 
         Assert.Equal(ItemA, applied.GetSlot(0).Item);

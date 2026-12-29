@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Globalization;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Networking.Snapshots;
 using static CryBits.Networking.Tests.Snapshots.SnapshotTestData;
@@ -32,8 +33,8 @@ public sealed class SnapshotCodecWireTests
                 KeyTwo,
                 EntityKind.Npc,
                 ComponentSet(
-                    (SnapshotComponentId.Position, [0xAA, 0xBB]),
-                    (SnapshotComponentId.Movement, [0x04]),
+                    (ComponentId.Position, [0xAA, 0xBB]),
+                    (ComponentId.Movement, [0x04]),
                     (3, [0x05]),
                     (4, [0x06]),
                     (6, [0xCC])
@@ -44,18 +45,15 @@ public sealed class SnapshotCodecWireTests
                 KeyOne,
                 EntityKind.Player,
                 ComponentSet(
-                    (SnapshotComponentId.Position, [1, 2, 3]),
-                    (SnapshotComponentId.Movement, [4]),
+                    (ComponentId.Position, [1, 2, 3]),
+                    (ComponentId.Movement, [4]),
                     (3, [5]),
                     (4, [6]),
                     (5, [7])
                 )
             ),
         ];
-        EntityUpdateSnapshot[] updates =
-        [
-            new(new WireEntityId(5), ComponentSet((SnapshotComponentId.Position, [0x0F]))),
-        ];
+        EntityUpdateSnapshot[] updates = [new(new WireEntityId(5), ComponentSet((ComponentId.Position, [0x0F])))];
 
         var payload = Encode(header, spawns, updates, [Despawn(7)]);
 
@@ -151,7 +149,7 @@ public sealed class SnapshotCodecWireTests
     public void FullMixedSnapshot_IsByteIdenticalAcrossEncodes()
     {
         EntitySpawnSnapshot[] spawns = [Spawn(9, KeyTwo, EntityKind.Npc), Spawn(2, KeyOne)];
-        EntityUpdateSnapshot[] updates = [Update(5, (SnapshotComponentId.Position, [1]))];
+        EntityUpdateSnapshot[] updates = [Update(5, (ComponentId.Position, [1]))];
         EntityDespawnSnapshot[] despawns = [Despawn(7)];
 
         var first = Encode(Header(sequence: 12, baseline: 11), spawns, updates, despawns);
@@ -164,7 +162,7 @@ public sealed class SnapshotCodecWireTests
     public void TooManyComponents_IsRejected()
     {
         var entries = new (ushort Id, byte[] Body)[SnapshotCodecOptions.MaxComponentsPerEntityDefault + 1];
-        entries[0] = (SnapshotComponentId.Position, [1]);
+        entries[0] = (ComponentId.Position, [1]);
         for (var i = 1; i < entries.Length; i++)
         {
             entries[i] = ((ushort)(1000 + i), []);
@@ -201,11 +199,7 @@ public sealed class SnapshotCodecWireTests
     {
         var payload = new SnapshotWireBuilder()
             .Alias(1, KeyOne)
-            .Spawn(
-                1,
-                (byte)EntityKind.Player,
-                ComponentSet((SnapshotComponentId.Position, [1]), (SnapshotComponentId.Position, [2]))
-            )
+            .Spawn(1, (byte)EntityKind.Player, ComponentSet((ComponentId.Position, [1]), (ComponentId.Position, [2])))
             .Build(Header());
 
         var result = Decode(payload);

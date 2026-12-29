@@ -41,6 +41,7 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
     private readonly Func<Tick> _lastTick;
     private readonly ILogger _logger;
 
+    // Placement coordinates the entry, transfer, copy and persistence seams at the tick boundary.
     internal PlayerPlacement(
         IZonePlayers players,
         IWorldRuntime world,

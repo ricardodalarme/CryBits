@@ -4,7 +4,8 @@ using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -550,7 +551,7 @@ public sealed class RespawnZoneTransferTests
             var id = BinaryPrimitives.ReadUInt16LittleEndian(components[offset..]);
             var length = BinaryPrimitives.ReadUInt16LittleEndian(components[(offset + 2)..]);
             var body = components.Slice(offset + 4, length);
-            if (id == SnapshotComponentId.Position)
+            if (id == ComponentId.Position)
             {
                 return WireSets.TryRead(body, out position);
             }

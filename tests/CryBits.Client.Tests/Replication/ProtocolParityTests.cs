@@ -1,6 +1,9 @@
 using CryBits.Client.Replication;
+using CryBits.Contracts.Components;
 using CryBits.Contracts.Movement;
-using CryBits.Networking.Snapshots;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests.Replication;
@@ -38,17 +41,17 @@ public sealed class ProtocolParityTests
     {
         // Pinned on purpose: these are wire data and must never be renumbered, so a change here is a
         // protocol revision, not a refactor.
-        Assert.Equal(1, SnapshotComponentId.Position);
-        Assert.Equal(2, SnapshotComponentId.Movement);
-        Assert.Equal(3, SnapshotComponentId.Appearance);
-        Assert.Equal(5, SnapshotComponentId.Inventory);
+        Assert.Equal(1, ComponentId.Position);
+        Assert.Equal(2, ComponentId.Movement);
+        Assert.Equal(3, RpgShared.Model.Components.NumberOf<Appearance>());
+        Assert.Equal(5, RpgShared.Model.Components.NumberOf<InventoryState>());
     }
 
     [Fact]
     public void Reader_DecodesMovementUnderTheDeclaredComponentId()
     {
         var components = SnapshotFactory.Set(
-            (SnapshotComponentId.Movement, SnapshotFactory.Movement(heading: 17, moving: true))
+            (ComponentId.Movement, SnapshotFactory.Movement(heading: 17, moving: true))
         );
 
         var set = ReplicaComponentReader.Default.Read(components);
@@ -65,7 +68,7 @@ public sealed class ProtocolParityTests
         // u8 heading, u8 pace, u8 moving, written by hand so a silent layout drift fails here.
         byte[] body = [17, 0x01, 0x01];
 
-        var set = ReplicaComponentReader.Default.Read(SnapshotFactory.Set((SnapshotComponentId.Movement, body)));
+        var set = ReplicaComponentReader.Default.Read(SnapshotFactory.Set((ComponentId.Movement, body)));
 
         Assert.True(set.Has<MovementState>());
         Assert.Equal(17, set.Find<MovementState>()!.Value.Heading);
@@ -76,7 +79,7 @@ public sealed class ProtocolParityTests
     [Fact]
     public void Reader_DropsAMalformedMovementBody()
     {
-        var components = SnapshotFactory.Set((SnapshotComponentId.Movement, [0x01, 0x02]));
+        var components = SnapshotFactory.Set((ComponentId.Movement, [0x01, 0x02]));
 
         var set = ReplicaComponentReader.Default.Read(components);
 

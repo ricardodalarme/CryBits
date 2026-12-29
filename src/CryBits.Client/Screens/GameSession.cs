@@ -6,7 +6,7 @@ using CryBits.Client.Party;
 using CryBits.Client.Screens.Shared;
 using CryBits.Client.Shops;
 using CryBits.Client.Trade;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 
 namespace CryBits.Client.Screens;

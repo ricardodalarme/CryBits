@@ -228,6 +228,7 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     /// The saver of the world's state, or <see langword="null"/> when the host saves none.
     /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
+    // The runtime wires the host services in one place.
     public ServerRuntime(
         IServerTransportFactory transportFactory,
         ISessionManager sessions,
