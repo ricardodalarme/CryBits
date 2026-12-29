@@ -48,13 +48,14 @@ public sealed class RuntimeCompositionTests
         // ADR-069: a recoverable tick fault restarts the faulted zone. The listener and session loops
         // still run, the tick keeps its cadence, and the health verdict degrades instead of failing.
         var tick = new RecordingTickHost([]) { FaultedTickCount = 3 };
+        using var metrics = new ServerMetrics();
         var runtime = new ServerRuntime(
             new FakeTransportFactory(),
             new FakeSessionManager(),
             new RecordingWorldRuntime(),
             new RecordingPersistenceWorker(),
             new FakeAdminService(),
-            new ServerMetrics(),
+            metrics,
             Microsoft.Extensions.Options.Options.Create(
                 new ServerOptions
                 {
@@ -63,7 +64,7 @@ public sealed class RuntimeCompositionTests
                 }
             ),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<ServerRuntime>.Instance,
-            tickHealth: [new FakeTickHealth { FaultedTickCount = 3 }],
+            tickHealth: new FakeTickHealth { FaultedTickCount = 3 },
             tick: tick
         );
 

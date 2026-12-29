@@ -451,5 +451,6 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         await _driver.DisposeAsync().ConfigureAwait(false);
         await ReleaseSessionsAsync(CancellationToken.None).ConfigureAwait(false);
         Replicator.Clear();
+        _recorder?.Dispose();
     }
 }

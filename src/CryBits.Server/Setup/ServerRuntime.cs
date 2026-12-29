@@ -135,9 +135,10 @@ public sealed record ServerRuntimeStatus(
 /// </summary>
 /// <remarks>
 /// <para>
-/// The runtime owns the transport, sessions, world, persistence worker, and admin service. It is the only component that starts and stops them, and it does so in the
-/// documented order: stop accepting, stop ingress and drain sessions, stop zones, stop
-/// transport, flush persistence.
+/// The runtime coordinates the lifecycle of the transport, sessions, world, persistence worker, and admin
+/// service. It starts and stops them in the documented order: stop accepting, stop ingress and drain
+/// sessions, stop zones, stop transport, flush persistence. Injected singletons are disposed by the DI
+/// container or creator, not by <see cref="DisposeAsync"/>.
 /// </para>
 /// <para>
 /// One failed shutdown step does not skip the rest: a session flush failure must not leave zones running
@@ -153,10 +154,9 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     private readonly ServerMetrics _metrics;
     private readonly ILogger<ServerRuntime> _logger;
     private readonly ServerOptions _options;
-    private readonly ITickHealth[] _tickHealth;
+    private readonly ITickHealth? _tickHealth;
     private readonly IServerTickHost? _tick;
     private readonly ISessionCommandIngress? _commandIngress;
-    private readonly TickMetrics? _tickMetrics;
     private readonly ServerTelemetry? _telemetry;
     private readonly IBackupStatusSource? _backups;
     private readonly IServerLoginEndpoint? _loginEndpoint;
@@ -182,9 +182,7 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     /// <param name="options">The server options.</param>
     /// <param name="logger">The logger.</param>
     /// <param name="tickHealth">
-    /// The registered tick loops, or <see langword="null"/> when the host runs no authoritative tick. The
-    /// hosted service reads them directly; the container resolves an empty sequence when nothing is
-    /// registered, so the parameter never forces a tick registration.
+    /// The registered tick loop health reader, or <see langword="null"/> when the host runs no authoritative tick.
     /// </param>
     /// <param name="tick">
     /// The composed authoritative tick host, or <see langword="null"/> when the host runs no tick. The
@@ -194,10 +192,6 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     /// <param name="commandIngress">
     /// The command-ingress lifecycle seam, or <see langword="null"/> when the host has no ingress. Shutdown
     /// completes it before the tick stops, so a late transport callback is refused instead of queued.
-    /// </param>
-    /// <param name="tickMetrics">
-    /// The tick recorder the runtime disposes with the graph, or <see langword="null"/> when no tick meter is
-    /// composed. Lag, catch-up, and faulted-tick instruments live on it.
     /// </param>
     /// <param name="telemetry">
     /// The optional OpenTelemetry-compatible telemetry, or <see langword="null"/> when export is off.
@@ -222,10 +216,9 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         ServerMetrics metrics,
         IOptions<ServerOptions> options,
         ILogger<ServerRuntime> logger,
-        IEnumerable<ITickHealth>? tickHealth = null,
+        ITickHealth? tickHealth = null,
         IServerTickHost? tick = null,
         ISessionCommandIngress? commandIngress = null,
-        TickMetrics? tickMetrics = null,
         ServerTelemetry? telemetry = null,
         IBackupStatusSource? backups = null,
         IServerLoginEndpoint? loginEndpoint = null,
@@ -240,10 +233,9 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         _metrics = metrics ?? throw new ArgumentNullException(nameof(metrics));
         _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-        _tickHealth = tickHealth is null ? [] : [.. tickHealth];
+        _tickHealth = tickHealth;
         _tick = tick;
         _commandIngress = commandIngress;
-        _tickMetrics = tickMetrics;
         _telemetry = telemetry;
         _backups = backups;
         _loginEndpoint = loginEndpoint;
@@ -275,55 +267,43 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     /// longer admit a peer or is known to have lost a durable write, which is not a degraded capability.
     /// </para>
     /// </remarks>
-    public ServerRuntimeStatus Status
-    {
-        get
+    public ServerRuntimeStatus Status =>
+        new(
+            _started && !_stopping && !_sessions.HasFaulted && !_persistenceFailed,
+            _stopping,
+            _sessions.Count,
+            _world.IsContentReady,
+            _persistence.SavedCount,
+            _persistence.FailedCount,
+            _metrics.ProtocolErrorCount,
+            _metrics.PersistenceFailureCount,
+            _sessions.FaultedSessions,
+            _started && !_stopping && !_sessions.HasFaulted
+        )
         {
-            var tickFaults = 0L;
-
-            for (var index = 0; index < _tickHealth.Length; index++)
-            {
-                tickFaults += _tickHealth[index].FaultedTickCount;
-            }
-
-            return new ServerRuntimeStatus(
-                _started && !_stopping && !_sessions.HasFaulted && !_persistenceFailed,
-                _stopping,
-                _sessions.Count,
-                _world.IsContentReady,
-                _persistence.SavedCount,
-                _persistence.FailedCount,
-                _metrics.ProtocolErrorCount,
-                _metrics.PersistenceFailureCount,
-                _sessions.FaultedSessions,
-                _started && !_stopping && !_sessions.HasFaulted
-            )
-            {
-                TickFaults = tickFaults,
-                FailingSaves = _persistence.FailingCount + (_savedStates?.IsFailing == true ? 1 : 0),
-                ContentRevision = _world.ContentRevision,
-                CommandsAccepted = _metrics.CommandsAcceptedCount,
-                CommandsRejected = _metrics.CommandsRejectedCount,
-                SnapshotsSent = _metrics.SnapshotsSentCount,
-                SnapshotsDeferred = _metrics.SnapshotsDeferredCount,
-                SnapshotsCoalesced = _metrics.SnapshotsCoalescedCount,
-                AliasExhaustions = _metrics.AliasExhaustionCount,
-                Observers = _tick?.ObserverCount ?? 0,
-                KeyframeRequests = _metrics.KeyframeRequestCount,
-                KeyframesServed = _metrics.KeyframeServedCount,
-                KeyframesDropped = _metrics.KeyframeDroppedCount,
-                EventsConsumed = _metrics.EventsConsumedCount,
-                EventsEmitted = _metrics.EventsEmittedCount,
-                EventsSkipped = _metrics.EventsSkippedCount,
-                EventsDropped = _metrics.EventsDroppedCount,
-                EventFanOutFaults = _metrics.EventFanOutFaultCount,
-                LastBackupAt = _backups?.Snapshot.LastBackupAt,
-                LastBackupBytes = _backups?.Snapshot.LastBackupBytes ?? 0,
-                LastBackupPath = _backups?.Snapshot.LastBackupPath ?? string.Empty,
-                LastBackupProblem = _backups?.Snapshot.LastBackupProblem ?? string.Empty,
-            };
-        }
-    }
+            TickFaults = _tickHealth?.FaultedTickCount ?? 0L,
+            FailingSaves = _persistence.FailingCount + (_savedStates?.IsFailing == true ? 1 : 0),
+            ContentRevision = _world.ContentRevision,
+            CommandsAccepted = _metrics.CommandsAcceptedCount,
+            CommandsRejected = _metrics.CommandsRejectedCount,
+            SnapshotsSent = _metrics.SnapshotsSentCount,
+            SnapshotsDeferred = _metrics.SnapshotsDeferredCount,
+            SnapshotsCoalesced = _metrics.SnapshotsCoalescedCount,
+            AliasExhaustions = _metrics.AliasExhaustionCount,
+            Observers = _tick?.ObserverCount ?? 0,
+            KeyframeRequests = _metrics.KeyframeRequestCount,
+            KeyframesServed = _metrics.KeyframeServedCount,
+            KeyframesDropped = _metrics.KeyframeDroppedCount,
+            EventsConsumed = _metrics.EventsConsumedCount,
+            EventsEmitted = _metrics.EventsEmittedCount,
+            EventsSkipped = _metrics.EventsSkippedCount,
+            EventsDropped = _metrics.EventsDroppedCount,
+            EventFanOutFaults = _metrics.EventFanOutFaultCount,
+            LastBackupAt = _backups?.Snapshot.LastBackupAt,
+            LastBackupBytes = _backups?.Snapshot.LastBackupBytes ?? 0,
+            LastBackupPath = _backups?.Snapshot.LastBackupPath ?? string.Empty,
+            LastBackupProblem = _backups?.Snapshot.LastBackupProblem ?? string.Empty,
+        };
 
     /// <summary>Starts the persistence worker, tick loop, transport, and accept loop.</summary>
     /// <param name="cancellationToken">Cancels startup.</param>
@@ -383,7 +363,7 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
             _stopped = true;
             if (_loginEndpoint is not null)
             {
-                await _loginEndpoint.DisposeAsync().ConfigureAwait(false);
+                await _loginEndpoint.StopAsync(CancellationToken.None).ConfigureAwait(false);
             }
 
             if (_listener is not null)
@@ -478,76 +458,12 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
             )
             .ConfigureAwait(false);
 
-        if (_tick is not null)
-        {
-            await RunStepAsync(
-                    "flush persistence",
-                    async () =>
-                    {
-                        try
-                        {
-                            var flushed = await _tick
-                                .FlushPersistenceAsync(timeout, cancellationToken)
-                                .ConfigureAwait(false);
-                            if (!flushed)
-                            {
-                                MarkPersistenceFailed(
-                                    FormattableString.Invariant(
-                                        $"The persistence boundary did not flush every character snapshot within {timeout}."
-                                    )
-                                );
-                            }
-                        }
-                        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                        {
-                            MarkPersistenceFailed(
-                                "The persistence flush was cancelled before every character snapshot was written."
-                            );
-                        }
-                        catch (Exception exception) when (exception is not OutOfMemoryException)
-                        {
-                            MarkPersistenceFailed(exception, "The persistence flush threw during shutdown.");
-                        }
-                    },
-                    cancellationToken
-                )
-                .ConfigureAwait(false);
-        }
-        else
-        {
-            await RunStepAsync(
-                    "flush persistence",
-                    async () =>
-                    {
-                        try
-                        {
-                            var flushed = await _persistence
-                                .FlushAsync(timeout, cancellationToken)
-                                .ConfigureAwait(false);
-                            if (!flushed)
-                            {
-                                MarkPersistenceFailed(
-                                    FormattableString.Invariant(
-                                        $"The persistence worker did not flush every character snapshot within {timeout}."
-                                    )
-                                );
-                            }
-                        }
-                        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                        {
-                            MarkPersistenceFailed(
-                                "The persistence flush was cancelled before every character snapshot was written."
-                            );
-                        }
-                        catch (Exception exception) when (exception is not OutOfMemoryException)
-                        {
-                            MarkPersistenceFailed(exception, "The persistence flush threw during shutdown.");
-                        }
-                    },
-                    cancellationToken
-                )
-                .ConfigureAwait(false);
-        }
+        await RunStepAsync(
+                "flush persistence",
+                () => FlushPersistenceStepAsync(timeout, cancellationToken),
+                cancellationToken
+            )
+            .ConfigureAwait(false);
 
         await RunStepAsync("stop zones", () => _world.StopAsync(cancellationToken).AsTask(), cancellationToken)
             .ConfigureAwait(false);
@@ -580,15 +496,35 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await StopAsync(CancellationToken.None).ConfigureAwait(false);
-        if (_loginEndpoint is not null)
-        {
-            await _loginEndpoint.DisposeAsync().ConfigureAwait(false);
-        }
-
         _lifetime?.Dispose();
         _workerLifetime?.Dispose();
-        _tickMetrics?.Dispose();
-        _metrics.Dispose();
+    }
+
+    private async Task FlushPersistenceStepAsync(TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        var source = _tick is not null ? "boundary" : "worker";
+        try
+        {
+            var flushed = _tick is not null
+                ? await _tick.FlushPersistenceAsync(timeout, cancellationToken).ConfigureAwait(false)
+                : await _persistence.FlushAsync(timeout, cancellationToken).ConfigureAwait(false);
+            if (!flushed)
+            {
+                MarkPersistenceFailed(
+                    FormattableString.Invariant(
+                        $"The persistence {source} did not flush every character snapshot within {timeout}."
+                    )
+                );
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            MarkPersistenceFailed("The persistence flush was cancelled before every character snapshot was written.");
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            MarkPersistenceFailed(exception, "The persistence flush threw during shutdown.");
+        }
     }
 
     /// <summary>Stops everything a failed startup already started.</summary>

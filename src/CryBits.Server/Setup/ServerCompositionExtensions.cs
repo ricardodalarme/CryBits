@@ -531,10 +531,8 @@ public static class ServerCompositionExtensions
         services.TryAddSingleton<IServerTickHost>(provider => provider.GetRequiredService<TickLoop>());
         services.TryAddSingleton<ITickControl>(provider => provider.GetRequiredService<TickLoop>());
 
-        // The health reader resolves the loop through the same instance the runtime owns. The registration is
-        // a Try* one so composing the server twice does not append a second entry: the runtime sums the
-        // collection, and a duplicate would report every faulted tick twice.
-        services.TryAddSingleton<ITickHealth>(provider => provider.GetRequiredService<TickLoop>());
+        // The health reader resolves the loop through the same instance the runtime uses.
+        services.TryAddSingleton<ITickHealth>(static provider => provider.GetRequiredService<TickLoop>());
 
         services.TryAddSingleton(static provider => new SavedStateService(
             provider.GetRequiredService<SavedStates>(),

@@ -76,8 +76,7 @@ public sealed class ServerCompositionTests
 
         var host = provider.GetRequiredService<TickLoop>();
 
-        // The runtime sums every ITickHealth it is handed, so a duplicate registration would report each
-        // faulted tick twice. The Try* registration keeps composition idempotent.
+        // The Try* registration keeps composition idempotent.
         Assert.Same(host, Assert.Single(provider.GetServices<ITickHealth>()));
         Assert.Equal(host.FaultedTickCount, provider.GetRequiredService<ServerRuntime>().Status.TickFaults);
     }
@@ -90,6 +89,67 @@ public sealed class ServerCompositionTests
 
         Assert.Equal(11, first.GetRequiredService<IOptions<ServerOptions>>().Value.MaxSessions);
         Assert.Equal(22, second.GetRequiredService<IOptions<ServerOptions>>().Value.MaxSessions);
+    }
+
+    [Fact]
+    public async Task Disposing_the_container_disposes_container_owned_singletons_once()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddCryBitsServer(BuildConfiguration());
+        var login = new CountingLoginEndpoint();
+        services.AddSingleton<IServerLoginEndpoint>(_ => login);
+
+        await using (var provider = services.BuildServiceProvider())
+        {
+            _ = provider.GetRequiredService<ServerRuntime>();
+        }
+
+        Assert.Equal(1, login.DisposeCount);
+    }
+
+    [Fact]
+    public async Task Disposing_the_tick_loop_disposes_the_tick_recorder()
+    {
+        var path = Path.Combine(
+            Path.GetTempPath(),
+            "crybits-recorder-dispose-" + Guid.CreateVersion7().ToString("N") + ".jsonl"
+        );
+        try
+        {
+            var services = new ServiceCollection();
+            services.AddLogging();
+            services.AddCryBitsServer(
+                new ConfigurationBuilder()
+                    .AddInMemoryCollection(
+                        new Dictionary<string, string?>
+                        {
+                            [$"{ServerOptions.SectionName}:ConnectionString"] = "Data Source=:memory:",
+                            [$"{ServerOptions.SectionName}:Persistence:Provider"] = "Sqlite",
+                            [$"{ServerOptions.SectionName}:Network:ListenPort"] = "0",
+                            [$"{ServerOptions.SectionName}:Development"] = "true",
+                            [$"{ServerOptions.SectionName}:Record"] = path,
+                        }
+                    )
+                    .Build()
+            );
+
+            await using (var provider = services.BuildServiceProvider())
+            {
+                _ = provider.GetRequiredService<TickLoop>();
+            }
+
+            // If TickRecorder leaked its StreamWriter, opening with FileShare.None would throw IOException.
+            await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
+            Assert.True(stream.CanRead);
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
     }
 
     internal static ServiceProvider BuildProvider(int maxSessions = 100)
@@ -121,13 +181,14 @@ public sealed class ServerRuntimeShutdownTests
     public async Task Shutdown_runs_in_the_documented_order()
     {
         var order = new List<string>();
+        using var metrics = new ServerMetrics();
         var runtime = new ServerRuntime(
             new FakeTransportFactory(order),
             new FakeSessionManager(order),
             new RecordingWorldRuntime(order),
             new RecordingPersistenceWorker(order),
             new FakeAdminService(),
-            new ServerMetrics(),
+            metrics,
             Microsoft.Extensions.Options.Options.Create(ValidOptions()),
             NullLogger<ServerRuntime>.Instance
         );
@@ -149,13 +210,14 @@ public sealed class ServerRuntimeShutdownTests
         var ingress = new RecordingCommandIngress(order);
         var persistence = new RecordingPersistenceWorker(order);
 
+        using var metrics = new ServerMetrics();
         var runtime = new ServerRuntime(
             new FakeTransportFactory(order),
             new FakeSessionManager(order),
             new RecordingWorldRuntime(order),
             persistence,
             new FakeAdminService(),
-            new ServerMetrics(),
+            metrics,
             Microsoft.Extensions.Options.Options.Create(ValidOptions()),
             NullLogger<ServerRuntime>.Instance,
             tick: tick,
@@ -189,7 +251,7 @@ public sealed class ServerRuntimeShutdownTests
     public async Task Incomplete_tick_flush_marks_the_runtime_unhealthy()
     {
         var tick = new RecordingTickHost([]) { FlushResult = false };
-        var metrics = new ServerMetrics();
+        using var metrics = new ServerMetrics();
 
         var runtime = new ServerRuntime(
             new FakeTransportFactory(),
@@ -215,13 +277,14 @@ public sealed class ServerRuntimeShutdownTests
     public async Task Stop_is_idempotent()
     {
         var order = new List<string>();
+        using var metrics = new ServerMetrics();
         var runtime = new ServerRuntime(
             new FakeTransportFactory(order),
             new FakeSessionManager(order),
             new RecordingWorldRuntime(order),
             new RecordingPersistenceWorker(order),
             new FakeAdminService(),
-            new ServerMetrics(),
+            metrics,
             Microsoft.Extensions.Options.Options.Create(ValidOptions()),
             NullLogger<ServerRuntime>.Instance
         );
@@ -238,13 +301,14 @@ public sealed class ServerRuntimeShutdownTests
     public async Task Restarting_a_stopped_runtime_is_refused()
     {
         var order = new List<string>();
+        using var metrics = new ServerMetrics();
         var runtime = new ServerRuntime(
             new FakeTransportFactory(order),
             new FakeSessionManager(order),
             new RecordingWorldRuntime(order),
             new RecordingPersistenceWorker(order),
             new FakeAdminService(),
-            new ServerMetrics(),
+            metrics,
             Microsoft.Extensions.Options.Options.Create(ValidOptions()),
             NullLogger<ServerRuntime>.Instance
         );
@@ -277,7 +341,7 @@ public sealed class ServerHostTests
     public async Task Failed_flush_marks_the_runtime_unhealthy_and_counts_the_failure()
     {
         var persistence = new RecordingPersistenceWorker { FlushResult = false };
-        var metrics = new ServerMetrics();
+        using var metrics = new ServerMetrics();
         var runtime = new ServerRuntime(
             new FakeTransportFactory(),
             new FakeSessionManager(),
@@ -303,7 +367,7 @@ public sealed class ServerHostTests
     public async Task Flush_exception_marks_the_runtime_unhealthy_and_counts_the_failure()
     {
         var persistence = new RecordingPersistenceWorker { ThrowOnFlush = true };
-        var metrics = new ServerMetrics();
+        using var metrics = new ServerMetrics();
         var runtime = new ServerRuntime(
             new FakeTransportFactory(),
             new FakeSessionManager(),
@@ -326,13 +390,14 @@ public sealed class ServerHostTests
     [Fact]
     public async Task Startup_bind_failure_stops_the_started_graph()
     {
+        using var metrics = new ServerMetrics();
         var runtime = new ServerRuntime(
             new ThrowingTransportFactory(),
             new FakeSessionManager(),
             new RecordingWorldRuntime(),
             new RecordingPersistenceWorker(),
             new FakeAdminService(),
-            new ServerMetrics(),
+            metrics,
             Microsoft.Extensions.Options.Options.Create(ValidOptions()),
             NullLogger<ServerRuntime>.Instance
         );
@@ -444,4 +509,24 @@ internal sealed class ThrowingTransportFactory : IServerTransportFactory
 {
     public ValueTask<ITransportListener> CreateAsync(CancellationToken cancellationToken) =>
         throw TransportException.Closed(TransportCloseReason.Normal);
+}
+
+internal sealed class CountingLoginEndpoint : IServerLoginEndpoint
+{
+    public int DisposeCount { get; private set; }
+
+    public TransportAddress? LocalAddress => null;
+
+    public string? Fingerprint => null;
+
+    public ValueTask StartAsync(TransportAddress gameEndpoint, CancellationToken cancellationToken = default) =>
+        ValueTask.CompletedTask;
+
+    public Task StopAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+    public ValueTask DisposeAsync()
+    {
+        DisposeCount++;
+        return ValueTask.CompletedTask;
+    }
 }

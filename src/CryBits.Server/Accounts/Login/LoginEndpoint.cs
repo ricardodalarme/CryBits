@@ -17,7 +17,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace CryBits.Server.Accounts.Login;
 
-/// <summary>The login listener seam owned by the server runtime.</summary>
+/// <summary>The login listener seam started and stopped by the server runtime and disposed by its creator or DI container.</summary>
 public interface IServerLoginEndpoint : IAsyncDisposable
 {
     /// <summary>The bound login address after <see cref="StartAsync"/>, or <see langword="null"/>.</summary>
