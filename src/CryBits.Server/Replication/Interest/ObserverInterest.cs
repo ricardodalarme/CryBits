@@ -253,10 +253,6 @@ public sealed class ObserverInterest
     /// <returns><see langword="true"/> when the handle was resolved from a party key in this zone.</returns>
     public bool IsPartyMember(EntityHandle handle) => PartyHandles.BinarySearch(handle) >= 0;
 
-    /// <summary>The durable keys of the observer's party members, sorted ascending.</summary>
-    /// <remarks>Meant for world-scoped checks such as trap visibility, where the owner's handle may not be in this zone or interest set.</remarks>
-    public ReadOnlySpan<EntityKey> PartyKeys => CollectionsMarshal.AsSpan(_partyKeys);
-
     /// <summary>Returns the chunk distance between the observer and an alias's entity.</summary>
     /// <param name="id">The session-scoped alias.</param>
     /// <returns>

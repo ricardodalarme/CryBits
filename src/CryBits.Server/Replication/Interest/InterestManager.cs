@@ -330,13 +330,12 @@ public sealed class InterestManager
         ContentSnapshot? content,
         Simulation.Ecs.World world,
         EntityHandle local,
-        EntityHandle candidate,
-        ReadOnlySpan<EntityKey> partyKeys
+        EntityHandle candidate
     )
     {
         for (var index = 0; index < _visibility.Length; index++)
         {
-            if (!_visibility[index].CanSee(content, world, local, candidate, partyKeys))
+            if (!_visibility[index].CanSee(content, world, local, candidate))
             {
                 return false;
             }
@@ -488,10 +487,9 @@ public sealed class InterestManager
         }
 
         var local = observer.LocalPlayerHandle;
-        var partyKeys = observer.PartyKeys;
         for (var i = next.Count - 1; i >= 0; i--)
         {
-            if (!CanSee(zone.PinnedContent, zone.World, local, next[i], partyKeys))
+            if (!CanSee(zone.PinnedContent, zone.World, local, next[i]))
             {
                 next.RemoveAt(i);
             }

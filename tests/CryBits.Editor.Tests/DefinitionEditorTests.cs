@@ -701,48 +701,6 @@ public sealed class DefinitionEditorTests
     }
 
     [Fact]
-    public void AreaForm_ShowsAndEditsTrapFields()
-    {
-        var baseSnapshot = EditorTestData.DefinitionBase();
-        var id = new ContentId<AreaDefinition>(Guid.Parse("abab0000-0000-4000-8000-000000000001"));
-        var trap = new AreaDefinition
-        {
-            Id = id,
-            Name = new LocalizationKey("area.trap.test"),
-            Description = new LocalizationKey("area.trap.test.description"),
-            IsTrap = true,
-            MaxPerOwner = 2,
-            DetectionStatusKey = "detect_traps",
-            PerceptionStatKey = "will",
-            PerceptionDifficulty = 12,
-            DetectionRadiusTiles = 6,
-            EnterEffects = [new DamageEffect(8)],
-        };
-        var snapshot = baseSnapshot.WithDefinitions(
-            baseSnapshot.Definitions.With(new DefinitionCatalog<AreaDefinition>([trap]))
-        );
-        using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
-        using var module = new DefinitionEditorViewModel();
-        module.AttachSession(session);
-        module.SelectedKind = ContentType.Of<AreaDefinition>();
-        module.SelectedDefinition = module.Definitions.First(entry => entry.Id == id.Value);
-
-        var form = module.Form<AreaDefinition>();
-        Assert.Equal(true, form.GetValue("IsTrap"));
-        Assert.Equal(2, form.GetValue("MaxPerOwner"));
-        Assert.Equal("detect_traps", form.GetValue("DetectionStatusKey"));
-        Assert.Equal("will", form.GetValue("PerceptionStatKey"));
-        Assert.Equal(12, form.GetValue("PerceptionDifficulty"));
-        Assert.Equal(6, form.GetValue("DetectionRadiusTiles"));
-
-        form.SetValue("MaxPerOwner", 4);
-        form.SetValue("IsTrap", false);
-        Assert.True(session.TryGetDraftSnapshot(out var draft));
-        Assert.Equal(4, draft!.Definitions.Areas.Get(id).MaxPerOwner);
-        Assert.False(draft.Definitions.Areas.Get(id).IsTrap);
-    }
-
-    [Fact]
     public void SummonForm_ShowsAndEditsSummonFields()
     {
         var baseSnapshot = EditorTestData.DefinitionBase();

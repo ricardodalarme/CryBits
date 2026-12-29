@@ -53,7 +53,7 @@ M5 to M10 are the milestones in the roadmap.
 | Spell book and hotbar | Learn, rank up, several hotbar pages | Parts | M6 |
 | Status effects | Poison to stun, stacking rules, resistance, icons | Parts | M6 |
 | Projectiles | Arrows, homing, bouncing, piercing, hooks | Parts | M6 |
-| Areas, traps, summons | Warnings, auras, totems, fighting creatures | None | M7 |
+| Areas, summons | Warnings, auras, totems, fighting creatures | None | M7 |
 | Skill trees | Drawn by the maker, builds, reset | None | M7 |
 
 ## NPCs and monsters

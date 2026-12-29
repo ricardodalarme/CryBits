@@ -51,7 +51,7 @@ public enum HarmRule
     /// </summary>
     Shot = 4,
 
-    /// <summary>Only <see cref="FightRules.MayHurt"/> decides, as for a summon or a trap.</summary>
+    /// <summary>Only <see cref="FightRules.MayHurt"/> decides, as for a summon.</summary>
     FightRulesOnly = 5,
 }
 

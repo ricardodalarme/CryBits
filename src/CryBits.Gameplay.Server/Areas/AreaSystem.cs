@@ -136,11 +136,11 @@ public sealed class AreaSystem : IDescribedSystem
         Cleanup(context, world);
         UpdateContacts(context, world, tick);
         Pulse(context, world, tick);
-        UpdateFriends(context, world);
+        UpdateFriends(world);
     }
 
     /// <summary>Keeps each player's replicated friendly-area list in step with ownership and party.</summary>
-    private void UpdateFriends(in SystemContext context, World world)
+    private void UpdateFriends(World world)
     {
         _players.Clear();
         foreach (var player in world.Query<PlayerProfile>())
@@ -174,16 +174,6 @@ public sealed class AreaSystem : IDescribedSystem
                         continue;
                     }
 
-                    if (
-                        state.Source != player
-                        && context.Content.Definitions.Areas.TryGet(state.Definition, out var areaDefinition)
-                        && areaDefinition.IsTrap
-                        && StatusRules.HasRestriction(context.Content, world, state.Source, StatusRestriction.Invisible)
-                    )
-                    {
-                        continue;
-                    }
-
                     next = next.With(world.Entities.Key(area));
                 }
             }
@@ -209,7 +199,7 @@ public sealed class AreaSystem : IDescribedSystem
         }
     }
 
-    private bool Create(
+    private static bool Create(
         in SystemContext context,
         World world,
         in AreaSpawnRequest request,
@@ -220,13 +210,6 @@ public sealed class AreaSystem : IDescribedSystem
         if (
             !context.Content.Definitions.Areas.TryGet(request.Definition, out var definition)
             || (!request.Source.IsNone && !world.Entities.IsAlive(request.Source))
-            || (
-                definition.IsTrap
-                && (
-                    request.Source.IsNone
-                    || TrapRules.AtLimit(world, request.Definition, request.Source, definition.MaxPerOwner, _staged)
-                )
-            )
         )
         {
             return false;
@@ -321,7 +304,6 @@ public sealed class AreaSystem : IDescribedSystem
     /// <summary>Tracks which active areas each living character is inside and queues enter/leave effects.</summary>
     private void UpdateContacts(in SystemContext context, World world, long tick)
     {
-        _removing.Clear();
         _entities.Clear();
         _nextContacts.Clear();
         foreach (var entity in world.Query<Position, VitalPools>())
@@ -347,7 +329,7 @@ public sealed class AreaSystem : IDescribedSystem
                 continue;
             }
 
-            var targets = definition.IsTrap ? AreaTargets.Enemies : definition.Targets;
+            var targets = definition.Targets;
             var areaPosition = world.Read<Position>(area);
             var bounds = BoundsOf(areaPosition, state);
             if (bounds.IsEmpty)
@@ -436,41 +418,16 @@ public sealed class AreaSystem : IDescribedSystem
                 var state = world.Read<AreaState>(area);
                 if (context.Content.Definitions.Areas.TryGet(state.Definition, out var definition))
                 {
-                    if (definition.IsTrap)
-                    {
-                        if (
-                            tick >= state.NextPulseTick
-                            && tick >= state.WarningUntilTick
-                            && !Contains(_removing, area)
-                            && TrapMayHurt(context, world, state.Source, entity, definition)
-                        )
-                        {
-                            TriggerTrap(world, area, state, definition, tick);
-                            Enqueue(
-                                context,
-                                world,
-                                area,
-                                state.Source,
-                                entity,
-                                state.Definition,
-                                definition.EnterEffects,
-                                AreaEffectPhase.Entered
-                            );
-                        }
-                    }
-                    else
-                    {
-                        Enqueue(
-                            context,
-                            world,
-                            area,
-                            state.Source,
-                            entity,
-                            state.Definition,
-                            definition.EnterEffects,
-                            AreaEffectPhase.Entered
-                        );
-                    }
+                    Enqueue(
+                        context,
+                        world,
+                        area,
+                        state.Source,
+                        entity,
+                        state.Definition,
+                        definition.EnterEffects,
+                        AreaEffectPhase.Entered
+                    );
                 }
             }
 
@@ -491,8 +448,6 @@ public sealed class AreaSystem : IDescribedSystem
                 _ = world.Add(entity, contact);
             }
         }
-
-        RemoveMarked(context, world);
     }
 
     /// <summary>Pulses active areas, applies stay effects and advances growth or movement.</summary>
@@ -505,7 +460,6 @@ public sealed class AreaSystem : IDescribedSystem
             if (
                 Contains(_staged, area)
                 || !context.Content.Definitions.Areas.TryGet(state.Definition, out var definition)
-                || definition.IsTrap
                 || tick < state.WarningUntilTick
                 || state.PulsesLeft == 0
                 || tick < state.NextPulseTick
@@ -641,85 +595,6 @@ public sealed class AreaSystem : IDescribedSystem
         }
 
         RemoveMarked(context, world);
-    }
-
-    private bool TrapMayHurt(
-        in SystemContext context,
-        World world,
-        EntityHandle source,
-        EntityHandle target,
-        AreaDefinition definition
-    )
-    {
-        if (definition.EnterEffects.IsDefaultOrEmpty)
-        {
-            return true;
-        }
-
-        var hostile = false;
-        foreach (var effect in definition.EnterEffects)
-        {
-            if (IsHostile(effect, context.Content))
-            {
-                hostile = true;
-                break;
-            }
-        }
-
-        if (!hostile)
-        {
-            return true;
-        }
-
-        return !source.IsNone
-            && world.Entities.IsAlive(source)
-            && Targeting.MayHarm(
-                context.Content,
-                world,
-                context.Tick,
-                source,
-                target,
-                _parties,
-                HarmRule.FightRulesOnly,
-                out _,
-                _places
-            );
-    }
-
-    private void TriggerTrap(World world, EntityHandle area, in AreaState state, AreaDefinition definition, long tick)
-    {
-        var remaining = state.PulsesLeft;
-        if (remaining > 0)
-        {
-            remaining--;
-            if (remaining == 0)
-            {
-                // RemoveMarked destroys it after this contact pass, so every new contact of this tick sees it spent.
-                _removing.Add(area);
-                return;
-            }
-        }
-
-        var next = state with
-        {
-            PulsesLeft = remaining,
-            NextPulseTick = Delay(tick, Math.Max(1, definition.PulseIntervalTicks)),
-        };
-        using (var write = world.Write<AreaState>(area))
-        {
-            write.Value = next;
-        }
-
-        var view = ViewOf(next, definition);
-        if (world.Has<AreaView>(area))
-        {
-            using var write = world.Write<AreaView>(area);
-            write.Value = view;
-        }
-        else
-        {
-            _ = world.Add(area, view);
-        }
     }
 
     private Position Move(in Position position, int tiles)

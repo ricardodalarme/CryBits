@@ -1,5 +1,4 @@
 using CryBits.Content.Definitions;
-using CryBits.Content.Definitions.Stats;
 
 namespace CryBits.Content.Validation;
 
@@ -72,93 +71,6 @@ internal static class AreaValidationRules
             ValidateAreaEffects(context, area.EnterEffects, source, "enterEffects");
             ValidateAreaEffects(context, area.StayEffects, source, "stayEffects");
             ValidateAreaEffects(context, area.LeaveEffects, source, "leaveEffects");
-
-            if (area.IsTrap)
-            {
-                if (area.MaxPerOwner is < 1 or > 32)
-                {
-                    Fail("must allow 1 to 32 traps per owner.");
-                }
-
-                if (area.Targets != AreaTargets.Enemies)
-                {
-                    Fail("is a trap, so its targets must stay Enemies: traps are set off by enemies.");
-                }
-
-                if (!area.StayEffects.IsDefaultOrEmpty || !area.LeaveEffects.IsDefaultOrEmpty)
-                {
-                    Fail(
-                        "is a trap, so stayEffects and leaveEffects are ignored; put what the trap does in enterEffects."
-                    );
-                }
-
-                if (area.GrowPerPulseTiles != 0 || area.MovePerPulseTiles != 0 || area.FollowCaster)
-                {
-                    Fail(
-                        "is a trap, so it must stay where it is placed: growPerPulseTiles and movePerPulseTiles must be 0 and followCaster off."
-                    );
-                }
-
-                if (area.EnterEffects.IsDefaultOrEmpty)
-                {
-                    Fail("is a trap with no enterEffects; add at least one effect so triggering it does something.");
-                }
-
-                if (area.DetectionRadiusTiles is < 1 or > AreaDefinition.MaxTiles)
-                {
-                    Fail(
-                        FormattableString.Invariant(
-                            $"detectionRadiusTiles must be 1 to {AreaDefinition.MaxTiles} tiles."
-                        )
-                    );
-                }
-
-                if (
-                    area.DetectionStatusKey.Length > 0
-                    && !context.Definitions.Statuses.Items.Any(status =>
-                        string.Equals(status.Key, area.DetectionStatusKey, StringComparison.Ordinal)
-                    )
-                )
-                {
-                    context.Error(
-                        ValidationCodes.InvalidDefinition,
-                        FormattableString.Invariant(
-                            $"Area '{area.Id.Value:D}' detectionStatusKey names the status '{area.DetectionStatusKey}', which does not exist."
-                        ),
-                        source
-                    );
-                }
-
-                if (area.PerceptionDifficulty > 0)
-                {
-                    if (string.IsNullOrWhiteSpace(area.PerceptionStatKey))
-                    {
-                        Fail("needs a perceptionStatKey when perceptionDifficulty is above zero.");
-                    }
-                    else if (
-                        !BuiltInStats.IsBuiltIn(area.PerceptionStatKey)
-                        && !context.Definitions.Stats.Items.Any(stat =>
-                            string.Equals(stat.Key, area.PerceptionStatKey, StringComparison.Ordinal)
-                        )
-                    )
-                    {
-                        context.Error(
-                            ValidationCodes.InvalidDefinition,
-                            FormattableString.Invariant(
-                                $"Area '{area.Id.Value:D}' perceptionStatKey names the stat '{area.PerceptionStatKey}', which does not exist."
-                            ),
-                            source
-                        );
-                    }
-                }
-
-                if (string.IsNullOrWhiteSpace(area.DetectionStatusKey) && area.PerceptionDifficulty <= 0)
-                {
-                    Fail(
-                        "is a trap with no way to be detected: set detectionStatusKey or a positive perceptionDifficulty."
-                    );
-                }
-            }
         }
     }
 

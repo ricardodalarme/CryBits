@@ -1,9 +1,7 @@
-# Ground Areas, Traps and Summons
+# Ground Areas and Summons
 
 A ground area is a persistent shape left behind by a spell, effect, script or module. It warns
-before it acts, pulses its effects, and can grow, move or follow its caster. A trap is an area
-variant: it stays hidden from enemies until they detect it, is visible to the owner and party, and
-is set off once when an enemy enters. Areas and traps are content: make them in the editor's
+before it acts, pulses its effects, and can grow, move or follow its caster. Areas are content: make them in the editor's
 **Areas** tab or in a `definitions/areas.json` file with an `areas` array.
 
 ## What an area has
@@ -18,56 +16,10 @@ is set off once when an enemy enters. Areas and traps are content: make them in 
 | `followCaster` | Whether it stays on its caster like an aura (cannot be combined with moving) |
 | `targets` | `enemies`, `allies` or `everyone` |
 | `enterEffects`, `stayEffects`, `leaveEffects` | Effects on entering, on every pulse, and on leaving or ending; their target must stay `target` because the area chooses the targets |
-| `isTrap` | Turns the area into a trap; defaults false |
-| `maxPerOwner` | Most live traps of this definition one owner may have (1 to 32, default 3) |
-| `detectionStatusKey` | Optional active status key that reveals a trap, such as `detect_traps` |
-| `perceptionStatKey` | Stat key an enemy checks to notice a trap (built-in or content stat, default `will`) |
-| `perceptionDifficulty` | Perception value needed to notice a trap; 0 disables the perception check |
-| `detectionRadiusTiles` | How near an enemy must stand to notice a trap (1 to 32 tiles) |
 
 A spell leaves an area through its `area` field instead of instant `effects`, `radiusTiles` or a
 projectile. The area's `target` and `source` still feed the normal combat, safe-area, party and
 kill-credit rules through the shared effect path. Areas are transient and are not saved.
-
-## Traps
-
-Set `isTrap` on an area to make a trap. It keeps the same shapes and edge geometry, but has trap
-semantics:
-
-- **Hidden from enemies, visible to the owner and party.** An enemy can notice a trap only within
-  `detectionRadiusTiles` when it has the `detectionStatusKey` active or its `perceptionStatKey` is
-  at least `perceptionDifficulty`. A trap whose owner becomes invisible is hidden from everyone but
-  the owner, and the owner's party loses the friendly key on the next tick.
-- **Set off by an enemy entering.** The trap triggers when an enemy enters its shape after it is
-  armed. `warningTicks` is the arming delay, `enterEffects` is what triggers, `pulses` is the number
-  of triggers (0 re-arms forever) and `pulseIntervalTicks` is the cooldown before it re-arms. A trap
-  must target enemies and must not use `stayEffects`, `leaveEffects`, growth, movement or following;
-  validation explains each of those rules.
-- **Limit per player.** The limit is per owner and per trap definition: one owner may have at most
-  `maxPerOwner` live traps of the same definition. A cast at the limit is refused with a message
-  naming the limit before mana, items or cooldown are spent; a direct `AreaSpawnRequest` past the
-  limit is ignored at the area system. Only a live owner may place one; a trap is removed when its
-  owner dies, changes map or connects away, and no trap survives a restart because traps are not
-  saved.
-- **Re-arming needs a new entry.** A trap reads its trigger from entering contacts: a character who
-  stays inside a reusable trap that already triggered on them keeps the contact, so it triggers on
-  them again only after they leave and enter again. Multiple enemies entering in one tick still
-  produce one trigger.
-- **Rules and credit.** Trigger effects use the owner as their source, so safe-area, PvP, party and
-  kill-credit rules match a blow from the owner. A hostile trap does not fire against a protected
-  enemy in a safe place. On a leave effect without a live source, hostile effects are refused;
-  `removeStatusEffect` and `warpEffect` are treated conservatively as hostile even when a removal
-  would cleanse a debuff.
-- **Detection is server-side.** The server filters the trap entity out of an enemy's interest set
-  until detection succeeds, so an unseen trap is sent neither in a snapshot nor in a public event.
-  The client draws visible traps with the same shape overlay; the owner and party see friendly `+`
-  markers and detected enemies see hostile `!` markers.
-- **Sample.** The starter game has a **Hunter's snare** trap (`hunters_snare` area and spell), a
-  **Detect traps** spell and a `detect_traps` status. The trap damages the first enemy that steps
-  on it; `detect_traps` reveals it for a while. The area, spell and status names are localized in
-  English and Portuguese (`area.hunters_snare.*`, `spell.hunters_snare.*`,
-  `spell.detect_traps.*`, `status.detect_traps.*`). The existing play tools cast
-  `Hunter's snare` or `Detect traps` and `change_definition` tunes the trap or detection fields.
 
 ## Summons
 
@@ -163,10 +115,8 @@ Areas emit public facts:
 
 Both are delivered only to observers whose alias table holds the area entity. The source is
 cleared per viewer when that viewer cannot see the owner. Friendly styling comes from the
-owner-only `AreaFriends` list on the player entity, not from either event. A trap hidden from an
-enemy has no alias in that enemy's observer table, so it is sent neither in the enemy's snapshot
-nor as an event; nothing in `AreaView` names the owner. When an owner turns invisible, the trap is
-hidden from non-owners and the owner's party loses its friendly key on the next tick. `AreaFriends`
+owner-only `AreaFriends` list on the player entity, not from either event.
+`AreaFriends`
 is an opaque list of area keys: it never names an owner, but off-screen own or party areas on the
 same map still occupy its slots. It holds at most 32 keys; if a player has more than 32 friendly
 areas, extra areas fall back to hostile styling until a slot frees.
@@ -184,12 +134,6 @@ value (32 keys of 16 bytes plus count and change marker; about 104 KB alongside 
 `AreaFriends` copies built while scanning) is copied when the friendly list is rebuilt; unchanged
 lists are not sent. A character inside areas carries an `AreaContact` list of up to 64 handles (512
 bytes; about 100 KB for 200 such characters). Areas are not saved, so there is no save or load cost.
-Traps reuse the same contact query and only trigger on a new contact, with no pulse scan while
-armed. Trap visibility adds a `TrapSight` check per visible candidate per observer in the interest
-query (200 players × 10 traps = 2,000 checks), reading the owner, detection status and, only for a
-non-owner in range, the perception stat; that check computes built-in and flat custom perception
-without allocating a change list per viewer, falling back to the derived-stat pipeline only for a
-derived custom perception stat.
 
 Summons add one entity and a small `SummonState` record per live summon, capped by each definition's
 `maxPerOwner` (1 to 32 per owner; a typical game has one or two). Creation and cleanup are O(S) over

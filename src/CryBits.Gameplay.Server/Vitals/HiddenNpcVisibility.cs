@@ -9,11 +9,6 @@ namespace CryBits.Gameplay.Server.Vitals;
 public sealed class HiddenNpcVisibility : IEntityVisibilityRule
 {
     /// <inheritdoc />
-    public bool CanSee(
-        ContentSnapshot? content,
-        World world,
-        EntityHandle viewer,
-        EntityHandle entity,
-        ReadOnlySpan<EntityKey> partyKeys
-    ) => !NpcSight.Apart(world, viewer, entity);
+    public bool CanSee(ContentSnapshot? content, World world, EntityHandle viewer, EntityHandle entity) =>
+        !NpcSight.Apart(world, viewer, entity);
 }

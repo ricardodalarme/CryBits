@@ -1,4 +1,3 @@
-using CryBits.Contracts.Commands;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 
@@ -16,11 +15,7 @@ public sealed class AreasModule : IGameModule
             .AddComponent<AreaView>()
             .AddComponent<AreaFriends>()
             .AddEvent<AreaSpawnedEvent>()
-            .AddEvent<AreaEffectEvent>()
-            .AddRefusal(
-                CommandRejectionReason.TrapLimit,
-                "You have already placed as many traps of that kind as you can."
-            );
+            .AddEvent<AreaEffectEvent>();
         game.AddEntityKind<AreaView>(EntityKind.Area, typeof(Position));
     }
 }

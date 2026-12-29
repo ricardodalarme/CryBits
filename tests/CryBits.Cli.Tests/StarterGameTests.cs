@@ -54,15 +54,8 @@ public sealed class StarterGameTests
             Assert.NotNull(storm.Thunder);
             Assert.Equal(4, game.Definitions.Classes.Items.Count);
             Assert.Equal(31, game.Definitions.Items.Items.Count);
-            Assert.Equal(9, game.Definitions.Spells.Items.Count);
-            Assert.Equal(5, game.Definitions.Statuses.Items.Count);
-            Assert.Contains(game.Definitions.Statuses.Items, status => status.Key == "detect_traps");
-            var snare = Assert.Single(game.Definitions.Areas.Items, area =>
-                area.Name.Value == "area.hunters_snare.name"
-            );
-            Assert.True(snare.IsTrap);
-            Assert.Equal(2, snare.MaxPerOwner);
-            Assert.Equal("detect_traps", snare.DetectionStatusKey);
+            Assert.Equal(7, game.Definitions.Spells.Items.Count);
+            Assert.Equal(4, game.Definitions.Statuses.Items.Count);
             Assert.Equal(2, game.Definitions.Summons.Items.Count);
             var wolf = Assert.Single(game.Definitions.Summons.Items, summon =>
                 summon.Name.Value == "summon.spirit_wolf.name"

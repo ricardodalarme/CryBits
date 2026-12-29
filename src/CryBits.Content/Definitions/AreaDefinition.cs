@@ -39,7 +39,7 @@ public enum AreaTargets : byte
     TextKey = "area",
     NameHelp = "The name makers see in the area's definition.",
     DescriptionHelp = "A sentence about what the area does.",
-    Groups = ["General", "Shape", "Timing", "Effects", "Movement", "Trap"]
+    Groups = ["General", "Shape", "Timing", "Effects", "Movement"]
 )]
 [Definition("area", List = "areas", Title = "Areas")]
 public sealed record AreaDefinition : Definition<AreaDefinition>
@@ -94,7 +94,7 @@ public sealed record AreaDefinition : Definition<AreaDefinition>
     /// <summary>Ticks of warning before the first pulse.</summary>
     [Form(
         "Warning (ticks)",
-        "Ticks before the first pulse; the ground shows a warning meanwhile. A trap uses this as its arming delay (30 ticks = 1 second).",
+        "Ticks before the first pulse; the ground shows a warning meanwhile. (30 ticks = 1 second).",
         Group = "Timing",
         Min = 0,
         Max = MaxTicks,
@@ -105,7 +105,7 @@ public sealed record AreaDefinition : Definition<AreaDefinition>
     /// <summary>How many times the area pulses; zero lasts until its source dies or leaves the map.</summary>
     [Form(
         "Pulses",
-        "How many times the effects pulse. Zero lasts until the caster dies or leaves the map. For a trap, how many times it triggers; zero re-arms forever.",
+        "How many times the effects pulse. Zero lasts until the caster dies or leaves the map.",
         Group = "Timing",
         Min = 0,
         Max = MaxPulses,
@@ -116,7 +116,7 @@ public sealed record AreaDefinition : Definition<AreaDefinition>
     /// <summary>Ticks between pulses.</summary>
     [Form(
         "Pulse interval (ticks)",
-        "Ticks between pulses (30 ticks = 1 second). Needed when there is more than one pulse. For a trap, the cooldown before it re-arms after triggering.",
+        "Ticks between pulses (30 ticks = 1 second). Needed when there is more than one pulse.",
         Group = "Timing",
         Min = 0,
         Max = MaxTicks,
@@ -181,68 +181,4 @@ public sealed record AreaDefinition : Definition<AreaDefinition>
         get;
         init => field = ContentArrays.Normalize(value);
     } = [];
-
-    /// <summary>
-    /// Whether this area is a trap: hidden from enemies until they detect it, visible to its owner and
-    /// party, and set off once when an enemy enters.
-    /// </summary>
-    /// <remarks>
-    /// A trap reuses the area shape, warning time as its arming delay, enter effects as what triggers,
-    /// pulses as the number of triggers (<c>0</c> re-arms forever) and pulse interval as its cooldown.
-    /// Its targets are always enemies and it never grows, moves or follows its owner.
-    /// </remarks>
-    [Form(
-        "Is a trap",
-        "When on, the area is a trap hidden from enemies until they detect it, visible to the owner and party, and set off by an entering enemy. Use the warning as its arming delay, enter effects as the trigger, pulses as the trigger count (0 re-arms forever) and pulse interval as its cooldown.",
-        Group = "Trap"
-    )]
-    public bool IsTrap { get; init; }
-
-    /// <summary>The most live traps of this definition one owner may have at once.</summary>
-    [Form(
-        "Most per owner",
-        "The most live traps of this definition one owner may have at once.",
-        Group = "Trap",
-        Min = 1,
-        Max = 32
-    )]
-    public int MaxPerOwner { get; init; } = 3;
-
-    /// <summary>The status key that lets an enemy see the trap regardless of perception; blank for none.</summary>
-    [Form(
-        "Detection status key",
-        "Optional active status key that reveals this trap to an enemy, such as detect_traps.",
-        Group = "Trap",
-        Trim = true
-    )]
-    public string DetectionStatusKey { get; init; } = string.Empty;
-
-    /// <summary>The stat key an enemy checks to notice the trap; blank for no perception check.</summary>
-    [Form(
-        "Perception stat key",
-        "Stat key an enemy checks to notice the trap, such as will. Blank disables the perception check.",
-        Group = "Trap",
-        Trim = true
-    )]
-    public string PerceptionStatKey { get; init; } = "will";
-
-    /// <summary>The perception value needed to notice the trap; zero disables the perception check.</summary>
-    [Form(
-        "Perception difficulty",
-        "Minimum perception stat value needed to notice the trap. Zero disables the perception check.",
-        Group = "Trap",
-        Min = 0,
-        Max = 9999
-    )]
-    public int PerceptionDifficulty { get; init; } = 10;
-
-    /// <summary>How near an enemy must stand to notice the trap, in tiles.</summary>
-    [Form(
-        "Detection radius (tiles)",
-        "How near an enemy must stand to see the trap when its detection status or perception check succeeds.",
-        Group = "Trap",
-        Min = 1,
-        Max = MaxTiles
-    )]
-    public int DetectionRadiusTiles { get; init; } = 8;
 }

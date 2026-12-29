@@ -9,8 +9,7 @@ namespace CryBits.Gameplay.Server.Areas;
 
 /// <summary>
 /// The server part of the area wire: who learns that an area appeared or applied its effects. Only an
-/// observer whose alias table holds the area entity is told, so a future hidden trap stays out of the
-/// enemy clients' stream as soon as its entity is kept out of their interest set.
+/// observer whose alias table holds the area entity is told.
 /// </summary>
 public sealed class AreasServer : IServerModule
 {
@@ -19,7 +18,6 @@ public sealed class AreasServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
-            .AddVisibilityRule(new TrapVisibility())
             .AddSystem(services => new AreaSystem(
                 ZoneServiceLookup.Require<PartyRegistry>(services),
                 server.Registry<PlaceRegistrations>().Resolve(services)

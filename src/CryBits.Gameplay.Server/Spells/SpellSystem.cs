@@ -11,7 +11,6 @@ using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Gameplay.Server.Areas;
 using CryBits.Gameplay.Server.Chat;
 using CryBits.Gameplay.Server.Combat;
 using CryBits.Gameplay.Server.Conditions;
@@ -379,20 +378,6 @@ public sealed class SpellSystem : IDescribedSystem
         {
             reason = CommandRejectionReason.OnCooldown;
             return false;
-        }
-
-        if (
-            spell.Area is { } areaId
-            && context.Content.Definitions.Areas.TryGet(areaId, out var areaDefinition)
-            && areaDefinition.IsTrap
-        )
-        {
-            var pending = context.Commands is { } commands ? commands.Get<AreaSpawnRequest>() : [];
-            if (TrapRules.AtLimit(world, areaId, caster, areaDefinition.MaxPerOwner, pending))
-            {
-                reason = CommandRejectionReason.TrapLimit;
-                return false;
-            }
         }
 
         if (CheckSummonLimit(context, world, caster, spell, out reason))

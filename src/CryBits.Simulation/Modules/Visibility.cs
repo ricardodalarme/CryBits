@@ -12,13 +12,6 @@ public interface IEntityVisibilityRule
     /// <param name="world">The zone world.</param>
     /// <param name="viewer">The viewer's entity handle.</param>
     /// <param name="entity">The candidate entity.</param>
-    /// <param name="partyKeys">The viewer's party member keys, sorted.</param>
     /// <returns><see langword="true"/> when the entity may be sent to the viewer.</returns>
-    bool CanSee(
-        ContentSnapshot? content,
-        World world,
-        EntityHandle viewer,
-        EntityHandle entity,
-        ReadOnlySpan<EntityKey> partyKeys
-    );
+    bool CanSee(ContentSnapshot? content, World world, EntityHandle viewer, EntityHandle entity);
 }

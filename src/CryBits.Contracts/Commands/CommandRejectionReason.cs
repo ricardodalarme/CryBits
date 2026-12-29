@@ -136,9 +136,6 @@ public enum CommandRejectionReason
     /// <summary>A lesson teaches what the player already knows.</summary>
     AlreadyKnown = 43,
 
-    /// <summary>The caster already owns the most live traps of that kind.</summary>
-    TrapLimit = 44,
-
     /// <summary>The caster already owns the most live summons of that kind.</summary>
     SummonLimit = 45,
 }
