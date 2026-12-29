@@ -5,83 +5,88 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
-namespace CryBits.Persistence.EntityFrameworkCore.Migrations.Sqlite;
+namespace CryBits.Persistence.EntityFrameworkCore.Migrations.Postgres;
 
-[DbContext(typeof(SqliteCryBitsDbContext))]
-[Migration("20261228155643_Initial")]
-partial class _20261228155643_Initial
+[DbContext(typeof(PostgresCryBitsDbContext))]
+[Migration("20261229141131_Initial")]
+partial class _20261229141131_Initial
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
-        modelBuilder.HasAnnotation("ProductVersion", "11.0.1");
+        modelBuilder
+            .HasAnnotation("ProductVersion", "11.0.1")
+            .HasAnnotation("Relational:MaxIdentifierLength", 63);
+
+        NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
         modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.AccountEntity", b =>
             {
                 b.Property<Guid>("Id")
-                    .HasColumnType("TEXT");
+                    .HasColumnType("uuid");
 
                 b.Property<short>("Access")
-                    .HasColumnType("INTEGER");
+                    .HasColumnType("smallint");
 
-                b.Property<long>("CreatedAt")
-                    .HasColumnType("INTEGER");
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamptz");
 
-                b.Property<long?>("MuteExpiresAt")
-                    .HasColumnType("INTEGER");
+                b.Property<DateTimeOffset?>("MuteExpiresAt")
+                    .HasColumnType("timestamptz");
 
                 b.Property<string>("PasswordHash")
                     .IsRequired()
                     .HasMaxLength(256)
-                    .HasColumnType("TEXT");
+                    .HasColumnType("character varying(256)");
 
-                b.Property<long?>("PasswordResetTokenExpiresAt")
-                    .HasColumnType("INTEGER");
+                b.Property<DateTimeOffset?>("PasswordResetTokenExpiresAt")
+                    .HasColumnType("timestamptz");
 
                 b.Property<string>("PasswordResetTokenHash")
                     .HasMaxLength(256)
-                    .HasColumnType("TEXT");
+                    .HasColumnType("character varying(256)");
 
                 b.Property<string>("PasswordResetTokenScheme")
                     .HasMaxLength(64)
-                    .HasColumnType("TEXT");
+                    .HasColumnType("character varying(64)");
 
                 b.Property<string>("PasswordScheme")
                     .IsRequired()
                     .HasMaxLength(64)
-                    .HasColumnType("TEXT");
+                    .HasColumnType("character varying(64)");
 
                 b.Property<string>("RecoveryCodeHash")
                     .HasMaxLength(256)
-                    .HasColumnType("TEXT");
+                    .HasColumnType("character varying(256)");
 
                 b.Property<string>("RecoveryCodeScheme")
                     .HasMaxLength(64)
-                    .HasColumnType("TEXT");
+                    .HasColumnType("character varying(64)");
 
                 b.Property<short>("Status")
-                    .HasColumnType("INTEGER");
+                    .HasColumnType("smallint");
 
-                b.Property<long>("UpdatedAt")
-                    .HasColumnType("INTEGER");
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamptz");
 
                 b.Property<string>("UsernameDisplay")
                     .IsRequired()
                     .HasMaxLength(64)
-                    .HasColumnType("TEXT");
+                    .HasColumnType("character varying(64)");
 
                 b.Property<string>("UsernameNormalized")
                     .IsRequired()
                     .HasMaxLength(64)
-                    .HasColumnType("TEXT");
+                    .HasColumnType("character varying(64)");
 
                 b.Property<long>("Version")
                     .IsConcurrencyToken()
-                    .HasColumnType("INTEGER");
+                    .HasColumnType("bigint");
 
                 b.HasKey("Id")
                     .HasName("pk_accounts");
@@ -101,49 +106,49 @@ partial class _20261228155643_Initial
         modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.AdminAuditEntity", b =>
             {
                 b.Property<Guid>("Id")
-                    .HasColumnType("TEXT");
+                    .HasColumnType("uuid");
 
                 b.Property<string>("Command")
                     .IsRequired()
                     .HasMaxLength(256)
-                    .HasColumnType("TEXT");
+                    .HasColumnType("character varying(256)");
 
                 b.Property<string>("ErrorCode")
                     .IsRequired()
                     .HasMaxLength(256)
-                    .HasColumnType("TEXT");
+                    .HasColumnType("character varying(256)");
 
-                b.Property<long>("OccurredAt")
-                    .HasColumnType("INTEGER");
+                b.Property<DateTimeOffset>("OccurredAt")
+                    .HasColumnType("timestamptz");
 
                 b.Property<string>("Outcome")
                     .IsRequired()
                     .HasMaxLength(256)
-                    .HasColumnType("TEXT");
+                    .HasColumnType("character varying(256)");
 
                 b.Property<string>("Requester")
                     .IsRequired()
                     .HasMaxLength(256)
-                    .HasColumnType("TEXT");
+                    .HasColumnType("character varying(256)");
 
                 b.Property<Guid>("RequesterAccountId")
-                    .HasColumnType("TEXT");
+                    .HasColumnType("uuid");
 
                 b.Property<byte>("Role")
-                    .HasColumnType("INTEGER");
+                    .HasColumnType("smallint");
 
                 b.Property<Guid>("RoleId")
-                    .HasColumnType("TEXT");
+                    .HasColumnType("uuid");
 
                 b.Property<string>("RoleName")
                     .IsRequired()
                     .HasMaxLength(256)
-                    .HasColumnType("TEXT");
+                    .HasColumnType("character varying(256)");
 
                 b.Property<string>("Target")
                     .IsRequired()
                     .HasMaxLength(256)
-                    .HasColumnType("TEXT");
+                    .HasColumnType("character varying(256)");
 
                 b.HasKey("Id")
                     .HasName("pk_admin_audit");
@@ -164,30 +169,30 @@ partial class _20261228155643_Initial
         modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.BanEntity", b =>
             {
                 b.Property<Guid>("Id")
-                    .HasColumnType("TEXT");
+                    .HasColumnType("uuid");
 
                 b.Property<string>("BannedBy")
                     .IsRequired()
                     .HasMaxLength(128)
-                    .HasColumnType("TEXT");
+                    .HasColumnType("character varying(128)");
 
-                b.Property<long>("CreatedAt")
-                    .HasColumnType("INTEGER");
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamptz");
 
-                b.Property<long?>("ExpiresAt")
-                    .HasColumnType("INTEGER");
+                b.Property<DateTimeOffset?>("ExpiresAt")
+                    .HasColumnType("timestamptz");
 
                 b.Property<int>("Kind")
-                    .HasColumnType("INTEGER");
+                    .HasColumnType("integer");
 
                 b.Property<string>("Reason")
                     .HasMaxLength(256)
-                    .HasColumnType("TEXT");
+                    .HasColumnType("character varying(256)");
 
                 b.Property<string>("Target")
                     .IsRequired()
                     .HasMaxLength(128)
-                    .HasColumnType("TEXT");
+                    .HasColumnType("character varying(128)");
 
                 b.HasKey("Id")
                     .HasName("pk_bans");
@@ -210,17 +215,17 @@ partial class _20261228155643_Initial
             {
                 b.Property<string>("Owner")
                     .HasMaxLength(64)
-                    .HasColumnType("TEXT");
+                    .HasColumnType("character varying(64)");
 
                 b.Property<Guid>("BankId")
-                    .HasColumnType("TEXT");
+                    .HasColumnType("uuid");
 
                 b.Property<string>("StateJson")
                     .IsRequired()
-                    .HasColumnType("TEXT");
+                    .HasColumnType("jsonb");
 
-                b.Property<long>("UpdatedAt")
-                    .HasColumnType("INTEGER");
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamptz");
 
                 b.HasKey("Owner", "BankId")
                     .HasName("pk_banks");
@@ -231,73 +236,73 @@ partial class _20261228155643_Initial
         modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.CharacterEntity", b =>
             {
                 b.Property<Guid>("Id")
-                    .HasColumnType("TEXT");
+                    .HasColumnType("uuid");
 
                 b.Property<Guid>("AccountId")
-                    .HasColumnType("TEXT");
+                    .HasColumnType("uuid");
 
                 b.Property<Guid>("ClassId")
-                    .HasColumnType("TEXT");
+                    .HasColumnType("uuid");
 
                 b.Property<Guid>("ContentRevision")
-                    .HasColumnType("TEXT");
+                    .HasColumnType("uuid");
 
-                b.Property<long>("CreatedAt")
-                    .HasColumnType("INTEGER");
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamptz");
 
                 b.Property<string>("Facing")
                     .IsRequired()
                     .HasMaxLength(16)
-                    .HasColumnType("TEXT");
+                    .HasColumnType("character varying(16)");
 
                 b.Property<int>("Floor")
-                    .HasColumnType("INTEGER");
+                    .HasColumnType("integer");
 
                 b.Property<string>("GoodsJson")
                     .IsRequired()
-                    .HasColumnType("TEXT");
+                    .HasColumnType("jsonb");
 
-                b.Property<long?>("LastSeenAt")
-                    .HasColumnType("INTEGER");
+                b.Property<DateTimeOffset?>("LastSeenAt")
+                    .HasColumnType("timestamptz");
 
                 b.Property<int>("Level")
-                    .HasColumnType("INTEGER");
+                    .HasColumnType("integer");
 
                 b.Property<Guid>("MapId")
-                    .HasColumnType("TEXT");
+                    .HasColumnType("uuid");
 
                 b.Property<string>("NameDisplay")
                     .IsRequired()
                     .HasMaxLength(64)
-                    .HasColumnType("TEXT");
+                    .HasColumnType("character varying(64)");
 
                 b.Property<string>("NameNormalized")
                     .IsRequired()
                     .HasMaxLength(64)
-                    .HasColumnType("TEXT");
+                    .HasColumnType("character varying(64)");
 
                 b.Property<long>("PlayedTicks")
-                    .HasColumnType("INTEGER");
+                    .HasColumnType("bigint");
 
                 b.Property<string>("SectionsJson")
                     .IsRequired()
-                    .HasColumnType("TEXT");
+                    .HasColumnType("jsonb");
 
-                b.Property<long>("UpdatedAt")
-                    .HasColumnType("INTEGER");
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamptz");
 
                 b.Property<long>("Version")
                     .IsConcurrencyToken()
-                    .HasColumnType("INTEGER");
+                    .HasColumnType("bigint");
 
                 b.Property<int>("WorldX")
-                    .HasColumnType("INTEGER");
+                    .HasColumnType("integer");
 
                 b.Property<int>("WorldY")
-                    .HasColumnType("INTEGER");
+                    .HasColumnType("integer");
 
                 b.Property<Guid>("ZoneId")
-                    .HasColumnType("TEXT");
+                    .HasColumnType("uuid");
 
                 b.HasKey("Id")
                     .HasName("pk_characters");
@@ -322,39 +327,39 @@ partial class _20261228155643_Initial
         modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.ContentRevisionEntity", b =>
             {
                 b.Property<Guid>("Id")
-                    .HasColumnType("TEXT");
+                    .HasColumnType("uuid");
 
                 b.Property<string>("BundleUri")
                     .IsRequired()
                     .HasMaxLength(512)
-                    .HasColumnType("TEXT");
+                    .HasColumnType("character varying(512)");
 
-                b.Property<long>("CreatedAt")
-                    .HasColumnType("INTEGER");
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamptz");
 
                 b.Property<Guid>("CreatedBy")
-                    .HasColumnType("TEXT");
+                    .HasColumnType("uuid");
 
                 b.Property<string>("ManifestHash")
                     .IsRequired()
                     .HasMaxLength(64)
-                    .HasColumnType("TEXT");
+                    .HasColumnType("character varying(64)");
 
                 b.Property<Guid?>("ParentId")
-                    .HasColumnType("TEXT");
+                    .HasColumnType("uuid");
 
-                b.Property<long?>("PromotedAt")
-                    .HasColumnType("INTEGER");
+                b.Property<DateTimeOffset?>("PromotedAt")
+                    .HasColumnType("timestamptz");
 
                 b.Property<string>("SchemaHash")
                     .IsRequired()
                     .HasMaxLength(64)
-                    .HasColumnType("TEXT");
+                    .HasColumnType("character varying(64)");
 
                 b.Property<string>("Status")
                     .IsRequired()
                     .HasMaxLength(32)
-                    .HasColumnType("TEXT");
+                    .HasColumnType("character varying(32)");
 
                 b.HasKey("Id")
                     .HasName("pk_content_revisions");
@@ -389,49 +394,51 @@ partial class _20261228155643_Initial
         modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.ItemHistoryEntity", b =>
             {
                 b.Property<Guid>("Id")
-                    .HasColumnType("TEXT");
+                    .HasColumnType("uuid");
 
                 b.Property<int>("After")
-                    .HasColumnType("INTEGER");
+                    .HasColumnType("integer");
 
                 b.Property<int>("Amount")
-                    .HasColumnType("INTEGER");
+                    .HasColumnType("integer");
 
                 b.Property<int>("Before")
-                    .HasColumnType("INTEGER");
+                    .HasColumnType("integer");
 
                 b.Property<Guid>("CharacterId")
-                    .HasColumnType("TEXT");
+                    .HasColumnType("uuid");
 
                 b.Property<Guid?>("GroundKey")
-                    .HasColumnType("TEXT");
+                    .HasColumnType("uuid");
 
                 b.Property<bool>("IsMoney")
-                    .HasColumnType("INTEGER");
+                    .HasColumnType("boolean");
 
                 b.Property<Guid>("ItemId")
-                    .HasColumnType("TEXT");
+                    .HasColumnType("uuid");
 
                 b.Property<byte>("Kind")
-                    .HasColumnType("INTEGER");
+                    .HasColumnType("smallint");
 
-                b.Property<long>("OccurredAt")
-                    .HasColumnType("INTEGER");
+                b.Property<DateTimeOffset>("OccurredAt")
+                    .HasColumnType("timestamptz");
 
                 b.Property<Guid?>("OtherCharacterId")
-                    .HasColumnType("TEXT");
+                    .HasColumnType("uuid");
 
-                b.Property<byte>("Reason")
-                    .HasColumnType("INTEGER");
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
 
                 b.Property<long>("Reference")
-                    .HasColumnType("INTEGER");
+                    .HasColumnType("bigint");
 
                 b.Property<long>("Tick")
-                    .HasColumnType("INTEGER");
+                    .HasColumnType("bigint");
 
                 b.Property<Guid>("TraceId")
-                    .HasColumnType("TEXT");
+                    .HasColumnType("uuid");
 
                 b.HasKey("Id")
                     .HasName("pk_item_history");
@@ -461,7 +468,7 @@ partial class _20261228155643_Initial
 
                         t.HasCheckConstraint("ck_item_history_kind", "\"Kind\" IN (0, 1, 2)");
 
-                        t.HasCheckConstraint("ck_item_history_reason", "\"Reason\" IN (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)");
+                        t.HasCheckConstraint("ck_item_history_reason", "length(\"Reason\") > 0");
 
                         t.HasCheckConstraint("ck_item_history_reference", "\"Reference\" >= 0");
 
@@ -472,35 +479,35 @@ partial class _20261228155643_Initial
         modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.OutboxMessageEntity", b =>
             {
                 b.Property<Guid>("Id")
-                    .HasColumnType("TEXT");
+                    .HasColumnType("uuid");
 
                 b.Property<int>("Attempts")
-                    .HasColumnType("INTEGER");
+                    .HasColumnType("integer");
 
-                b.Property<long?>("DeadLetteredAt")
-                    .HasColumnType("INTEGER");
+                b.Property<DateTimeOffset?>("DeadLetteredAt")
+                    .HasColumnType("timestamptz");
 
                 b.Property<string>("LastError")
                     .HasMaxLength(2048)
-                    .HasColumnType("TEXT");
+                    .HasColumnType("character varying(2048)");
 
-                b.Property<long?>("NextAttemptAt")
-                    .HasColumnType("INTEGER");
+                b.Property<DateTimeOffset?>("NextAttemptAt")
+                    .HasColumnType("timestamptz");
 
-                b.Property<long>("OccurredAt")
-                    .HasColumnType("INTEGER");
+                b.Property<DateTimeOffset>("OccurredAt")
+                    .HasColumnType("timestamptz");
 
                 b.Property<string>("PayloadJson")
                     .IsRequired()
-                    .HasColumnType("TEXT");
+                    .HasColumnType("jsonb");
 
-                b.Property<long?>("ProcessedAt")
-                    .HasColumnType("INTEGER");
+                b.Property<DateTimeOffset?>("ProcessedAt")
+                    .HasColumnType("timestamptz");
 
                 b.Property<string>("Type")
                     .IsRequired()
                     .HasMaxLength(128)
-                    .HasColumnType("TEXT");
+                    .HasColumnType("character varying(128)");
 
                 b.HasKey("Id")
                     .HasName("pk_outbox_messages");
@@ -519,18 +526,18 @@ partial class _20261228155643_Initial
         modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.StaffRoleAssignmentEntity", b =>
             {
                 b.Property<Guid>("AccountId")
-                    .HasColumnType("TEXT");
+                    .HasColumnType("uuid");
 
-                b.Property<long>("AssignedAt")
-                    .HasColumnType("INTEGER");
+                b.Property<DateTimeOffset>("AssignedAt")
+                    .HasColumnType("timestamptz");
 
                 b.Property<string>("AssignedBy")
                     .IsRequired()
                     .HasMaxLength(128)
-                    .HasColumnType("TEXT");
+                    .HasColumnType("character varying(128)");
 
                 b.Property<Guid>("RoleId")
-                    .HasColumnType("TEXT");
+                    .HasColumnType("uuid");
 
                 b.HasKey("AccountId")
                     .HasName("pk_staff_role_assignments");
@@ -548,17 +555,17 @@ partial class _20261228155643_Initial
             {
                 b.Property<string>("ScopeKey")
                     .HasMaxLength(64)
-                    .HasColumnType("TEXT");
+                    .HasColumnType("character varying(64)");
 
                 b.Property<string>("StateJson")
                     .IsRequired()
-                    .HasColumnType("TEXT");
+                    .HasColumnType("jsonb");
 
-                b.Property<long>("UpdatedAt")
-                    .HasColumnType("INTEGER");
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamptz");
 
                 b.Property<long>("Version")
-                    .HasColumnType("INTEGER");
+                    .HasColumnType("bigint");
 
                 b.HasKey("ScopeKey")
                     .HasName("pk_world_variables");

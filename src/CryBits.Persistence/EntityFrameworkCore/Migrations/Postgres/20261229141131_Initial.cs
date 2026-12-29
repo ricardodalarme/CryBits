@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace CryBits.Persistence.EntityFrameworkCore.Migrations.Postgres;
 
 /// <inheritdoc />
-public partial class _20261228155644_Initial : Migration
+public partial class _20261229141131_Initial : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -137,7 +137,7 @@ public partial class _20261228155644_Initial : Migration
                 OccurredAt = table.Column<DateTimeOffset>(type: "timestamptz", nullable: false),
                 Tick = table.Column<long>(type: "bigint", nullable: false),
                 Kind = table.Column<byte>(type: "smallint", nullable: false),
-                Reason = table.Column<byte>(type: "smallint", nullable: false),
+                Reason = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
                 IsMoney = table.Column<bool>(type: "boolean", nullable: false),
                 CharacterId = table.Column<Guid>(type: "uuid", nullable: false),
                 OtherCharacterId = table.Column<Guid>(type: "uuid", nullable: true),
@@ -155,7 +155,7 @@ public partial class _20261228155644_Initial : Migration
                 table.CheckConstraint("ck_item_history_amount", "\"Amount\" > 0");
                 table.CheckConstraint("ck_item_history_before", "\"Before\" >= 0");
                 table.CheckConstraint("ck_item_history_kind", "\"Kind\" IN (0, 1, 2)");
-                table.CheckConstraint("ck_item_history_reason", "\"Reason\" IN (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)");
+                table.CheckConstraint("ck_item_history_reason", "length(\"Reason\") > 0");
                 table.CheckConstraint("ck_item_history_reference", "\"Reference\" >= 0");
                 table.CheckConstraint("ck_item_history_tick", "\"Tick\" >= 0");
             });
