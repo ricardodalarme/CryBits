@@ -1,21 +1,22 @@
 using System.Collections.Concurrent;
+using CryBits.Core.Processes;
 using CryBits.Editor.Services.Play;
 
 namespace CryBits.Editor.Tests;
 
 /// <summary>A controllable process the fake runner starts.</summary>
-internal sealed class FakePlayProcess : IPlayProcess
+internal sealed class FakePlayProcess : IRunningProcess
 {
-    private readonly ConcurrentQueue<PlayOutputLine> _output = new();
+    private readonly ConcurrentQueue<ProcessOutputLine> _output = new();
     private readonly TaskCompletionSource<int> _exit = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public FakePlayProcess(PlayProcessSpec spec, int id)
+    public FakePlayProcess(ProcessSpec spec, int id)
     {
         Spec = spec;
         Id = id;
     }
 
-    public PlayProcessSpec Spec { get; }
+    public ProcessSpec Spec { get; }
 
     public int Id { get; }
 
@@ -35,7 +36,7 @@ internal sealed class FakePlayProcess : IPlayProcess
 
     public bool Disposed { get; private set; }
 
-    public void Emit(string text, bool isError = false) => _output.Enqueue(new PlayOutputLine(isError, text));
+    public void Emit(string text, bool isError = false) => _output.Enqueue(new ProcessOutputLine(isError, text));
 
     public void Complete(int code)
     {
@@ -44,9 +45,9 @@ internal sealed class FakePlayProcess : IPlayProcess
         _exit.TrySetResult(code);
     }
 
-    public IReadOnlyList<PlayOutputLine> DrainOutput()
+    public IReadOnlyList<ProcessOutputLine> DrainOutput()
     {
-        var lines = new List<PlayOutputLine>();
+        var lines = new List<ProcessOutputLine>();
         while (_output.TryDequeue(out var line))
         {
             lines.Add(line);
@@ -54,6 +55,10 @@ internal sealed class FakePlayProcess : IPlayProcess
 
         return lines;
     }
+
+    public Task WriteLineAsync(string line, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public void CloseInput() { }
 
     public Task<int> WaitForExitAsync(CancellationToken cancellationToken) => _exit.Task.WaitAsync(cancellationToken);
 
@@ -69,15 +74,15 @@ internal sealed class FakePlayProcess : IPlayProcess
 }
 
 /// <summary>A process runner that hands out controllable fake processes.</summary>
-internal sealed class FakePlayProcessRunner : IPlayProcessRunner
+internal sealed class FakePlayProcessRunner : IProcessRunner
 {
     private int _nextId = 1000;
 
     public List<FakePlayProcess> Started { get; } = [];
 
-    public Action<PlayProcessSpec, FakePlayProcess>? OnStart { get; set; }
+    public Action<ProcessSpec, FakePlayProcess>? OnStart { get; set; }
 
-    public IPlayProcess Start(PlayProcessSpec spec)
+    public IRunningProcess Start(ProcessSpec spec)
     {
         var process = new FakePlayProcess(spec, Interlocked.Increment(ref _nextId));
         lock (Started)
@@ -108,7 +113,7 @@ internal sealed class FakePlayProcessRunner : IPlayProcessRunner
     }
 
     /// <summary>The behaviour the Play flow expects from the real programs, without starting them.</summary>
-    public static void ActLikeTheRealPrograms(PlayProcessSpec spec, FakePlayProcess process)
+    public static void ActLikeTheRealPrograms(ProcessSpec spec, FakePlayProcess process)
     {
         if (spec.Arguments.Contains("--listen"))
         {

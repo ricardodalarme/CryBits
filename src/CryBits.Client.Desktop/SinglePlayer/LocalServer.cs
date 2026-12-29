@@ -1,8 +1,3 @@
-using System.Collections.Concurrent;
-using System.Diagnostics;
-using System.Globalization;
-using System.Net;
-using System.Net.Sockets;
 using CryBits.Client.Startup;
 using CryBits.Core.Processes;
 
@@ -26,43 +21,28 @@ public sealed class LocalServer : IAsyncDisposable
     public static readonly TimeSpan ShutdownWait = TimeSpan.FromSeconds(35);
 
     private const string DatabaseLockSuffix = ".server-lock";
-    private const string FingerprintLine = "Login certificate pinned fingerprint (SHA-256): ";
     private const string ServerLockBusyLine = "Another server or a repair is using this database.";
 
-    private readonly Process _process;
-    private readonly ConcurrentQueue<string> _log = new();
+    private readonly LocalServerProcess _server;
     private readonly DirectoryInfo _certificate;
     private bool _disposed;
 
-    private LocalServer(
-        Process process,
-        int port,
-        int loginPort,
-        DirectoryInfo certificate,
-        string database,
-        string serverProgram
-    )
+    private LocalServer(LocalServerProcess server, DirectoryInfo certificate, string database, string serverProgram)
     {
-        _process = process;
+        _server = server;
         _certificate = certificate;
-        Port = port;
-        LoginPort = loginPort;
         Database = database;
         ServerProgram = serverProgram;
-        process.OutputDataReceived += Keep;
-        process.ErrorDataReceived += Keep;
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
     }
 
     /// <summary>The loopback UDP port the server listens on.</summary>
-    public int Port { get; }
+    public int Port => _server.Port;
 
     /// <summary>The loopback TCP port players sign in on.</summary>
-    public int LoginPort { get; }
+    public int LoginPort => _server.LoginPort;
 
     /// <summary>The fingerprint of the certificate this run of the server signs in with.</summary>
-    public string Fingerprint { get; private set; } = string.Empty;
+    public string Fingerprint => _server.Fingerprint;
 
     /// <summary>The SQLite file the server saves to.</summary>
     public string Database { get; }
@@ -71,20 +51,7 @@ public sealed class LocalServer : IAsyncDisposable
     public string ServerProgram { get; }
 
     /// <summary>Whether the server program is still running.</summary>
-    public bool IsRunning
-    {
-        get
-        {
-            try
-            {
-                return !_process.HasExited;
-            }
-            catch (InvalidOperationException)
-            {
-                return false;
-            }
-        }
-    }
+    public bool IsRunning => _server.IsRunning;
 
     /// <summary>Points client connection settings at this server, pinned to its certificate.</summary>
     /// <param name="options">The settings to start from.</param>
@@ -123,62 +90,46 @@ public sealed class LocalServer : IAsyncDisposable
         var database = ResolveDatabase(options.Database, game);
         Directory.CreateDirectory(Path.GetDirectoryName(database)!);
         EnsureDatabaseUnlocked(database);
-        var port = FreeUdpPort();
-        var loginPort = FreeTcpPort();
         var certificate = Directory.CreateTempSubdirectory("crybits-login-");
-
-        var (file, leading) = EngineProgram.Command(program);
-        var start = new ProcessStartInfo(file)
-        {
-            WorkingDirectory = game,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        foreach (
-            var argument in (string[])
-                [
-                    .. leading,
-                    "--game",
-                    game,
-                    "--listen",
-                    "127.0.0.1",
-                    "--port",
-                    port.ToString(CultureInfo.InvariantCulture),
-                    "--database",
-                    "Data Source=" + database + ";Pooling=False",
-                    "--urls",
-                    "http://127.0.0.1:0",
-                    "--login-port",
-                    loginPort.ToString(CultureInfo.InvariantCulture),
-                    "--Server:Network:LoginTls:DataDirectory",
-                    certificate.FullName,
-                    "--exit-on-eof",
-                ]
-        )
-        {
-            start.ArgumentList.Add(argument);
-        }
-
-        var process = Process.Start(start) ?? throw new InvalidOperationException("The server program did not start.");
-        var server = new LocalServer(process, port, loginPort, certificate, database, program);
+        LocalServerProcess server;
         try
         {
-            server.WaitForReady(cancellationToken);
-            server.ReadFingerprint();
-            return server;
+            server = LocalServerProcess.Start(
+                new LocalServerOptions
+                {
+                    Program = program,
+                    GameFolder = game,
+                    Database = "Data Source=" + database + ";Pooling=False",
+                    ExitOnEof = true,
+                    LoginTlsDirectory = certificate.FullName,
+                    RequireFingerprint = true,
+                    ReadyTimeout = TimeSpan.FromSeconds(60),
+                },
+                cancellationToken: cancellationToken
+            );
+        }
+        catch (InvalidOperationException exception)
+            when (exception.Message.Contains(ServerLockBusyLine, StringComparison.Ordinal))
+        {
+            DeleteCertificate(certificate);
+            throw new InvalidOperationException(
+                $"Another game or server is already using the save file '{database}'. Close it before starting single-player.",
+                exception
+            );
         }
         catch
         {
-            server.Dispose();
+            DeleteCertificate(certificate);
             throw;
         }
+
+        return new LocalServer(server, certificate, database, program);
     }
 
     /// <summary>The newest lines the server wrote.</summary>
     /// <param name="lines">How many lines.</param>
     /// <returns>The log text.</returns>
-    public string Log(int lines) => string.Join('\n', _log.TakeLast(lines));
+    public string Log(int lines) => _server.Log(lines);
 
     /// <inheritdoc />
     public ValueTask DisposeAsync()
@@ -201,37 +152,9 @@ public sealed class LocalServer : IAsyncDisposable
         }
 
         _disposed = true;
-        try
-        {
-            if (!_process.HasExited)
-            {
-                _process.StandardInput.Close();
-                if (!_process.WaitForExit((int)ShutdownWait.TotalMilliseconds))
-                {
-                    _process.Kill(entireProcessTree: true);
-                    _process.WaitForExit(5000);
-                }
-            }
-        }
-        catch (Exception exception)
-            when (exception
-                    is InvalidOperationException
-                        or System.ComponentModel.Win32Exception
-                        or ObjectDisposedException
-            )
-        {
-            // The server already stopped or cannot be stopped; the process is released below.
-        }
-
-        _process.Dispose();
-        try
-        {
-            _certificate.Delete(recursive: true);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // A temporary folder the system still holds is left for the system to clear.
-        }
+        _server.Stop(ShutdownWait);
+        _server.Dispose();
+        DeleteCertificate(_certificate);
     }
 
     /// <summary>Finds the built server program, or returns the configured one.</summary>
@@ -366,77 +289,15 @@ public sealed class LocalServer : IAsyncDisposable
         return path;
     }
 
-    private static int FreeUdpPort()
+    private static void DeleteCertificate(DirectoryInfo certificate)
     {
-        using var probe = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
-        probe.Bind(new IPEndPoint(IPAddress.Loopback, 0));
-        return ((IPEndPoint)probe.LocalEndPoint!).Port;
-    }
-
-    private static int FreeTcpPort()
-    {
-        using var probe = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-        probe.Bind(new IPEndPoint(IPAddress.Loopback, 0));
-        return ((IPEndPoint)probe.LocalEndPoint!).Port;
-    }
-
-    private void ReadFingerprint()
-    {
-        foreach (var line in _log)
+        try
         {
-            var at = line.IndexOf(FingerprintLine, StringComparison.Ordinal);
-            // An empty value would switch the certificate check off, so it is no fingerprint.
-            if (at >= 0 && line[(at + FingerprintLine.Length)..].Trim() is { Length: > 0 } found)
-            {
-                Fingerprint = found;
-                return;
-            }
+            certificate.Delete(recursive: true);
         }
-
-        throw new InvalidOperationException("The server program did not print its login certificate:\n" + Log(30));
-    }
-
-    private void WaitForReady(CancellationToken cancellationToken)
-    {
-        var waited = Stopwatch.StartNew();
-        while (!_log.Any(static line => line.Contains("Application started", StringComparison.Ordinal)))
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (_process.HasExited)
-            {
-                var output = Log(30);
-                if (output.Contains(ServerLockBusyLine, StringComparison.Ordinal))
-                {
-                    throw new InvalidOperationException(
-                        $"Another game or server is already using the save file '{Database}'. Close it before starting single-player."
-                    );
-                }
-
-                throw new InvalidOperationException(
-                    $"The server program stopped before it was ready (exit code {_process.ExitCode}):\n{output}"
-                );
-            }
-
-            if (waited.Elapsed > TimeSpan.FromSeconds(60))
-            {
-                throw new InvalidOperationException("The server program did not start within 60 seconds:\n" + Log(30));
-            }
-
-            Thread.Sleep(100);
-        }
-    }
-
-    private void Keep(object sender, DataReceivedEventArgs line)
-    {
-        if (line.Data is null)
-        {
-            return;
-        }
-
-        _log.Enqueue(line.Data);
-        while (_log.Count > 500)
-        {
-            _log.TryDequeue(out _);
+            // A temporary folder the system still holds is left for the system to clear.
         }
     }
 }

@@ -1,7 +1,5 @@
 using System.ComponentModel;
 using System.Globalization;
-using System.Net;
-using System.Net.Sockets;
 using CryBits.Core.Ids;
 using CryBits.Core.Processes;
 
@@ -62,11 +60,12 @@ public sealed class EditorPlayService : IEditorPlayService
     private const int MaximumOutputLines = 500;
 
     private readonly EditorPlayOptions _options;
-    private readonly IPlayProcessRunner _processes;
+    private readonly IProcessRunner _processes;
     private readonly IPlayGameBuilder _builder;
     private readonly Lock _lock = new();
     private readonly List<string> _output = [];
-    private readonly List<IPlayProcess> _started = [];
+    private readonly List<IRunningProcess> _started = [];
+    private LocalServerProcess? _server;
     private CancellationTokenSource? _session;
     private string? _sessionFolder;
     private int _generation;
@@ -77,7 +76,7 @@ public sealed class EditorPlayService : IEditorPlayService
     /// <param name="options">Where the engine programs are and how the test game starts.</param>
     /// <param name="processes">Starts and stops the external programs.</param>
     /// <param name="builder">Compiles the saved project into a game folder.</param>
-    public EditorPlayService(EditorPlayOptions options, IPlayProcessRunner processes, IPlayGameBuilder builder)
+    public EditorPlayService(EditorPlayOptions options, IProcessRunner processes, IPlayGameBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(processes);
@@ -194,40 +193,28 @@ public sealed class EditorPlayService : IEditorPlayService
                 .ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
 
-            var port = (_options.AllocatePort ?? FreeUdpPort)();
-            var loginPort = (_options.AllocateLoginPort ?? FreeTcpPort)().ToString(CultureInfo.InvariantCulture);
+            var port = (_options.AllocatePort ?? LocalServerProcess.FreeUdpPort)();
+            var loginPort = (_options.AllocateLoginPort ?? LocalServerProcess.FreeTcpPort)();
             AddLine(FormattableString.Invariant($"[editor] Starting the server on 127.0.0.1:{port}…"));
-            var server = Track(
-                _processes.Start(
-                    Run(
-                        serverProgram,
-                        [
-                            "--game",
-                            build.GameFolder,
-                            "--listen",
-                            "127.0.0.1",
-                            "--port",
-                            port.ToString(CultureInfo.InvariantCulture),
-                            "--login-host",
-                            "127.0.0.1",
-                            "--login-port",
-                            loginPort,
-                            "--database",
-                            $"Data Source={Path.Combine(sessionFolder, "server.db")}",
-                            "--urls",
-                            "http://127.0.0.1:0",
-                        ],
-                        build.GameFolder
-                    )
-                ),
-                generation
-            );
-
-            var serverReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            _ = PumpAsync(server, "server", generation, serverReady, token);
-            await WaitForServerAsync(server, serverReady, token).ConfigureAwait(false);
-            token.ThrowIfCancellationRequested();
-            _ = WatchExitAsync(server, isServer: true, generation);
+            var server = await LocalServerProcess
+                .StartAsync(
+                    new LocalServerOptions
+                    {
+                        Program = serverProgram,
+                        GameFolder = build.GameFolder,
+                        Database = $"Data Source={Path.Combine(sessionFolder, "server.db")}",
+                        Port = port,
+                        LoginPort = loginPort,
+                        Dotnet = _options.DotnetExecutable,
+                        ReadyTimeout = _options.ServerStartTimeout,
+                    },
+                    _processes,
+                    line => AddLine(Prefix("server", line.IsError) + line.Text),
+                    token
+                )
+                .ConfigureAwait(false);
+            TrackServer(server, generation);
+            _ = WatchServerExitAsync(server, generation);
             AddLine(FormattableString.Invariant($"[editor] Server ready on 127.0.0.1:{port}."));
 
             var script = Path.Combine(sessionFolder, "provision.txt");
@@ -243,7 +230,7 @@ public sealed class EditorPlayService : IEditorPlayService
                             "--server",
                             FormattableString.Invariant($"127.0.0.1:{port}"),
                             "--login-port",
-                            loginPort,
+                            loginPort.ToString(CultureInfo.InvariantCulture),
                             "--script",
                             script,
                         ],
@@ -252,7 +239,7 @@ public sealed class EditorPlayService : IEditorPlayService
                 ),
                 generation
             );
-            var setupPump = PumpAsync(setup, "setup", generation, ready: null, token);
+            var setupPump = PumpAsync(setup, "setup", generation, token);
             int setupCode;
             try
             {
@@ -297,7 +284,7 @@ public sealed class EditorPlayService : IEditorPlayService
                             "--server",
                             FormattableString.Invariant($"127.0.0.1:{port}"),
                             "--login-port",
-                            loginPort,
+                            loginPort.ToString(CultureInfo.InvariantCulture),
                             "--user",
                             _options.TestAccount,
                             "--password",
@@ -310,8 +297,8 @@ public sealed class EditorPlayService : IEditorPlayService
                 ),
                 generation
             );
-            _ = PumpAsync(client, "client", generation, ready: null, token);
-            _ = WatchExitAsync(client, isServer: false, generation);
+            _ = PumpAsync(client, "client", generation, token);
+            _ = WatchExitAsync(client, generation);
 
             lock (_lock)
             {
@@ -354,20 +341,6 @@ public sealed class EditorPlayService : IEditorPlayService
         StopCore("Stopped", notify: false);
     }
 
-    private static int FreeTcpPort()
-    {
-        using var probe = new TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        return ((IPEndPoint)probe.LocalEndpoint).Port;
-    }
-
-    private static int FreeUdpPort()
-    {
-        using var probe = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
-        probe.Bind(new IPEndPoint(IPAddress.Loopback, 0));
-        return ((IPEndPoint)probe.LocalEndPoint!).Port;
-    }
-
     private static void DeleteFolder(string folder)
     {
         try
@@ -408,7 +381,7 @@ public sealed class EditorPlayService : IEditorPlayService
         AddLine("[editor] Building " + project + "…");
         var build = Track(
             _processes.Start(
-                new PlayProcessSpec(
+                new ProcessSpec(
                     _options.DotnetExecutable,
                     ["build", Path.Combine("src", project, project + ".csproj"), "--nologo", "-v", "q"],
                     root
@@ -416,7 +389,7 @@ public sealed class EditorPlayService : IEditorPlayService
             ),
             generation
         );
-        var pump = PumpAsync(build, "build", generation, ready: null, token);
+        var pump = PumpAsync(build, "build", generation, token);
         var code = await build.WaitForExitAsync(token).ConfigureAwait(false);
         await pump.ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
@@ -430,41 +403,13 @@ public sealed class EditorPlayService : IEditorPlayService
         return program;
     }
 
-    private PlayProcessSpec Run(string program, IReadOnlyList<string> arguments, string workingDirectory)
+    private ProcessSpec Run(string program, IReadOnlyList<string> arguments, string workingDirectory)
     {
         var (file, leading) = EngineProgram.Command(program, _options.DotnetExecutable);
-        return new PlayProcessSpec(file, [.. leading, .. arguments], workingDirectory);
+        return new ProcessSpec(file, [.. leading, .. arguments], workingDirectory);
     }
 
-    private async Task WaitForServerAsync(IPlayProcess server, TaskCompletionSource ready, CancellationToken token)
-    {
-        var exit = server.WaitForExitAsync(CancellationToken.None);
-        var timeout = Task.Delay(_options.ServerStartTimeout, token);
-        var finished = await Task.WhenAny(ready.Task, exit, timeout).ConfigureAwait(false);
-        token.ThrowIfCancellationRequested();
-        if (finished == ready.Task)
-        {
-            return;
-        }
-
-        if (finished == exit)
-        {
-            var code = await exit.ConfigureAwait(false);
-            throw new InvalidOperationException(
-                FormattableString.Invariant($"The server stopped before it was ready (exit code {code}).")
-            );
-        }
-
-        throw new TimeoutException("The server did not report that it started before the timeout.");
-    }
-
-    private async Task PumpAsync(
-        IPlayProcess process,
-        string role,
-        int generation,
-        TaskCompletionSource? ready,
-        CancellationToken token
-    )
+    private async Task PumpAsync(IRunningProcess process, string role, int generation, CancellationToken token)
     {
         try
         {
@@ -474,10 +419,6 @@ public sealed class EditorPlayService : IEditorPlayService
                 foreach (var line in process.DrainOutput())
                 {
                     AddLine(Prefix(role, line.IsError) + line.Text);
-                    if (ready is not null && line.Text.Contains("Application started", StringComparison.Ordinal))
-                    {
-                        ready.TrySetResult();
-                    }
                 }
 
                 if (exited || !IsCurrent(generation))
@@ -498,7 +439,44 @@ public sealed class EditorPlayService : IEditorPlayService
         }
     }
 
-    private async Task WatchExitAsync(IPlayProcess process, bool isServer, int generation)
+    private async Task WatchServerExitAsync(LocalServerProcess server, int generation)
+    {
+        int code;
+        try
+        {
+            code = await server.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+            when (exception is OperationCanceledException or ObjectDisposedException or InvalidOperationException)
+        {
+            return;
+        }
+
+        if (!IsCurrent(generation))
+        {
+            return;
+        }
+
+        AddProblem(FormattableString.Invariant($"The server stopped (exit code {code})."));
+        StopCore("The server stopped.", notify: true);
+    }
+
+    private void TrackServer(LocalServerProcess server, int generation)
+    {
+        lock (_lock)
+        {
+            if (_generation != generation || _stopping)
+            {
+                server.Kill();
+                server.Dispose();
+                throw new OperationCanceledException();
+            }
+
+            _server = server;
+        }
+    }
+
+    private async Task WatchExitAsync(IRunningProcess process, int generation)
     {
         int code;
         try
@@ -516,13 +494,6 @@ public sealed class EditorPlayService : IEditorPlayService
             return;
         }
 
-        if (isServer)
-        {
-            AddProblem(FormattableString.Invariant($"The server stopped (exit code {code})."));
-            StopCore("The server stopped.", notify: true);
-            return;
-        }
-
         if (code != 0)
         {
             AddProblem(FormattableString.Invariant($"The game window closed with an error (exit code {code})."));
@@ -535,7 +506,7 @@ public sealed class EditorPlayService : IEditorPlayService
         StopCore("Stopped", notify: true);
     }
 
-    private IPlayProcess Track(IPlayProcess process, int generation)
+    private IRunningProcess Track(IRunningProcess process, int generation)
     {
         lock (_lock)
         {
@@ -583,7 +554,8 @@ public sealed class EditorPlayService : IEditorPlayService
 
     private void StopCore(string? newStatus, bool notify)
     {
-        List<IPlayProcess> processes;
+        List<IRunningProcess> processes;
+        LocalServerProcess? server;
         CancellationTokenSource? session;
         string? folder;
         lock (_lock)
@@ -595,6 +567,8 @@ public sealed class EditorPlayService : IEditorPlayService
             _session = null;
             processes = [.. _started];
             _started.Clear();
+            server = _server;
+            _server = null;
             folder = _sessionFolder;
             _sessionFolder = null;
             if (newStatus is not null)
@@ -613,6 +587,8 @@ public sealed class EditorPlayService : IEditorPlayService
         }
 
         session?.Dispose();
+        server?.Kill();
+        server?.Dispose();
         foreach (var process in processes)
         {
             try

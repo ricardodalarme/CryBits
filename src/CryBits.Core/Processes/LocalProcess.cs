@@ -2,25 +2,21 @@ using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Diagnostics;
 
-namespace CryBits.Editor.Services.Play;
+namespace CryBits.Core.Processes;
 
-/// <summary>One line a play process wrote to its standard output or standard error.</summary>
+/// <summary>One line a child process wrote to its standard output or standard error.</summary>
 /// <param name="IsError">Whether the line came from standard error.</param>
 /// <param name="Text">The line text.</param>
-public readonly record struct PlayOutputLine(bool IsError, string Text);
+public readonly record struct ProcessOutputLine(bool IsError, string Text);
 
-/// <summary>How to start one external program for the Play button.</summary>
+/// <summary>How to start one child process.</summary>
 /// <param name="FileName">The executable to start.</param>
 /// <param name="Arguments">The arguments, in order.</param>
 /// <param name="WorkingDirectory">The working directory of the process.</param>
-public sealed record PlayProcessSpec(string FileName, ImmutableArray<string> Arguments, string WorkingDirectory)
-{
-    /// <summary>Environment variables added to the process environment.</summary>
-    public IReadOnlyDictionary<string, string> Environment { get; init; } = ImmutableDictionary<string, string>.Empty;
-}
+public sealed record ProcessSpec(string FileName, ImmutableArray<string> Arguments, string WorkingDirectory);
 
-/// <summary>A process the Play button started and can stop again.</summary>
-public interface IPlayProcess : IDisposable
+/// <summary>A child process that can be read, written to and stopped.</summary>
+public interface IRunningProcess : IDisposable
 {
     /// <summary>The operating system process id.</summary>
     int Id { get; }
@@ -33,7 +29,15 @@ public interface IPlayProcess : IDisposable
 
     /// <summary>Returns the output lines written since the previous call.</summary>
     /// <returns>The new lines, oldest first.</returns>
-    IReadOnlyList<PlayOutputLine> DrainOutput();
+    IReadOnlyList<ProcessOutputLine> DrainOutput();
+
+    /// <summary>Writes one line to standard input and flushes it.</summary>
+    /// <param name="line">The line text.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    Task WriteLineAsync(string line, CancellationToken cancellationToken);
+
+    /// <summary>Closes standard input, asking a process that watches it to stop.</summary>
+    void CloseInput();
 
     /// <summary>Waits until the process exits.</summary>
     /// <param name="cancellationToken">Cancels the wait.</param>
@@ -49,20 +53,20 @@ public interface IPlayProcess : IDisposable
     bool WaitForExit(int milliseconds);
 }
 
-/// <summary>Starts external programs for the Play button.</summary>
-public interface IPlayProcessRunner
+/// <summary>Starts child processes.</summary>
+public interface IProcessRunner
 {
-    /// <summary>Starts one program.</summary>
+    /// <summary>Starts one process.</summary>
     /// <param name="spec">What to start.</param>
     /// <returns>The running process.</returns>
-    IPlayProcess Start(PlayProcessSpec spec);
+    IRunningProcess Start(ProcessSpec spec);
 }
 
 /// <summary>The production process runner over <see cref="Process"/>.</summary>
-public sealed class SystemPlayProcessRunner : IPlayProcessRunner
+public sealed class SystemProcessRunner : IProcessRunner
 {
     /// <inheritdoc />
-    public IPlayProcess Start(PlayProcessSpec spec)
+    public IRunningProcess Start(ProcessSpec spec)
     {
         ArgumentNullException.ThrowIfNull(spec);
         var start = new ProcessStartInfo(spec.FileName)
@@ -79,23 +83,18 @@ public sealed class SystemPlayProcessRunner : IPlayProcessRunner
             start.ArgumentList.Add(argument);
         }
 
-        foreach (var pair in spec.Environment)
-        {
-            start.Environment[pair.Key] = pair.Value;
-        }
-
         var process = Process.Start(start)
             ?? throw new InvalidOperationException($"Could not start '{spec.FileName}'.");
-        return new SystemPlayProcess(process);
+        return new SystemProcess(process);
     }
 
-    private sealed class SystemPlayProcess : IPlayProcess
+    private sealed class SystemProcess : IRunningProcess
     {
-        private const int MaximumLines = 500;
+        private const int MaximumLines = 10_000;
         private readonly Process _process;
-        private readonly ConcurrentQueue<PlayOutputLine> _output = new();
+        private readonly ConcurrentQueue<ProcessOutputLine> _output = new();
 
-        public SystemPlayProcess(Process process)
+        public SystemProcess(Process process)
         {
             _process = process;
             Id = process.Id;
@@ -137,15 +136,34 @@ public sealed class SystemPlayProcessRunner : IPlayProcessRunner
             }
         }
 
-        public IReadOnlyList<PlayOutputLine> DrainOutput()
+        public IReadOnlyList<ProcessOutputLine> DrainOutput()
         {
-            var lines = new List<PlayOutputLine>();
+            var lines = new List<ProcessOutputLine>();
             while (_output.TryDequeue(out var line))
             {
                 lines.Add(line);
             }
 
             return lines;
+        }
+
+        public async Task WriteLineAsync(string line, CancellationToken cancellationToken)
+        {
+            await _process.StandardInput.WriteLineAsync(line.AsMemory(), cancellationToken).ConfigureAwait(false);
+            await _process.StandardInput.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        public void CloseInput()
+        {
+            try
+            {
+                _process.StandardInput.Close();
+            }
+            catch (Exception exception)
+                when (exception is InvalidOperationException or IOException or ObjectDisposedException)
+            {
+                // The process already stopped or its input is closed.
+            }
         }
 
         public async Task<int> WaitForExitAsync(CancellationToken cancellationToken)
@@ -204,7 +222,7 @@ public sealed class SystemPlayProcessRunner : IPlayProcessRunner
                 return;
             }
 
-            _output.Enqueue(new PlayOutputLine(isError, data));
+            _output.Enqueue(new ProcessOutputLine(isError, data));
             while (_output.Count > MaximumLines)
             {
                 _output.TryDequeue(out _);

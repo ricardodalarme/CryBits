@@ -9,6 +9,7 @@ using CryBits.Content.Pipeline.Workspace.Validation;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
+using CryBits.Core.Processes;
 using CryBits.Editor.Panels.Animations;
 using CryBits.Editor.Panels.Assets;
 using CryBits.Editor.Panels.Definitions;
@@ -61,7 +62,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         _play = play
             ?? new EditorPlayService(
                 options.Play ?? new EditorPlayOptions(),
-                new SystemPlayProcessRunner(),
+                new SystemProcessRunner(),
                 new EditorPlayGameBuilder()
             );
         _uiContext = SynchronizationContext.Current;

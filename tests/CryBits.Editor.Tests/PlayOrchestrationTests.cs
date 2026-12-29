@@ -1,6 +1,7 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Reading;
 using CryBits.Core.Ids;
+using CryBits.Core.Processes;
 using CryBits.Editor.Services;
 using CryBits.Editor.Services.Play;
 
@@ -304,7 +305,7 @@ public sealed class PlayOrchestrationTests
             TestContext.Current.CancellationToken
         );
 
-    private static string ArgumentAfter(PlayProcessSpec spec, string name)
+    private static string ArgumentAfter(ProcessSpec spec, string name)
     {
         for (var index = 0; index + 1 < spec.Arguments.Length; index++)
         {

@@ -1,36 +1,31 @@
 using System.Diagnostics;
 using System.Globalization;
-using System.Net;
-using System.Net.Sockets;
 using CryBits.Cli.Services;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
+using CryBits.Core.Processes;
 
 namespace CryBits.Cli.Mcp.Play;
 
 /// <summary>A compiled game, a temporary database and a real development server program on a free local port.</summary>
 public sealed class DevServer : IDisposable
 {
-    private readonly Lock _logGate = new();
-    private readonly List<string> _log = [];
     private readonly SemaphoreSlim _console = new(1, 1);
     private readonly string _program;
-    private Process _process;
+    private LocalServerProcess _server;
 
-    private DevServer(string folder, string program, Process process, int port, int loginPort)
+    private DevServer(string folder, string program, LocalServerProcess server)
     {
         Folder = folder;
         _program = program;
-        _process = process;
-        Port = port;
-        LoginPort = loginPort;
+        _server = server;
     }
 
     /// <summary>The temporary folder holding the compiled game and the database.</summary>
     public string Folder { get; }
 
     /// <summary>The UDP port on this computer.</summary>
-    public int Port { get; private set; }
+    public int Port => _server.Port;
 
     /// <summary>The development world seed the server was started with.</summary>
     public ulong Seed { get; private set; } = 1;
@@ -45,28 +40,13 @@ public sealed class DevServer : IDisposable
     public bool IsPaused { get; private set; }
 
     /// <summary>The TLS login TCP port on this computer.</summary>
-    public int LoginPort { get; private set; }
+    public int LoginPort => _server.LoginPort;
 
     /// <summary>The generated pinned login certificate fingerprint from the server log, or empty until printed.</summary>
-    public string Fingerprint
-    {
-        get
-        {
-            const string Marker = "pinned fingerprint (SHA-256): ";
-            string? line;
-            lock (_logGate)
-            {
-                line = _log.LastOrDefault(entry => entry.Contains(Marker, StringComparison.Ordinal));
-            }
-
-            return line is null
-                ? string.Empty
-                : line[(line.IndexOf(Marker, StringComparison.Ordinal) + Marker.Length)..].Trim();
-        }
-    }
+    public string Fingerprint => _server.Fingerprint;
 
     /// <summary>Whether the server program is still running.</summary>
-    public bool IsRunning => !_process.HasExited;
+    public bool IsRunning => _server.IsRunning;
 
     /// <summary>Compiles the sample game, builds the server and starts it.</summary>
     /// <param name="repository">The engine checkout.</param>
@@ -144,31 +124,30 @@ public sealed class DevServer : IDisposable
             }
         }
 
-        var program = await repository.BuildAsync("CryBits.Server.App", cancellationToken).ConfigureAwait(false);
-        var port = FreeUdpPort();
-        var loginPort = FreeTcpPort();
-        var process = Launch(folder, program, port, loginPort, seed);
-        var server = new DevServer(folder, program, process, port, loginPort)
+        try
         {
-            Seed = seed,
-            Game = game,
-            Revision = revision,
-        };
-        server.Hook(process);
-        await server.WaitForStartAsync(process, cancellationToken).ConfigureAwait(false);
-        return server;
+            var program = await repository.BuildAsync("CryBits.Server.App", cancellationToken).ConfigureAwait(false);
+            var server = await LocalServerProcess
+                .StartAsync(Options(folder, program, seed), cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            return new DevServer(folder, program, server)
+            {
+                Seed = seed,
+                Game = game,
+                Revision = revision,
+            };
+        }
+        catch
+        {
+            DeleteFolder(folder);
+            throw;
+        }
     }
 
     /// <summary>Reads the newest lines the server wrote.</summary>
     /// <param name="lines">How many.</param>
     /// <returns>The text.</returns>
-    public string Log(int lines)
-    {
-        lock (_logGate)
-        {
-            return string.Join('\n', _log.TakeLast(lines));
-        }
-    }
+    public string Log(int lines) => _server.Log(lines);
 
     /// <summary>Pauses the development tick loop.</summary>
     /// <param name="cancellationToken">Cancels the wait.</param>
@@ -245,22 +224,13 @@ public sealed class DevServer : IDisposable
     /// <returns>The running server.</returns>
     public async Task RestartAsync(ulong seed, CancellationToken cancellationToken = default)
     {
-        await StopGracefullyAsync(cancellationToken).ConfigureAwait(false);
-        lock (_logGate)
-        {
-            _log.Clear();
-        }
-
-        var port = FreeUdpPort();
-        var loginPort = FreeTcpPort();
-        var process = Launch(Folder, _program, port, loginPort, seed);
-        _process = process;
-        Port = port;
-        LoginPort = loginPort;
+        await _server.StopAsync(TimeSpan.FromSeconds(5), cancellationToken).ConfigureAwait(false);
+        _server.Dispose();
+        _server = await LocalServerProcess
+            .StartAsync(Options(Folder, _program, seed), cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
         Seed = seed;
         IsPaused = false;
-        Hook(process);
-        await WaitForStartAsync(process, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -268,178 +238,56 @@ public sealed class DevServer : IDisposable
     {
         try
         {
-            if (!_process.HasExited)
-            {
-                _process.Kill(entireProcessTree: true);
-                _process.WaitForExit(5000);
-            }
+            _server.Kill();
+            _server.Dispose();
         }
         finally
         {
-            _process.Dispose();
             _console.Dispose();
-        }
-
-        try
-        {
-            Directory.Delete(Folder, recursive: true);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // Windows reports a file that is in use, such as a loaded module, with either exception.
-            // A temporary folder that is still locked is left to the system.
+            DeleteFolder(Folder);
         }
     }
+
+    private static LocalServerOptions Options(string folder, string program, ulong seed) =>
+        new()
+        {
+            Program = program,
+            GameFolder = folder,
+            Database = $"Data Source={Path.Combine(folder, "server.db")}",
+            ExitOnEof = true,
+            Development = true,
+            Seed = seed,
+            RecordPath = Path.Combine(folder, "recording.jsonl"),
+            RequireFingerprint = true,
+            ReadyTimeout = TimeSpan.FromSeconds(60),
+        };
 
     private static string Check(string line) =>
         line.StartsWith("error[", StringComparison.Ordinal) ? throw new InvalidOperationException(line) : line;
-
-    private static Process Launch(string folder, string program, int port, int loginPort, ulong seed)
-    {
-        var start = new ProcessStartInfo("dotnet")
-        {
-            WorkingDirectory = folder,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        string[] arguments =
-        [
-            program,
-            "--game",
-            folder,
-            "--listen",
-            "127.0.0.1",
-            "--port",
-            port.ToString(CultureInfo.InvariantCulture),
-            "--database",
-            $"Data Source={Path.Combine(folder, "server.db")}",
-            "--urls",
-            "http://127.0.0.1:0",
-            "--development",
-            "true",
-            "--seed",
-            seed.ToString(CultureInfo.InvariantCulture),
-            "--record",
-            Path.Combine(folder, "recording.jsonl"),
-            "--exit-on-eof",
-            "--login-host",
-            "127.0.0.1",
-            "--login-port",
-            loginPort.ToString(CultureInfo.InvariantCulture),
-        ];
-        foreach (var argument in arguments)
-        {
-            start.ArgumentList.Add(argument);
-        }
-
-        return Process.Start(start) ?? throw new InvalidOperationException("The server did not start.");
-    }
-
-    private void Hook(Process process)
-    {
-        process.OutputDataReceived += Keep;
-        process.ErrorDataReceived += Keep;
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
-    }
-
-    private async Task WaitForStartAsync(Process process, CancellationToken cancellationToken)
-    {
-        var waited = Stopwatch.StartNew();
-        bool started;
-        while (true)
-        {
-            lock (_logGate)
-            {
-                started = _log.Any(static line => line.Contains("Application started", StringComparison.Ordinal));
-            }
-
-            if (started && Fingerprint.Length == 64)
-            {
-                return;
-            }
-
-            if (process.HasExited || waited.Elapsed > TimeSpan.FromSeconds(60))
-            {
-                var log = Log(20);
-                Dispose();
-                throw new InvalidOperationException("The server did not start:\n" + log);
-            }
-
-            await Task.Delay(100, cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    private async Task StopGracefullyAsync(CancellationToken cancellationToken)
-    {
-        if (_process.HasExited)
-        {
-            return;
-        }
-
-        try
-        {
-            _process.StandardInput.Close();
-            await _process
-                .WaitForExitAsync(cancellationToken)
-                .WaitAsync(TimeSpan.FromSeconds(5), cancellationToken)
-                .ConfigureAwait(false);
-        }
-        catch (Exception exception) when (exception is TimeoutException or OperationCanceledException or IOException)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (!_process.HasExited)
-            {
-                _process.Kill(entireProcessTree: true);
-                try
-                {
-                    await _process
-                        .WaitForExitAsync(cancellationToken)
-                        .WaitAsync(TimeSpan.FromSeconds(5), cancellationToken)
-                        .ConfigureAwait(false);
-                }
-                catch (TimeoutException)
-                {
-                    // The process did not exit after the kill; the caller still gets control back.
-                }
-            }
-        }
-    }
 
     private async Task<string> SendConsoleAsync(string command, string expected, CancellationToken cancellationToken)
     {
         await _console.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            int start;
-            lock (_logGate)
-            {
-                start = _log.Count;
-            }
-
-            await _process.StandardInput.WriteLineAsync(command).ConfigureAwait(false);
-            await _process.StandardInput.FlushAsync(cancellationToken).ConfigureAwait(false);
+            var start = _server.OutputCount;
+            await _server.WriteLineAsync(command, cancellationToken).ConfigureAwait(false);
 
             var waited = Stopwatch.StartNew();
             while (waited.Elapsed < TimeSpan.FromSeconds(15))
             {
-                lock (_logGate)
+                foreach (var line in _server.LinesSince(start))
                 {
-                    for (var index = start; index < _log.Count; index++)
+                    if (
+                        line.Contains(expected, StringComparison.Ordinal)
+                        || line.StartsWith("error[", StringComparison.Ordinal)
+                    )
                     {
-                        var line = _log[index];
-                        if (
-                            line.Contains(expected, StringComparison.Ordinal)
-                            || line.StartsWith("error[", StringComparison.Ordinal)
-                        )
-                        {
-                            return line;
-                        }
+                        return line;
                     }
                 }
 
-                if (_process.HasExited)
+                if (!_server.IsRunning)
                 {
                     throw new InvalidOperationException("The development server stopped before answering:\n" + Log(20));
                 }
@@ -452,6 +300,22 @@ public sealed class DevServer : IDisposable
         finally
         {
             _console.Release();
+        }
+    }
+
+    private static void DeleteFolder(string folder)
+    {
+        try
+        {
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Windows reports a file that is in use, such as a loaded module, with either exception.
+            // A temporary folder that is still locked is left to the system.
         }
     }
 
@@ -533,37 +397,6 @@ public sealed class DevServer : IDisposable
             throw new InvalidOperationException(
                 "The game does not build:\n" + string.Join('\n', result.Diagnostics.Select(static d => d.Message))
             );
-        }
-    }
-
-    private static int FreeUdpPort()
-    {
-        using var probe = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
-        probe.Bind(new IPEndPoint(IPAddress.Loopback, 0));
-        return ((IPEndPoint)probe.LocalEndPoint!).Port;
-    }
-
-    private static int FreeTcpPort()
-    {
-        using var probe = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-        probe.Bind(new IPEndPoint(IPAddress.Loopback, 0));
-        return ((IPEndPoint)probe.LocalEndPoint!).Port;
-    }
-
-    private void Keep(object sender, DataReceivedEventArgs line)
-    {
-        if (line.Data is null)
-        {
-            return;
-        }
-
-        lock (_logGate)
-        {
-            _log.Add(line.Data);
-            if (_log.Count > 10_000)
-            {
-                _log.RemoveRange(0, _log.Count - 10_000);
-            }
         }
     }
 }

@@ -1,3 +1,4 @@
+using CryBits.Core.Processes;
 using CryBits.Editor.Services;
 using CryBits.Editor.Services.Play;
 using CryBits.Editor.ViewModels;
@@ -42,7 +43,7 @@ public static class EditorComposition
         services.AddSingleton(dialogs ?? new AvaloniaEditorDialogs());
         services.AddSingleton<IEditorPlayService>(provider => new EditorPlayService(
             provider.GetRequiredService<EditorShellOptions>().Play ?? new EditorPlayOptions(),
-            new SystemPlayProcessRunner(),
+            new SystemProcessRunner(),
             new EditorPlayGameBuilder()
         ));
         services.AddSingleton<ShellViewModel>();
