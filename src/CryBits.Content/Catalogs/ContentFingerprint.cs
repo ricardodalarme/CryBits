@@ -23,6 +23,7 @@ public static class ContentFingerprint
     {
         ArgumentNullException.ThrowIfNull(root);
         var lines = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        var seen = new Dictionary<string, Type>(StringComparer.Ordinal);
         var pending = new Stack<Type>([root]);
         while (pending.TryPop(out var type))
         {
@@ -44,10 +45,19 @@ public static class ContentFingerprint
             }
 
             var name = Name(type);
-            if (lines.ContainsKey(name))
+            if (seen.TryGetValue(name, out var previous))
             {
+                if (previous != type)
+                {
+                    throw new InvalidOperationException(
+                        $"Two distinct types share content fingerprint name '{name}': '{previous.FullName}' and '{type.FullName}'."
+                    );
+                }
+
                 continue;
             }
+
+            seen[name] = type;
 
             if (type.IsEnum)
             {
@@ -105,16 +115,22 @@ public static class ContentFingerprint
         return (BinaryPrimitives.ReadInt32LittleEndian(hash) & 0x3FFFFFFF) | 1;
     }
 
-    /// <summary>A name for a type that does not change with the version of its assembly.</summary>
+    /// <summary>A name for a type that does not change with its namespace or assembly version.</summary>
     /// <param name="type">The type to name.</param>
-    /// <returns>The namespace and name, with the names of any generic arguments.</returns>
+    /// <returns>The simple name for CryBits types, or namespace and name for runtime types, plus generic arguments.</returns>
     /// <remarks><see cref="Type.FullName"/> of a generic type carries its arguments' assembly versions.</remarks>
     public static string Name(Type type)
     {
         ArgumentNullException.ThrowIfNull(type);
 
-        return type.IsGenericType
-            ? $"{type.Namespace}.{type.Name}<{string.Join(',', type.GetGenericArguments().Select(Name))}>"
-            : type.FullName ?? type.Name;
+        var isOwnType = type.Assembly.GetName().Name?.StartsWith("CryBits.", StringComparison.Ordinal) == true;
+        var baseName = isOwnType ? type.Name : type.FullName ?? type.Name;
+        if (!type.IsGenericType)
+        {
+            return baseName;
+        }
+
+        var prefix = isOwnType ? type.Name : $"{type.Namespace}.{type.Name}";
+        return $"{prefix}<{string.Join(',', type.GetGenericArguments().Select(Name))}>";
     }
 }

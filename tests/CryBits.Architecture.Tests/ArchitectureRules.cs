@@ -580,6 +580,58 @@ public sealed class ArchitectureRules
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }
 
+    /// <summary>
+    /// Contract and content hashes omit namespaces so moving folders does not change formats; two distinct
+    /// public top-level types in <c>src/</c> must therefore never share a simple metadata name (generic arity
+    /// suffixes such as <c>Result</c> vs <c>Result`1</c> are distinct).
+    /// </summary>
+    [Fact]
+    public void PublicTopLevelTypes_HaveUniqueSimpleNames()
+    {
+        var root = FindRepositoryRoot();
+        var seen = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (var project in Directory.GetFiles(Path.Combine(root, "src"), "*.csproj", SearchOption.AllDirectories))
+        {
+            using var stream = File.OpenRead(CompiledPath(root, project));
+            using var portable = new PEReader(stream);
+            var metadata = portable.GetMetadataReader();
+            foreach (var handle in metadata.TypeDefinitions)
+            {
+                var type = metadata.GetTypeDefinition(handle);
+                if (
+                    type.IsNested
+                    || (type.Attributes & System.Reflection.TypeAttributes.VisibilityMask)
+                        != System.Reflection.TypeAttributes.Public
+                )
+                {
+                    continue;
+                }
+
+                var name = metadata.GetString(type.Name);
+                var ns = metadata.GetString(type.Namespace);
+                if (name == "Program" && string.IsNullOrEmpty(ns))
+                {
+                    continue;
+                }
+
+                var fullName = $"{ns}.{name}";
+                if (!seen.TryGetValue(name, out var owners))
+                {
+                    seen[name] = owners = [];
+                }
+
+                owners.Add(fullName);
+            }
+        }
+
+        var duplicates = seen.Where(static pair => pair.Value.Count > 1)
+            .OrderBy(static pair => pair.Key, StringComparer.Ordinal)
+            .Select(static pair => $"{pair.Key}: {string.Join(", ", pair.Value)}")
+            .ToArray();
+
+        Assert.True(duplicates.Length == 0, string.Join(Environment.NewLine, duplicates));
+    }
+
     internal static string[] TargetProjects(string root) =>
         [
             .. Directory.GetFiles(Path.Combine(root, "src"), "*.csproj", SearchOption.AllDirectories),

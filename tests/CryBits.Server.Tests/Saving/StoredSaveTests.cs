@@ -19,8 +19,8 @@ using CryBits.Gameplay.Shared.Vitals;
 namespace CryBits.Server.Tests.Saving;
 
 /// <summary>
-/// One stored section of every saved component at every version it had. These texts are in players'
-/// databases: a change that stops one loading needs a new version and an upgrade step, and a new sample.
+/// Sample stored section of every saved component to guard save-format round-tripping. Once real games
+/// ship, keep each old version here beside the new one and its upgrade step.
 /// </summary>
 public sealed class StoredSaveTests
 {

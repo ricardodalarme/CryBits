@@ -38,7 +38,14 @@ internal static class TypeShape
             return;
         }
 
-        text.Append(type.Namespace).Append('.').Append(type.Name);
+        if (IsRuntime(type))
+        {
+            text.Append(type.Namespace).Append('.').Append(type.Name);
+        }
+        else
+        {
+            text.Append(type.Name);
+        }
         if (type.IsEnum)
         {
             var number = Enum.GetUnderlyingType(type);
@@ -67,7 +74,7 @@ internal static class TypeShape
             {
                 if (type.Name.StartsWith("ContentId`", StringComparison.Ordinal))
                 {
-                    text.Append(argument.FullName);
+                    text.Append(argument.Name);
                 }
                 else
                 {

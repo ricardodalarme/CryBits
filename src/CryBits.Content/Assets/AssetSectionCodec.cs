@@ -25,22 +25,11 @@ namespace CryBits.Content.Assets;
 /// Reading is bounds-checked: a truncated or malformed section returns a failure from
 /// <see cref="TryRead"/> rather than throwing.
 /// </para>
-/// <para>
-/// Version 2 adds the optional sprite sheet animation block marked by
-/// <see cref="AssetFlagsHasSheet"/>. The bundle container format stays version 1 because its
-/// envelope did not change, while the content model shape changed and carries schema version 2;
-/// older readers reject the new schema identity and the section version instead of guessing at the
-/// added block.
-/// </para>
 /// </remarks>
 public static class AssetSectionCodec
 {
     /// <summary>The assets section format version this implementation writes.</summary>
-    /// <remarks>
-    /// Version 2 adds the optional sprite sheet definition block. Version 1 readers reject it as an
-    /// unsupported section version rather than reading the flag as an unknown entry flag.
-    /// </remarks>
-    public const ushort CurrentVersion = 2;
+    public const ushort CurrentVersion = 1;
 
     /// <summary>The fixed width of a texture atlas page in pixels.</summary>
     public const int TexturePageWidth = 1024;

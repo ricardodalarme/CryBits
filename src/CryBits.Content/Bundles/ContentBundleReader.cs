@@ -65,12 +65,12 @@ public static class ContentBundleReader
         }
 
         var rawVersion = BinaryPrimitives.ReadUInt16LittleEndian(data[4..]);
-        if (!new ContentFormatVersion(rawVersion).IsSupported)
+        if (rawVersion != ContentBundleFormat.CurrentVersion)
         {
             return Fail(
                 ContentBundleErrorCode.UnsupportedVersion,
                 $"Bundle format version {rawVersion} is not supported; this reader accepts version "
-                    + $"{ContentFormatVersion.Current.Value}.",
+                    + $"{ContentBundleFormat.CurrentVersion}.",
                 4
             );
         }

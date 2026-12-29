@@ -40,7 +40,7 @@ public sealed class WorkspaceChunkHashTests
             .Maps.Get(WorkspaceTestData.FirstMapId)
             .GetChunk(WorkspaceTestData.ChunkCoord);
 
-        Assert.Equal("55b8799248787daddac8ebfa9a7ac37f7fbd6580753fd26b94d1e966d5dece09", chunk.Hash.ToHex());
+        Assert.Equal("86e8363eca86e7e78dc4a978e3da3e45e3c94e7146ea5cf3c9286fb429ad71a6", chunk.Hash.ToHex());
     }
 
     /// <summary>An implicitly created chunk carries the owning map revision.</summary>
@@ -113,7 +113,7 @@ public sealed class WorkspaceChunkHashTests
 
         var change = Assert.Single(workspace.Diff().Changes);
 
-        Assert.Equal("d004859274a61037bd38dad48bc098b4c8a580b465a7fb9698439103970fd47f", change.After!.Value.ToHex());
+        Assert.Equal("dc4a8d5fccd3ea0c1c41cb17834f59ce19a09e656da8144bb1d077de5d8016ce", change.After!.Value.ToHex());
     }
 
     /// <summary>An equal-content definition instance produces no diff.</summary>

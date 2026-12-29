@@ -27,17 +27,17 @@ public sealed class AssetSectionCodecTests
         Assert.Equal(bytes, AssetSectionCodec.Write(read));
     }
 
-    /// <summary>A version 1 assets section with old no-sheet bytes is rejected as an unsupported version.</summary>
+    /// <summary>An assets section with an unknown format version is rejected as an unsupported version.</summary>
     [Fact]
-    public void Old_version_1_section_is_unsupported()
+    public void Unsupported_section_version_is_rejected()
     {
         var bytes = AssetSectionCodec.Write(Section(sheet: null));
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), 2);
 
         Assert.False(AssetSectionCodec.TryRead(bytes, out _, out var error));
-        Assert.Contains("version 1", error, StringComparison.Ordinal);
+        Assert.Contains("version 2", error, StringComparison.Ordinal);
         var exception = Assert.Throws<InvalidDataException>(() => AssetSectionCodec.Read(bytes));
-        Assert.Contains("version 1", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("version 2", exception.Message, StringComparison.Ordinal);
     }
 
     /// <summary>A truncated sprite sheet block is reported as malformed bytes.</summary>

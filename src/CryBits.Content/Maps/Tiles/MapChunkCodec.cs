@@ -32,7 +32,7 @@ namespace CryBits.Content.Maps.Tiles;
 public static class MapChunkCodec
 {
     /// <summary>The chunk payload format version this implementation writes.</summary>
-    public const ushort CurrentVersion = 2;
+    public const ushort CurrentVersion = 1;
 
     private const uint Magic = 0x4B48434D; // "MCHK" on disk, little-endian.
     private const int HeaderSize = 20;

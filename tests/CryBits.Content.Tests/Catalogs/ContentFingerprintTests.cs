@@ -37,7 +37,7 @@ public sealed class ContentFingerprintTests
     [InlineData(typeof(CombatRules))]
     public void The_current_version_covers(Type type) =>
         Assert.Contains(
-            type.FullName + "{",
+            type.Name + "{",
             ContentFingerprint.Describe(typeof(ContentSnapshot)),
             StringComparison.Ordinal
         );
@@ -50,7 +50,7 @@ public sealed class ContentFingerprintTests
         var missing = typeof(ContentSnapshot)
             .Assembly.GetTypes()
             .Where(type => bases.Any(root => root.IsAssignableFrom(type)))
-            .Where(type => !shape.Contains(type.FullName + "{", StringComparison.Ordinal))
+            .Where(type => !shape.Contains(type.Name + "{", StringComparison.Ordinal))
             .ToList();
 
         Assert.Empty(missing);
