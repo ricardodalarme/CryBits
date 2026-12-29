@@ -24,7 +24,6 @@ internal enum CutsceneStepKind
     Walk,
     Turn,
     Animate,
-    Emote,
     Leave,
     Other,
 }
@@ -69,8 +68,6 @@ internal sealed record CutsceneStepRow
     public bool Replaces { get; init; } = true;
 
     public ActorAnimation Animation { get; init; }
-
-    public string Emote { get; init; } = string.Empty;
 
     public bool Out { get; init; }
 
@@ -172,7 +169,6 @@ internal sealed record CutsceneStepRow
             ActorWalkStep s => row with { Kind = CutsceneStepKind.Walk, TileX = s.Tile.X, TileY = s.Tile.Y },
             TurnStep s => row with { Kind = CutsceneStepKind.Turn, Facing = s.Facing },
             AnimateStep s => row with { Kind = CutsceneStepKind.Animate, Animation = s.Animation },
-            EmoteStep s => row with { Kind = CutsceneStepKind.Emote, Emote = s.Emote },
             LeaveStep => row with { Kind = CutsceneStepKind.Leave },
             _ => row with { Kind = CutsceneStepKind.Other },
         };
@@ -220,7 +216,6 @@ internal sealed record CutsceneStepRow
             CutsceneStepKind.Walk => new ActorWalkStep { Actor = actor, Tile = tile },
             CutsceneStepKind.Turn => new TurnStep { Actor = actor, Facing = row.Facing },
             CutsceneStepKind.Animate => new AnimateStep { Actor = actor, Animation = row.Animation },
-            CutsceneStepKind.Emote => new EmoteStep { Actor = actor, Emote = row.Emote.Trim() },
             CutsceneStepKind.Leave => new LeaveStep { Actor = actor },
             // A step a module added keeps its own fields; only its time moves here.
             _ => row.Original ?? new FadeStep(),

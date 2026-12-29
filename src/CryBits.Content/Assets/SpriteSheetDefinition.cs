@@ -209,12 +209,6 @@ public sealed record SpriteSheetDefinition
     /// </remarks>
     public const string IdleAnimationName = "idle";
 
-    /// <summary>
-    /// Whether the game plays an animation of this name by itself. A player starts any other by name.
-    /// </summary>
-    public static bool IsPlayedByGame(string name) =>
-        name is IdleAnimationName or "walk" or "run" or "attack" or "cast" or "hurt" or "death";
-
     /// <summary>Creates a sprite sheet definition.</summary>
     /// <param name="directions">The number of directions the sheet declares.</param>
     /// <param name="animations">The named animations. Names must be unique and non-empty.</param>

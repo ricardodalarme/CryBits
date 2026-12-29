@@ -34,12 +34,6 @@ public readonly record struct ActorPose(
 
     /// <summary>The ticks since <see cref="Animation"/> started.</summary>
     public double AnimationAge { get; init; }
-
-    /// <summary>The animation it last played by name, or empty.</summary>
-    public string Emote { get; init; } = string.Empty;
-
-    /// <summary>The ticks since <see cref="Emote"/> started.</summary>
-    public double EmoteAge { get; init; }
 }
 
 /// <summary>
@@ -173,9 +167,6 @@ public static class CutsceneStage
                 case AnimateStep animate:
                     actor = actor with { Animation = animate.Animation, AnimationAge = age };
                     break;
-                case EmoteStep emote:
-                    actor = actor with { Emote = emote.Emote, EmoteAge = age };
-                    break;
                 case ActorWalkStep walk:
                     // A later walk starts from wherever this one had got to.
                     var next = steps
@@ -224,15 +215,6 @@ public static class CutsceneStage
 
         // When something that many scene ticks old started, on that clock.
         ulong Since(double age) => unchecked(now - (ulong)(age * ticksPerSecond / TicksPerSecond));
-
-        if (actor.Emote.Length > 0)
-        {
-            return new CharacterAnimationCue(CharacterAnimation.Idle, 0)
-            {
-                Emote = actor.Emote,
-                EmoteStartTick = Since(actor.EmoteAge),
-            };
-        }
 
         return actor.Animation is { } animation
             ? new CharacterAnimationCue(

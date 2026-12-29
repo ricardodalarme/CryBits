@@ -31,9 +31,6 @@ public sealed record RenderActor : IRenderActor
     public MovementView? Movement { get; init; }
 
     /// <inheritdoc />
-    public EmoteView Emote { get; init; }
-
-    /// <inheritdoc />
     public ContentId<ClassDefinition>? ClassId { get; init; }
 
     /// <inheritdoc />

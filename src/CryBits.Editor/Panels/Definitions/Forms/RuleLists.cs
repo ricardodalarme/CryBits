@@ -476,7 +476,6 @@ internal static class RuleLists
                     CutsceneStepKind.Walk,
                     CutsceneStepKind.Turn,
                     CutsceneStepKind.Animate,
-                    CutsceneStepKind.Emote,
                     CutsceneStepKind.Leave
                 )
             ),
@@ -498,7 +497,6 @@ internal static class RuleLists
                 DefaultValue = true,
             },
             Enum<ActorAnimation>("Animation", "Does", When(CutsceneStepKind.Animate)),
-            Text("Emote", "Animation name", When(CutsceneStepKind.Emote)),
             Flag("Out", "To black", When(CutsceneStepKind.Fade)),
             Flag("Hide", "Bars leave", When(CutsceneStepKind.Bars)),
             Number("Percent", "Size %", typeof(int), When(CutsceneStepKind.Zoom, CutsceneStepKind.Picture)) with

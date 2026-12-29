@@ -1,11 +1,9 @@
-using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions.Items;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
-using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
@@ -20,7 +18,6 @@ using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Shared.Spells;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
@@ -221,33 +218,6 @@ public sealed class ChatSystemTests
     }
 
     /// <summary>Asserts the single rejection reason of the phase.</summary>
-    /// <summary>"/sit" starts the sender's own animation instead of saying it; attacking ends it.</summary>
-    [Fact]
-    public void A_slash_and_an_own_animation_plays_it_until_the_player_attacks()
-    {
-        var zone = new ChatZone(null, null, emotes: true);
-        var player = zone.AddPlayer(1, "Hero");
-        zone.World.Add(player, new Appearance(CoreSystemTestKit.Asset, 0, 0, 0, 0));
-        zone.World.Add(player, Emote.None);
-        zone.World.Add(player, default(Casting));
-
-        zone.Send(player, 1, ChatChannel.Local, "/Sit");
-        zone.Send(player, 2, ChatChannel.Local, "/walk");
-        zone.Send(player, 3, ChatChannel.Local, "/dance");
-        zone.Run();
-
-        Assert.Equal("sit", zone.World.Read<Emote>(player).Name.ToString());
-        // Neither walking nor an animation the character lacks is a command, and neither is said aloud.
-        Assert.Empty(zone.Events<ChatMessageEvent>().ToArray());
-        Assert.Equal(2, zone.Events<CommandRejectedEvent>().Length);
-
-        // The commands are gone; a swing at the same tick ends it.
-        zone.World.Add(player, new Shared.Combat.AttackState(default, 0, 0, LastSwingTick: 1));
-        zone.Run();
-
-        Assert.True(zone.World.Read<Emote>(player).Name.IsEmpty);
-    }
-
     /// <summary>A whisper finds its recipient however the name is capitalised.</summary>
     [Fact]
     public void Slash_w_whispers_to_a_player()
@@ -455,16 +425,10 @@ internal sealed class ChatZone
     /// <summary>Creates the fixture.</summary>
     /// <param name="moderation">The moderation seam, or <see langword="null"/>.</param>
     /// <param name="routing">The routing seam, or <see langword="null"/>.</param>
-    /// <param name="emotes">Whether the picture can sit and gestures and profiles run.</param>
     /// <param name="definitions">The definitions, or <see langword="null"/> for the usual ones.</param>
-    internal ChatZone(
-        IChatModerationQuery? moderation,
-        IChatRoutingQuery? routing,
-        bool emotes = false,
-        DefinitionSet? definitions = null
-    )
+    internal ChatZone(IChatModerationQuery? moderation, IChatRoutingQuery? routing, DefinitionSet? definitions = null)
     {
-        var content = emotes ? WithSitting(AiTestKit.NewContent()) : AiTestKit.NewContent();
+        var content = AiTestKit.NewContent();
         Content = definitions is null
             ? content
             : new ContentSnapshot(
@@ -490,7 +454,6 @@ internal sealed class ChatZone
             SystemDescriptor.FromInstance(new InventorySystem()),
             SystemDescriptor.FromInstance(new EquipmentSystem()),
             descriptor,
-            .. emotes ? [SystemDescriptor.FromInstance(new EmoteSystem())] : Array.Empty<SystemDescriptor>(),
         ];
 
         Graph = SystemGraph.Build(World.Components, descriptors, Boundary);
@@ -513,36 +476,6 @@ internal sealed class ChatZone
 
     /// <summary>The validated scheduler graph.</summary>
     internal SystemGraph Graph { get; }
-
-    private static ContentSnapshot WithSitting(ContentSnapshot content) =>
-        new(
-            content.Revision,
-            content.SchemaVersion,
-            content.Definitions,
-            content.Maps,
-            new AssetCatalog([
-                new AssetDescriptor(
-                    CoreSystemTestKit.Asset,
-                    AssetKind.SpriteSheet,
-                    ContentHash.FromUtf8("sitter"),
-                    16,
-                    16,
-                    0,
-                    0,
-                    0,
-                    [new AnimationFrame(0, 0, 16, 16, 6)],
-                    new SpriteSheetDefinition(
-                        SpriteSheetDirections.One,
-                        [
-                            new SpriteSheetAnimation("idle", [0], loop: true),
-                            new SpriteSheetAnimation("sit", [0], loop: true),
-                        ]
-                    )
-                ),
-            ]),
-            content.Rules,
-            content.Localization
-        );
 
     /// <summary>Adds a player with a durable name.</summary>
     internal EntityHandle AddPlayer(int key, string name, int hp = 100, string mark = "")

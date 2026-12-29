@@ -120,9 +120,6 @@ public readonly record struct InputAction(string Name)
     /// <summary>Press to open or close the map.</summary>
     public static InputAction Map { get; } = new(nameof(Map));
 
-    /// <summary>Press to open or close the list of gestures.</summary>
-    public static InputAction Emotes { get; } = new(nameof(Emotes));
-
     /// <summary>Press to put a link to the item under the pointer in the chat box.</summary>
     public static InputAction LinkItem { get; } = new(nameof(LinkItem));
 
@@ -177,7 +174,6 @@ public static class InputActions
         InputAction.TargetAlly,
         InputAction.TargetClear,
         InputAction.Map,
-        InputAction.Emotes,
         InputAction.LinkItem,
         InputAction.Crafting,
     ];

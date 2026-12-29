@@ -47,8 +47,6 @@ public readonly record struct ResolvedLookLayer(
 /// </remarks>
 public static class CharacterLookResolver
 {
-    private const string SitPose = "sit";
-
     /// <summary>Resolves every drawable layer of an entity at a shared tick.</summary>
     /// <param name="entity">The entity to draw.</param>
     /// <param name="assets">The asset catalog used to resolve layer sheets.</param>
@@ -193,50 +191,7 @@ public static class CharacterLookResolver
             );
         }
 
-        if (Sits(entity, assets, definitions))
-        {
-            Lower(resolved, worldUnitsPerPixel);
-        }
-
         return [.. resolved];
-    }
-
-    // A pose named "sit" that the body's picture does not draw is shown by sinking the character.
-    private static bool Sits(IRenderActor entity, AssetCatalog assets, DefinitionSet? definitions) =>
-        entity.Emote.Name == SitPose
-        && entity.Movement is not { Moving: true }
-        && assets.TryGet(BodySheet(entity, definitions), out var body)
-        && body?.SpriteSheet is { } sheet
-        && !sheet.TryGetAnimation(SitPose, out _);
-
-    // Every layer moves down and loses what would go under the ground, so held things stay in the hands.
-    private static void Lower(List<ResolvedLookLayer> layers, int worldUnitsPerPixel)
-    {
-        var ground = 0f;
-        var height = 0f;
-        foreach (var layer in layers)
-        {
-            if (layer.Role == LookLayerRole.Body)
-            {
-                ground = layer.Destination.Y + layer.Destination.Height;
-                height = layer.Destination.Height;
-            }
-        }
-
-        var drop = (int)height / worldUnitsPerPixel / 4 * worldUnitsPerPixel;
-        for (var index = 0; index < layers.Count && drop > 0; index++)
-        {
-            var layer = layers[index];
-            var at = layer.Destination;
-            var lost = Math.Clamp(at.Y + drop + at.Height - ground, 0, at.Height);
-            layers[index] = layer with
-            {
-                Destination = new RectF(at.X, at.Y + drop, at.Width, at.Height - lost),
-                Source = layer.Source is { } source
-                    ? new RectF(source.X, source.Y, source.Width, source.Height - (lost / worldUnitsPerPixel))
-                    : null,
-            };
-        }
     }
 
     private static Rgba TintOf(LookLayer layer) =>

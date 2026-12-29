@@ -83,11 +83,6 @@ internal static class CutsceneValidationRules
                 Fail(at + "names an actor that has not appeared by then. Give an 'appear' step first.");
             }
 
-            if (step is EmoteStep { Emote: null or "" })
-            {
-                Fail(at + "needs the name of an animation.");
-            }
-
             if (
                 step
                 is PictureStep { Picture.IsEmpty: true }

@@ -33,7 +33,7 @@ The preview shows no lighting and plays no sound.
 | Picture | An image on the screen, which can move and fade |
 | Music, Sound | Music until the scene ends, or one sound |
 | Appear, Leave | Puts an actor on stage and takes it off |
-| Walk, Turn, Animate, Emote | What an actor does after it appeared |
+| Walk, Turn, Animate | What an actor does after it appeared |
 
 An actor is a picture only the watchers see. It looks like a kind of NPC, or, with no kind, like
 the watcher's own character. Give it a name and use that name in later steps. With **Hide the

@@ -256,7 +256,6 @@ public sealed class ShellHeadlessTests
                     "Effects",
                     "Banks",
                     "Cutscenes",
-                    "Gestures",
                     "Chat channels",
                     "Crafting places",
                     "Professions",
@@ -294,9 +293,9 @@ public sealed class ShellHeadlessTests
                 );
             }
 
-            tabs.SelectedIndex = 28;
+            tabs.SelectedIndex = 27;
             AvaloniaTestHost.Pump();
-            Assert.Equal(28, module.SelectedKindIndex);
+            Assert.Equal(27, module.SelectedKindIndex);
             Assert.Equal(ContentType.Of<StaffRoleDefinition>(), module.SelectedKind);
             Assert.NotNull(module.CurrentGeneratedForm);
 

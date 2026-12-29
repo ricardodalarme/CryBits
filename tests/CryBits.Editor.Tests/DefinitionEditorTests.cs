@@ -507,7 +507,6 @@ public sealed class DefinitionEditorTests
                 ContentType.Of<VisualEffectDefinition>(),
                 ContentType.Of<BankDefinition>(),
                 ContentType.Of<CutsceneDefinition>(),
-                ContentType.Of<EmoteDefinition>(),
                 ContentType.Of<ChatChannelDefinition>(),
                 ContentType.Of<CraftingStationDefinition>(),
                 ContentType.Of<ProfessionDefinition>(),
@@ -540,7 +539,7 @@ public sealed class DefinitionEditorTests
         Assert.Equal(ContentType.Of<QuestDefinition>(), module.SelectedKind);
         Assert.NotEqual(Guid.Empty, module.Form<QuestDefinition>().Id);
 
-        module.SelectedKindIndex = 28;
+        module.SelectedKindIndex = 27;
         Assert.Equal(ContentType.Of<StaffRoleDefinition>(), module.SelectedKind);
         Assert.NotEqual(Guid.Empty, module.Form<StaffRoleDefinition>().Id);
     }

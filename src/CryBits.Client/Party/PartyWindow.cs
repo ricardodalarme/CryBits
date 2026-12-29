@@ -2,7 +2,6 @@ using System.Globalization;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Client.Screens;
-using CryBits.Client.Social;
 using CryBits.Client.Statuses;
 
 namespace CryBits.Client.Party;

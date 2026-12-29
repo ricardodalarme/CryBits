@@ -1138,7 +1138,6 @@ public sealed class ProductionZoneLayoutTests
             RpgShared.Model.Components.NumberOf<Gameplay.Shared.Spells.Casting>(),
             RpgShared.Model.Components.NumberOf<Gameplay.Shared.Events.EventViews>(),
             RpgShared.Model.Components.NumberOf<NpcMind>(),
-            RpgShared.Model.Components.NumberOf<Emote>(),
             RpgShared.Model.Components.NumberOf<Gameplay.Shared.Spawning.HiddenNpcs>(),
             RpgShared.Model.Components.NumberOf<NameStyle>(),
             RpgShared.Model.Components.NumberOf<TextValues>(),

@@ -96,13 +96,6 @@ public sealed record DefinitionSet
         init => CatalogByType = Put(value);
     }
 
-    /// <summary>The gestures players can make.</summary>
-    public DefinitionCatalog<EmoteDefinition> Emotes
-    {
-        get => Get<EmoteDefinition>();
-        init => CatalogByType = Put(value);
-    }
-
     /// <summary>The dialogue catalog.</summary>
     public DefinitionCatalog<DialogueDefinition> Dialogues
     {

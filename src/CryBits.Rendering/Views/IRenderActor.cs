@@ -28,9 +28,6 @@ public interface IRenderActor
     /// <summary>The latest movement heading, pace and motion flag, or <see langword="null"/> when idle.</summary>
     MovementView? Movement { get; }
 
-    /// <summary>The current emote, or default when none is active.</summary>
-    EmoteView Emote { get; }
-
     /// <summary>The character class used to resolve a layered look, or <see langword="null"/>.</summary>
     ContentId<ClassDefinition>? ClassId { get; }
 

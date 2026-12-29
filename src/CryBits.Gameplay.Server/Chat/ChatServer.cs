@@ -23,11 +23,6 @@ public sealed class ChatServer : IServerModule
                 ZoneServiceLookup.Optional<IGameDay>(services),
                 ZoneServiceLookup.Optional<ChatCooldownStore>(services)
             ))
-            .AddSystem(services => new EmoteSystem(
-                ZoneServiceLookup.Optional<VariableStore>(services),
-                ZoneServiceLookup.Require<PartyRegistry>(services),
-                ZoneServiceLookup.Optional<IGameDay>(services)
-            ))
             .SendEvent<ChatMessageEvent, ChatLine>(ShowChat);
     }
 

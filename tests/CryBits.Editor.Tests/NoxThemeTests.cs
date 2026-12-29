@@ -169,7 +169,7 @@ public sealed partial class NoxThemeTests
                         StringComparison.Ordinal
                     )
                 );
-            Assert.Equal(30, tabs.ItemCount);
+            Assert.Equal(29, tabs.ItemCount);
             string[] headers =
             [
                 .. tabs.Items.OfType<TabItem>().Select(static tab => tab.Header?.ToString() ?? string.Empty),

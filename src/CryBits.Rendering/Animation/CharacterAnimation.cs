@@ -89,12 +89,6 @@ public readonly record struct CharacterAnimationCue(
     ulong? AttackStartTick = null
 )
 {
-    /// <summary>The animation the player started by name, shown while standing.</summary>
-    public string? Emote { get; init; }
-
-    /// <summary>When <see cref="Emote"/> started on the shared animation clock.</summary>
-    public ulong EmoteStartTick { get; init; }
-
     /// <summary>Whether the entity walked since the cue, which ends an animation that stays.</summary>
     public bool Moved { get; init; }
 }

@@ -523,26 +523,6 @@ public sealed class CharacterLookResolverTests
         );
     }
 
-    /// <summary>A sheet without a "sit" animation shows a seated character lower, cut at the ground.</summary>
-    [Fact]
-    public void Sitting_on_a_sheet_without_the_pose_draws_the_character_lower()
-    {
-        var standing = Resolve(Player(Direction.Down, Look));
-        var seated = Resolve(
-            Spawn(
-                EntityKind.Player,
-                Direction.Down,
-                new AppearanceView(FallbackSheet, 0, 0, 0, 0, Look),
-                new ProfileView("Aria", Class),
-                emote: new EmoteView("sit", 1)
-            )
-        );
-
-        var (stood, sat) = (standing[0].Destination, seated[0].Destination);
-        Assert.True(sat.Y > stood.Y);
-        Assert.Equal(stood.Y + stood.Height, sat.Y + sat.Height);
-    }
-
     private static ResolvedLookLayer[] Resolve(IRenderActor entity) =>
         CharacterLookResolver.ResolveLayers(
             entity,
@@ -572,8 +552,7 @@ public sealed class CharacterLookResolverTests
         Direction facing,
         AppearanceView appearance,
         ProfileView? profile,
-        InventoryView? equipment = null,
-        EmoteView emote = default
+        InventoryView? equipment = null
     ) =>
         new()
         {
@@ -583,7 +562,6 @@ public sealed class CharacterLookResolverTests
             Appearance = appearance,
             ClassId = profile?.Class,
             Equipment = equipment,
-            Emote = emote,
         };
 
     private static AssetDescriptor Sheet(AssetId id, string name)

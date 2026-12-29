@@ -65,16 +65,16 @@ public static class CharacterAnimationSelector
             return cue;
         }
 
-        return wanted is { Animation: CharacterAnimation.Hurt, AttackStartTick: { } start }
+        return
+            wanted is { Animation: CharacterAnimation.Hurt, AttackStartTick: { } start }
             && sheet.TryGetAnimation(CharacterAnimationNames.Attack, out _)
-                ? wanted with
-                {
-                    Animation = CharacterAnimation.Attack,
-                    StartTick = start,
-                    AttackStartTick = null,
-                }
-            : wanted.Emote is null ? null
-            : wanted with { Animation = CharacterAnimation.Idle, AttackStartTick = null };
+            ? wanted with
+            {
+                Animation = CharacterAnimation.Attack,
+                StartTick = start,
+                AttackStartTick = null,
+            }
+            : null;
     }
 
     /// <summary>Chooses the animation implied by replicated movement and vitals.</summary>
@@ -191,21 +191,6 @@ public static class CharacterAnimationSelector
             && active.Animation == animation
             && animation != CharacterAnimation.Idle
             && IsCueActive(asset, active, tick);
-        if (
-            !ofEvent
-            && animation == CharacterAnimation.Idle
-            && cue is { Emote: { } emote } wanted
-            && unchecked((long)(tick - wanted.EmoteStartTick)) >= 0
-            && sheet.TryGetAnimation(emote, out var own)
-        )
-        {
-            var (last, since, _) = Follow(asset, sheet, own!, tick - wanted.EmoteStartTick);
-            if (last.Loop || since < (ulong)TotalDurationTicks(asset, last, sheet.Directions))
-            {
-                return new PlayingAnimation(last, since, Walking: false);
-            }
-        }
-
         if (animation is CharacterAnimation.Walk or CharacterAnimation.Run)
         {
             return new PlayingAnimation(clip!, tick, Walking: true);

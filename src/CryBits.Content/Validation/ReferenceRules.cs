@@ -69,7 +69,6 @@ internal static class ReferenceRules
             CutsceneValidationRules.ValidateCutscene(context, definition);
         }
 
-        ChatValidationRules.ValidateEmotes(context);
         ChatValidationRules.ValidateChatChannels(context);
         QuestValidationRules.ValidateQuestCycles(context);
         ValidateModuleDefinitions(context);

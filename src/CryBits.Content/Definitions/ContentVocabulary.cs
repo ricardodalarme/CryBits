@@ -324,7 +324,6 @@ public sealed partial class ContentVocabulary
             .Register<ActorWalkStep>("walk")
             .Register<TurnStep>("turn")
             .Register<AnimateStep>("animate")
-            .Register<EmoteStep>("emote")
             .Register<PictureStep>("picture")
             .Register<MusicStep>("music")
             .Register<SoundStep>("sound")

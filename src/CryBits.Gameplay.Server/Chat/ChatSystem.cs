@@ -27,8 +27,7 @@ namespace CryBits.Gameplay.Server.Chat;
 /// <para>
 /// The system consumes <see cref="SendChat"/> requests in buffer order and emits exactly one
 /// <see cref="ChatMessageEvent"/> per accepted message. It writes no component, persists nothing, and
-/// never touches the world; a line such as "/sit" that names an animation of the sender's own pictures is
-/// left to the <see cref="EmoteSystem"/> and not said.
+/// never touches the world.
 /// </para>
 /// <para>
 /// Validation is ordered and total: the actor must be a live player, the sender must not be muted or
@@ -201,12 +200,6 @@ public sealed partial class ChatSystem : ISystem
             }
 
             var line = typed.ToString() ?? string.Empty;
-
-            // "/sit" starts the sender's own animation instead of saying it; the emote system plays it.
-            if (Emotes.Named(context.Content, world, command.Actor, line) is not null)
-            {
-                continue;
-            }
 
             if (Say(context, command, sender, line))
             {

@@ -9,7 +9,6 @@ using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Areas;
 using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Chat;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Events;
 using CryBits.Gameplay.Shared.GroundItems;
@@ -190,12 +189,6 @@ public sealed class ReplicaEntity : IRenderActor
         Shown<HotbarState, ImmutableArray<HotbarSlot>>(static hotbar => [.. hotbar.Slots], out var shown)
             ? shown
             : null;
-
-    /// <summary>The animation the player started by name.</summary>
-    public EmoteView Emote =>
-        Shown<Emote, EmoteView>(static emote => new(emote.Name.ToString(), emote.StartTick), out var shown)
-            ? shown
-            : default;
 
     /// <summary>The title and name colour events gave.</summary>
     public NameStyleView NameStyle =>

@@ -14,10 +14,10 @@ using CryBits.Client.Modules;
 using CryBits.Client.Party;
 using CryBits.Client.Progression;
 using CryBits.Client.Quests;
+using CryBits.Client.Screens;
 using CryBits.Client.Screens.KeyBindings;
 using CryBits.Client.Screens.Settings;
 using CryBits.Client.Shops;
-using CryBits.Client.Social;
 using CryBits.Client.Spells;
 using CryBits.Client.Statuses;
 using CryBits.Client.Trade;
@@ -46,8 +46,8 @@ public sealed class BuiltInWindows : IClientModule
     /// <inheritdoc />
     public void Configure(ClientBuilder client)
     {
-        // Social first: the names players are known by are read when the party and trade states are made.
-        client.Game.AddClient(new SocialClient());
+        // Names first: they are read when the party and trade states are made.
+        client.AddState(context => new PlayerNames(context));
         client.Game.AddClient(new PartyClient());
         client.Game.AddClient(new CombatClient());
         // Maps has no client module of its own: one in Maps would add a folder circle through Modules.
@@ -154,7 +154,6 @@ public sealed class BuiltInWindows : IClientModule
             .AddWindow("rpg.settings", context => new SettingsWindow(context))
             .AddWindow("rpg.dialogue", context => new DialogueWindow(context))
             .AddWindow("rpg.key_bindings", context => new KeyBindingsWindow(context))
-            .AddWindow("rpg.emotes", context => new EmoteWindow(context))
             // Before the heads-up display, so Enter in the map's boxes does not open the chat.
             .AddWindow("rpg.map", context => new MapWindow(context))
             // Before the HUD, which opens the chat on Enter: a bank's search box keeps that key.

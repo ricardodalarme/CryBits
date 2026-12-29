@@ -23,7 +23,6 @@ using CryBits.Gameplay.Shared.Professions;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Quests;
 using CryBits.Gameplay.Shared.Shops;
-using CryBits.Gameplay.Shared.Social;
 using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Gameplay.Shared.Spells;
 using CryBits.Gameplay.Shared.Statuses;
@@ -72,7 +71,6 @@ public sealed class RpgShared : IGameModule
         game.Add<PartyModule>();
         game.Add<ProgressionModule>();
         game.Add<ShopsModule>();
-        game.Add<SocialModule>();
         game.Add<SpawningModule>();
         game.Add<StatusesModule>();
         game.Add<TradeModule>();

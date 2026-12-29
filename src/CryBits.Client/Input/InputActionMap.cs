@@ -116,7 +116,6 @@ public sealed class InputActionMap
         Crafting = H
         Spells = B
         Map = N
-        Emotes = G, GamepadStickLeft
         """;
 
     /// <summary>Gets the controls bound to one action.</summary>
@@ -177,13 +176,7 @@ public sealed class InputActionMap
 
         foreach (
             var action in (ReadOnlySpan<InputAction>)
-                [
-                    InputAction.TargetAlly,
-                    InputAction.TargetClear,
-                    InputAction.Emotes,
-                    InputAction.LinkItem,
-                    InputAction.Crafting,
-                ]
+                [InputAction.TargetAlly, InputAction.TargetClear, InputAction.LinkItem, InputAction.Crafting]
         )
         {
             if (!map.IsBound(action))

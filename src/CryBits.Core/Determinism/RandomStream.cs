@@ -38,7 +38,7 @@ public static class RandomStream
     /// <summary>Trade and vendor stock rolls.</summary>
     public const uint Trade = 7;
 
-    /// <summary>Chat-driven flavor such as emotes and random lines.</summary>
+    /// <summary>Chat-driven flavor such as random lines.</summary>
     public const uint Chat = 8;
 
     /// <summary>Content generation and editor-time procedural placement.</summary>

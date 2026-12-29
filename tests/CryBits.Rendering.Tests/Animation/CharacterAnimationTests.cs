@@ -132,33 +132,6 @@ public sealed class CharacterAnimationTests
         Assert.Equal("idle", Playing(standing, sheet, cue with { Moved = true }, 400));
     }
 
-    /// <summary>A player's own animation shows while standing, under attacks, and not while walking.</summary>
-    [Fact]
-    public void An_own_animation_shows_while_standing()
-    {
-        var sheet = WithOwn(
-            new SpriteSheetAnimation(
-                "sit",
-                DirectionMajor(Columns, [8, 9]),
-                loop: false,
-                frameTicks: 2,
-                next: "sitting"
-            ),
-            new SpriteSheetAnimation("sitting", DirectionMajor(Columns, [9]), loop: true)
-        );
-        var standing = Entity(Direction.Down);
-        var walking = Entity(Direction.Down, movement: new MovementView(17, MovementPace.Walk, true));
-        var sit = new CharacterAnimationCue(CharacterAnimation.Idle, 0) { Emote = "sit", EmoteStartTick = 10 };
-
-        Assert.Equal("sit", Playing(standing, sheet, sit, 11));
-        Assert.Equal("sitting", Playing(standing, sheet, sit, 100));
-        Assert.Equal("walk", Playing(walking, sheet, sit, 100));
-        Assert.Equal(
-            "attack",
-            Playing(standing, sheet, sit with { Animation = CharacterAnimation.Attack, StartTick = 100 }, 101)
-        );
-    }
-
     /// <summary>The blow lands where the maker marked it, and a marked step is reached once a cycle.</summary>
     [Fact]
     public void A_marked_hit_delays_until_its_step()

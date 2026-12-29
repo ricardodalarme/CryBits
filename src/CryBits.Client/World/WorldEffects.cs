@@ -80,13 +80,7 @@ internal sealed class WorldEffects
     internal void Track(ReplicaEntity entity)
     {
         _animationCues.Observe(entity.Key, entity.Vitals is { MaxHp: > 0, Hp: <= 0 });
-        _animationCues.Follow(
-            entity.Key,
-            entity.Movement is { Moving: true },
-            entity.Emote,
-            _view.AnimationTick,
-            _view.Replica.LastServerTick
-        );
+        _animationCues.Follow(entity.Key, entity.Movement is { Moving: true });
     }
 
     internal void Record(in ClientEvent raised) => _animationCues.Record(raised, _view.AnimationTick);

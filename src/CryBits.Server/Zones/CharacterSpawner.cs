@@ -11,7 +11,6 @@ using CryBits.Core.Math;
 using CryBits.Core.Results;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Chat;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Dialogues;
 using CryBits.Gameplay.Shared.Events;
@@ -208,7 +207,6 @@ public sealed class CharacterSpawner : ICharacterSpawner
                 & zone.World.Add(handle, new AttackState(EntityHandle.None, 0, content.Rules.Combat.AttackCycleTicks))
                 & zone.World.Add(handle, new MapAreaContact(0))
                 & zone.World.Add(handle, ActiveStatuses.Empty)
-                & zone.World.Add(handle, Emote.None)
                 & zone.World.Add(handle, default(EventViews))
                 & zone.World.Add(handle, default(HiddenNpcs))
                 & zone.World.Add(handle, default(TextValues));

@@ -10,8 +10,7 @@ public sealed class ChatModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game.AddComponent<Emote>()
-            .AddCommand<SendChat>()
+        game.AddCommand<SendChat>()
             .AddEvent<ChatLine>()
             .AddRefusal(CommandRejectionReason.Muted, "You are muted and cannot chat.");
     }

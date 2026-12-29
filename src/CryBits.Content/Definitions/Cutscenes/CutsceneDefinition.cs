@@ -221,13 +221,6 @@ public sealed record AnimateStep : ActorStep
     public ActorAnimation Animation { get; init; }
 }
 
-/// <summary>An actor plays an animation of its sprite sheet by name, such as a wave.</summary>
-public sealed record EmoteStep : ActorStep
-{
-    /// <summary>The name of the animation.</summary>
-    public string Emote { get; init; } = string.Empty;
-}
-
 /// <summary>A picture on the screen for the duration, which may move.</summary>
 public sealed record PictureStep : CutsceneStep
 {

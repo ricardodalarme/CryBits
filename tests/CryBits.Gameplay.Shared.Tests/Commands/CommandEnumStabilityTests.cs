@@ -61,7 +61,6 @@ public sealed class CommandEnumStabilityTests
         Assert.Equal(31, (int)CommandRejectionReason.Trading);
         Assert.Equal(32, (int)CommandRejectionReason.BankFull);
         Assert.Equal(33, (int)CommandRejectionReason.BankBound);
-        Assert.Equal(34, (int)CommandRejectionReason.GestureLocked);
         Assert.Equal(35, (int)CommandRejectionReason.MissingIngredients);
         Assert.Equal(36, (int)CommandRejectionReason.MissingTool);
         Assert.Equal(37, (int)CommandRejectionReason.SpotEmpty);
@@ -73,7 +72,7 @@ public sealed class CommandEnumStabilityTests
         Assert.Equal(43, (int)CommandRejectionReason.AlreadyKnown);
         Assert.Equal(44, (int)CommandRejectionReason.TrapLimit);
         Assert.Equal(45, (int)CommandRejectionReason.SummonLimit);
-        Assert.Equal(46, Enum.GetValues<CommandRejectionReason>().Length);
+        Assert.Equal(45, Enum.GetValues<CommandRejectionReason>().Length);
     }
 
     /// <summary>The reasons stay distinct, so no two causes share one wire value.</summary>

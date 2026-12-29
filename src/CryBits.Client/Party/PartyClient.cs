@@ -1,5 +1,5 @@
 using CryBits.Client.Modules;
-using CryBits.Client.Social;
+using CryBits.Client.Screens;
 using CryBits.Gameplay.Shared.Party;
 
 namespace CryBits.Client.Party;
