@@ -189,6 +189,52 @@ public sealed class EfItemHistoryRepository : IItemHistoryRepository
     ) => QueryAsync(_context.ItemHistory.AsNoTracking(), from, to, cancellationToken);
 
     /// <inheritdoc />
+    public async Task<Result<ImmutableDictionary<(Guid CharacterId, Guid ItemId), Guid>>> GetLatestTracesAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        try
+        {
+            var latest = await _context
+                .ItemHistory.AsNoTracking()
+                .GroupBy(row => new { row.CharacterId, row.ItemId })
+                .Select(group =>
+                    group
+                        .OrderByDescending(row => row.OccurredAt)
+                        .ThenByDescending(row => row.Tick)
+                        .ThenByDescending(row => row.Id)
+                        .Select(row => new
+                        {
+                            row.CharacterId,
+                            row.ItemId,
+                            row.TraceId,
+                        })
+                        .First()
+                )
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            var builder = ImmutableDictionary.CreateBuilder<(Guid CharacterId, Guid ItemId), Guid>();
+            foreach (var row in latest)
+            {
+                builder[(row.CharacterId, row.ItemId)] = row.TraceId;
+            }
+
+            return Result<ImmutableDictionary<(Guid CharacterId, Guid ItemId), Guid>>.Ok(builder.ToImmutable());
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception) when (StorageErrors.IsStorageFailure(exception))
+        {
+            return Result<ImmutableDictionary<(Guid CharacterId, Guid ItemId), Guid>>.Fail(
+                StorageErrors.Map(exception, "Listing latest item history traces")
+            );
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<Result<int>> PruneBeforeAsync(
         DateTimeOffset cutoff,
         ItemHistoryKind? kind = null,

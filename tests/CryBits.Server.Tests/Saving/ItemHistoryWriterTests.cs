@@ -342,6 +342,315 @@ public sealed class ItemHistoryWriterTests
         Assert.Equal(1, await writer.DrainOnceAsync(TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public async Task SeedAsync_loads_only_latest_trace_per_character_and_item()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var workspace = new Workspace();
+        await MigrateAsync(workspace.Options);
+
+        var olderTrace = Guid.CreateVersion7();
+        var newerTrace = Guid.CreateVersion7();
+        var otherTrace = Guid.CreateVersion7();
+        var t0 = new DateTimeOffset(2026, 12, 23, 5, 0, 0, TimeSpan.Zero);
+
+        await using (var store = EfPersistenceStore.CreateSqlite(workspace.Connection))
+        {
+            var append = await store.History.AppendBatchAsync(
+                [
+                    new ItemHistoryRecord(
+                        Guid.CreateVersion7(),
+                        olderTrace,
+                        t0,
+                        1,
+                        ItemHistoryKind.Created,
+                        ItemHistoryReasons.Shop,
+                        false,
+                        CharacterA.Value,
+                        null,
+                        Item,
+                        1,
+                        0,
+                        1,
+                        0,
+                        null
+                    ),
+                    new ItemHistoryRecord(
+                        Guid.CreateVersion7(),
+                        newerTrace,
+                        t0.AddSeconds(5),
+                        2,
+                        ItemHistoryKind.Created,
+                        ItemHistoryReasons.Shop,
+                        false,
+                        CharacterA.Value,
+                        null,
+                        Item,
+                        1,
+                        1,
+                        2,
+                        0,
+                        null
+                    ),
+                    new ItemHistoryRecord(
+                        Guid.CreateVersion7(),
+                        otherTrace,
+                        t0.AddSeconds(1),
+                        1,
+                        ItemHistoryKind.Created,
+                        ItemHistoryReasons.Shop,
+                        true,
+                        CharacterB.Value,
+                        null,
+                        Money,
+                        10,
+                        0,
+                        10,
+                        0,
+                        null
+                    ),
+                ],
+                ct
+            );
+            Assert.True(append.IsSuccess, append.IsFailure ? append.Error.Message : null);
+
+            var latest = await store.History.GetLatestTracesAsync(ct);
+            Assert.True(latest.IsSuccess, latest.IsFailure ? latest.Error.Message : null);
+            Assert.Equal(2, latest.Value.Count);
+            Assert.Equal(newerTrace, latest.Value[(CharacterA.Value, Item)]);
+            Assert.Equal(otherTrace, latest.Value[(CharacterB.Value, Money)]);
+        }
+
+        // SeedAsync must pick up newerTrace so destroying the item continues newerTrace.
+        var journal = new ServerItemHistoryJournal();
+        var writer = new ItemHistoryWriter(journal, EfPersistenceStoreFactory.FromOptions(workspace.Options));
+        await writer.SeedAsync(ct);
+        Assert.True(
+            journal.TryRecord(
+                Fact(ItemChangeKind.Destroyed, ItemHistoryReasons.Use, false, CharacterA, default, Item, 1, 2, 1, 10)
+            )
+        );
+        Assert.Equal(1, await writer.DrainOnceAsync(ct));
+
+        await using (var store = EfPersistenceStore.CreateSqlite(workspace.Connection))
+        {
+            var rows = (await store.History.ListByCharacterAsync(CharacterA.Value, cancellationToken: ct)).Value;
+            var destroyed = rows.Single(row => row.Kind == ItemHistoryKind.Destroyed);
+            Assert.Equal(newerTrace, destroyed.TraceId);
+        }
+    }
+
+    [Fact]
+    public void BuildTradeRows_does_not_drain_queued_off_tick_facts()
+    {
+        using var workspace = new Workspace();
+        var journal = new ServerItemHistoryJournal();
+        var writer = new ItemHistoryWriter(journal, EfPersistenceStoreFactory.FromOptions(workspace.Options));
+
+        for (var i = 0; i < 50; i++)
+        {
+            Assert.True(
+                journal.TryRecord(
+                    Fact(
+                        ItemChangeKind.Created,
+                        ItemHistoryReasons.Quest,
+                        false,
+                        CharacterA,
+                        default,
+                        Item,
+                        1,
+                        i,
+                        i + 1,
+                        i + 1
+                    )
+                )
+            );
+        }
+
+        var rows = writer.BuildTradeRows([
+            Fact(
+                ItemChangeKind.Moved,
+                ItemHistoryReasons.Trade,
+                false,
+                CharacterA,
+                CharacterB,
+                Item,
+                1,
+                50,
+                49,
+                60,
+                reference: 1
+            ),
+            Fact(
+                ItemChangeKind.Moved,
+                ItemHistoryReasons.Trade,
+                false,
+                CharacterB,
+                CharacterA,
+                Item,
+                1,
+                0,
+                1,
+                60,
+                reference: 1
+            ),
+        ]);
+
+        Assert.Equal(2, rows.Length);
+        Assert.Equal(50, journal.Count);
+    }
+
+    [Fact]
+    public async Task Queued_loot_fact_followed_by_BuildTradeRows_preserves_causal_trace_without_drain_regression()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var workspace = new Workspace();
+        await MigrateAsync(workspace.Options);
+
+        var journal = new ServerItemHistoryJournal();
+        var writer = new ItemHistoryWriter(
+            journal,
+            EfPersistenceStoreFactory.FromOptions(workspace.Options),
+            coalesceTicks: 0
+        );
+
+        // CharacterA loots Item on tick 10 (queued, not yet drained to DB).
+        Assert.True(
+            journal.TryRecord(
+                Fact(ItemChangeKind.Created, ItemHistoryReasons.Loot, false, CharacterA, default, Item, 1, 0, 1, 10)
+            )
+        );
+        Assert.Equal(1, journal.Count);
+
+        // Immediately on tick 10, CharacterA trades Item to CharacterB via BuildTradeRows (before DrainOnceAsync).
+        var tradeRows = writer.BuildTradeRows([
+            Fact(
+                ItemChangeKind.Moved,
+                ItemHistoryReasons.Trade,
+                false,
+                CharacterA,
+                CharacterB,
+                Item,
+                1,
+                1,
+                0,
+                10,
+                reference: 42
+            ),
+            Fact(
+                ItemChangeKind.Moved,
+                ItemHistoryReasons.Trade,
+                false,
+                CharacterB,
+                CharacterA,
+                Item,
+                1,
+                0,
+                1,
+                10,
+                reference: 42
+            ),
+        ]);
+
+        // Tick-thread BuildTradeRows did NOT drain the queued loot fact, yet linked both trade rows to it.
+        Assert.Equal(1, journal.Count);
+        Assert.Equal(2, tradeRows.Length);
+        var tradeTrace = tradeRows[0].TraceId;
+        Assert.Equal(tradeTrace, tradeRows[1].TraceId);
+
+        // CharacterA now receives a brand-new Item via trade from CharacterB on tick 11 (different trace).
+        var secondLotRows = writer.BuildTradeRows([
+            Fact(ItemChangeKind.Created, ItemHistoryReasons.Shop, false, CharacterA, default, Item, 1, 0, 1, 11),
+        ]);
+        var newerTraceForA = secondLotRows[0].TraceId;
+        Assert.NotEqual(tradeTrace, newerTraceForA);
+
+        // Draining the older queued loot fact must write it with tradeTrace and MUST NOT roll CharacterA's
+        // latest trace back from newerTraceForA to tradeTrace.
+        Assert.Equal(1, await writer.DrainOnceAsync(ct));
+
+        Assert.True(
+            journal.TryRecord(
+                Fact(ItemChangeKind.Destroyed, ItemHistoryReasons.Use, false, CharacterA, default, Item, 1, 1, 0, 12)
+            )
+        );
+        Assert.True(
+            journal.TryRecord(
+                Fact(ItemChangeKind.Destroyed, ItemHistoryReasons.Use, false, CharacterB, default, Item, 1, 1, 0, 12)
+            )
+        );
+        Assert.Equal(2, await writer.DrainOnceAsync(ct));
+
+        await using var store = EfPersistenceStore.CreateSqlite(workspace.Connection);
+        var all = (await store.History.ListAllAsync(null, null, ct)).Value;
+        var lootRow = all.Single(row => row.Reason == ItemHistoryReasons.Loot);
+        var destroyedA = all.Single(row =>
+            row.Kind == ItemHistoryKind.Destroyed && row.CharacterId == CharacterA.Value
+        );
+        var destroyedB = all.Single(row =>
+            row.Kind == ItemHistoryKind.Destroyed && row.CharacterId == CharacterB.Value
+        );
+
+        Assert.Equal(tradeTrace, lootRow.TraceId);
+        Assert.Equal(newerTraceForA, destroyedA.TraceId);
+        Assert.Equal(tradeTrace, destroyedB.TraceId);
+    }
+
+    [Fact]
+    public void Journal_bounds_capacity_and_counts_drops_when_saturated()
+    {
+        var journal = new ServerItemHistoryJournal(capacity: 3);
+        Assert.Equal(3, journal.Capacity);
+
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.True(
+                journal.TryRecord(
+                    Fact(
+                        ItemChangeKind.Created,
+                        ItemHistoryReasons.Quest,
+                        false,
+                        CharacterA,
+                        default,
+                        Item,
+                        1,
+                        i,
+                        i + 1,
+                        i + 1
+                    )
+                )
+            );
+        }
+
+        Assert.Equal(3, journal.Count);
+        Assert.Equal(0, journal.DroppedCount);
+
+        Assert.False(
+            journal.TryRecord(
+                Fact(ItemChangeKind.Created, ItemHistoryReasons.Quest, false, CharacterA, default, Item, 1, 3, 4, 4)
+            )
+        );
+        Assert.False(
+            journal.TryRecord(
+                Fact(ItemChangeKind.Created, ItemHistoryReasons.Quest, false, CharacterA, default, Item, 1, 4, 5, 5)
+            )
+        );
+        Assert.Equal(3, journal.Count);
+        Assert.Equal(2, journal.DroppedCount);
+
+        var drained = new List<ItemHistoryFact>();
+        Assert.Equal(2, journal.Drain(drained, 2));
+        Assert.Equal(1, journal.Count);
+
+        Assert.True(
+            journal.TryRecord(
+                Fact(ItemChangeKind.Created, ItemHistoryReasons.Quest, false, CharacterA, default, Item, 1, 5, 6, 6)
+            )
+        );
+        Assert.Equal(2, journal.Count);
+        Assert.Equal(2, journal.DroppedCount);
+    }
+
     private sealed class FailingOnceStores(IPersistenceStoreFactory inner) : IPersistenceStoreFactory
     {
         public bool FailNext { get; set; }

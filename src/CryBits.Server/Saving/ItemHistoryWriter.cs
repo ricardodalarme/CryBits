@@ -44,13 +44,13 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
     private readonly Lock _stateGate = new();
     private readonly Dictionary<(Guid Character, Guid Item), Guid> _latestTrace = [];
     private readonly Dictionary<TransferKey, Guid> _pendingTransfers = [];
+    private readonly Dictionary<TransferKey, Guid> _priorTradeTraces = [];
     private readonly CancellationTokenSource _lifetime = new();
     private readonly byte[] _run = RandomNumberGenerator.GetBytes(16);
 
-    // Rows built but not yet handed to a batch, oldest first.
-    private readonly List<ItemHistoryRecord> _built = [];
     private ImmutableArray<ItemHistoryRecord> _unstored = [];
     private Task? _loop;
+    private long _lastTradeReference;
     private bool _seeded;
 
     /// <summary>Creates the writer.</summary>
@@ -72,6 +72,7 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
         _timeProvider = timeProvider ?? TimeProvider.System;
         _logger = logger ?? NullLogger<ItemHistoryWriter>.Instance;
         CoalesceTicks = Math.Max(0, coalesceTicks);
+        _journal.TraceResolver = AssignTrace;
     }
 
     /// <summary>The number of ticks across which tiny identical changes are joined.</summary>
@@ -109,7 +110,7 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
             _logger.LogError(
                 exception,
                 "The item history writer could not flush on shutdown; {Count} change(s) are not in the ledger.",
-                _unstored.Length + _built.Count + _journal.Count
+                _unstored.Length + _journal.Count
             );
         }
     }
@@ -137,7 +138,7 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
         var scope = await _stores.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
         await using (scope.ConfigureAwait(false))
         {
-            var existing = await scope.History.ListAllAsync(null, null, cancellationToken).ConfigureAwait(false);
+            var existing = await scope.History.GetLatestTracesAsync(cancellationToken).ConfigureAwait(false);
             if (existing.IsFailure)
             {
                 _logger.LogWarning(
@@ -150,9 +151,9 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
             {
                 lock (_stateGate)
                 {
-                    foreach (var row in existing.Value)
+                    foreach (var (key, traceId) in existing.Value)
                     {
-                        _latestTrace[(row.CharacterId, row.ItemId)] = row.TraceId;
+                        _latestTrace.TryAdd(key, traceId);
                     }
 
                     _seeded = true;
@@ -280,8 +281,7 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
     /// <param name="facts">The trade's facts.</param>
     /// <returns>The rows. This writer does not append them.</returns>
     /// <remarks>
-    /// Memory only, so the tick thread may call it. Facts queued before the trade are turned into rows first,
-    /// which keeps each item's trace in order.
+    /// Memory only and O(facts), so the tick thread may call it without draining queued off-tick history.
     /// </remarks>
     public ImmutableArray<ItemHistoryRecord> BuildTradeRows(ImmutableArray<ItemHistoryFact> facts)
     {
@@ -293,7 +293,6 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
         var rows = new List<ItemHistoryRecord>(facts.Length);
         lock (_stateGate)
         {
-            BuildQueuedRowsLocked(int.MaxValue);
             AppendFactsLocked(facts, _timeProvider.GetUtcNow(), rows);
         }
 
@@ -302,30 +301,177 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
 
     private ImmutableArray<ItemHistoryRecord> TakeRows()
     {
-        lock (_stateGate)
+        var traced = new List<ServerItemHistoryJournal.TracedFact>();
+        if (_journal.DrainTraced(traced, BatchSize) == 0)
         {
-            BuildQueuedRowsLocked(BatchSize - _built.Count);
-            var count = Math.Min(BatchSize, _built.Count);
-            if (count == 0)
+            return [];
+        }
+
+        var now = _timeProvider.GetUtcNow();
+        var rows = new List<ItemHistoryRecord>(traced.Count);
+        var hasUntraced = false;
+        for (var index = 0; index < traced.Count; index++)
+        {
+            if (traced[index].TraceId is null)
             {
-                return [];
+                hasUntraced = true;
+                break;
+            }
+        }
+
+        if (!hasUntraced)
+        {
+            for (var index = 0; index < traced.Count; index++)
+            {
+                AppendPreTracedRow(traced[index].Fact, traced[index].TraceId!.Value, now, rows);
             }
 
-            ImmutableArray<ItemHistoryRecord> batch = [.. _built.GetRange(0, count)];
-            _built.RemoveRange(0, count);
-            return batch;
+            return [.. rows];
+        }
+
+        lock (_stateGate)
+        {
+            for (var index = 0; index < traced.Count; index++)
+            {
+                var entry = traced[index];
+                if (entry.TraceId is { } traceId)
+                {
+                    AppendPreTracedRow(entry.Fact, traceId, now, rows);
+                }
+                else
+                {
+                    var resolved = AssignTraceLocked(entry.Fact);
+                    AppendPreTracedRow(entry.Fact, resolved, now, rows);
+                }
+            }
+        }
+
+        return [.. rows];
+    }
+
+    private Guid AssignTrace(ItemHistoryFact fact)
+    {
+        lock (_stateGate)
+        {
+            return AssignTraceLocked(fact);
         }
     }
 
-    private void BuildQueuedRowsLocked(int maximum)
+    private Guid AssignTraceLocked(in ItemHistoryFact fact)
     {
-        var facts = new List<ItemHistoryFact>();
-        if (maximum <= 0 || _journal.Drain(facts, maximum) == 0)
+        var character = fact.Character.Value;
+        var item = fact.Item.Value;
+        var other = fact.Other.IsEmpty ? (Guid?)null : fact.Other.Value;
+        var ground = fact.GroundKey.IsEmpty ? Guid.Empty : fact.GroundKey.Value;
+        var reference = TradeReferenceOf(fact.Reference);
+
+        if (fact.Kind == ItemChangeKind.Created)
+        {
+            var created = Guid.CreateVersion7();
+            _latestTrace[(character, item)] = created;
+            return created;
+        }
+
+        if (fact.Kind == ItemChangeKind.Destroyed)
+        {
+            var destroyed = _latestTrace.TryGetValue((character, item), out var known) ? known : Guid.CreateVersion7();
+            _latestTrace[(character, item)] = destroyed;
+            return destroyed;
+        }
+
+        var incoming = fact.After > fact.Before;
+        var outgoing = fact.After < fact.Before;
+
+        if (incoming && other is { } source)
+        {
+            var incomingKey = new TransferKey(reference, ground, item, source);
+            if (_pendingTransfers.Remove(incomingKey, out var incomingTrace))
+            {
+                if (
+                    reference != 0
+                    && _latestTrace.TryGetValue((character, item), out var prior)
+                    && prior != incomingTrace
+                )
+                {
+                    if (reference != _lastTradeReference || _priorTradeTraces.Count >= 64)
+                    {
+                        _priorTradeTraces.Clear();
+                        _lastTradeReference = reference;
+                    }
+
+                    _priorTradeTraces[new TransferKey(reference, ground, item, character)] = prior;
+                }
+
+                _latestTrace[(character, item)] = incomingTrace;
+                return incomingTrace;
+            }
+        }
+
+        var outgoingKey = new TransferKey(reference, ground, item, character);
+        Guid trace;
+        var keptPrior = false;
+        if (outgoing && reference != 0 && _priorTradeTraces.Remove(outgoingKey, out var priorTrace))
+        {
+            trace = priorTrace;
+            keptPrior = true;
+        }
+        else
+        {
+            trace = _latestTrace.TryGetValue((character, item), out var known) ? known : Guid.CreateVersion7();
+        }
+
+        if (!keptPrior)
+        {
+            _latestTrace[(character, item)] = trace;
+        }
+
+        if (outgoing && (other is not null || ground != Guid.Empty))
+        {
+            _pendingTransfers[outgoingKey] = trace;
+        }
+
+        return trace;
+    }
+
+    private void AppendPreTracedRow(
+        in ItemHistoryFact fact,
+        Guid trace,
+        DateTimeOffset now,
+        List<ItemHistoryRecord> rows
+    )
+    {
+        if (fact.Character.IsEmpty || fact.Item.IsEmpty || fact.Amount <= 0)
         {
             return;
         }
 
-        AppendFactsLocked(facts, _timeProvider.GetUtcNow(), _built);
+        var reference = TradeReferenceOf(fact.Reference);
+        var ground = fact.GroundKey.IsEmpty ? (Guid?)null : fact.GroundKey.Value;
+        var row = new ItemHistoryRecord(
+            Guid.CreateVersion7(),
+            trace,
+            now,
+            fact.Tick.Value,
+            ToLedgerKind(fact.Kind),
+            fact.Reason,
+            fact.IsMoney,
+            fact.Character.Value,
+            fact.Other.IsEmpty ? null : fact.Other.Value,
+            fact.Item.Value,
+            fact.Amount,
+            fact.Before,
+            fact.After,
+            reference,
+            ground
+        );
+
+        if (rows.Count > 0 && CanJoin(rows[^1], row, out var joined))
+        {
+            rows[^1] = joined;
+            return;
+        }
+
+        rows.Add(row);
     }
 
     private void AppendFactsLocked(

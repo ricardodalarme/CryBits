@@ -625,6 +625,21 @@ internal sealed class FakeItemHistoryRepository : IItemHistoryRepository
             Result<ImmutableArray<ItemHistoryRecord>>.Ok([.. Snapshot().Where(row => row.Reference == reference)])
         );
 
+    public Task<Result<ImmutableDictionary<(Guid CharacterId, Guid ItemId), Guid>>> GetLatestTracesAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        var builder = ImmutableDictionary.CreateBuilder<(Guid CharacterId, Guid ItemId), Guid>();
+        foreach (var row in Snapshot())
+        {
+            builder[(row.CharacterId, row.ItemId)] = row.TraceId;
+        }
+
+        return Task.FromResult(
+            Result<ImmutableDictionary<(Guid CharacterId, Guid ItemId), Guid>>.Ok(builder.ToImmutable())
+        );
+    }
+
     public Task<Result<ImmutableArray<ItemHistoryRecord>>> ListAllAsync(
         DateTimeOffset? from = null,
         DateTimeOffset? to = null,

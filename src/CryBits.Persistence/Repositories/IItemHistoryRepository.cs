@@ -69,6 +69,13 @@ public interface IItemHistoryRepository
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>Returns the latest trace identity for each character and item pair in the ledger.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>A map from <c>(CharacterId, ItemId)</c> to the latest <c>TraceId</c>.</returns>
+    Task<Result<ImmutableDictionary<(Guid CharacterId, Guid ItemId), Guid>>> GetLatestTracesAsync(
+        CancellationToken cancellationToken = default
+    );
+
     /// <summary>Removes entries older than a cutoff, optionally only one kind, for the retention policy.</summary>
     /// <param name="cutoff">Entries recorded before this time are removed.</param>
     /// <param name="kind">The kind to prune, or <see langword="null"/> for every kind.</param>
