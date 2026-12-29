@@ -37,6 +37,12 @@ public sealed class CharacterRoster
     /// <summary>Whether something besides the binding still needs an entry; set by the item ledger.</summary>
     internal Func<CharacterEntry, bool> IsHeld { get; set; } = static _ => false;
 
+    /// <summary>Invoked under <see cref="Gate"/> when an entry is bound into the roster.</summary>
+    internal Action<Guid, Guid>? OnBound { get; set; }
+
+    /// <summary>Invoked under <see cref="Gate"/> when an entry is pruned after leaving the world.</summary>
+    internal Action<Guid, Guid>? OnPruned { get; set; }
+
     private readonly TimeProvider _timeProvider;
 
     internal CharacterRoster(SaveScheduler scheduler, TimeProvider timeProvider)
@@ -172,6 +178,7 @@ public sealed class CharacterRoster
                 entry.Played = new PlayedClock(record.State.PlayedTicks, _scheduler.CurrentTick().Value);
             }
 
+            OnBound?.Invoke(entry.CharacterId, entry.Raw.AccountId);
             return true;
         }
     }
@@ -321,6 +328,8 @@ public sealed class CharacterRoster
         {
             ByCharacter.Remove(entry.CharacterId);
         }
+
+        OnPruned?.Invoke(entry.CharacterId, entry.Raw.AccountId);
     }
 
     /// <summary>Prunes the entry of one character when it has no reason to remain.</summary>

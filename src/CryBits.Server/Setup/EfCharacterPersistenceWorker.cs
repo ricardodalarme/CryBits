@@ -117,6 +117,9 @@ public sealed class EfCharacterPersistenceWorker : ICharacterPersistenceWorker, 
     public bool IsJointSavePending(Guid changeId) => _worker.IsJointSavePending(changeId);
 
     /// <inheritdoc />
+    public void Forget(Guid characterId) => _worker.Forget(characterId);
+
+    /// <inheritdoc />
     public async Task<bool> FlushAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default)
     {
         var result = await _worker.FlushAsync(timeout, cancellationToken).ConfigureAwait(false);

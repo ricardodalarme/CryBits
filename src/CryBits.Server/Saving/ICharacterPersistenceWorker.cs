@@ -72,6 +72,10 @@ public interface ICharacterPersistenceWorker
     /// <remarks>A worker without transactions refuses, so the move never happens.</remarks>
     bool TryEnqueueChange(Persistence.Records.CharacterRecord record, Persistence.Outbox.OutboxMessage change) => false;
 
+    /// <summary>Releases cached version state for a character that left the world once its writes drain.</summary>
+    /// <param name="characterId">The durable character identity.</param>
+    void Forget(Guid characterId) { }
+
     /// <summary>Stops accepting snapshots and flushes everything already queued.</summary>
     /// <param name="timeout">The flush deadline, or <see langword="null"/> for the configured default.</param>
     /// <param name="cancellationToken">Cancels the wait.</param>

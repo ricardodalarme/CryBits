@@ -657,6 +657,53 @@ public sealed class CharacterPersistenceWorkerTests
         Assert.Empty(gateway.Saves);
     }
 
+    [Fact]
+    public async Task Forget_evicts_cached_version_after_drain_and_relogin_uses_fresh_db_version()
+    {
+        var gateway = new FakeCharacterPersistenceGateway();
+        var character = TestData.Character();
+        gateway.Seed(character);
+        using var worker = CreateWorker(gateway);
+        using var stop = new CancellationTokenSource();
+        var run = worker.RunAsync(stop.Token);
+
+        // Save once so the worker caches version 2.
+        Assert.True(worker.TryEnqueue(character, CharacterSnapshotPriority.Dirty));
+        await WaitForAsync(() => worker.SavedCount == 1);
+        Assert.Equal(1, worker.TrackedVersionCount);
+
+        // Enqueue disconnect save and forget while pending -> evicted once drained.
+        Assert.True(worker.TryEnqueue(character, CharacterSnapshotPriority.Disconnect));
+        worker.Forget(character.Id);
+        await WaitForAsync(() => worker.SavedCount == 2 && !worker.HasPending(character.Id));
+        Assert.Equal(0, worker.TrackedVersionCount);
+
+        // Re-login loads the latest version from the database (version 3) and saves without conflict.
+        var reloaded = (await gateway.LoadAsync(character.Id, CancellationToken.None)).Value;
+        Assert.Equal(character.Version + 2, reloaded.Version);
+        Assert.True(worker.TryEnqueue(reloaded, CharacterSnapshotPriority.Dirty));
+        await WaitForAsync(() => worker.SavedCount == 3);
+        Assert.Equal(0, worker.FailedCount);
+
+        // Immediate Forget when idle evicts synchronously.
+        worker.Forget(character.Id);
+        Assert.Equal(0, worker.TrackedVersionCount);
+
+        await stop.CancelAsync();
+        await run.WaitAsync(WaitLimit);
+    }
+
+    private static async Task WaitForAsync(Func<bool> condition)
+    {
+        var deadline = DateTimeOffset.UtcNow + WaitLimit;
+        while (!condition() && DateTimeOffset.UtcNow < deadline)
+        {
+            await Task.Delay(5);
+        }
+
+        Assert.True(condition());
+    }
+
     private static CharacterPersistenceWorker CreateWorker(
         FakeCharacterPersistenceGateway gateway,
         Action<CharacterPersistenceOutcome>? observer = null,

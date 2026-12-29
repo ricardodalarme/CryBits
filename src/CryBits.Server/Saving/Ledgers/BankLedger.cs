@@ -42,9 +42,38 @@ public sealed class BankLedger : IBankVaults, IZoneStagedLedger
     private readonly HashSet<(string Owner, Guid Bank)> _unreadable = [];
     private readonly List<Staged> _staged = [];
     private readonly Dictionary<EntityKey, Guid> _unstored = [];
+    private readonly Dictionary<string, HashSet<Guid>> _unstoredByOwner = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, int> _loadingPins = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, HashSet<Guid>> _pendingBind = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, long> _ownerGeneration = [with(StringComparer.Ordinal)];
+    private readonly HashSet<string> _evictable = [with(StringComparer.Ordinal)];
     private readonly Dictionary<string, (EntityKey Holder, long Tick)> _holders = [with(StringComparer.Ordinal)];
     private ZoneId _stagingZone = ZoneId.Empty;
     private long _sequence;
+
+    /// <summary>The number of bank owners (characters or accounts) currently cached in memory.</summary>
+    public int LoadedOwnerCount
+    {
+        get
+        {
+            lock (_roster.Gate)
+            {
+                return _loaded.Count;
+            }
+        }
+    }
+
+    /// <summary>The number of bank vaults currently cached in memory.</summary>
+    public int CachedVaultCount
+    {
+        get
+        {
+            lock (_roster.Gate)
+            {
+                return _vaults.Count;
+            }
+        }
+    }
 
     internal BankLedger(
         ICharacterPersistenceWorker worker,
@@ -73,40 +102,115 @@ public sealed class BankLedger : IBankVaults, IZoneStagedLedger
         ArgumentNullException.ThrowIfNull(banks);
         ArgumentNullException.ThrowIfNull(character);
 
-        string[] owners = [BankRecord.CharacterOwner(character.Id), BankRecord.AccountOwner(character.AccountId)];
+        string[] allOwners = [BankRecord.CharacterOwner(character.Id), BankRecord.AccountOwner(character.AccountId)];
+        string[] toFetch;
+        Dictionary<string, long>? snapshotGen = null;
+
         lock (_roster.Gate)
         {
-            owners = [.. owners.Where(owner => !_loaded.Contains(owner))];
-        }
-
-        if (owners.Length == 0)
-        {
-            return;
-        }
-
-        var records = await banks.ListAsync(owners, cancellationToken).ConfigureAwait(false);
-        lock (_roster.Gate)
-        {
-            foreach (var record in records)
+            foreach (var owner in allOwners)
             {
-                var key = (record.Owner, record.BankId);
-                if (TryParse(record.StateJson, out var vault))
-                {
-                    _ = _vaults.TryAdd(key, vault);
-                }
-                else
-                {
-                    // Left as it is stored: a bank nobody can read must not be written over.
-                    _unreadable.Add(key);
-                    _logger.LogError(
-                        "The bank {BankId} of {Owner} cannot be read; it stays closed.",
-                        record.BankId,
-                        record.Owner
-                    );
-                }
+                _loadingPins[owner] = _loadingPins.GetValueOrDefault(owner) + 1;
+                _evictable.Remove(owner);
             }
 
-            _loaded.UnionWith(owners);
+            toFetch = [.. allOwners.Where(owner => !_loaded.Contains(owner))];
+            if (toFetch.Length > 0)
+            {
+                snapshotGen = new Dictionary<string, long>(toFetch.Length, StringComparer.Ordinal);
+                foreach (var owner in toFetch)
+                {
+                    snapshotGen[owner] = _ownerGeneration.GetValueOrDefault(owner);
+                }
+            }
+        }
+
+        try
+        {
+            var records =
+                toFetch.Length == 0 ? [] : await banks.ListAsync(toFetch, cancellationToken).ConfigureAwait(false);
+
+            lock (_roster.Gate)
+            {
+                if (toFetch.Length > 0)
+                {
+                    var validOwners = new HashSet<string>(StringComparer.Ordinal);
+                    foreach (var owner in toFetch)
+                    {
+                        if (
+                            _ownerGeneration.GetValueOrDefault(owner) == snapshotGen![owner]
+                            && !_loaded.Contains(owner)
+                        )
+                        {
+                            validOwners.Add(owner);
+                        }
+                    }
+
+                    foreach (var record in records)
+                    {
+                        if (!validOwners.Contains(record.Owner))
+                        {
+                            continue;
+                        }
+
+                        var key = (record.Owner, record.BankId);
+                        if (TryParse(record.StateJson, out var vault))
+                        {
+                            _ = _vaults.TryAdd(key, vault);
+                        }
+                        else
+                        {
+                            // Left as it is stored: a bank nobody can read must not be written over.
+                            _unreadable.Add(key);
+                            _logger.LogError(
+                                "The bank {BankId} of {Owner} cannot be read; it stays closed.",
+                                record.BankId,
+                                record.Owner
+                            );
+                        }
+                    }
+
+                    _loaded.UnionWith(validOwners);
+                }
+
+                // Pin both owners until the character is bound into the roster so another character draining on
+                // the same account cannot evict them in the SelectAsync -> BindCharacter window.
+                if (!_roster.ByCharacter.ContainsKey(character.Id))
+                {
+                    foreach (var owner in allOwners)
+                    {
+                        if (!_pendingBind.TryGetValue(owner, out var chars))
+                        {
+                            chars = [];
+                            _pendingBind[owner] = chars;
+                        }
+
+                        chars.Add(character.Id);
+                    }
+                }
+
+                _evictable.ExceptWith(allOwners);
+            }
+        }
+        finally
+        {
+            lock (_roster.Gate)
+            {
+                foreach (var owner in allOwners)
+                {
+                    if (_loadingPins.TryGetValue(owner, out var count))
+                    {
+                        if (count <= 1)
+                        {
+                            _loadingPins.Remove(owner);
+                        }
+                        else
+                        {
+                            _loadingPins[owner] = count - 1;
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -367,7 +471,215 @@ public sealed class BankLedger : IBankVaults, IZoneStagedLedger
         CharacterRoster.MarkPlayedLocked(entry, record.State.PlayedTicks, change.Tick.Value);
         _vaults[staged.Key] = change.Vault;
         _unstored[change.Character] = changeId;
+        if (!_unstoredByOwner.TryGetValue(staged.Key.Owner, out var pendingIds))
+        {
+            pendingIds = [];
+            _unstoredByOwner[staged.Key.Owner] = pendingIds;
+        }
+
+        pendingIds.Add(changeId);
+        _ownerGeneration[staged.Key.Owner] = _ownerGeneration.GetValueOrDefault(staged.Key.Owner) + 1;
+        _evictable.Remove(staged.Key.Owner);
         return true;
+    }
+
+    /// <summary>Releases any pre-bind pin held for a character once it is bound in <see cref="CharacterRoster"/>.</summary>
+    internal void ReleasePendingBindLocked(Guid characterId, Guid accountId)
+    {
+        ReleasePendingBindOwnerLocked(BankRecord.CharacterOwner(characterId), characterId);
+        ReleasePendingBindOwnerLocked(BankRecord.AccountOwner(accountId), characterId);
+    }
+
+    private void ReleasePendingBindOwnerLocked(string owner, Guid characterId)
+    {
+        if (_pendingBind.TryGetValue(owner, out var chars) && chars.Remove(characterId) && chars.Count == 0)
+        {
+            _pendingBind.Remove(owner);
+        }
+    }
+
+    /// <summary>Marks a departing character's personal and account bank owners as eligible for eviction.</summary>
+    internal void MarkEvictableLocked(Guid characterId, Guid accountId)
+    {
+        ReleasePendingBindLocked(characterId, accountId);
+        _evictable.Add(BankRecord.CharacterOwner(characterId));
+        _evictable.Add(BankRecord.AccountOwner(accountId));
+        EvictMarkedLocked();
+    }
+
+    /// <summary>Evicts any previously marked bank owners whose pending saves have finished.</summary>
+    internal void EvictPending()
+    {
+        lock (_roster.Gate)
+        {
+            if (_evictable.Count == 0)
+            {
+                return;
+            }
+
+            EvictMarkedLocked();
+        }
+    }
+
+    private void EvictMarkedLocked()
+    {
+        if (_evictable.Count == 0)
+        {
+            return;
+        }
+
+        // Prune completed unstored tracking entries so disconnected characters do not linger in _unstored.
+        if (_unstored.Count > 0)
+        {
+            List<EntityKey>? completedCharacters = null;
+            foreach (var (key, changeId) in _unstored)
+            {
+                if (!_worker.IsJointSavePending(changeId))
+                {
+                    completedCharacters ??= [];
+                    completedCharacters.Add(key);
+                }
+            }
+
+            if (completedCharacters is not null)
+            {
+                foreach (var key in completedCharacters)
+                {
+                    _unstored.Remove(key);
+                }
+            }
+        }
+
+        if (_holders.Count > 0)
+        {
+            List<string>? staleHolders = null;
+            foreach (var (account, held) in _holders)
+            {
+                if (!_roster.ByKey.ContainsKey(held.Holder))
+                {
+                    staleHolders ??= [];
+                    staleHolders.Add(account);
+                }
+            }
+
+            if (staleHolders is not null)
+            {
+                foreach (var account in staleHolders)
+                {
+                    _holders.Remove(account);
+                }
+            }
+        }
+
+        List<string>? evicted = null;
+        List<string>? reactivated = null;
+        foreach (var owner in _evictable)
+        {
+            if (IsOwnerInRosterLocked(owner))
+            {
+                reactivated ??= [];
+                reactivated.Add(owner);
+                continue;
+            }
+
+            if (
+                _loadingPins.GetValueOrDefault(owner) > 0
+                || (_pendingBind.TryGetValue(owner, out var pendingChars) && pendingChars.Count > 0)
+            )
+            {
+                continue;
+            }
+
+            if (HasStagedForOwnerLocked(owner))
+            {
+                continue;
+            }
+
+            if (_unstoredByOwner.TryGetValue(owner, out var pendingIds))
+            {
+                pendingIds.RemoveWhere(id => !_worker.IsJointSavePending(id));
+                if (pendingIds.Count > 0)
+                {
+                    continue;
+                }
+
+                _unstoredByOwner.Remove(owner);
+            }
+
+            evicted ??= [];
+            evicted.Add(owner);
+        }
+
+        if (reactivated is not null)
+        {
+            foreach (var owner in reactivated)
+            {
+                _evictable.Remove(owner);
+            }
+        }
+
+        if (evicted is null)
+        {
+            return;
+        }
+
+        var evictedSet = new HashSet<string>(evicted, StringComparer.Ordinal);
+        foreach (var owner in evicted)
+        {
+            _evictable.Remove(owner);
+            _loaded.Remove(owner);
+            _holders.Remove(owner);
+            _ownerGeneration.Remove(owner);
+        }
+
+        List<(string Owner, Guid Bank)>? vaultKeys = null;
+        foreach (var key in _vaults.Keys)
+        {
+            if (evictedSet.Contains(key.Owner))
+            {
+                vaultKeys ??= [];
+                vaultKeys.Add(key);
+            }
+        }
+
+        if (vaultKeys is not null)
+        {
+            foreach (var key in vaultKeys)
+            {
+                _vaults.Remove(key);
+            }
+        }
+
+        _unreadable.RemoveWhere(key => evictedSet.Contains(key.Owner));
+    }
+
+    private bool IsOwnerInRosterLocked(string owner)
+    {
+        foreach (var entry in _roster.ByCharacter.Values)
+        {
+            if (
+                string.Equals(BankRecord.CharacterOwner(entry.CharacterId), owner, StringComparison.Ordinal)
+                || string.Equals(BankRecord.AccountOwner(entry.Raw.AccountId), owner, StringComparison.Ordinal)
+            )
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool HasStagedForOwnerLocked(string owner)
+    {
+        for (var index = 0; index < _staged.Count; index++)
+        {
+            if (string.Equals(_staged[index].Key.Owner, owner, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     internal static string Write(BankVault vault) =>

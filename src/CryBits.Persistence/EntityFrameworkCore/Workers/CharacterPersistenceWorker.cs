@@ -58,6 +58,7 @@ public sealed class CharacterPersistenceWorker : IDisposable
     private readonly Dictionary<Guid, CharacterSnapshotWorkItem> _deferred = [];
     private readonly Dictionary<Guid, Task> _inFlight = [];
     private readonly Dictionary<Guid, long> _savedVersions = [];
+    private readonly HashSet<Guid> _evictWhenDrained = [];
 
     /// <summary>Consecutive failed writes per character, for the retry delay. Guarded by the gate.</summary>
     private readonly Dictionary<Guid, int> _retries = [];
@@ -139,6 +140,18 @@ public sealed class CharacterPersistenceWorker : IDisposable
         }
     }
 
+    /// <summary>The number of characters whose latest saved version is currently cached in memory.</summary>
+    public int TrackedVersionCount
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _savedVersions.Count;
+            }
+        }
+    }
+
     /// <summary>Whether a snapshot of the character is accepted and not yet stored.</summary>
     /// <param name="characterId">The character identity.</param>
     /// <returns><see langword="true"/> while a write is waiting or running.</returns>
@@ -146,12 +159,39 @@ public sealed class CharacterPersistenceWorker : IDisposable
     {
         lock (_gate)
         {
-            return _due.ContainsKey(characterId)
-                || _deferred.ContainsKey(characterId)
-                || _inFlight.ContainsKey(characterId)
-                || NewestGroupOf(characterId) is not null;
+            return HasPendingLocked(characterId);
         }
     }
+
+    /// <summary>
+    /// Releases the cached version of a character that has left the world once its pending writes finish.
+    /// </summary>
+    /// <param name="characterId">The durable character identity.</param>
+    /// <remarks>
+    /// When no write is pending, the cached version is removed immediately; otherwise it is removed as soon as
+    /// the last pending write completes. A later login reloads the latest version from the database.
+    /// </remarks>
+    public void Forget(Guid characterId)
+    {
+        lock (_gate)
+        {
+            if (!HasPendingLocked(characterId))
+            {
+                _savedVersions.Remove(characterId);
+                _evictWhenDrained.Remove(characterId);
+            }
+            else
+            {
+                _evictWhenDrained.Add(characterId);
+            }
+        }
+    }
+
+    private bool HasPendingLocked(Guid characterId) =>
+        _due.ContainsKey(characterId)
+        || _deferred.ContainsKey(characterId)
+        || _inFlight.ContainsKey(characterId)
+        || NewestGroupOf(characterId) is not null;
 
     /// <summary>Whether the joint save with this exact change identity has not been stored yet.</summary>
     /// <param name="changeId">The outbox message identity of the pair.</param>
@@ -194,6 +234,11 @@ public sealed class CharacterPersistenceWorker : IDisposable
             if (_closed)
             {
                 return false;
+            }
+
+            if (item.Priority > CharacterSnapshotPriority.Disconnect)
+            {
+                _evictWhenDrained.Remove(item.CharacterId);
             }
 
             if (NewestGroupOf(item.CharacterId) is { IsWriting: false } group)
@@ -314,6 +359,7 @@ public sealed class CharacterPersistenceWorker : IDisposable
             _due.Remove(record.Id);
             _deferred.Remove(record.Id);
             _retries.Remove(record.Id);
+            _evictWhenDrained.Remove(record.Id);
             group.Members[record.Id] = record;
         }
 
@@ -593,6 +639,10 @@ public sealed class CharacterPersistenceWorker : IDisposable
                 foreach (var stored in result.Value)
                 {
                     _savedVersions[stored.Id] = stored.Version;
+                    if (!HasPendingLocked(stored.Id) && (_evictWhenDrained.Remove(stored.Id) || _closed))
+                    {
+                        _savedVersions.Remove(stored.Id);
+                    }
                 }
 
                 _saved += result.Value.Length;
@@ -612,6 +662,7 @@ public sealed class CharacterPersistenceWorker : IDisposable
                         // Nothing left to store for it; the other side must still be saved.
                         group.Members.Remove(characterId);
                         _savedVersions.Remove(characterId);
+                        _evictWhenDrained.Remove(characterId);
                     }
                 }
 
@@ -746,6 +797,17 @@ public sealed class CharacterPersistenceWorker : IDisposable
                     {
                         _due[item.CharacterId] = new DueSnapshot(newer!, _timeProvider.GetUtcNow());
                     }
+                    else if (
+                        !HasPendingLocked(item.CharacterId)
+                        && (
+                            _evictWhenDrained.Remove(item.CharacterId)
+                            || item.Priority == CharacterSnapshotPriority.Shutdown
+                            || _closed
+                        )
+                    )
+                    {
+                        _savedVersions.Remove(item.CharacterId);
+                    }
                 }
             }
 
@@ -769,7 +831,16 @@ public sealed class CharacterPersistenceWorker : IDisposable
         var characterId = item.CharacterId;
 
         // A deleted character has nothing to store, and a joint save that holds it supersedes this one.
-        if (error?.Code == PersistenceErrors.NotFound || NewestGroupOf(characterId) is not null)
+        if (error?.Code == PersistenceErrors.NotFound)
+        {
+            _retries.Remove(characterId);
+            _unconfirmed.Remove(characterId);
+            _savedVersions.Remove(characterId);
+            _evictWhenDrained.Remove(characterId);
+            return;
+        }
+
+        if (NewestGroupOf(characterId) is not null)
         {
             _retries.Remove(characterId);
             _unconfirmed.Remove(characterId);

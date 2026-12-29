@@ -141,6 +141,10 @@ public sealed class TickCharacterPersistence
 
     private readonly List<StagedSnapshot> _stagedSnapshots = [];
 
+    /// <summary>Characters pruned from the roster whose cached worker version can be evicted once queued saves reach the worker.</summary>
+    /// <remarks>Guarded by <see cref="CharacterRoster.Gate"/>.</remarks>
+    private readonly HashSet<Guid> _pendingVersionEvictions = [];
+
     /// <summary>
     /// Deferred snapshot refusals, grouped by the zone whose commit refused them. Tick-thread only.
     /// </summary>
@@ -186,6 +190,12 @@ public sealed class TickCharacterPersistence
         Ledger = new ItemLedger(worker, Scheduler, Roster, JointSaves, _timeProvider, metrics, _logger);
         Trades = new TradeLedger(worker, Scheduler, Roster, JointSaves, metrics, _logger, history);
         Banks = new BankLedger(worker, Scheduler, Roster, _timeProvider, _logger, history);
+        Roster.OnBound = (characterId, accountId) => Banks.ReleasePendingBindLocked(characterId, accountId);
+        Roster.OnPruned = (characterId, accountId) =>
+        {
+            Banks.MarkEvictableLocked(characterId, accountId);
+            _pendingVersionEvictions.Add(characterId);
+        };
         // Commit order is intentional: bank moves happen first in a tick, ground items move before trades
         // in the global-domain phase, and trades commit last so later writes observe earlier inventory changes.
         _ledgers = [Banks, Ledger, Trades];
@@ -785,7 +795,52 @@ public sealed class TickCharacterPersistence
 
         var result = Scheduler.Pump(tick);
         JointSaves.Update(tick);
+        Banks.EvictPending();
+        EvictPendingVersions();
         return result;
+    }
+
+    private void EvictPendingVersions()
+    {
+        lock (Scheduler.HandoverGate)
+            lock (Roster.Gate)
+            {
+                if (_pendingVersionEvictions.Count == 0)
+                {
+                    return;
+                }
+
+                List<Guid>? resolved = null;
+                foreach (var characterId in _pendingVersionEvictions)
+                {
+                    if (Roster.ByCharacter.ContainsKey(characterId))
+                    {
+                        resolved ??= [];
+                        resolved.Add(characterId);
+                        continue;
+                    }
+
+                    // Keep the cached version until the final disconnect snapshot has moved from the server
+                    // queue into the worker; forgetting earlier would save the disconnect snapshot with its
+                    // stale session version and conflict.
+                    if (Scheduler.Queue.Contains(characterId))
+                    {
+                        continue;
+                    }
+
+                    _worker.Forget(characterId);
+                    resolved ??= [];
+                    resolved.Add(characterId);
+                }
+
+                if (resolved is not null)
+                {
+                    foreach (var characterId in resolved)
+                    {
+                        _pendingVersionEvictions.Remove(characterId);
+                    }
+                }
+            }
     }
 
     /// <summary>
