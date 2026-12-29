@@ -110,7 +110,6 @@ flowchart BT
     render --> content
     render --> contracts
     render --> core
-    render --> shared
     testing --> content
     testing --> contracts
     testing --> core
@@ -175,13 +174,11 @@ ask: would a farming game without combat still need it? If yes, it is engine. If
 
 The compiler guards these lines:
 
-- `Contracts`, `Simulation`, `Networking` and `Persistence` never see `Gameplay.*`.
-- `Client`, `Rendering` and `Editor` never see `Gameplay.Server`.
+- `Contracts`, `Simulation`, `Networking`, `Persistence` and `Rendering` never see `Gameplay.*`.
+- `Client` and `Editor` never see `Gameplay.Server`.
 
-Tests guard these:
+Tests guard this:
 
-- In `Rendering`, only `Views/ReplicaEntity.cs` uses `Gameplay.Shared`. It will go when the replica reads
-  declared components.
 - Only a known, shrinking list of files in `Server` uses `Gameplay.Server`.
 
 `Server.App` and `Client.Desktop` only start `Server` and `Client`. `Cli` is the `crybits` command:
