@@ -53,25 +53,14 @@ Each item made takes its materials and gives its results in one step, when its t
 materials are not all there, or the results do not fit in the bag, nothing is taken. An interrupted run
 keeps what is already made and every material not yet used.
 
-## Gathering
-
-In the editor, open **Gathering spots** and add one: what it gives, how long it takes, an optional
-tool and requirement, how often it can be gathered and when it is back, and a picture for when it is
-empty. Then give an NPC the spot in its **Gathering spot** field and place it on a map.
-
-Players talk to it. A bar shows the time, and the items arrive when it is full, until the spot is
-empty or they move or are hit. One player gathers from a spot at a time: whoever started first.
-Another is told it is in use. A full bag takes nothing and does not wear the spot. Whether a spot is
-empty is not saved: after a server restart every spot is full again.
-
 ## Professions
 
 In the editor, open **Professions** and add one, such as smithing: its highest level and what each
-level costs. A recipe or a gathering spot may name a profession, the level it needs and the
-experience it gives. Characters start every profession at level 1 and get better by doing: only an
-attempt that succeeds teaches, and something five or more levels below them teaches nothing. The
-crafting window shows the level and how far the next one is. A game has at most eight professions,
-and levels are saved with the character.
+level costs. A recipe may name a profession, the level it needs and the experience it gives.
+Characters start every profession at level 1 and get better by doing: only an attempt that succeeds
+teaches, and something five or more levels below them teaches nothing. The crafting window shows the
+level and how far the next one is. A game has at most eight professions, and levels are saved with
+the character.
 
 ## Scripts and modules
 

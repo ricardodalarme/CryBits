@@ -108,7 +108,6 @@ M5 to M10 are the milestones in the roadmap.
 | Feature | What it offers | Now | When |
 |---|---|---|---|
 | Recipes | Chances, quality, discovery, crafting places | None | M7 |
-| Gathering | Trees, ore, fishing | Parts | M7 |
 | Professions | Levels, orders from other players | None | M7 |
 | Chat | Own channels, item links, tabs, filters | Parts | M8 |
 | Party | Loot votes, roles, ready check, raid groups | Parts | M7 |

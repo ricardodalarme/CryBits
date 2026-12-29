@@ -6,7 +6,7 @@ using CryBits.Core.Ids;
 
 namespace CryBits.Content.Validation;
 
-/// <summary>Validation rules for recipes, gathering spots, and professions.</summary>
+/// <summary>Validation rules for recipes and professions.</summary>
 internal static class CraftingValidationRules
 {
     internal static void CheckPractice(

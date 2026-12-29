@@ -9,7 +9,6 @@ using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Conditions;
-using CryBits.Gameplay.Server.Gathering;
 using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Party;
@@ -26,7 +25,6 @@ using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Dialogues;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Events;
-using CryBits.Gameplay.Shared.Gathering;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Maps;
 using CryBits.Gameplay.Shared.Progression;
@@ -60,17 +58,10 @@ namespace CryBits.Gameplay.Server.Dialogues;
         typeof(Position),
         typeof(NpcState),
         typeof(ZoneTransfer),
-        typeof(GatheringJob),
         typeof(ActiveStatuses),
         typeof(TextValues),
     ],
-    Writes = [
-        typeof(TextValues),
-        typeof(DialogueSession),
-        typeof(QuestLog),
-        typeof(InventoryState),
-        typeof(GatheringJob),
-    ],
+    Writes = [typeof(TextValues), typeof(DialogueSession), typeof(QuestLog), typeof(InventoryState)],
     RunsAfter = ["rpg.shops"],
     RunsBefore = ["rpg.chat"],
     Cadence = 1
@@ -215,11 +206,6 @@ public sealed class DialogueSystem : IDescribedSystem
         }
 
         var opened = _places.TryOpenFromNpc(in context, actor, npc, speaker, out var refusal);
-        if (speaker.Gathering is not null && !NpcSight.Apart(context.World, actor, npc))
-        {
-            opened |= GatheringSystem.Start(context.World, context.Content, actor, npc);
-        }
-
         if (speaker.Dialogue is not null)
         {
             context.Events?.Emit(new DialogueShownEvent(actor, speaker.Id, default, 0, 0, context.Tick.Tick));

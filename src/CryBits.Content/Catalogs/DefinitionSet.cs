@@ -75,13 +75,6 @@ public sealed record DefinitionSet
         init => CatalogByType = Put(value);
     }
 
-    /// <summary>The gathering spots.</summary>
-    public DefinitionCatalog<GatheringDefinition> GatheringSpots
-    {
-        get => Get<GatheringDefinition>();
-        init => CatalogByType = Put(value);
-    }
-
     /// <summary>The staff roles a game defines.</summary>
     public DefinitionCatalog<StaffRoleDefinition> StaffRoles
     {

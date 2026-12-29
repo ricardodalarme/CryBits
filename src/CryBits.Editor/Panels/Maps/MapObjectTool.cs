@@ -63,9 +63,6 @@ public sealed class MapObjectTool : ViewModelBase
     /// <summary>Whether the selected kind uses a reappear delay in seconds.</summary>
     public bool ShowsSeconds => ReadyObjects.UsesSeconds(_objectForm.Kind);
 
-    /// <summary>The label above the seconds field.</summary>
-    public string SecondsLabel => ReadyObjects.SecondsLabel(_objectForm.Kind);
-
     /// <summary>Whether the selected kind asks for quests.</summary>
     public bool ShowsQuests => ReadyObjects.UsesQuests(_objectForm.Kind);
 
@@ -271,13 +268,7 @@ public sealed class MapObjectTool : ViewModelBase
     public bool HasSelection =>
         _inspector.HasSelection
         && _draft.Map is { } map
-        && (
-            map.Definition.Events.Any(placed => ReadyObjects.Covers(placed, _inspector.SelectedTile))
-            || (
-                _draft.Session?.TryGetDraftSnapshot(out var content) == true
-                && ReadyObjects.GatheringSpotAt(content, map.Definition, _inspector.SelectedTile) is not null
-            )
-        );
+        && map.Definition.Events.Any(placed => ReadyObjects.Covers(placed, _inspector.SelectedTile));
 
     /// <summary>Removes the object on the selected tile.</summary>
     public RelayCommand RemoveSelectedCommand =>

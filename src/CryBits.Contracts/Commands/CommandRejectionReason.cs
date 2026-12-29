@@ -121,19 +121,13 @@ public enum CommandRejectionReason
     /// <summary>A recipe needs a tool the player does not have.</summary>
     MissingTool = 36,
 
-    /// <summary>A gathering spot has nothing left for now.</summary>
-    SpotEmpty = 37,
-
-    /// <summary>Another player is gathering from the spot.</summary>
-    SpotInUse = 38,
-
-    /// <summary>What was being made or gathered ended because the player moved.</summary>
+    /// <summary>What was being made ended because the player moved.</summary>
     Moved = 39,
 
-    /// <summary>What was being made or gathered ended because the player was hit.</summary>
+    /// <summary>What was being made ended because the player was hit.</summary>
     Attacked = 40,
 
-    /// <summary>The player is doing something else: making, gathering, fighting or casting.</summary>
+    /// <summary>The player is doing something else: making, fighting or casting.</summary>
     Occupied = 41,
 
     /// <summary>The character's level in a profession is too low.</summary>

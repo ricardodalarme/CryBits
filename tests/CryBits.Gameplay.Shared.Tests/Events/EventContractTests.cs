@@ -18,7 +18,6 @@ using CryBits.Gameplay.Shared.Dialogues;
 using CryBits.Gameplay.Shared.Effects;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Events;
-using CryBits.Gameplay.Shared.Gathering;
 using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Party;
@@ -342,7 +341,6 @@ public sealed class EventContractTests
             new CraftFailedEvent(Entity, default, Tick),
             new RecipeCheckedEvent(Entity, default, true, Tick),
             new RecipeLearnedEvent(Entity, default, Tick),
-            new GatheredEvent(Entity, default, default, 1, Tick),
             new ProfessionLevelEvent(Entity, default, 2, Tick),
             new CraftingOpenedEvent(Entity, default, Tick),
             new CraftingClosedEvent(Entity, Tick),

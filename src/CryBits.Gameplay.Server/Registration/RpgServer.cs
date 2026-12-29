@@ -12,7 +12,6 @@ using CryBits.Gameplay.Server.Dialogues;
 using CryBits.Gameplay.Server.Effects;
 using CryBits.Gameplay.Server.Equipment;
 using CryBits.Gameplay.Server.Events;
-using CryBits.Gameplay.Server.Gathering;
 using CryBits.Gameplay.Server.GroundItems;
 using CryBits.Gameplay.Server.Hotbar;
 using CryBits.Gameplay.Server.Inventory;
@@ -120,7 +119,6 @@ public sealed class RpgServer : IServerModule
             static s => s.Game.AddServer<GroundItemsServer>(),
             static s => s.Game.AddServer<ShopsServer>(),
             static s => s.Game.AddServer<BankServer>(),
-            static s => s.Game.AddServer<GatheringServer>(),
             static s => s.Game.AddServer<CraftingServer>(),
             static s => s.Game.AddServer<ProfessionServer>(),
             static s => s.Game.AddServer<DialoguesServer>(),

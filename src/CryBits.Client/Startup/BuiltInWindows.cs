@@ -67,7 +67,6 @@ public sealed class BuiltInWindows : IClientModule
         client.Game.AddClient(new BankClient());
         client.Game.AddClient(new TradeClient());
         client.Game.AddClient(new CraftingClient());
-        client.Game.AddClient(new GatheringClient());
         client.Game.AddClient(new ProfessionClient());
         client.Game.AddClient(new SpellsClient());
         client
@@ -138,9 +137,6 @@ public sealed class BuiltInWindows : IClientModule
             )
             .AddEventSound<RecipeLearnedRaised>("rpg.recipe_learned", static (recipe, self) =>
                 recipe.Subject == self ? "levelup" : null
-            )
-            .AddEventSound<GatheredRaised>("rpg.gathered", static (gathered, self) =>
-                gathered.Subject == self ? "pickup" : null
             )
             .AddEventSound<ProfessionLevelRaised>("rpg.profession_level", static (profession, self) =>
                 profession.Subject == self ? "levelup" : null

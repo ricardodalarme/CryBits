@@ -457,14 +457,6 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
             }
         }
 
-        if (
-            player.Screens.State<GatheringState>().Job is { IsWorking: true } gathering
-            && Content.Definitions.GatheringSpots.TryGet(gathering.Spot, out var spot)
-        )
-        {
-            text.AppendLine(CultureInfo.InvariantCulture, $"gathering at {Text(spot.Name)}");
-        }
-
         return text.ToString().TrimEnd();
     }
 

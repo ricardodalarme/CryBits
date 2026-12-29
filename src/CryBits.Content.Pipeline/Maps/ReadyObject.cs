@@ -51,9 +51,6 @@ public enum ReadyObjectKind
     /// <summary>Holds its switch on for the whole world while someone stands on it.</summary>
     PressurePlate = 13,
 
-    /// <summary>Gives each player its item again a while after they gathered it.</summary>
-    GatheringSpot = 14,
-
     /// <summary>Offers up to three quests to choose from.</summary>
     QuestBoard = 15,
 
@@ -94,7 +91,7 @@ public sealed record ReadyObject(ReadyObjectKind Kind)
     /// <summary>The event another copy is placed of.</summary>
     public ContentId<EventDefinition> Event { get; init; }
 
-    /// <summary>How many seconds pass before a pickup reappears or a spot can be gathered again.</summary>
+    /// <summary>How many seconds pass before a pickup reappears.</summary>
     public int Seconds { get; init; } = 30;
 
     /// <summary>The destination map of a teleporter or ladder.</summary>

@@ -172,7 +172,7 @@ twice. Each run has a command budget per tick, so an endless loop cannot stall a
 | Items | inventory, equipment, hotbar, loot tables, ground items, shops |
 | Magic | spells, status effects, projectiles, areas |
 | World | NPC behaviour, spawns, map events, dialogue, quests, warps, day and night, PvP rules |
-| Crafting | recipes, gathering |
+| Crafting | recipes, professions |
 | Social | chat, party, trade; later guilds, friends, bank and auction house |
 
 Every group is optional.

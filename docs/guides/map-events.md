@@ -118,7 +118,6 @@ and click a tile.
 |---|---|
 | Chest, Daily chest, Shared chest | Gives an item once per player, once per game day, or to the first player only. A key item is optional |
 | Pickup | An item on the ground that comes back after a delay, for everyone |
-| Gathering spot | Gives an item, then makes that player wait before gathering again |
 | Sign | Says a line |
 | Quest board | Offers up to three quests to choose from |
 | Locked door | Opens for a player who brings the key item |

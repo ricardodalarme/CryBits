@@ -16,7 +16,6 @@ using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Crafting;
 using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Gathering;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Maps;
 using CryBits.Gameplay.Shared.Professions;
@@ -41,7 +40,6 @@ namespace CryBits.Gameplay.Server.Crafting;
     Reads = [
         typeof(CraftingSession),
         typeof(CraftingJob),
-        typeof(GatheringJob),
         typeof(ProfessionBook),
         typeof(RecipeBook),
         typeof(AttackState),
@@ -53,7 +51,7 @@ namespace CryBits.Gameplay.Server.Crafting;
         typeof(VitalPools),
     ],
     Writes = [typeof(InventoryState), typeof(CraftingSession), typeof(CraftingJob), typeof(ProfessionBook)],
-    RunsAfter = ["rpg.shops", "rpg.dialogue", "rpg.events", "rpg.bank", "rpg.gathering"],
+    RunsAfter = ["rpg.shops", "rpg.dialogue", "rpg.events", "rpg.bank"],
     RunsBefore = ["rpg.effects"],
     Cadence = 1
 )]
@@ -206,12 +204,6 @@ public sealed class CraftingSystem(
         )
         {
             Reject(context, actor, sequence, CommandRejectionReason.InvalidState);
-            return;
-        }
-
-        if (world.Has<GatheringJob>(actor) && world.Read<GatheringJob>(actor).IsWorking)
-        {
-            Reject(context, actor, sequence, CommandRejectionReason.Occupied);
             return;
         }
 

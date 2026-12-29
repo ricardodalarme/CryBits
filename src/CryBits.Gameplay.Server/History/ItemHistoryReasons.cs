@@ -49,9 +49,6 @@ public static class ItemHistoryReasons
     /// <summary>Materials used and results made by crafting.</summary>
     public const string Crafting = "crafting";
 
-    /// <summary>Items gathered from a spot.</summary>
-    public const string Gathering = "gathering";
-
     /// <summary>Items given or taken by an effect.</summary>
     public const string Effect = "effect";
 

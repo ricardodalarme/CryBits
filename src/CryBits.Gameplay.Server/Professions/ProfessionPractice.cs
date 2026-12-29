@@ -8,7 +8,7 @@ using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Professions;
 
-/// <summary>What making and gathering ask of a character's professions.</summary>
+/// <summary>What making asks of a character's professions.</summary>
 internal static class ProfessionPractice
 {
     /// <summary>Whether the character is good enough. Something with no profession asks nothing.</summary>

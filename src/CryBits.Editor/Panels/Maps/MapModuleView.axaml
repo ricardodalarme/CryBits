@@ -386,11 +386,7 @@
                         />
                       </StackPanel>
                       <StackPanel Spacing="3" IsVisible="{Binding Objects.ShowsSeconds}">
-                        <TextBlock
-                          Text="{Binding Objects.SecondsLabel}"
-                          FontSize="11"
-                          Opacity="0.7"
-                        />
+                        <TextBlock Text="Seconds before it reappears" FontSize="11" Opacity="0.7" />
                         <NumericUpDown
                           Minimum="1"
                           Maximum="86400"

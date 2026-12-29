@@ -12,7 +12,6 @@ using CryBits.Gameplay.Shared.Dialogues;
 using CryBits.Gameplay.Shared.Effects;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Events;
-using CryBits.Gameplay.Shared.Gathering;
 using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Inventory;
@@ -54,7 +53,6 @@ public sealed class RpgShared : IGameModule
         game.Add<ChatModule>();
         game.Add<CombatModule>();
         game.Add<CraftingModule>();
-        game.Add<GatheringModule>();
         game.Add<ProfessionModule>();
         game.Add<Contracts.Commands.CommandsModule>();
         game.Add<CutscenesModule>();

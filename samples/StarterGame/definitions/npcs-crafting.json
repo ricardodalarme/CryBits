@@ -49,56 +49,6 @@
       "movementSpeed": 32,
       "respawnSeconds": 5,
       "station": "c4a70000-0000-4000-8000-000000000002"
-    },
-    {
-      "id": "c4a70000-0000-4000-8000-000000000203",
-      "name": "npc.bone_pile.name",
-      "description": "npc.bone_pile.description",
-      "unattackable": true,
-      "sprite": "c4a70000-0000-4000-8000-0000000000a3",
-      "behavior": "idle",
-      "stats": {
-        "strength": 5,
-        "endurance": 20,
-        "intelligence": 10,
-        "agility": 3,
-        "will": 10
-      },
-      "vitals": {
-        "hp": 500,
-        "mp": 0,
-        "maxHp": 500,
-        "maxMp": 0
-      },
-      "aggroRangeTiles": 0,
-      "movementSpeed": 32,
-      "respawnSeconds": 5,
-      "gathering": "c4a70000-0000-4000-8000-000000000301"
-    },
-    {
-      "id": "c4a70000-0000-4000-8000-000000000204",
-      "name": "npc.spider_nest.name",
-      "description": "npc.spider_nest.description",
-      "unattackable": true,
-      "sprite": "c4a70000-0000-4000-8000-0000000000a4",
-      "behavior": "idle",
-      "stats": {
-        "strength": 5,
-        "endurance": 20,
-        "intelligence": 10,
-        "agility": 3,
-        "will": 10
-      },
-      "vitals": {
-        "hp": 500,
-        "mp": 0,
-        "maxHp": 500,
-        "maxMp": 0
-      },
-      "aggroRangeTiles": 0,
-      "movementSpeed": 32,
-      "respawnSeconds": 5,
-      "gathering": "c4a70000-0000-4000-8000-000000000302"
     }
   ]
 }

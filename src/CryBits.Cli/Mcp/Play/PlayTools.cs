@@ -293,12 +293,7 @@ public sealed class PlayTools(PlaySession game)
                     .ConfigureAwait(false);
                 answered = await PlaySession
                     .UntilAsync(
-                        () =>
-                            game.With(() =>
-                                who.InteractionChanges > before
-                                || who.Rejections > rejections
-                                || who.Screens.State<GatheringState>().Job.IsWorking
-                            ),
+                        () => game.With(() => who.InteractionChanges > before || who.Rejections > rejections),
                         3,
                         cancellationToken
                     )
@@ -327,7 +322,6 @@ public sealed class PlayTools(PlaySession game)
                         || who.Screens.Get<ShopWindow>().Shop is not null
                         || who.Screens.State<BankState>().Current is not null
                         || who.Screens.State<CraftingState>().Current is not null
-                        || who.Screens.State<GatheringState>().Job.IsWorking
                     );
                 var lead = shown ? $"arrived, talked to {target}" : $"{walked}, but {target} did not answer";
                 return $"{lead}\n{game.Dialogue(who)}\n{game.Status(who)}\n{PlaySession.News(who)}";

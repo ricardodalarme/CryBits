@@ -68,7 +68,6 @@ public abstract class ContentType
         Engine<CraftingStationDefinition>(),
         Engine<ProfessionDefinition>(),
         Engine<RecipeDefinition>(),
-        Engine<GatheringDefinition>(),
         Engine<StaffRoleDefinition>(),
     ];
 

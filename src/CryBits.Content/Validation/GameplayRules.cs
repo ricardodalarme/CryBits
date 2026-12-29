@@ -1,6 +1,5 @@
 using CryBits.Content.Definitions;
 using CryBits.Content.Definitions.Crafting;
-using CryBits.Content.Definitions.Npcs;
 
 namespace CryBits.Content.Validation;
 
@@ -162,20 +161,6 @@ internal static class GameplayRules
             FormattableString.Invariant($"at most {RecipeDefinition.MaxLearned} recipes can have 'Must be learned' on")
         );
 
-        foreach (var npc in context.Definitions.Npcs.All)
-        {
-            if (npc.Gathering is not null)
-            {
-                // Otherwise it could be killed or walk off while gathered from, or talk instead of being gathered.
-                GameTuningValidationRules.Check(
-                    context,
-                    npc is { Unattackable: true, Behavior: NpcBehavior.Idle, Conversation: null },
-                    ValidationSources.Definition("npc", npc.Id.Value),
-                    "a gathering spot cannot be attacked, stands idle and has no conversation"
-                );
-            }
-        }
-
         var professions = context.Definitions.Professions;
         foreach (var definition in professions.All)
         {
@@ -213,56 +198,6 @@ internal static class GameplayRules
                 definition.ProfessionLevel,
                 definition.ProfessionExperience
             );
-        }
-
-        foreach (var definition in context.Definitions.GatheringSpots.All)
-        {
-            CraftingValidationRules.CheckPractice(
-                context,
-                ValidationSources.Definition("gathering spot", definition.Id.Value),
-                definition.Profession,
-                definition.ProfessionLevel,
-                definition.ProfessionExperience
-            );
-        }
-
-        foreach (var definition in context.Definitions.GatheringSpots.All)
-        {
-            var at = ValidationSources.Definition("gathering spot", definition.Id.Value);
-            GameTuningValidationRules.Check(
-                context,
-                definition.Ticks is >= 1 and <= GatheringDefinition.MaxTicks,
-                at,
-                FormattableString.Invariant($"the time must be 1 to {GatheringDefinition.MaxTicks} ticks")
-            );
-            GameTuningValidationRules.Check(
-                context,
-                definition.Uses is >= 1 and <= GatheringDefinition.MaxUses,
-                at,
-                FormattableString.Invariant($"the uses must be 1 to {GatheringDefinition.MaxUses}")
-            );
-            GameTuningValidationRules.Check(
-                context,
-                definition.BackSeconds is >= 1 and <= GatheringDefinition.MaxBackSeconds,
-                at,
-                FormattableString.Invariant($"it must be back after 1 to {GatheringDefinition.MaxBackSeconds} seconds")
-            );
-            GameTuningValidationRules.Check(
-                context,
-                definition.Results.Length <= RecipeDefinition.MaxItems
-                    && definition.Results.All(static part => part.Amount is >= 1 and <= RecipeDefinition.MaxAmount),
-                at,
-                FormattableString.Invariant(
-                    $"it gives at most {RecipeDefinition.MaxItems} items, each 1 to {RecipeDefinition.MaxAmount}"
-                )
-            );
-            GameTuningValidationRules.Check(
-                context,
-                !definition.Results.IsEmpty || definition.Loot is not null,
-                at,
-                "it must give something"
-            );
-            ConditionRules.Validate(context, definition.Conditions, at, "conditions");
         }
 
         StaffRoleValidationRules.ValidateStaffRoles(context);

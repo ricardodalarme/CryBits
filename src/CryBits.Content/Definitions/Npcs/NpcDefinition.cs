@@ -48,7 +48,6 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
                 Shop is not null
                 || Bank is not null
                 || Station is not null
-                || Gathering is not null
                 || Conversation is not null
                 || Dialogue is not null
             )
@@ -250,10 +249,6 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
     /// <summary>The crafting place the NPC offers when talked to, or <see langword="null"/> when it offers none.</summary>
     [Form("Crafting place", "Talking to it opens crafting here, as for an anvil or a smith.", Group = "Rewards")]
     public ContentId<CraftingStationDefinition>? Station { get; init; }
-
-    /// <summary>The gathering spot the NPC is, or <see langword="null"/> when nothing is gathered from it.</summary>
-    [Form("Gathering spot", "Interacting with it gathers from it, as from a tree or a vein.", Group = "Rewards")]
-    public ContentId<GatheringDefinition>? Gathering { get; init; }
 
     /// <summary>The combat level of the NPC, used for level-difference experience scaling. Defaults to 1.</summary>
     [Form("Level", "Used when experience scales with the level difference to the player.", Group = "Rewards", Min = 1)]

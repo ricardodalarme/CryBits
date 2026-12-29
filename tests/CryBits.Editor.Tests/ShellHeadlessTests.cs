@@ -260,7 +260,6 @@ public sealed class ShellHeadlessTests
                     "Crafting places",
                     "Professions",
                     "Recipes",
-                    "Gathering spots",
                     "Staff roles",
                     "Events",
                 ],
@@ -293,9 +292,9 @@ public sealed class ShellHeadlessTests
                 );
             }
 
-            tabs.SelectedIndex = 27;
+            tabs.SelectedIndex = 26;
             AvaloniaTestHost.Pump();
-            Assert.Equal(27, module.SelectedKindIndex);
+            Assert.Equal(26, module.SelectedKindIndex);
             Assert.Equal(ContentType.Of<StaffRoleDefinition>(), module.SelectedKind);
             Assert.NotNull(module.CurrentGeneratedForm);
 

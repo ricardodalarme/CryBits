@@ -1122,8 +1122,6 @@ public sealed class ProductionZoneLayoutTests
             RpgShared.Model.Components.NumberOf<Gameplay.Shared.Crafting.CraftingSession>(),
             RpgShared.Model.Components.NumberOf<Gameplay.Shared.Crafting.CraftingJob>(),
             RpgShared.Model.Components.NumberOf<Gameplay.Shared.Crafting.RecipeBook>(),
-            RpgShared.Model.Components.NumberOf<Gameplay.Shared.Gathering.GatheringJob>(),
-            RpgShared.Model.Components.NumberOf<Gameplay.Shared.Gathering.GatheringNode>(),
             RpgShared.Model.Components.NumberOf<Gameplay.Shared.Professions.ProfessionBook>(),
             RpgShared.Model.Components.NumberOf<GroundItem>(),
             RpgShared.Model.Components.NumberOf<DialogueSession>(),
