@@ -1,5 +1,5 @@
 using CryBits.Networking.Messages;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 using CryBits.Server.Saving;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;

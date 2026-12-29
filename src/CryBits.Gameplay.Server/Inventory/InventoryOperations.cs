@@ -10,7 +10,7 @@ namespace CryBits.Gameplay.Server.Inventory;
 /// </summary>
 /// <remarks>
 /// The value is internal scheduling data, not wire data. Callers map it to a stable
-/// <see cref="Contracts.Common.CommandRejectionReason"/> before emitting a
+/// <see cref="Contracts.Commands.CommandRejectionReason"/> before emitting a
 /// rejection, so the reason a client sees never depends on an internal enum numbering.
 /// </remarks>
 public enum InventoryFailure

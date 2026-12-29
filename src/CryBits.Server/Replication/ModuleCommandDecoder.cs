@@ -1,5 +1,5 @@
 using System.Reflection;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Commands;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Modules.Wire;
 using CryBits.Core.Ids;

@@ -1,6 +1,6 @@
 using CryBits.Client.Commands;
 using CryBits.Content.Rules;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Commands;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;

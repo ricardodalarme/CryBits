@@ -1,6 +1,6 @@
 namespace CryBits.Persistence.EntityFrameworkCore.Entities;
 
-/// <summary>The stored shape of a <see cref="Models.StaffRoleAssignmentRecord"/>.</summary>
+/// <summary>The stored shape of a <see cref="Records.StaffRoleAssignmentRecord"/>.</summary>
 public sealed class StaffRoleAssignmentEntity
 {
     /// <summary>The account identity and primary key.</summary>

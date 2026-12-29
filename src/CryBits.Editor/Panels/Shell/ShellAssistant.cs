@@ -1,5 +1,5 @@
+using CryBits.Editor.Dialogs;
 using CryBits.Editor.Panels.Agent;
-using CryBits.Editor.Services;
 
 namespace CryBits.Editor.Panels.Shell;
 

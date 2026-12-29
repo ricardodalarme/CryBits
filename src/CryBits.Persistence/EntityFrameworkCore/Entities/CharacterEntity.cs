@@ -1,7 +1,7 @@
 namespace CryBits.Persistence.EntityFrameworkCore.Entities;
 
 /// <summary>
-/// The stored shape of a <see cref="Models.CharacterRecord"/>.
+/// The stored shape of a <see cref="Records.CharacterRecord"/>.
 /// </summary>
 /// <remarks>
 /// Goods and sections are stored as opaque JSON text; the provider project owns their serialization.

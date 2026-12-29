@@ -46,7 +46,7 @@ using CryBits.Gameplay.Shared.Trade;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.EntityFrameworkCore.History;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 using CryBits.Server.Options;
 using CryBits.Server.Replication.Events;
 using CryBits.Server.Saving;

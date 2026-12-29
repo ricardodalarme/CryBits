@@ -6,7 +6,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 using CryBits.Server.Saving;
 
 namespace CryBits.Server.Tests;

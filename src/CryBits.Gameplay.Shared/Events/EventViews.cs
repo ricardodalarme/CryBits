@@ -1,9 +1,10 @@
+using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
-using CryBits.Gameplay.Shared.Components;
+using CryBits.Gameplay.Shared.Saving;
 
 namespace CryBits.Gameplay.Shared.Events;
 
@@ -117,12 +118,37 @@ public readonly struct EventViews : IEquatable<EventViews>
 
     /// <inheritdoc />
     public override int GetHashCode() =>
-        ComponentValueHash.HashEventViews(
-            Map,
-            Count,
-            Prompt,
-            MemoryMarshal.CreateReadOnlySpan(ref Unsafe.AsRef(in _entries)[0], Count)
+        HashEventViews(Map, Count, Prompt, MemoryMarshal.CreateReadOnlySpan(ref Unsafe.AsRef(in _entries)[0], Count));
+
+    private static int HashEventViews(MapId map, int count, EventPrompt prompt, ReadOnlySpan<uint> entries)
+    {
+        const int Head = (2 * StableValueHash.GuidSize) + (4 * StableValueHash.Int32Size);
+        Span<byte> buffer = stackalloc byte[Head + (entries.Length * StableValueHash.Int32Size)];
+        map.Value.TryWriteBytes(buffer);
+        prompt.Event.Value.TryWriteBytes(buffer[StableValueHash.GuidSize..]);
+        BinaryPrimitives.WriteInt32LittleEndian(buffer[(2 * StableValueHash.GuidSize)..], count);
+        BinaryPrimitives.WriteInt32LittleEndian(
+            buffer[((2 * StableValueHash.GuidSize) + StableValueHash.Int32Size)..],
+            prompt.Page
         );
+        BinaryPrimitives.WriteInt32LittleEndian(
+            buffer[((2 * StableValueHash.GuidSize) + (2 * StableValueHash.Int32Size))..],
+            prompt.Step
+        );
+        BinaryPrimitives.WriteInt32LittleEndian(
+            buffer[((2 * StableValueHash.GuidSize) + (3 * StableValueHash.Int32Size))..],
+            prompt.Choices
+        );
+        for (var index = 0; index < entries.Length; index++)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(
+                buffer[(Head + (index * StableValueHash.Int32Size))..],
+                entries[index]
+            );
+        }
+
+        return StableValueHash.ToHash(buffer);
+    }
 
     /// <summary>Compares two values.</summary>
     public static bool operator ==(EventViews left, EventViews right) => left.Equals(right);

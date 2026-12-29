@@ -3,7 +3,7 @@ using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Trade;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 using CryBits.Server.Metrics;
 using Microsoft.Extensions.Logging;
 

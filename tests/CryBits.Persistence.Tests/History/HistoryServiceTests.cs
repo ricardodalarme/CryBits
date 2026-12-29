@@ -3,7 +3,7 @@ using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.EntityFrameworkCore.History;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 #pragma warning disable xUnit1051 // These tests use explicit repository scopes and bounded waits, not the test token.
 
 using CryBits.Persistence.Tests.Models;

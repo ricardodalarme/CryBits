@@ -1,5 +1,5 @@
 using CryBits.Core.Time;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 using CryBits.Server.Metrics;
 using Microsoft.Extensions.Logging;
 

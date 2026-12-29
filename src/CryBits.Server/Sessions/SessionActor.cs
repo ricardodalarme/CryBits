@@ -384,7 +384,7 @@ public sealed class SessionActor : IAsyncDisposable
     /// wrote, so position, vitals, and inventory are the state the player left, not selection-time state.
     /// </remarks>
     public async ValueTask<bool> ProjectCharacterStateAsync(
-        Persistence.Models.CharacterState state,
+        Persistence.Records.CharacterState state,
         CancellationToken cancellationToken = default
     )
     {

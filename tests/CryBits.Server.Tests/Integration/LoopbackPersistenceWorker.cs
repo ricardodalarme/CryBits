@@ -1,5 +1,5 @@
 using System.Threading.Channels;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 using CryBits.Server.Saving;
 
 namespace CryBits.Server.Tests.Integration;

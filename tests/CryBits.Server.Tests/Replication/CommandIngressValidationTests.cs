@@ -1,6 +1,6 @@
 using CryBits.Client.Modules;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Commands;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Registration;

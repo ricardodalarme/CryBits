@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Commands;
 
 namespace CryBits.Gameplay.Server.Effects;
 

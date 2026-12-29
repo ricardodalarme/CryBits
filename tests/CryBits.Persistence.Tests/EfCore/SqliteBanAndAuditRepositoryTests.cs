@@ -1,4 +1,4 @@
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 #pragma warning disable xUnit1051 // These tests use explicit worker lifetimes and bounded waits, not the test token.
 
 using CryBits.Persistence.Tests.Models;

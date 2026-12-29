@@ -30,6 +30,6 @@ public enum CharacterSnapshotPriority
 /// <param name="Priority">The urgency of the write.</param>
 public sealed record CharacterSnapshotWorkItem(
     Guid CharacterId,
-    Models.CharacterRecord Snapshot,
+    Records.CharacterRecord Snapshot,
     CharacterSnapshotPriority Priority
 );

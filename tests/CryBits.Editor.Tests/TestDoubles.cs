@@ -15,7 +15,8 @@ using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Editor.Services;
+using CryBits.Editor.Dialogs;
+using CryBits.Editor.Workspace;
 
 namespace CryBits.Editor.Tests;
 

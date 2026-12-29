@@ -20,7 +20,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline;
 using CryBits.Content.Reading;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Commands;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;

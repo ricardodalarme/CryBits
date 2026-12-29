@@ -1,5 +1,5 @@
 using CryBits.Content.Catalogs;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Commands;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;

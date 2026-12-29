@@ -1,9 +1,10 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
+using CryBits.Editor.Dialogs;
 using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Panels.Shell;
-using CryBits.Editor.Services;
+using CryBits.Editor.Workspace;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CryBits.Editor.Tests;

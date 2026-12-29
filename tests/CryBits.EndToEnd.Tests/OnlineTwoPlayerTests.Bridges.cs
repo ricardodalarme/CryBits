@@ -2,7 +2,7 @@ using System.Text.Json.Nodes;
 using CryBits.Client.Combat;
 using CryBits.Client.Events;
 using CryBits.Client.Session;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Commands;
 using CryBits.Core.Math;
 using CryBits.Rendering.Views;
 

@@ -5,7 +5,7 @@ namespace CryBits.Gameplay.Server.Trade;
 /// </summary>
 /// <remarks>
 /// The value is internal scheduling data, not wire data. The hosting system maps it to a stable
-/// <see cref="Contracts.Common.CommandRejectionReason"/> before emitting a rejection.
+/// <see cref="Contracts.Commands.CommandRejectionReason"/> before emitting a rejection.
 /// </remarks>
 public enum TradeFailure
 {

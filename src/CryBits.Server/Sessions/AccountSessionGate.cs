@@ -7,7 +7,7 @@ namespace CryBits.Server.Sessions;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A login reads the account at some optimistic <see cref="Persistence.Models.AccountRecord.Version"/>
+/// A login reads the account at some optimistic <see cref="Persistence.Records.AccountRecord.Version"/>
 /// before it publishes the session identity. A credential change commits a newer version and terminates the
 /// account's sessions. Both operations take the same per-account gate, so a login is either terminated by the
 /// change or refused because the change superseded the version it authenticated against; a session cannot

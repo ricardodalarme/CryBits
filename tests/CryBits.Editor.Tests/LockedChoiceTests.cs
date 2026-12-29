@@ -3,7 +3,7 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Editor.Panels.Definitions;
-using CryBits.Editor.Services;
+using CryBits.Editor.Workspace;
 
 namespace CryBits.Editor.Tests;
 

@@ -5,7 +5,7 @@ using CryBits.Client.Screens;
 using CryBits.Client.Session;
 using CryBits.Client.Settings;
 using CryBits.Client.Startup;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Commands;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 

@@ -1,6 +1,6 @@
 using System.Data.Common;
 using CryBits.Core.Results;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;

@@ -7,7 +7,7 @@ using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Content.Validation;
 using CryBits.Core.Math;
 using CryBits.Editor.Panels.Maps;
-using CryBits.Editor.Services;
+using CryBits.Editor.Workspace;
 
 namespace CryBits.Editor.Tests;
 

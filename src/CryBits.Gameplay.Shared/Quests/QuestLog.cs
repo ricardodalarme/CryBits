@@ -1,10 +1,11 @@
+using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json.Serialization;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
-using CryBits.Gameplay.Shared.Components;
+using CryBits.Gameplay.Shared.Saving;
 
 namespace CryBits.Gameplay.Shared.Quests;
 
@@ -161,7 +162,35 @@ public readonly struct QuestLog : IEquatable<QuestLog>
     /// The hash is a process-stable <c>XxHash64</c> over every slot, so two logs that differ only in a
     /// later slot are not assumed equal by a hash-based collection.
     /// </remarks>
-    public override int GetHashCode() => ComponentValueHash.HashQuestEntries(_entries.AsReadOnlySpan());
+    public override int GetHashCode() => HashQuestEntries(_entries.AsReadOnlySpan());
+
+    private static int HashQuestEntries(ReadOnlySpan<QuestEntry> entries)
+    {
+        const int QuestEntrySize = StableValueHash.GuidSize + (4 * StableValueHash.Int32Size) + 1;
+        Span<byte> buffer = stackalloc byte[entries.Length * QuestEntrySize];
+        for (var index = 0; index < entries.Length; index++)
+        {
+            var destination = buffer[(index * QuestEntrySize)..];
+            var entry = entries[index];
+            entry.Quest.Value.TryWriteBytes(destination);
+            BinaryPrimitives.WriteInt32LittleEndian(destination[StableValueHash.GuidSize..], entry.Kills0);
+            BinaryPrimitives.WriteInt32LittleEndian(
+                destination[(StableValueHash.GuidSize + StableValueHash.Int32Size)..],
+                entry.Kills1
+            );
+            BinaryPrimitives.WriteInt32LittleEndian(
+                destination[(StableValueHash.GuidSize + (2 * StableValueHash.Int32Size))..],
+                entry.Kills2
+            );
+            BinaryPrimitives.WriteInt32LittleEndian(
+                destination[(StableValueHash.GuidSize + (3 * StableValueHash.Int32Size))..],
+                entry.Kills3
+            );
+            destination[StableValueHash.GuidSize + (4 * StableValueHash.Int32Size)] = entry.Done ? (byte)1 : (byte)0;
+        }
+
+        return StableValueHash.ToHash(buffer);
+    }
 
     /// <summary>Compares two logs.</summary>
     /// <param name="left">The first log.</param>

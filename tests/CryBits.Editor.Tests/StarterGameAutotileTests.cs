@@ -5,7 +5,7 @@ using CryBits.Core.Math;
 using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Panels.Tilesets;
 using CryBits.Editor.Rendering;
-using CryBits.Editor.Services;
+using CryBits.Editor.Workspace;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Map;
 

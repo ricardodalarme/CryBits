@@ -13,7 +13,7 @@ namespace CryBits.Server.Moderation;
 /// <remarks>
 /// <para>
 /// A mute belongs to an account and is stored on it (<see cref="AccountStatusPolicy.Muted"/> and
-/// <see cref="Persistence.Models.AccountRecord.MuteExpiresAt"/>), so it covers every character of the
+/// <see cref="Persistence.Records.AccountRecord.MuteExpiresAt"/>), so it covers every character of the
 /// account and survives a restart. The cache answers <see cref="IChatModerationQuery.IsSilenced"/> without
 /// I/O, allocation, or a wall-clock read: selecting a character records which account owns it, and
 /// <see cref="Admin.AdminService"/> mutes accounts off the tick.

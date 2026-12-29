@@ -1,9 +1,10 @@
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Core.Ids;
+using CryBits.Editor.Dialogs;
 using CryBits.Editor.Panels.Tilesets;
 using CryBits.Editor.Rendering;
-using CryBits.Editor.Services;
+using CryBits.Editor.Workspace;
 
 namespace CryBits.Editor.Panels.Shell;
 
@@ -26,7 +27,7 @@ public sealed class ShellProjects : ViewModelBase
         _dialogs = dialogs;
         _options = options;
         _images = images;
-        RecentProjects = Services.RecentProjects.Load(_options.RecentProjectsFile);
+        RecentProjects = Workspace.RecentProjects.Load(_options.RecentProjectsFile);
         NewProjectCommand = new AsyncRelayCommand(
             () => PickAsync("New project: choose an empty folder", NewProjectAsync),
             () => !_shell.IsBusy,
@@ -420,7 +421,7 @@ public sealed class ShellProjects : ViewModelBase
             _images.Open(folder.Folder.Path);
             _shell.AttachSession(new ProjectSession(folder.Folder.Snapshot, folder, folder.Folder.Effects));
             _shell.SetWorkspaceTitle(folder.Folder.Path);
-            RecentProjects = Services.RecentProjects.Add(
+            RecentProjects = Workspace.RecentProjects.Add(
                 _options.RecentProjectsFile,
                 RecentProjects,
                 folder.Folder.Path

@@ -8,7 +8,7 @@ using CryBits.Core.Time;
 using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Shared.Bank;
 using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;

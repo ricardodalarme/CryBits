@@ -4,7 +4,7 @@ using CryBits.Core.Time;
 using CryBits.Gameplay.Server.GroundItems;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Persistence.EntityFrameworkCore.Workers;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Metrics;
 using CryBits.Server.Saving;

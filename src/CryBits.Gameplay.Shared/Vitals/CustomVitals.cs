@@ -2,7 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Components;
+using CryBits.Gameplay.Shared.Saving;
 
 namespace CryBits.Gameplay.Shared.Vitals;
 
@@ -113,8 +113,8 @@ public readonly struct CustomVitals : IEquatable<CustomVitals>, ISavedForm<Custo
     /// <inheritdoc />
     public override int GetHashCode()
     {
-        var currents = ComponentValueHash.HashInts(CurrentValues);
-        var maximums = ComponentValueHash.HashInts(MaximumValues);
+        var currents = StableValueHash.HashInts(CurrentValues);
+        var maximums = StableValueHash.HashInts(MaximumValues);
         return HashCode.Combine(currents, maximums);
     }
 

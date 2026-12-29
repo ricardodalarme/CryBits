@@ -2,8 +2,8 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Reading;
 using CryBits.Core.Ids;
 using CryBits.Core.Processes;
-using CryBits.Editor.Services;
-using CryBits.Editor.Services.Play;
+using CryBits.Editor.Play;
+using CryBits.Editor.Workspace;
 
 namespace CryBits.Editor.Tests;
 

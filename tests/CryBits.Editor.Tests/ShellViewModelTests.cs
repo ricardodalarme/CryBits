@@ -7,7 +7,7 @@ using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Panels.Tilesets;
-using CryBits.Editor.Services;
+using CryBits.Editor.Workspace;
 
 namespace CryBits.Editor.Tests;
 

@@ -11,7 +11,7 @@ using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Persistence.EntityFrameworkCore.Json;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 using CryBits.Server.Saving;
 using CryBits.Server.Setup;
 using CryBits.Server.Tests.Integration;

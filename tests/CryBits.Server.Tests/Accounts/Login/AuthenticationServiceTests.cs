@@ -235,7 +235,7 @@ public sealed class AuthenticationServiceTests
         Assert.True(other.IsSuccess);
     }
 
-    private static AuthenticationService Service(IPasswordHasher hasher, Persistence.Models.AccountRecord account)
+    private static AuthenticationService Service(IPasswordHasher hasher, Persistence.Records.AccountRecord account)
     {
         var repository = new FakeAccountRepository();
         repository.Accounts[account.Id] = account;

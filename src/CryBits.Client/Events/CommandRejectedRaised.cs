@@ -1,4 +1,4 @@
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Commands;
 using CryBits.Core.Ids;
 
 namespace CryBits.Client.Events;

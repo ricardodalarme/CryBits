@@ -6,7 +6,7 @@ using CryBits.Content.Validation;
 using CryBits.Core.Math;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Rendering;
-using CryBits.Editor.Services;
+using CryBits.Editor.Workspace;
 
 namespace CryBits.Editor.Tests;
 

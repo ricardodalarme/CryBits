@@ -1,9 +1,8 @@
-using CryBits.Cli.Services;
 using CryBits.Client.Screens;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Reading;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Commands;
 using CryBits.Core.Ids;
 
 namespace CryBits.Cli.Tests;

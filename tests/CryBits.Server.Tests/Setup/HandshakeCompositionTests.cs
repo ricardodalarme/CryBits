@@ -11,7 +11,7 @@ using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Security;
 using CryBits.Networking.Versioning;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 using CryBits.Server.Accounts;
 using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Options;

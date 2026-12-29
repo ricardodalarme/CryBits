@@ -6,9 +6,10 @@ using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Ids;
+using CryBits.Editor.Dialogs;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Shell;
-using CryBits.Editor.Services;
+using CryBits.Editor.Workspace;
 using Microsoft.Extensions.DependencyInjection;
 using SkiaSharp;
 

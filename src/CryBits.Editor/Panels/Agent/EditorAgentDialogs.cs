@@ -1,4 +1,4 @@
-using CryBits.Editor.Services;
+using CryBits.Editor.Dialogs;
 
 namespace CryBits.Editor.Panels.Agent;
 

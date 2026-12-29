@@ -6,8 +6,8 @@ using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Shared.Bank;
 using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Persistence.Models;
 using CryBits.Persistence.Outbox;
+using CryBits.Persistence.Records;
 using CryBits.Persistence.Repositories;
 using Microsoft.Extensions.Logging;
 

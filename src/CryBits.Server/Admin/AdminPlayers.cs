@@ -1,7 +1,7 @@
 using System.Net;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 using CryBits.Server.Accounts;
 using CryBits.Server.Admin.Roles;
 using CryBits.Server.Moderation;

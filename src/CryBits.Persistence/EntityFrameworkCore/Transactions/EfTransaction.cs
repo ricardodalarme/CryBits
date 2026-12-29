@@ -1,6 +1,6 @@
 using CryBits.Core.Results;
 using CryBits.Persistence.EntityFrameworkCore.Infrastructure;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 using CryBits.Persistence.Transactions;
 using Microsoft.EntityFrameworkCore.Storage;
 

@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using CryBits.Editor.Panels.Agent;
 using CryBits.Editor.Panels.Shell;
-using CryBits.Editor.Services;
+using CryBits.Editor.Workspace;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CryBits.Editor.Tests;

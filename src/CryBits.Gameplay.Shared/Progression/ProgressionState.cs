@@ -1,7 +1,7 @@
 using System.Text.Json.Nodes;
 using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Components;
+using CryBits.Gameplay.Shared.Saving;
 
 namespace CryBits.Gameplay.Shared.Progression;
 

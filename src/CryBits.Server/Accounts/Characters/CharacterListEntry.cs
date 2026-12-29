@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 
 namespace CryBits.Server.Accounts.Characters;
 

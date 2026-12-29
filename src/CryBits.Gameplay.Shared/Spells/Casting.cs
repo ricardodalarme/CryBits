@@ -1,9 +1,10 @@
+using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
-using CryBits.Gameplay.Shared.Components;
+using CryBits.Gameplay.Shared.Saving;
 
 namespace CryBits.Gameplay.Shared.Spells;
 
@@ -171,7 +172,38 @@ public readonly struct Casting : IEquatable<Casting>, IClientForm<Casting>, IPla
     public override bool Equals(object? obj) => obj is Casting other && Equals(other);
 
     /// <inheritdoc />
-    public override int GetHashCode() => ComponentValueHash.HashCasting(this);
+    public override int GetHashCode() => HashCasting(this);
+
+    private static int HashCasting(in Casting value)
+    {
+        const int Head = StableValueHash.GuidSize + 8 + 8 + 8 + 4 + 4;
+        const int Entry = StableValueHash.GuidSize + 8 + (5 * 4) + 4 + 8;
+        Span<byte> buffer = stackalloc byte[Head + (ProjectileCapacity * Entry)];
+        value.Spell.Value.TryWriteBytes(buffer);
+        StableValueHash.WriteHandle(buffer[StableValueHash.GuidSize..], value.Target);
+        BinaryPrimitives.WriteInt64LittleEndian(buffer[(StableValueHash.GuidSize + 8)..], value.StartTick);
+        BinaryPrimitives.WriteInt64LittleEndian(buffer[(StableValueHash.GuidSize + 16)..], value.FinishTick);
+        BinaryPrimitives.WriteInt32LittleEndian(buffer[(StableValueHash.GuidSize + 24)..], value.StartX);
+        BinaryPrimitives.WriteInt32LittleEndian(buffer[(StableValueHash.GuidSize + 28)..], value.StartY);
+        var projectiles = value.Projectiles;
+        for (var i = 0; i < projectiles.Length; i++)
+        {
+            var dst = buffer[(Head + (i * Entry))..];
+            var shot = projectiles[i];
+            shot.Source.TryWriteBytes(dst);
+            StableValueHash.WriteHandle(dst[StableValueHash.GuidSize..], shot.Target);
+            BinaryPrimitives.WriteInt32LittleEndian(dst[(StableValueHash.GuidSize + 8)..], shot.X);
+            BinaryPrimitives.WriteInt32LittleEndian(dst[(StableValueHash.GuidSize + 12)..], shot.Y);
+            BinaryPrimitives.WriteInt32LittleEndian(dst[(StableValueHash.GuidSize + 16)..], shot.VelocityX);
+            BinaryPrimitives.WriteInt32LittleEndian(dst[(StableValueHash.GuidSize + 20)..], shot.VelocityY);
+            BinaryPrimitives.WriteInt32LittleEndian(dst[(StableValueHash.GuidSize + 24)..], shot.Remaining);
+            BinaryPrimitives.WriteInt16LittleEndian(dst[(StableValueHash.GuidSize + 28)..], shot.Hits);
+            BinaryPrimitives.WriteInt16LittleEndian(dst[(StableValueHash.GuidSize + 30)..], shot.Floor);
+            StableValueHash.WriteHandle(dst[(StableValueHash.GuidSize + 32)..], shot.LastHit);
+        }
+
+        return StableValueHash.ToHash(buffer);
+    }
 
     [InlineArray(ProjectileCapacity)]
     private struct ProjectileBuffer

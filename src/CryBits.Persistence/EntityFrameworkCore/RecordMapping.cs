@@ -4,7 +4,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Results;
 using CryBits.Persistence.EntityFrameworkCore.Entities;
 using CryBits.Persistence.EntityFrameworkCore.Json;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 
 namespace CryBits.Persistence.EntityFrameworkCore;
 

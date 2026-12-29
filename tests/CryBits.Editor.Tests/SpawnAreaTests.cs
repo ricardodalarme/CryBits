@@ -1,6 +1,6 @@
 using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Tools;
-using CryBits.Editor.Services;
+using CryBits.Editor.Workspace;
 
 namespace CryBits.Editor.Tests;
 

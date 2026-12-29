@@ -76,7 +76,7 @@ public sealed class EfCharacterPersistenceWorker : ICharacterPersistenceWorker, 
     public Task RunAsync(CancellationToken cancellationToken) => _worker.RunAsync(cancellationToken);
 
     /// <inheritdoc />
-    public bool TryEnqueue(Persistence.Models.CharacterRecord record, bool disconnectPriority) =>
+    public bool TryEnqueue(Persistence.Records.CharacterRecord record, bool disconnectPriority) =>
         _worker.TryEnqueue(
             record,
             disconnectPriority ? CharacterSnapshotPriority.Disconnect : CharacterSnapshotPriority.Dirty
@@ -90,12 +90,12 @@ public sealed class EfCharacterPersistenceWorker : ICharacterPersistenceWorker, 
 
     /// <inheritdoc />
     public bool TryEnqueueJointSave(
-        Persistence.Models.CharacterRecord first,
-        Persistence.Models.CharacterRecord second,
+        Persistence.Records.CharacterRecord first,
+        Persistence.Records.CharacterRecord second,
         string changeType,
         string changeJson,
         Guid changeId,
-        System.Collections.Immutable.ImmutableArray<Persistence.Models.ItemHistoryRecord> history = default
+        System.Collections.Immutable.ImmutableArray<Persistence.Records.ItemHistoryRecord> history = default
     )
     {
         var now = _timeProvider.GetUtcNow();
@@ -110,7 +110,7 @@ public sealed class EfCharacterPersistenceWorker : ICharacterPersistenceWorker, 
     }
 
     /// <inheritdoc />
-    public bool TryEnqueueChange(Persistence.Models.CharacterRecord record, Persistence.Outbox.OutboxMessage change) =>
+    public bool TryEnqueueChange(Persistence.Records.CharacterRecord record, Persistence.Outbox.OutboxMessage change) =>
         _worker.TryEnqueueWith(record, change);
 
     /// <inheritdoc />

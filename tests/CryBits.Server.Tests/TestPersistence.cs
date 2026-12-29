@@ -6,7 +6,7 @@ using CryBits.Core.Math;
 using CryBits.Core.Results;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 using CryBits.Persistence.Repositories;
 using CryBits.Persistence.Transactions;
 using CryBits.Server.Saving;

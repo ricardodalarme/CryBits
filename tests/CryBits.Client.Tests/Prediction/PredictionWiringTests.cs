@@ -6,7 +6,7 @@ using CryBits.Client.Replication;
 using CryBits.Client.Session;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Catalogs;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Commands;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Hashing;

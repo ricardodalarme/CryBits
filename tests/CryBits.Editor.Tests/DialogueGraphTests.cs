@@ -19,7 +19,7 @@ using CryBits.Editor.Panels.Agent;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Graph;
 using CryBits.Editor.Panels.Shell;
-using CryBits.Editor.Services;
+using CryBits.Editor.Workspace;
 using CryBits.Gameplay.Shared.Registration;
 using Microsoft.Extensions.DependencyInjection;
 

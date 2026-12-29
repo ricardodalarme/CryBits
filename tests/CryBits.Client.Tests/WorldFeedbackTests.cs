@@ -2,7 +2,7 @@ using CryBits.Client.Combat;
 using CryBits.Client.Progression;
 using CryBits.Client.Screens;
 using CryBits.Client.World;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Commands;
 using CryBits.Core.Ids;
 using CryBits.Rendering.DrawLists;
 

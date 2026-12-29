@@ -2,7 +2,6 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json.Serialization;
 using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Components;
 
 namespace CryBits.Gameplay.Shared.Hotbar;
 
@@ -127,7 +126,7 @@ public readonly struct HotbarState : IEquatable<HotbarState>
     /// The hash is a process-stable <c>XxHash64</c> over every binding, so it is safe to persist or
     /// compare across processes.
     /// </remarks>
-    public override int GetHashCode() => ComponentValueHash.HashHotbarSlots(Slots);
+    public override int GetHashCode() => HotbarSlot.HashAll(Slots);
 
     /// <summary>Compares two hotbars for equality.</summary>
     /// <param name="left">The first hotbar.</param>

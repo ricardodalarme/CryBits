@@ -9,7 +9,7 @@ using CryBits.Core.Results;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 using CryBits.Server.Accounts.Login;
 using CryBits.Server.Saving;
 using CryBits.Server.Saving.Ledgers;

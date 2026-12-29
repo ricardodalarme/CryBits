@@ -4,7 +4,7 @@ using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Networking.Messages;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Accounts.Login;
 using CryBits.Server.Admin;

@@ -6,7 +6,7 @@ using CryBits.Content.Pipeline.Session;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Properties;
-using CryBits.Editor.Services;
+using CryBits.Editor.Workspace;
 
 namespace CryBits.Editor.Tests;
 

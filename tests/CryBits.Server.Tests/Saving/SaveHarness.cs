@@ -4,7 +4,7 @@ using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Registration;
 using CryBits.Gameplay.Server.Saving;
 using CryBits.Persistence.EntityFrameworkCore;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 using CryBits.Server.Saving;
 using CryBits.Server.Zones;
 using CryBits.Simulation.Ecs.Spatial;

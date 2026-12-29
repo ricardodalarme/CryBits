@@ -1,8 +1,9 @@
+using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Components;
+using CryBits.Gameplay.Shared.Saving;
 
 namespace CryBits.Gameplay.Shared.Statuses;
 
@@ -108,7 +109,22 @@ public readonly struct StatusImmunity : IEquatable<StatusImmunity>
     public override bool Equals(object? obj) => obj is StatusImmunity other && Equals(other);
 
     /// <inheritdoc />
-    public override int GetHashCode() => ComponentValueHash.HashStatusDrEntries(Entries);
+    public override int GetHashCode() => HashStatusDrEntries(Entries);
+
+    private static int HashStatusDrEntries(ReadOnlySpan<StatusDrEntry> entries)
+    {
+        const int StatusDrEntrySize = 1 + 1 + 8;
+        Span<byte> buffer = stackalloc byte[entries.Length * StatusDrEntrySize];
+        for (var i = 0; i < entries.Length; i++)
+        {
+            var dst = buffer[(i * StatusDrEntrySize)..];
+            dst[0] = (byte)entries[i].Category;
+            dst[1] = entries[i].Applications;
+            BinaryPrimitives.WriteInt64LittleEndian(dst[2..], entries[i].WindowEndsAtTick);
+        }
+
+        return StableValueHash.ToHash(buffer);
+    }
 
     /// <summary>Compares two trackers for equality.</summary>
     public static bool operator ==(StatusImmunity left, StatusImmunity right) => left.Equals(right);

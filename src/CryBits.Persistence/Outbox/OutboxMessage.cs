@@ -1,5 +1,5 @@
 using System.Collections.Immutable;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 
 namespace CryBits.Persistence.Outbox;
 

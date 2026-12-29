@@ -1,7 +1,7 @@
 using System.Text;
 using CryBits.Content.Definitions;
 using CryBits.Content.Formulas;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Commands;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
 using CryBits.Core.Determinism;

@@ -116,7 +116,7 @@ public sealed class PartyTradeScreenTests
             "the held invite never completed"
         );
 
-        fixture.EnqueueRejection(Contracts.Common.CommandRejectionReason.InvalidState);
+        fixture.EnqueueRejection(Contracts.Commands.CommandRejectionReason.InvalidState);
         await fixture.PumpUntilAsync(
             () => screens.Bindings.Values["party.status"]().Contains("cannot do that now", StringComparison.Ordinal),
             "the party refusal never reached the window"
@@ -144,7 +144,7 @@ public sealed class PartyTradeScreenTests
         );
         Assert.Equal([SocialScreenFixture.Other, SocialScreenFixture.Local], screens.State<PartyState>().Members);
 
-        fixture.EnqueueRejection(Contracts.Common.CommandRejectionReason.InvalidState);
+        fixture.EnqueueRejection(Contracts.Commands.CommandRejectionReason.InvalidState);
         await fixture.PumpUntilAsync(
             () =>
                 screens.State<PartyState>().Members.Count == 0
@@ -381,7 +381,7 @@ public sealed class PartyTradeScreenTests
             "the offer never appeared"
         );
 
-        fixture.EnqueueRejection(Contracts.Common.CommandRejectionReason.InvalidState);
+        fixture.EnqueueRejection(Contracts.Commands.CommandRejectionReason.InvalidState);
         await fixture.PumpUntilAsync(
             () =>
                 screens.State<ClientTradeState>().Offers.Count == 0

@@ -1,5 +1,5 @@
 using CryBits.Core.Results;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 using CryBits.Persistence.Transactions;
 
 namespace CryBits.Persistence.Tests.Transactions.Fakes;

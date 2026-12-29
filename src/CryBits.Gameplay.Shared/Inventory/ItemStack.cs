@@ -1,6 +1,7 @@
+using System.Buffers.Binary;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
-using CryBits.Gameplay.Shared.Components;
+using CryBits.Gameplay.Shared.Saving;
 
 namespace CryBits.Gameplay.Shared.Inventory;
 
@@ -70,7 +71,35 @@ public readonly struct ItemStack : IEquatable<ItemStack>
     /// The hash is a process-stable <c>XxHash64</c> over the identity and amount, so it is safe to
     /// persist or compare across processes.
     /// </remarks>
-    public override int GetHashCode() => ComponentValueHash.HashItem(this);
+    public override int GetHashCode() => Hash(this);
+
+    /// <summary>Hashes one item stack with a process-stable 32-bit digest.</summary>
+    public static int Hash(ItemStack stack)
+    {
+        const int EntrySize = StableValueHash.GuidSize + StableValueHash.Int32Size;
+        Span<byte> buffer = stackalloc byte[EntrySize];
+        Write(buffer, stack);
+        return StableValueHash.ToHash(buffer);
+    }
+
+    /// <summary>Hashes an ordered sequence of item stacks with a process-stable 32-bit digest.</summary>
+    public static int HashAll(ReadOnlySpan<ItemStack> slots)
+    {
+        const int EntrySize = StableValueHash.GuidSize + StableValueHash.Int32Size;
+        Span<byte> buffer = stackalloc byte[slots.Length * EntrySize];
+        for (var index = 0; index < slots.Length; index++)
+        {
+            Write(buffer[(index * EntrySize)..], slots[index]);
+        }
+
+        return StableValueHash.ToHash(buffer);
+    }
+
+    private static void Write(Span<byte> destination, ItemStack stack)
+    {
+        stack.Item.Value.TryWriteBytes(destination);
+        BinaryPrimitives.WriteInt32LittleEndian(destination[StableValueHash.GuidSize..], stack.Amount);
+    }
 
     /// <summary>Compares two stacks for equality.</summary>
     /// <param name="left">The first stack.</param>

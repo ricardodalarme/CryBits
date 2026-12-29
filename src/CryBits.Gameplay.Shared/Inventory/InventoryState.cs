@@ -5,7 +5,6 @@ using System.Runtime.InteropServices;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
-using CryBits.Gameplay.Shared.Components;
 
 namespace CryBits.Gameplay.Shared.Inventory;
 
@@ -178,7 +177,7 @@ public readonly struct InventoryState : IEquatable<InventoryState>, IClientCodec
     /// The hash is a process-stable <c>XxHash64</c> over every slot, so it is safe to persist or compare
     /// across processes.
     /// </remarks>
-    public override int GetHashCode() => ComponentValueHash.HashItems(Slots);
+    public override int GetHashCode() => ItemStack.HashAll(Slots);
 
     /// <summary>Compares two inventories for equality.</summary>
     /// <param name="left">The first inventory.</param>

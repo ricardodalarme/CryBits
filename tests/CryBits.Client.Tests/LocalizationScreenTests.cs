@@ -11,7 +11,7 @@ using CryBits.Client.Startup;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Commands;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 

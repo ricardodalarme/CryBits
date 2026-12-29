@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using CryBits.Gameplay.Shared.Components;
 using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Saving;
 
 namespace CryBits.Gameplay.Shared.Characters;
 
@@ -81,7 +81,7 @@ public readonly struct StatValues : IEquatable<StatValues>
     public override bool Equals(object? obj) => obj is StatValues other && Equals(other);
 
     /// <inheritdoc />
-    public override int GetHashCode() => ComponentValueHash.HashInts(Values);
+    public override int GetHashCode() => StableValueHash.HashInts(Values);
 
     /// <summary>Compares two value sets for equality.</summary>
     public static bool operator ==(StatValues left, StatValues right) => left.Equals(right);

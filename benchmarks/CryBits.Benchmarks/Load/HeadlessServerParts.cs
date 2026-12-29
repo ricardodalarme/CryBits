@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 using CryBits.Server.Saving;
 using CryBits.Server.Sessions;
 using CryBits.Server.Sessions.Drain;

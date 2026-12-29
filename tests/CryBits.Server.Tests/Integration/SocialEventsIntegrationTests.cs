@@ -639,7 +639,7 @@ public sealed class SocialEventsIntegrationTests
         );
     }
 
-    private static Persistence.Models.CharacterRecord Record(string name, int index) =>
+    private static Persistence.Records.CharacterRecord Record(string name, int index) =>
         TestData.Character(name, characterId: Guid.Parse($"d2000000-0000-4000-8000-00000000000{index}"));
 
     private static void Queue(

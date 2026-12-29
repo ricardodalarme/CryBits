@@ -10,7 +10,7 @@ using CryBits.Client.Shops;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Commands;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;

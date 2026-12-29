@@ -6,10 +6,11 @@ using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Content.Rules;
 using CryBits.Core.Math;
+using CryBits.Editor.Dialogs;
 using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Panels.Rules;
 using CryBits.Editor.Panels.Shell;
-using CryBits.Editor.Services;
+using CryBits.Editor.Workspace;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CryBits.Editor.Tests;

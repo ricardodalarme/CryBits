@@ -236,7 +236,7 @@ public sealed class CharacterServiceTests
         characterRepository.Characters[record.Id] = record;
         var staffRoles = new FakeStaffRoleRepository
         {
-            GetFailure = Persistence.Models.PersistenceErrors.InvalidStateError("role store down"),
+            GetFailure = Persistence.Records.PersistenceErrors.InvalidStateError("role store down"),
         };
         var logger = new RecordingCharacterLogger();
         var service = new CharacterService(
@@ -252,7 +252,7 @@ public sealed class CharacterServiceTests
             message.Contains(TestData.AccountId.ToString("D"), StringComparison.Ordinal)
         );
         Assert.Contains(logger.Messages, message =>
-            message.Contains(Persistence.Models.PersistenceErrors.InvalidState, StringComparison.Ordinal)
+            message.Contains(Persistence.Records.PersistenceErrors.InvalidState, StringComparison.Ordinal)
         );
     }
 

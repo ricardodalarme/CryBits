@@ -1,5 +1,5 @@
 using CryBits.Core.Hashing;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 
 namespace CryBits.Persistence.Tests.Models;
 

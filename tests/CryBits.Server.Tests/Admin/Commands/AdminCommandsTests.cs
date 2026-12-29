@@ -12,7 +12,7 @@ using CryBits.Gameplay.Server.Saving;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Networking.Errors;
 using CryBits.Networking.Messages;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Accounts.Login;
 using CryBits.Server.Admin;
@@ -891,7 +891,7 @@ public sealed class AdminCommandsTests
         zone.EndTick();
         return (
             boundary.Events.Read<Gameplay.Shared.Chat.ChatMessageEvent>().Length,
-            boundary.Events.Read<Contracts.Common.CommandRejectedEvent>().Length
+            boundary.Events.Read<Contracts.Commands.CommandRejectedEvent>().Length
         );
     }
 

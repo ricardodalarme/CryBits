@@ -3,7 +3,7 @@ using CryBits.Client.Content;
 using CryBits.Client.Events;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Commands;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Networking.Errors;

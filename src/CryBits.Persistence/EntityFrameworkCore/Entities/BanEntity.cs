@@ -1,6 +1,6 @@
 namespace CryBits.Persistence.EntityFrameworkCore.Entities;
 
-/// <summary>The stored shape of a <see cref="Models.BanRecord"/>.</summary>
+/// <summary>The stored shape of a <see cref="Records.BanRecord"/>.</summary>
 public sealed class BanEntity
 {
     /// <summary>The ban identity.</summary>

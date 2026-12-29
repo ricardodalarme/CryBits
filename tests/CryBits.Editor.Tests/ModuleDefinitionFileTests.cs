@@ -5,7 +5,7 @@ using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Content.Validation;
 using CryBits.Core.Ids;
-using CryBits.Editor.Services;
+using CryBits.Editor.Workspace;
 using Mining.Shared;
 
 namespace CryBits.Editor.Tests;

@@ -1,4 +1,4 @@
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Commands;
 
 namespace CryBits.Simulation.Modules;
 

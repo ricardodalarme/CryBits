@@ -316,19 +316,19 @@ internal sealed class RecordingPersistenceWorker : ICharacterPersistenceWorker
 
     public Task RunAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-    public bool TryEnqueue(Persistence.Models.CharacterRecord record, bool disconnectPriority) => true;
+    public bool TryEnqueue(Persistence.Records.CharacterRecord record, bool disconnectPriority) => true;
 
     public bool HasPending(Guid characterId) => false;
 
     public bool CanEnqueueTrades(int count) => true;
 
     public bool TryEnqueueJointSave(
-        Persistence.Models.CharacterRecord first,
-        Persistence.Models.CharacterRecord second,
+        Persistence.Records.CharacterRecord first,
+        Persistence.Records.CharacterRecord second,
         string changeType,
         string changeJson,
         Guid changeId,
-        System.Collections.Immutable.ImmutableArray<Persistence.Models.ItemHistoryRecord> history = default
+        System.Collections.Immutable.ImmutableArray<Persistence.Records.ItemHistoryRecord> history = default
     ) => true;
 
     public bool IsJointSavePending(Guid changeId) => false;

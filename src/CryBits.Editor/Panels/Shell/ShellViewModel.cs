@@ -7,6 +7,7 @@ using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
+using CryBits.Editor.Dialogs;
 using CryBits.Editor.Panels.Agent;
 using CryBits.Editor.Panels.Animations;
 using CryBits.Editor.Panels.Assets;
@@ -16,9 +17,9 @@ using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Panels.Rules;
 using CryBits.Editor.Panels.Tilesets;
 using CryBits.Editor.Panels.Validation;
+using CryBits.Editor.Play;
 using CryBits.Editor.Rendering;
-using CryBits.Editor.Services;
-using CryBits.Editor.Services.Play;
+using CryBits.Editor.Workspace;
 
 namespace CryBits.Editor.Panels.Shell;
 

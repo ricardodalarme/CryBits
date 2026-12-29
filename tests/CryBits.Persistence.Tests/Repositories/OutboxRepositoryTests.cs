@@ -1,5 +1,5 @@
-using CryBits.Persistence.Models;
 using CryBits.Persistence.Outbox;
+using CryBits.Persistence.Records;
 using CryBits.Persistence.Tests.Models;
 using CryBits.Persistence.Tests.Repositories.Fakes;
 

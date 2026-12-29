@@ -1,6 +1,6 @@
 using System.Buffers;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Commands;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Saving;
 using CryBits.Gameplay.Shared.Combat;
@@ -337,11 +337,11 @@ public sealed class MultiClientConvergenceTests
     }
 
     /// <summary>The durable record of the first client.</summary>
-    private static Persistence.Models.CharacterRecord FirstRecord() =>
+    private static Persistence.Records.CharacterRecord FirstRecord() =>
         TestData.Character("Alice", characterId: Guid.Parse("c3000000-0000-4000-8000-000000000001"));
 
     /// <summary>The durable record of the second client.</summary>
-    private static Persistence.Models.CharacterRecord SecondRecord() =>
+    private static Persistence.Records.CharacterRecord SecondRecord() =>
         TestData.Character("Bob", characterId: Guid.Parse("c3000000-0000-4000-8000-000000000002"));
 
     /// <summary>Sends one acknowledgement through the session's message queue and drains it.</summary>

@@ -97,7 +97,7 @@ public sealed partial class OnlineTwoPlayerTests
             () =>
                 targetRaised.Any(raised =>
                     raised is CommandRejectedRaised rejected
-                    && rejected.Reason == Contracts.Common.CommandRejectionReason.Muted
+                    && rejected.Reason == Contracts.Commands.CommandRejectionReason.Muted
                 ),
             PumpBoth,
             ct

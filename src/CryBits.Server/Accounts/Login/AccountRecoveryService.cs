@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
 using CryBits.Core.Results;
 using CryBits.Networking.Messages;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Saving;
 using Microsoft.Extensions.Logging;

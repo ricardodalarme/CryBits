@@ -3,7 +3,7 @@ using System.Text.Json;
 using CryBits.Core.Time;
 using CryBits.Networking.Abstractions;
 using CryBits.Persistence.EntityFrameworkCore.Json;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 using CryBits.Server.Sessions.Commands;
 using CryBits.Simulation.Game;
 using CryBits.Simulation.State;

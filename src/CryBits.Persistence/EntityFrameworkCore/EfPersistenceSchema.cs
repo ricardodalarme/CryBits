@@ -2,7 +2,7 @@ using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;
 using CryBits.Persistence.EntityFrameworkCore.Infrastructure;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 using Microsoft.EntityFrameworkCore;
 
 namespace CryBits.Persistence.EntityFrameworkCore;

@@ -1,6 +1,6 @@
 namespace CryBits.Persistence.EntityFrameworkCore.Entities;
 
-/// <summary>The stored shape of an <see cref="Models.AdminAuditRecord"/>.</summary>
+/// <summary>The stored shape of an <see cref="Records.AdminAuditRecord"/>.</summary>
 public sealed class AdminAuditEntity
 {
     /// <summary>The audit record identity.</summary>

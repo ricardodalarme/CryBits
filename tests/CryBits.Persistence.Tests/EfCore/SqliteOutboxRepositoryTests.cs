@@ -1,7 +1,7 @@
 #pragma warning disable xUnit1051 // These tests use explicit worker lifetimes and bounded waits, not the test token.
 
-using CryBits.Persistence.Models;
 using CryBits.Persistence.Outbox;
+using CryBits.Persistence.Records;
 using CryBits.Persistence.Tests.Models;
 
 namespace CryBits.Persistence.Tests.EfCore;

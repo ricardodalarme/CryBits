@@ -1,4 +1,4 @@
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Commands;
 using CryBits.Core.Time;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Messages;

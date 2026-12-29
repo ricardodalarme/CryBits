@@ -3,7 +3,7 @@ using System.Globalization;
 using CryBits.Content.Definitions;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 
 namespace CryBits.Server.Saving;
 

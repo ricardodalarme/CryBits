@@ -1,6 +1,6 @@
 using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Commands;
 using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Characters;

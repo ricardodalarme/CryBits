@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -6,7 +7,7 @@ using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Gameplay.Shared.Components;
+using CryBits.Gameplay.Shared.Saving;
 
 namespace CryBits.Gameplay.Shared.Spells;
 
@@ -126,7 +127,20 @@ public readonly struct Spellbook : IEquatable<Spellbook>
     public override bool Equals(object? obj) => obj is Spellbook other && Equals(other);
 
     /// <inheritdoc />
-    public override int GetHashCode() => ComponentValueHash.HashSpellbook(Slots);
+    public override int GetHashCode() => HashSpellbook(Slots);
+
+    private static int HashSpellbook(ReadOnlySpan<SpellSlot> slots)
+    {
+        Span<byte> buffer = stackalloc byte[slots.Length * (StableValueHash.GuidSize + 8)];
+        for (var i = 0; i < slots.Length; i++)
+        {
+            var dst = buffer[(i * (StableValueHash.GuidSize + 8))..];
+            slots[i].Spell.Value.TryWriteBytes(dst);
+            BinaryPrimitives.WriteInt64LittleEndian(dst[StableValueHash.GuidSize..], slots[i].ReadyAtTick.Value);
+        }
+
+        return StableValueHash.ToHash(buffer);
+    }
 
     [InlineArray(Capacity)]
     private struct SlotBuffer

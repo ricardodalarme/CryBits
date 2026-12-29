@@ -57,7 +57,7 @@ public sealed class RpgShared : IGameModule
         game.Add<CraftingModule>();
         game.Add<GatheringModule>();
         game.Add<ProfessionModule>();
-        game.Add<Contracts.Common.CommonModule>();
+        game.Add<Contracts.Commands.CommonModule>();
         game.Add<CutscenesModule>();
         game.Add<DeathModule>();
         game.Add<DialoguesModule>();

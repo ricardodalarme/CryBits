@@ -4,7 +4,7 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 using CryBits.Networking.Messages;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 using CryBits.Server.Admin;
 using CryBits.Server.Admin.Roles;
 using CryBits.Server.Moderation;

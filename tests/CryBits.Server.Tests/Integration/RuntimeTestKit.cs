@@ -1,7 +1,7 @@
 using System.Buffers;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Commands;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
@@ -540,7 +540,7 @@ internal sealed class RuntimeHarness : IDisposable
     /// </param>
     /// <returns>The joined session.</returns>
     public async Task<JoinedSession> JoinAsync(
-        Persistence.Models.CharacterRecord? record = null,
+        Persistence.Records.CharacterRecord? record = null,
         EntityKey? key = null,
         bool supportsUnreliableSnapshots = false
     )

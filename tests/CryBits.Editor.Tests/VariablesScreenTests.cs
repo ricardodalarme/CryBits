@@ -1,10 +1,11 @@
 using Avalonia.Headless;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Editor.Dialogs;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Rules;
 using CryBits.Editor.Panels.Shell;
-using CryBits.Editor.Services;
+using CryBits.Editor.Workspace;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CryBits.Editor.Tests;

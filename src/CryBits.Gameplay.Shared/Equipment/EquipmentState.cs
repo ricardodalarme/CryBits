@@ -2,7 +2,6 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Components;
 using CryBits.Gameplay.Shared.Inventory;
 
 namespace CryBits.Gameplay.Shared.Equipment;
@@ -150,7 +149,7 @@ public readonly struct EquipmentState : IEquatable<EquipmentState>
     /// The hash is a process-stable <c>XxHash64</c> over every slot, so it is safe to persist or compare
     /// across processes.
     /// </remarks>
-    public override int GetHashCode() => ComponentValueHash.HashItems(Slots);
+    public override int GetHashCode() => ItemStack.HashAll(Slots);
 
     /// <summary>Compares two equipment states for equality.</summary>
     /// <param name="left">The first equipment state.</param>

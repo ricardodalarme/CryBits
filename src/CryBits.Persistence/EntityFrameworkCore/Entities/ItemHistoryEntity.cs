@@ -1,6 +1,6 @@
 namespace CryBits.Persistence.EntityFrameworkCore.Entities;
 
-/// <summary>The stored shape of an <see cref="Models.ItemHistoryRecord"/>.</summary>
+/// <summary>The stored shape of an <see cref="Records.ItemHistoryRecord"/>.</summary>
 public sealed class ItemHistoryEntity
 {
     /// <summary>The row identity.</summary>

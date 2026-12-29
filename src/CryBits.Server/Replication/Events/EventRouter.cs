@@ -289,7 +289,7 @@ public sealed class EventRouter : IEventFanOutStep, ICommandRejectionSink, IProt
     /// because a rejection names the actor that must learn about it.
     /// </para>
     /// </remarks>
-    public void Reject(in Contracts.Common.CommandRejectedEvent rejection)
+    public void Reject(in Contracts.Commands.CommandRejectedEvent rejection)
     {
         if (
             !_observers.TryFindSession(rejection.Actor, out var session)

@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
 using CryBits.Core.Results;
-using CryBits.Persistence.Models;
 using CryBits.Persistence.Outbox;
+using CryBits.Persistence.Records;
 
 namespace CryBits.Persistence.EntityFrameworkCore.Workers;
 

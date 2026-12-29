@@ -8,7 +8,7 @@ using CryBits.Client.Screens;
 using CryBits.Client.Session;
 using CryBits.Client.Settings;
 using CryBits.Content.Catalogs;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Commands;
 using CryBits.Rendering.Views;
 using Microsoft.Xna.Framework.Input;
 

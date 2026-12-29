@@ -14,7 +14,7 @@ using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 using CryBits.Server.Metrics;
 using CryBits.Server.Options;
 using CryBits.Server.Replication;

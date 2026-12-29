@@ -1,10 +1,11 @@
+using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
-using CryBits.Gameplay.Shared.Components;
+using CryBits.Gameplay.Shared.Saving;
 
 namespace CryBits.Gameplay.Shared.Statuses;
 
@@ -94,7 +95,26 @@ public readonly struct StatusInstance : IEquatable<StatusInstance>
     public override bool Equals(object? obj) => obj is StatusInstance other && Equals(other);
 
     /// <inheritdoc />
-    public override int GetHashCode() => ComponentValueHash.HashStatusInstance(this);
+    public override int GetHashCode() => Hash(this);
+
+    internal const int HashSize = StableValueHash.GuidSize + StableValueHash.GuidSize + 8 + 8 + 4 + 1;
+
+    internal static int Hash(StatusInstance instance)
+    {
+        Span<byte> buffer = stackalloc byte[HashSize];
+        Write(buffer, instance);
+        return StableValueHash.ToHash(buffer);
+    }
+
+    internal static void Write(Span<byte> dst, StatusInstance instance)
+    {
+        instance.StatusId.Value.TryWriteBytes(dst);
+        instance.Caster.Value.TryWriteBytes(dst[StableValueHash.GuidSize..]);
+        BinaryPrimitives.WriteInt64LittleEndian(dst[(2 * StableValueHash.GuidSize)..], instance.ExpiresAtTick);
+        BinaryPrimitives.WriteInt64LittleEndian(dst[(2 * StableValueHash.GuidSize + 8)..], instance.NextPulseTick);
+        BinaryPrimitives.WriteInt32LittleEndian(dst[(2 * StableValueHash.GuidSize + 16)..], instance.ShieldRemaining);
+        dst[2 * StableValueHash.GuidSize + 20] = instance.Stacks;
+    }
 
     /// <summary>Compares two status instances for equality.</summary>
     public static bool operator ==(StatusInstance left, StatusInstance right) => left.Equals(right);
@@ -241,7 +261,18 @@ public readonly struct ActiveStatuses : IEquatable<ActiveStatuses>, ISavedForm<A
     public override bool Equals(object? obj) => obj is ActiveStatuses other && Equals(other);
 
     /// <inheritdoc />
-    public override int GetHashCode() => ComponentValueHash.HashStatusInstances(Slots);
+    public override int GetHashCode() => HashStatusInstances(Slots);
+
+    private static int HashStatusInstances(ReadOnlySpan<StatusInstance> instances)
+    {
+        Span<byte> buffer = stackalloc byte[instances.Length * StatusInstance.HashSize];
+        for (var i = 0; i < instances.Length; i++)
+        {
+            StatusInstance.Write(buffer[(i * StatusInstance.HashSize)..], instances[i]);
+        }
+
+        return StableValueHash.ToHash(buffer);
+    }
 
     /// <summary>Compares two status containers for equality.</summary>
     public static bool operator ==(ActiveStatuses left, ActiveStatuses right) => left.Equals(right);

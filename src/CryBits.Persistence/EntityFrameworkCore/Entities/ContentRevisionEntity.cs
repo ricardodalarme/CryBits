@@ -1,7 +1,7 @@
 namespace CryBits.Persistence.EntityFrameworkCore.Entities;
 
 /// <summary>
-/// The stored shape of a <see cref="Models.ContentRevisionRecord"/>.
+/// The stored shape of a <see cref="Records.ContentRevisionRecord"/>.
 /// </summary>
 /// <remarks>
 /// Hashes are stored as canonical lowercase SHA-256 hex text. A filtered unique index on

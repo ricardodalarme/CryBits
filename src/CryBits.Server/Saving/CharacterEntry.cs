@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Saving;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 
 namespace CryBits.Server.Saving;
 

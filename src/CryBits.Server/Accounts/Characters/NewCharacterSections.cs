@@ -9,7 +9,7 @@ using CryBits.Core.Time;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 
 namespace CryBits.Server.Accounts.Characters;
 

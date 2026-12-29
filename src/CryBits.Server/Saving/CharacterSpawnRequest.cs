@@ -1,5 +1,5 @@
 using CryBits.Core.Ids;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 
 namespace CryBits.Server.Saving;
 

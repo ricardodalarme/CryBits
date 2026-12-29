@@ -1,7 +1,7 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Saving;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 using CryBits.Server.Metrics;
 using CryBits.Server.Saving.Ledgers;
 using CryBits.Simulation.Game;

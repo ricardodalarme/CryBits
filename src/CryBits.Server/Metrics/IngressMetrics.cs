@@ -9,7 +9,7 @@ namespace CryBits.Server.Metrics;
 /// The recorder joins the <c>CryBits.Server</c> meter and keeps plain counters alongside the instruments,
 /// so an operator sees ingress health next to sessions and ticks while a test asserts the counters
 /// directly. Rejections are attributed to the stable
-/// <see cref="Contracts.Common.CommandRejectionReason"/> value, never to a formatted
+/// <see cref="Contracts.Commands.CommandRejectionReason"/> value, never to a formatted
 /// message.
 /// </remarks>
 public sealed class IngressMetrics : IDisposable
@@ -39,7 +39,7 @@ public sealed class IngressMetrics : IDisposable
         _closedSessions = _meter.CreateCounter<long>("crybits.server.ingress.sessions.closed");
         _unknownSessions = _meter.CreateCounter<long>("crybits.server.ingress.sessions.unknown");
         _backlog = _meter.CreateUpDownCounter<long>("crybits.server.ingress.backlog");
-        _rejectedByReason = new long[Enum.GetValues<Contracts.Common.CommandRejectionReason>().Length];
+        _rejectedByReason = new long[Enum.GetValues<Contracts.Commands.CommandRejectionReason>().Length];
     }
 
     /// <summary>The number of commands accepted since startup.</summary>
@@ -63,7 +63,7 @@ public sealed class IngressMetrics : IDisposable
     /// <summary>Reads the rejection count of one stable reason.</summary>
     /// <param name="reason">The rejection reason.</param>
     /// <returns>The number of rejections attributed to the reason since startup.</returns>
-    public long RejectedByReason(Contracts.Common.CommandRejectionReason reason)
+    public long RejectedByReason(Contracts.Commands.CommandRejectionReason reason)
     {
         var index = (int)reason;
         return (uint)index < (uint)_rejectedByReason.Length ? Interlocked.Read(ref _rejectedByReason[index]) : 0;
@@ -78,7 +78,7 @@ public sealed class IngressMetrics : IDisposable
 
     /// <summary>Records one rejected command.</summary>
     /// <param name="reason">The stable rejection reason.</param>
-    public void Rejected(Contracts.Common.CommandRejectionReason reason)
+    public void Rejected(Contracts.Commands.CommandRejectionReason reason)
     {
         Interlocked.Increment(ref _rejectedCount);
         _rejected.Add(1, new KeyValuePair<string, object?>("reason", (int)reason));

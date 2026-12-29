@@ -14,7 +14,7 @@ using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 
 namespace CryBits.Benchmarks;
 

@@ -1,7 +1,7 @@
 namespace CryBits.Persistence.EntityFrameworkCore.Entities;
 
 /// <summary>
-/// The stored shape of an <see cref="Models.AccountRecord"/>.
+/// The stored shape of an <see cref="Records.AccountRecord"/>.
 /// </summary>
 /// <remarks>
 /// Entity classes are mutable because the provider materializes them. They never leave this assembly:

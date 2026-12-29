@@ -1,5 +1,5 @@
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Common;
+using CryBits.Contracts.Commands;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Places;
 using CryBits.Gameplay.Server.Vitals;

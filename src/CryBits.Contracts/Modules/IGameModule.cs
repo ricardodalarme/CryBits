@@ -29,7 +29,7 @@ public readonly record struct PlayerCommand<T>(EntityHandle Actor, uint Sequence
 /// </summary>
 public interface ICheckedCommand
 {
-    /// <summary>Throws <see cref="Common.CommandValidationException"/> to refuse the command.</summary>
+    /// <summary>Throws <see cref="Commands.CommandValidationException"/> to refuse the command.</summary>
     void Check();
 }
 

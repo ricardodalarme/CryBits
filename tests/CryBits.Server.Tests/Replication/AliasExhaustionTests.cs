@@ -117,11 +117,11 @@ public sealed class AliasExhaustionTests
 
         // The command cannot name an actor alias the session holds, so ingress turns this into an
         // Unauthorized rejection instead of silently accepting a command from a hidden player.
-        var exception = Assert.Throws<Contracts.Common.CommandValidationException>(() =>
+        var exception = Assert.Throws<Contracts.Commands.CommandValidationException>(() =>
             decoder.Decode(frame, new Simulation.Buffers.CommandBuffer())
         );
 
-        Assert.Equal(Contracts.Common.CommandRejectionReason.Unauthorized, exception.Reason);
+        Assert.Equal(Contracts.Commands.CommandRejectionReason.Unauthorized, exception.Reason);
     }
 
     private static byte[] EncodeLeave(uint actor, uint sequence)

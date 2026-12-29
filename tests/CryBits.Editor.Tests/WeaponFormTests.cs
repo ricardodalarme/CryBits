@@ -2,7 +2,7 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions.Forms;
-using CryBits.Editor.Services;
+using CryBits.Editor.Workspace;
 
 namespace CryBits.Editor.Tests;
 

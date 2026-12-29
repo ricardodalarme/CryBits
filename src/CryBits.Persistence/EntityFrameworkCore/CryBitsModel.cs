@@ -1,6 +1,6 @@
 using CryBits.Persistence.EntityFrameworkCore.Entities;
-using CryBits.Persistence.Models;
 using CryBits.Persistence.Outbox;
+using CryBits.Persistence.Records;
 using Microsoft.EntityFrameworkCore;
 
 namespace CryBits.Persistence.EntityFrameworkCore;

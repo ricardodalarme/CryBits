@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using CryBits.Editor.Panels.Shell;
-using CryBits.Editor.Services;
+using CryBits.Editor.Workspace;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CryBits.Editor.Panels.Agent;

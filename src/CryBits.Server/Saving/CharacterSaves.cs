@@ -9,7 +9,7 @@ using CryBits.Gameplay.Server.Events;
 using CryBits.Gameplay.Server.Maps;
 using CryBits.Gameplay.Server.Saving;
 using CryBits.Gameplay.Server.Variables;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 
 namespace CryBits.Server.Saving;
 

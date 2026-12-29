@@ -1,5 +1,5 @@
 using CryBits.Persistence.EntityFrameworkCore.Json;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 using CryBits.Persistence.Tests.Models;
 using Microsoft.EntityFrameworkCore;
 
