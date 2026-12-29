@@ -349,4 +349,32 @@ public sealed class EventEditorTests : IDisposable
 
     private string Text(Content.Localization.LocalizationKey key) =>
         EditorProjects.Open(_game).Snapshot.Localization.TryGet(key, out var value) ? value : key.Value;
+
+    [Fact]
+    public void A_custom_game_command_is_added_edited_and_described()
+    {
+        var vocabulary = ContentVocabulary.BuiltIn.Register<TestCustomCommand>("test.custom");
+        var folder = EditorProjects.Open(_game);
+        using var session = new ProjectSession(folder.Snapshot, new ProjectFolderStore(folder), vocabulary);
+        using var module = Module(session);
+        module.StartNew();
+        var form = module.EventForm;
+
+        Assert.Contains("test.custom", form.CommandKinds);
+        Add(form, "test.custom");
+
+        Assert.True(form.HasCustomFields);
+        Assert.Contains("test.custom", form.Lines[0].Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("End", form.Lines[0].Text, StringComparison.Ordinal);
+
+        form.CustomFields.Single(static f => f.Path == "Note").Value = "hello";
+        form.CustomFields.Single(static f => f.Path == "Count").Value = "4";
+
+        var saved = Assert.IsType<TestCustomCommand>(Assert.Single(form.Definition!.Pages[0].Commands));
+        Assert.Equal(("hello", 4), (saved.Note, saved.Count));
+        Assert.Contains("Note=hello", form.Lines[0].Text, StringComparison.Ordinal);
+        Assert.Contains("Count=4", form.Lines[0].Text, StringComparison.Ordinal);
+    }
+
+    private sealed record TestCustomCommand(string Note = "", int Count = 1) : EventCommand;
 }

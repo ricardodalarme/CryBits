@@ -77,8 +77,7 @@ public sealed partial class EventEditorForm : ViewModelBase
     /// <summary>Raised after a change was staged.</summary>
     public event EventHandler? EditStaged;
 
-    /// <summary>The commands that can be added.</summary>
-    public IReadOnlyList<string> CommandKinds { get; } =
+    private static readonly string[] BuiltInCommandKinds =
     [
         "Say",
         "Choices",
@@ -109,6 +108,17 @@ public sealed partial class EventEditorForm : ViewModelBase
         "Call",
         "End",
     ];
+
+    private Dictionary<string, Type> _customCommandTypes = [];
+
+    /// <summary>The commands that can be added.</summary>
+    public IReadOnlyList<string> CommandKinds { get; private set; } = BuiltInCommandKinds;
+
+    /// <summary>The record-driven fields of a selected custom game command.</summary>
+    public ObservableCollection<CustomCommandField> CustomFields { get; } = [];
+
+    /// <summary>Whether the selected command is a custom game command with editable record fields.</summary>
+    public bool HasCustomFields => CustomFields.Count > 0;
 
     /// <summary>What starts a page.</summary>
     public IReadOnlyList<string> Triggers { get; } =
@@ -777,6 +787,7 @@ public sealed partial class EventEditorForm : ViewModelBase
     {
         _session = session;
         _vocabulary = session?.Vocabulary ?? ContentVocabulary.BuiltIn;
+        RefreshCommandKinds();
         if (session is not null && session.TryGetDraftSnapshot(out var snapshot))
         {
             UpdateDraft(snapshot);
@@ -786,6 +797,34 @@ public sealed partial class EventEditorForm : ViewModelBase
             _draft = null;
         }
     }
+
+    private void RefreshCommandKinds()
+    {
+        var custom = new Dictionary<string, Type>(StringComparer.Ordinal);
+        var kinds = new List<string>(BuiltInCommandKinds);
+        foreach (var entry in _vocabulary.Of<EventCommand>())
+        {
+            if (ContentVocabulary.BuiltIn.TryGetName(entry.Type, out _))
+            {
+                continue;
+            }
+
+            custom[entry.Name] = entry.Type;
+            kinds.Add(entry.Name);
+        }
+
+        _customCommandTypes = custom;
+        CommandKinds = kinds;
+        if (NewKindIndex >= CommandKinds.Count)
+        {
+            NewKindIndex = 0;
+        }
+
+        OnPropertyChanged(nameof(CommandKinds));
+    }
+
+    private static bool IsCustomCommand(EventCommand command) =>
+        !ContentVocabulary.BuiltIn.TryGetName(command.GetType(), out _);
 
     /// <summary>Shows an event of the project.</summary>
     public void Load(EventDefinition definition, ContentSnapshot draft)
@@ -963,6 +1002,7 @@ public sealed partial class EventEditorForm : ViewModelBase
             _lines = Page is { } page ? EventCommandTree.Lines(page.Commands) : [];
             ShowLines();
             _line = Math.Min(_line, _lines.Length - 1);
+            RebuildCustomFields();
             OnPropertyChanged(string.Empty);
             RemovePageCommand.RaiseCanExecuteChanged();
         }
@@ -996,6 +1036,7 @@ public sealed partial class EventEditorForm : ViewModelBase
         _loading = true;
         try
         {
+            RebuildCustomFields();
             foreach (
                 var property in new[]
                 {
@@ -1043,6 +1084,7 @@ public sealed partial class EventEditorForm : ViewModelBase
                     nameof(QuestIndex),
                     nameof(HasColor),
                     nameof(NameColor),
+                    nameof(HasCustomFields),
                 }
             )
             {
@@ -1207,7 +1249,7 @@ public sealed partial class EventEditorForm : ViewModelBase
         }
 
         var edits = new List<WorkspaceEdit>();
-        EventCommand command = CommandKinds[NewKindIndex] switch
+        var command = CommandKinds[NewKindIndex] switch
         {
             "Say" => new SayCommand(Write(default, "...", "text", edits)),
             "Choices" => new ChoicesCommand(
@@ -1244,6 +1286,8 @@ public sealed partial class EventEditorForm : ViewModelBase
             "Show effect" => new VisualCommand(_visuals.IsEmpty ? default : _visuals[0], AtEvent: true, default),
             "Call" => new CallCommand(_shared.IsEmpty ? default : _shared[0]),
             "Sound" => new SoundCommand(_sounds.IsEmpty ? AssetId.Empty : _sounds[0]),
+            var kind when _customCommandTypes.TryGetValue(kind, out var customType) => (EventCommand)
+                RuleRows.Build(customType, []),
             _ => new EndCommand(),
         };
         if (
@@ -1479,8 +1523,85 @@ public sealed partial class EventEditorForm : ViewModelBase
                 FaceCommand face => $"Turn {Cast(face.Npc)} "
                     + (face.Direction == Direction.None ? "towards the other" : face.Direction.ToString()),
                 EndCommand => "End",
+                var added when _vocabulary.TryGetName(added.GetType(), out var name) => DescribeCustom(name, added),
                 var added => added.ToString(),
             };
+    }
+
+    private static string DescribeCustom(string name, EventCommand command)
+    {
+        var fields = RuleFields.Describe(command.GetType());
+        if (fields.IsEmpty)
+        {
+            return name;
+        }
+
+        var parts = fields.Select(field =>
+            FormattableString.Invariant($"{field.Path}={RecordAccess.GetPath(command, field.Path)}")
+        );
+        return $"{name}: {string.Join(", ", parts)}";
+    }
+
+    private void RebuildCustomFields()
+    {
+        CustomFields.Clear();
+        if (Line is not { IsHeader: false, Command: { } command } selected || !IsCustomCommand(command))
+        {
+            return;
+        }
+
+        var fields = RuleFields.Describe(command.GetType());
+        foreach (var field in fields)
+        {
+            var current = RecordAccess.GetPath(command, field.Path);
+            var text = current switch
+            {
+                null => string.Empty,
+                IFormattable formattable => formattable.ToString(
+                    null,
+                    System.Globalization.CultureInfo.InvariantCulture
+                ),
+                _ => current.ToString() ?? string.Empty,
+            };
+            CustomFields.Add(
+                new CustomCommandField(field.Label, field.Path, text, next => ApplyCustomField(selected, field, next))
+            );
+        }
+    }
+
+    private void ApplyCustomField(EventLine selected, RuleField field, string text)
+    {
+        if (_loading || selected.Command is not { } command)
+        {
+            return;
+        }
+
+        object? value;
+        try
+        {
+            value =
+                string.IsNullOrEmpty(text)
+                && (!field.ValueType.IsValueType || Nullable.GetUnderlyingType(field.ValueType) is not null)
+                    ? null
+                    : RecordAccess.Coerce(text, field.ValueType);
+        }
+        catch (Exception exception)
+            when (exception is ArgumentException or FormatException or InvalidOperationException)
+        {
+            return;
+        }
+
+        try
+        {
+            var updated = field.Path.Contains('.', StringComparison.Ordinal)
+                ? (EventCommand)RecordAccess.SetPath(command, field.Path, value)
+                : (EventCommand)RecordAccess.SetMember(command, field.Path, value);
+            Replace(selected.Block, selected.Index, updated, []);
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
+        {
+            // Keep the previous value when the field cannot accept the typed text.
+        }
     }
 
     private string Cast(ContentId<NpcDefinition> npc) =>
@@ -1583,4 +1704,31 @@ public sealed class EventLineRow : ViewModelBase
         get;
         set => SetProperty(ref field, value);
     } = string.Empty;
+}
+
+/// <summary>One editable field of a custom game event command.</summary>
+/// <param name="label">The words a game maker reads.</param>
+/// <param name="path">The property path on the command record.</param>
+/// <param name="value">The initial value as text.</param>
+/// <param name="apply">Writes the updated text back to the command.</param>
+public sealed class CustomCommandField(string label, string path, string value, Action<string> apply) : ViewModelBase
+{
+    /// <summary>The words a game maker reads.</summary>
+    public string Label { get; } = label;
+
+    /// <summary>The property path on the command record.</summary>
+    public string Path { get; } = path;
+
+    /// <summary>The field value edited as text.</summary>
+    public string Value
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value))
+            {
+                apply(value);
+            }
+        }
+    } = value;
 }

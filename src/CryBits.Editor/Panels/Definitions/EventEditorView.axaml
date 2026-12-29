@@ -402,6 +402,19 @@
           Value="{Binding Conditions}"
         />
       </Panel>
+      <ItemsControl IsVisible="{Binding HasCustomFields}" ItemsSource="{Binding CustomFields}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="def:CustomCommandField">
+            <StackPanel Spacing="2" Margin="0,2">
+              <TextBlock Text="{Binding Label}" FontSize="11" Opacity="0.8" />
+              <TextBox
+                AutomationProperties.Name="{Binding Label}"
+                Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+              />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
     </StackPanel>
   </ScrollViewer>
 </UserControl>
