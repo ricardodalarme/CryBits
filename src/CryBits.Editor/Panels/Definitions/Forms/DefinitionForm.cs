@@ -44,7 +44,7 @@ public sealed class DefinitionForm : ViewModelBase
         _registry = registry ?? DefinitionFormRegistry.Default;
         Schema = _registry.SchemaFor(definitionType);
         _references = new FormReferenceChoices(() => _draft, assetName, assetThumbnail);
-        _fields = new DefinitionFormFields(this, _references);
+        _fields = new DefinitionFormFields(() => Localization, StageField, _references);
         AttachSession(session);
     }
 

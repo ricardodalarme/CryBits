@@ -14,10 +14,19 @@ namespace CryBits.Content.Maps;
 /// <param name="Weather">The weather of the map, or <see langword="null"/> for clear skies.</param>
 /// <param name="FogTexture">The fog overlay asset, or <see langword="null"/> when the map has no fog.</param>
 public readonly record struct MapEnvironment(
-    AssetId? Music,
-    int Darkness,
-    ContentId<WeatherDefinition>? Weather,
-    AssetId? FogTexture
+    [property: Form("Music", "The music that plays while players are on this map.", Group = "Environment")]
+        AssetId? Music,
+    [property: Form(
+        "Darkness",
+        "How dark the map is, from 0 (daylight) to 100 (black). Tile lights and players open holes in it.",
+        Group = "Environment",
+        Min = 0,
+        Max = 100
+    )]
+        int Darkness,
+    [property: Form("Weather", "The weather of this map. Make and change weathers in Definitions.", Group = "Sky")]
+        ContentId<WeatherDefinition>? Weather,
+    [property: Form("Fog image", "The image drawn over this map as fog.", Group = "Environment")] AssetId? FogTexture
 )
 {
     /// <summary>The darkest a map can be.</summary>
@@ -36,6 +45,13 @@ public readonly record struct MapEnvironment(
     /// The share of the time the weather is there, in percent. The sky changes every few minutes, the
     /// same for everyone on the map.
     /// </summary>
+    [Form(
+        "Weather chance",
+        "How often the weather is there, in percent. The sky changes every three minutes.",
+        Group = "Sky",
+        Min = 0,
+        Max = 100
+    )]
     public int WeatherChance
     {
         get => _weatherChance ?? 100;
@@ -43,6 +59,7 @@ public readonly record struct MapEnvironment(
     }
 
     /// <summary>How much <see cref="FogTexture"/> hides, in percent.</summary>
+    [Form("Fog thickness", "How much the fog image hides, from 0 to 100.", Group = "Environment", Min = 0, Max = 100)]
     public int FogOpacity
     {
         get => _fogOpacity ?? DefaultFogOpacity;
@@ -50,11 +67,22 @@ public readonly record struct MapEnvironment(
     }
 
     /// <summary>Whether the map is under a roof: no weather and no daylight reach it.</summary>
+    [Form(
+        "Indoors",
+        "A map under a roof has no weather and no daylight. For one house on a map, add an Indoors area.",
+        Group = "Sky"
+    )]
     public bool Indoors { get; init; }
 
     /// <summary>A sound that repeats while a player is on the map, such as wind or a waterfall.</summary>
+    [Form(
+        "Ambient sound",
+        "A sound that repeats while players are on this map, such as wind or water.",
+        Group = "Sound"
+    )]
     public AssetId? AmbientSound { get; init; }
 
     /// <summary>The sound of a step on this map, or <see langword="null"/> for the game's default.</summary>
+    [Form("Step sound", "The sound of a step on this map. Empty uses the game's step sound.", Group = "Sound")]
     public AssetId? StepSound { get; init; }
 }

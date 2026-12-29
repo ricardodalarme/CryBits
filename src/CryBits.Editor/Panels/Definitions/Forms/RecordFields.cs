@@ -139,7 +139,7 @@ internal static class RecordFields
             ? form.Label
             : property.GetCustomAttribute<DisplayNameAttribute>()?.DisplayName
                 ?? (
-                    owner is null
+                    string.IsNullOrEmpty(owner)
                         ? DefinitionFormSchema.Humanize(property.Name)
                         : $"{owner} {DefinitionFormSchema.Humanize(property.Name)}"
                 );

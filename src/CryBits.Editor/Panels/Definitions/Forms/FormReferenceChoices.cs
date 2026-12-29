@@ -12,17 +12,20 @@ internal sealed class FormReferenceChoices
     private readonly Func<ContentSnapshot?> _draft;
     private readonly Func<AssetId, string?>? _assetName;
     private readonly Func<AssetId, string?>? _assetThumbnail;
+    private readonly Func<DefinitionFieldSpec, ReferenceChoice[]?>? _overrideChoices;
 
     /// <summary>Creates the choice source over the open snapshot and asset names.</summary>
     internal FormReferenceChoices(
         Func<ContentSnapshot?> draft,
         Func<AssetId, string?>? assetName,
-        Func<AssetId, string?>? assetThumbnail
+        Func<AssetId, string?>? assetThumbnail,
+        Func<DefinitionFieldSpec, ReferenceChoice[]?>? overrideChoices = null
     )
     {
         _draft = draft;
         _assetName = assetName;
         _assetThumbnail = assetThumbnail;
+        _overrideChoices = overrideChoices;
     }
 
     internal ReferenceChoice[] ColumnChoices(DefinitionListColumn column) =>
@@ -43,7 +46,8 @@ internal sealed class FormReferenceChoices
         );
 
     internal ReferenceChoice[] Choices(DefinitionFieldSpec spec) =>
-        [.. spec.OptionalReference ? [ReferenceChoice.None] : Array.Empty<ReferenceChoice>(), .. Known(spec)];
+        _overrideChoices?.Invoke(spec)
+        ?? [.. spec.OptionalReference ? [ReferenceChoice.None] : Array.Empty<ReferenceChoice>(), .. Known(spec)];
 
     internal bool Knows(DefinitionFieldSpec spec, string id) =>
         Known(spec).Any(choice => string.Equals(choice.Id, id, StringComparison.OrdinalIgnoreCase));

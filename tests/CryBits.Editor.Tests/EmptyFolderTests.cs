@@ -74,8 +74,8 @@ public sealed class EmptyFolderTests : IDisposable
                 }
             }
 
-            SetMapProperty(maps, "Darkness", 40);
-            SetMapProperty(maps, "Indoors", true);
+            SetMapProperty(maps, "Environment.Darkness", 40);
+            SetMapProperty(maps, "Environment.Indoors", true);
             shell.Undo();
             Assert.False(maps.Draft.Map!.Definition.Environment.Indoors);
             shell.Redo();

@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 
 namespace CryBits.Content.Maps;
@@ -29,6 +30,11 @@ public readonly record struct MapMinimap
     }
 
     /// <summary>Whether places a character has not been to are covered.</summary>
+    [Form(
+        "Fog on unvisited places",
+        "Cover the parts of this map a character has not been to, on the minimap and the map.",
+        Group = "Minimap"
+    )]
     public bool Fog
     {
         get => !_clear;
@@ -36,6 +42,7 @@ public readonly record struct MapMinimap
     }
 
     /// <summary>Whether the minimap is shown while players are on this map.</summary>
+    [Form("Show minimap", "Show the small map in the corner while players are on this map.", Group = "Minimap")]
     public bool Enabled
     {
         get => !_disabled;
@@ -43,5 +50,10 @@ public readonly record struct MapMinimap
     }
 
     /// <summary>An optional texture asset drawn instead of the map's tiles.</summary>
+    [Form(
+        "Minimap picture",
+        "An image drawn on the minimap instead of the map's tiles. Empty draws the map itself.",
+        Group = "Minimap"
+    )]
     public AssetId? Picture { get; init; }
 }

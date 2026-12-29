@@ -77,18 +77,18 @@ public sealed class MapPropertiesGridTests : IDisposable
             var music = new ReferenceChoice(musicId.Value.ToString("D"), musicChoice.Label);
             Assert.NotEqual(musicId, original.Environment.Music);
 
-            Set(maps, "Indoors", true);
+            Set(maps, "Environment.Indoors", true);
             Assert.True(maps.Draft.Map!.Definition.Environment.Indoors);
             Assert.False(original.Environment.Indoors);
             var afterWeather = maps.Draft.Map.Definition;
 
-            Set(maps, "Darkness", 40);
+            Set(maps, "Environment.Darkness", 40);
             Assert.Equal(40, maps.Draft.Map!.Definition.Environment.Darkness);
             Assert.Equal(0, afterWeather.Environment.Darkness);
             Assert.True(maps.Draft.Map.Definition.Environment.Indoors);
             var afterLight = maps.Draft.Map.Definition;
 
-            Set(maps, "Music", music);
+            Set(maps, "Environment.Music", music);
             Assert.Equal(musicId, maps.Draft.Map!.Definition.Environment.Music);
             Assert.Equal(original.Environment.Music, afterLight.Environment.Music);
             Assert.Equal(40, maps.Draft.Map.Definition.Environment.Darkness);
@@ -127,8 +127,8 @@ public sealed class MapPropertiesGridTests : IDisposable
 
             var pictureChoice = maps.Properties.FogChoices.First(static choice => choice.Id is not null);
             var pictureId = pictureChoice.Id!.Value;
-            Set(maps, "ShowMinimap", false);
-            Set(maps, "MinimapPicture", new ReferenceChoice(pictureId.Value.ToString("D"), pictureChoice.Label));
+            Set(maps, "Minimap.Enabled", false);
+            Set(maps, "Minimap.Picture", new ReferenceChoice(pictureId.Value.ToString("D"), pictureChoice.Label));
             Assert.False(maps.Draft.Map!.Definition.Minimap.Enabled);
             Assert.Equal(pictureId, maps.Draft.Map.Definition.Minimap.Picture);
 
@@ -184,7 +184,7 @@ public sealed class MapPropertiesGridTests : IDisposable
         session.Undo();
 
         var fog = new ReferenceChoice(EditorTestData.TextureId.Value.ToString("D"), "tiles-nature.png");
-        Set(module, "Fog", fog);
+        Set(module, "Environment.FogTexture", fog);
         Assert.Equal(EditorTestData.TextureId, module.Draft.Map!.Definition.Environment.FogTexture);
         Assert.Null(original.Environment.FogTexture);
         session.Undo();

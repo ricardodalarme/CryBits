@@ -11,12 +11,18 @@ namespace CryBits.Editor.Panels.Definitions.Forms;
 /// <summary>Builds the property-grid fields and list values of a generated definition form.</summary>
 internal sealed class DefinitionFormFields
 {
-    private readonly DefinitionForm _form;
+    private readonly Func<LocalizationSet> _localization;
+    private readonly Func<DefinitionFieldSpec, object, object, List<WorkspaceEdit>, object> _stage;
     private readonly FormReferenceChoices _references;
 
-    internal DefinitionFormFields(DefinitionForm form, FormReferenceChoices references)
+    internal DefinitionFormFields(
+        Func<LocalizationSet> localization,
+        Func<DefinitionFieldSpec, object, object, List<WorkspaceEdit>, object> stage,
+        FormReferenceChoices references
+    )
     {
-        _form = form;
+        _localization = localization;
+        _stage = stage;
         _references = references;
     }
 
@@ -35,7 +41,7 @@ internal sealed class DefinitionFormFields
                     Attributes = spec.Attributes,
                     Getter = current =>
                         GameText.Read(
-                            _form.Localization,
+                            _localization(),
                             (LocalizationKey)(spec.Getter(current) ?? LocalizationKey.Empty)
                         ),
                     Setter = (current, value) => ApplyLocalization(spec, current, value as string ?? string.Empty),
@@ -180,7 +186,7 @@ internal sealed class DefinitionFormFields
             ValueType = valueType,
             Attributes = spec.Attributes,
             Getter = current => spec.Getter(current),
-            Setter = (current, value) => _form.StageField(spec, current, apply(current, value), []),
+            Setter = (current, value) => _stage(spec, current, apply(current, value), []),
         };
 
     private object ApplyLocalization(DefinitionFieldSpec spec, object current, string text)
@@ -192,13 +198,13 @@ internal sealed class DefinitionFormFields
             throw new ArgumentException(FormattableString.Invariant($"{spec.DisplayName} is required."));
         }
 
-        if (string.Equals(GameText.Read(_form.Localization, key), text, StringComparison.Ordinal))
+        if (string.Equals(GameText.Read(_localization(), key), text, StringComparison.Ordinal))
         {
             return current;
         }
 
         var (nextKey, edit) = GameText.Write(
-            _form.Localization,
+            _localization(),
             key,
             text,
             spec.LocalizationPrefix ?? "definition",
@@ -211,7 +217,7 @@ internal sealed class DefinitionFormFields
             edits.Add(edit);
         }
 
-        return _form.StageField(spec, current, next, edits);
+        return _stage(spec, current, next, edits);
     }
 
     private object ApplyReference(DefinitionFieldSpec spec, object current, ReferenceChoice? choice)
@@ -224,7 +230,7 @@ internal sealed class DefinitionFormFields
             spec.DisplayName
         );
         var next = spec.Setter(current, nextValue);
-        return _form.StageField(spec, current, next, []);
+        return _stage(spec, current, next, []);
     }
 
     private object ApplyNullableEnum(DefinitionFieldSpec spec, object current, ReferenceChoice? choice)
@@ -238,7 +244,7 @@ internal sealed class DefinitionFormFields
         }
 
         var next = spec.Setter(current, nextValue);
-        return _form.StageField(spec, current, next, []);
+        return _stage(spec, current, next, []);
     }
 
     private static void Carry(DefinitionFieldSpec spec, object record, PropertyGridListValue rows)
@@ -294,7 +300,7 @@ internal sealed class DefinitionFormFields
         }
 
         var next = spec.Setter(current, rows);
-        var staged = _form.StageField(spec, current, next, edits);
+        var staged = _stage(spec, current, next, edits);
         Carry(spec, staged, source);
         return staged;
     }
@@ -545,7 +551,7 @@ internal sealed class DefinitionFormFields
             }
 
             case DefinitionFieldKind.LocalizationText:
-                return GameText.Read(_form.Localization, (LocalizationKey)(raw ?? LocalizationKey.Empty));
+                return GameText.Read(_localization(), (LocalizationKey)(raw ?? LocalizationKey.Empty));
 
             case DefinitionFieldKind.List when column.NestedColumns.Count > 0:
                 return ReadNestedList(column, raw);
@@ -607,7 +613,7 @@ internal sealed class DefinitionFormFields
                 var currentKey = (LocalizationKey)(column.Read(row) ?? LocalizationKey.Empty);
                 var text = editorValue as string ?? string.Empty;
                 var (nextKey, edit) = GameText.Write(
-                    _form.Localization,
+                    _localization(),
                     currentKey,
                     text,
                     "list",

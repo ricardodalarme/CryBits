@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json.Serialization;
+using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -39,36 +40,49 @@ namespace CryBits.Content.Maps;
 /// are content-validation concerns, not construction guards.
 /// </para>
 /// </remarks>
+[FormType(
+    TextKey = "map",
+    NameHelp = "The name players read when they enter the map.",
+    Groups = ["General", "Environment", "Sky", "Sound", "Minimap"]
+)]
 public sealed record MapDefinition
 {
     /// <summary>The maximum number of entries in <see cref="AssetPalette"/>.</summary>
     public const int MaxAssetPaletteLength = ushort.MaxValue;
 
     /// <summary>The stable identity of the map.</summary>
+    [Form(Hidden = true)]
     public required MapId Id { get; init; }
 
     /// <summary>The zone that simulates the map.</summary>
+    [Form(Hidden = true)]
     public required ZoneId Zone { get; init; }
 
     /// <summary>The localization key of the display name.</summary>
     public required LocalizationKey Name { get; init; }
 
     /// <summary>The tile bounds of the map, in tiles.</summary>
+    [Form(Group = "General")]
     public required TileRect Bounds { get; init; }
 
     /// <summary>Whether players can hurt each other on this map.</summary>
+    [Form(Hidden = true)]
     public MapFightRule FightRule { get; init; }
 
     /// <summary>Whether each party or player gets their own copy of this map.</summary>
+    [Form(Hidden = true)]
     public MapCopyRule Copy { get; init; }
 
     /// <summary>What this map changes about dying on it.</summary>
+    [Form(Hidden = true)]
     public MapDeathRule Death { get; init; }
 
     /// <summary>How this map is shown on the player's minimap.</summary>
+    [Form(Group = "Minimap")]
     public MapMinimap Minimap { get; init; }
 
     /// <summary>The ambient presentation settings of the map.</summary>
+    [Form(Group = "Environment")]
     public required MapEnvironment Environment { get; init; }
 
     /// <summary>
@@ -81,6 +95,7 @@ public sealed record MapDefinition
     /// <remarks>
     /// A <c>with { AssetPalette = default }</c> expression is normalized to an empty palette.
     /// </remarks>
+    [Form(Hidden = true)]
     public ImmutableArray<AssetId> AssetPalette
     {
         get;
@@ -111,6 +126,7 @@ public sealed record MapDefinition
     /// </remarks>
     // Tiles are binary in a bundle and have a row layout of their own in a map file.
     [JsonIgnore]
+    [Form(Hidden = true)]
     public ChunkIndex Chunks
     {
         get;
@@ -121,6 +137,7 @@ public sealed record MapDefinition
     /// <remarks>
     /// The per-tile <see cref="TileAttribute.Spawn"/> mirror is materialized by the compiler.
     /// </remarks>
+    [Form(Hidden = true)]
     public ImmutableArray<SpawnPoint> Spawns
     {
         get;
@@ -131,6 +148,7 @@ public sealed record MapDefinition
     /// <remarks>
     /// The per-tile <see cref="TileAttribute.Spawn"/> mirror is materialized by the compiler.
     /// </remarks>
+    [Form(Hidden = true)]
     public ImmutableArray<NpcPlacement> Npcs
     {
         get;
@@ -141,6 +159,7 @@ public sealed record MapDefinition
     /// <remarks>
     /// The per-tile <see cref="TileAttribute.Warp"/> mirror is materialized by the compiler.
     /// </remarks>
+    [Form(Hidden = true)]
     public ImmutableArray<WarpEdge> Warps
     {
         get;
@@ -148,6 +167,7 @@ public sealed record MapDefinition
     } = [];
 
     /// <summary>The rectangular warp, event and safe areas of the map, sorted by identifier.</summary>
+    [Form(Hidden = true)]
     public ImmutableArray<MapArea> Areas
     {
         get;
@@ -164,6 +184,7 @@ public sealed record MapDefinition
     } = [];
 
     /// <summary>The event copies on this map, ordered by key.</summary>
+    [Form(Hidden = true)]
     public ImmutableArray<EventPlacement> Events
     {
         get;
@@ -175,6 +196,7 @@ public sealed record MapDefinition
     } = [];
 
     /// <summary>The content revision of the map.</summary>
+    [Form(Hidden = true)]
     public int Revision { get; init; }
 
     /// <summary>The number of assets in <see cref="AssetPalette"/>.</summary>
