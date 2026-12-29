@@ -183,5 +183,4 @@ Code is laid out by feature: `Gameplay.Shared/<Feature>`, `Gameplay.Server/<Feat
 use the same names. A feature folder in `Gameplay.Server` uses its own layer and the layers below, never in a circle. A higher
 layer is told by an event, and systems that need an order across features give it by name (`RunsAfter`,
 `RunsBefore`). `FolderCircleTests` in the architecture tests
-reads the compiled code and fails on any new circle between folders. The circles that exist today are listed
-in `KnownCircles.txt`, which may only get shorter.
+reads the compiled code and fails on any circle between folders.

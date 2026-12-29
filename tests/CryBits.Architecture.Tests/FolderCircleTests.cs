@@ -5,19 +5,15 @@ using Mono.Cecil;
 namespace CryBits.Architecture.Tests;
 
 /// <summary>
-/// No folder uses another folder that leads back to it. The links that broke this rule when the test was
-/// written are in <c>KnownCircles.txt</c>. That list may only get shorter.
+/// No folder uses another folder that leads back to it.
 /// </summary>
 public sealed class FolderCircleTests
 {
-    private const string UpdateVariable = "CRYBITS_UPDATE_CIRCLES";
-
-    /// <summary>Compares the links inside circles, read from the compiled code, with the known ones.</summary>
+    /// <summary>Ensures no compiled project has a cycle between its top-level folders.</summary>
     [Fact]
-    public void No_new_link_closes_a_circle_between_folders()
+    public void No_link_closes_a_circle_between_folders()
     {
         var root = ArchitectureRules.FindRepositoryRoot();
-        var knownPath = Path.Combine(root, "tests", "CryBits.Architecture.Tests", "KnownCircles.txt");
         var found = new SortedDictionary<string, string>(StringComparer.Ordinal);
 
         foreach (var project in ArchitectureRules.TargetProjects(root))
@@ -29,29 +25,13 @@ public sealed class FolderCircleTests
             }
         }
 
-        if (Environment.GetEnvironmentVariable(UpdateVariable) == "1")
-        {
-            File.WriteAllLines(knownPath, found.Keys);
-        }
-
-        var known = File.ReadAllLines(knownPath).ToHashSet(StringComparer.Ordinal);
-        string[] added =
-        [
-            .. found.Where(link => !known.Contains(link.Key)).Select(link => $"{link.Key}   ({link.Value})"),
-        ];
-        string[] gone = [.. known.Where(link => !found.ContainsKey(link)).Order(StringComparer.Ordinal)];
+        string[] circles = [.. found.Select(link => $"{link.Key}   ({link.Value})")];
 
         Assert.True(
-            added.Length == 0,
-            "These links close a circle. Move the shared code to the lower folder, or raise an event:"
+            circles.Length == 0,
+            "These links close a circle. Move the shared code to the lower folder, or invert via an interface:"
                 + Environment.NewLine
-                + string.Join(Environment.NewLine, added)
-        );
-        Assert.True(
-            gone.Length == 0,
-            "These circles are gone. Delete their lines from KnownCircles.txt:"
-                + Environment.NewLine
-                + string.Join(Environment.NewLine, gone)
+                + string.Join(Environment.NewLine, circles)
         );
     }
 

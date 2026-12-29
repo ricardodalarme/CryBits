@@ -612,14 +612,20 @@ public sealed class ArchitectureRules
                     }
 
                     var targetFullName = dependency.Target.FullName;
-                    var plus = targetFullName.IndexOf('+', StringComparison.Ordinal);
-                    var targetTopLevel = plus >= 0 ? targetFullName[..plus] : targetFullName;
-
-                    if (targetTopLevel != windowFullName && windows.TryGetValue(targetTopLevel, out var otherWindow))
+                    foreach (var (otherFullName, otherWindow) in windows)
                     {
-                        failures.Add(
-                            $"{window.Name} references {otherWindow.Name} ({type.Name} uses {dependency.Target.Name})."
-                        );
+                        if (
+                            otherFullName != windowFullName
+                            && (
+                                targetFullName == otherFullName
+                                || targetFullName.StartsWith(otherFullName + "+", StringComparison.Ordinal)
+                            )
+                        )
+                        {
+                            failures.Add(
+                                $"{window.Name} references {otherWindow.Name} ({type.Name} uses {dependency.Target.Name})."
+                            );
+                        }
                     }
                 }
             }
@@ -680,6 +686,287 @@ public sealed class ArchitectureRules
 
         Assert.True(duplicates.Length == 0, string.Join(Environment.NewLine, duplicates));
     }
+
+    [Fact]
+    public void AuthoritativeAssemblies_AreDeterministicAndIntegerOnly()
+    {
+        var root = FindRepositoryRoot();
+        string[] projects =
+        [
+            "CryBits.Simulation",
+            "CryBits.Gameplay.Server",
+            "CryBits.Gameplay.Shared",
+            "CryBits.Contracts",
+        ];
+        var failures = new List<string>();
+
+        foreach (var name in projects)
+        {
+            var assembly = CompiledPath(root, Project(root, name));
+            using var module = Mono.Cecil.ModuleDefinition.ReadModule(assembly);
+
+            foreach (var type in AllTypes(module))
+            {
+                foreach (var field in type.Fields)
+                {
+                    if (IsFloatingPoint(field.FieldType))
+                    {
+                        failures.Add($"{name}: {type.FullName}.{field.Name} uses {field.FieldType.FullName}.");
+                    }
+                }
+
+                foreach (var method in type.Methods)
+                {
+                    if (IsFloatingPoint(method.ReturnType))
+                    {
+                        failures.Add($"{name}: {method.FullName} returns {method.ReturnType.FullName}.");
+                    }
+
+                    foreach (var parameter in method.Parameters)
+                    {
+                        if (IsFloatingPoint(parameter.ParameterType))
+                        {
+                            failures.Add(
+                                $"{name}: {method.FullName} parameter '{parameter.Name}' uses {parameter.ParameterType.FullName}."
+                            );
+                        }
+                    }
+
+                    if (!method.HasBody)
+                    {
+                        continue;
+                    }
+
+                    foreach (var variable in method.Body.Variables)
+                    {
+                        if (IsFloatingPoint(variable.VariableType))
+                        {
+                            failures.Add(
+                                $"{name}: {method.FullName} has local of type {variable.VariableType.FullName}."
+                            );
+                        }
+                    }
+
+                    foreach (var instruction in method.Body.Instructions)
+                    {
+                        if (
+                            instruction.OpCode.Code
+                            is Mono.Cecil.Cil.Code.Ldc_R4
+                                or Mono.Cecil.Cil.Code.Ldc_R8
+                                or Mono.Cecil.Cil.Code.Conv_R4
+                                or Mono.Cecil.Cil.Code.Conv_R8
+                                or Mono.Cecil.Cil.Code.Conv_R_Un
+                        )
+                        {
+                            failures.Add(
+                                $"{name}: {method.FullName} emits floating-point opcode {instruction.OpCode.Code}."
+                            );
+                        }
+
+                        if (instruction.Operand is Mono.Cecil.TypeReference typeRef)
+                        {
+                            if (
+                                IsFloatingPoint(typeRef) && !IsAllowedFloatingPointTokenCheck(type, method, instruction)
+                            )
+                            {
+                                failures.Add($"{name}: {method.FullName} references {typeRef.FullName}.");
+                            }
+                            else if (IsForbiddenDeterminismType(typeRef.FullName))
+                            {
+                                failures.Add($"{name}: {method.FullName} references {typeRef.FullName}.");
+                            }
+                        }
+                        else if (instruction.Operand is Mono.Cecil.MethodReference methodRef)
+                        {
+                            var declaring = methodRef.DeclaringType?.FullName ?? string.Empty;
+                            if (IsForbiddenDeterminismMember(declaring, methodRef.Name))
+                            {
+                                failures.Add($"{name}: {method.FullName} calls {declaring}.{methodRef.Name}.");
+                            }
+
+                            if (
+                                (methodRef.DeclaringType is { } decl && IsFloatingPoint(decl))
+                                || IsFloatingPoint(methodRef.ReturnType)
+                                || methodRef.Parameters.Any(p => IsFloatingPoint(p.ParameterType))
+                                || (
+                                    methodRef is Mono.Cecil.GenericInstanceMethod genericMethod
+                                    && genericMethod.GenericArguments.Any(IsFloatingPoint)
+                                )
+                            )
+                            {
+                                failures.Add(
+                                    $"{name}: {method.FullName} calls floating-point method {methodRef.FullName}."
+                                );
+                            }
+                        }
+                        else if (instruction.Operand is Mono.Cecil.FieldReference fieldRef)
+                        {
+                            var declaring = fieldRef.DeclaringType?.FullName ?? string.Empty;
+                            if (IsForbiddenDeterminismMember(declaring, fieldRef.Name))
+                            {
+                                failures.Add($"{name}: {method.FullName} accesses {declaring}.{fieldRef.Name}.");
+                            }
+
+                            if (
+                                (fieldRef.DeclaringType is { } decl && IsFloatingPoint(decl))
+                                || IsFloatingPoint(fieldRef.FieldType)
+                            )
+                            {
+                                failures.Add(
+                                    $"{name}: {method.FullName} accesses floating-point field {fieldRef.FullName}."
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        var distinct = failures.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        Assert.True(distinct.Length == 0, string.Join(Environment.NewLine, distinct));
+    }
+
+    [Fact]
+    public void ProductProjects_DoNotReferenceSamples()
+    {
+        var root = FindRepositoryRoot();
+        var failures = new List<string>();
+
+        foreach (var project in Directory.GetFiles(Path.Combine(root, "src"), "*.csproj", SearchOption.AllDirectories))
+        {
+            var document = XDocument.Load(project);
+            foreach (var element in document.Descendants())
+            {
+                foreach (var attribute in element.Attributes())
+                {
+                    if (ContainsSamplesPath(attribute.Value))
+                    {
+                        failures.Add(
+                            $"{Path.GetRelativePath(root, project)}: {element.Name.LocalName} {attribute.Name.LocalName}=\"{attribute.Value}\" references samples/."
+                        );
+                    }
+                }
+
+                if (!element.HasElements && ContainsSamplesPath(element.Value))
+                {
+                    failures.Add(
+                        $"{Path.GetRelativePath(root, project)}: <{element.Name.LocalName}>{element.Value}</{element.Name.LocalName}> references samples/."
+                    );
+                }
+            }
+        }
+
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    [Fact]
+    public void Content_DoesNotAccessFileSystem()
+    {
+        var root = FindRepositoryRoot();
+        var project = Project(root, "CryBits.Content");
+        var failures = new List<string>();
+
+        HashSet<string> forbiddenTypes =
+        [
+            with(StringComparer.Ordinal),
+            "File",
+            "Directory",
+            "FileStream",
+            "FileInfo",
+            "DirectoryInfo",
+            "FileSystemInfo",
+            "DriveInfo",
+            "FileSystemWatcher",
+            "RandomAccess",
+        ];
+
+        using var stream = File.OpenRead(CompiledPath(root, project));
+        using var portable = new PEReader(stream);
+        var metadata = portable.GetMetadataReader();
+        foreach (var handle in metadata.TypeReferences)
+        {
+            var reference = metadata.GetTypeReference(handle);
+            var ns = metadata.GetString(reference.Namespace);
+            var name = metadata.GetString(reference.Name);
+            if (
+                (ns == "System.IO" && forbiddenTypes.Contains(name))
+                || ns == "System.IO.Enumeration"
+                || ns.StartsWith("System.IO.Enumeration.", StringComparison.Ordinal)
+                || ns == "System.IO.MemoryMappedFiles"
+                || ns.StartsWith("System.IO.MemoryMappedFiles.", StringComparison.Ordinal)
+            )
+            {
+                failures.Add($"CryBits.Content: compiled assembly must not reference {ns}.{name}.");
+            }
+        }
+
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    private static bool ContainsSamplesPath(string value)
+    {
+        var normalized = value.Replace('\\', '/');
+        return normalized.Contains("/samples/", StringComparison.OrdinalIgnoreCase)
+            || normalized.StartsWith("samples/", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static IEnumerable<Mono.Cecil.TypeDefinition> AllTypes(Mono.Cecil.ModuleDefinition module)
+    {
+        var stack = new Stack<Mono.Cecil.TypeDefinition>(module.Types);
+        while (stack.TryPop(out var type))
+        {
+            yield return type;
+            foreach (var nested in type.NestedTypes)
+            {
+                stack.Push(nested);
+            }
+        }
+    }
+
+    private static bool IsFloatingPoint(Mono.Cecil.TypeReference type)
+    {
+        if (type.MetadataType is Mono.Cecil.MetadataType.Single or Mono.Cecil.MetadataType.Double)
+        {
+            return true;
+        }
+
+        if (type is Mono.Cecil.GenericInstanceType generic && generic.GenericArguments.Any(IsFloatingPoint))
+        {
+            return true;
+        }
+
+        return type is Mono.Cecil.TypeSpecification spec && IsFloatingPoint(spec.ElementType);
+    }
+
+    // TypeShape.Walk checks typeof(float)/typeof(double) via ldtoken specifically to reject them in module contracts.
+    private static bool IsAllowedFloatingPointTokenCheck(
+        Mono.Cecil.TypeDefinition type,
+        Mono.Cecil.MethodDefinition method,
+        Mono.Cecil.Cil.Instruction instruction
+    ) =>
+        instruction.OpCode.Code == Mono.Cecil.Cil.Code.Ldtoken
+        && type.FullName == "CryBits.Contracts.Modules.TypeShape"
+        && method.Name == "Walk";
+
+    private static bool IsForbiddenDeterminismType(string fullName) =>
+        fullName
+            is "System.Random"
+                or "System.Diagnostics.Stopwatch"
+                or "System.Security.Cryptography.RandomNumberGenerator";
+
+    private static bool IsForbiddenDeterminismMember(string declaringType, string memberName) =>
+        declaringType switch
+        {
+            "System.Single" or "System.Double" => true,
+            "System.Random" => true,
+            "System.Diagnostics.Stopwatch" => true,
+            "System.Security.Cryptography.RandomNumberGenerator" => true,
+            "System.TimeProvider" => memberName == "get_System",
+            "System.DateTime" or "System.DateTimeOffset" => memberName is "get_Now" or "get_UtcNow" or "get_Today",
+            "System.Guid" => memberName is "NewGuid" or "CreateVersion7",
+            "System.Environment" => memberName is "get_TickCount" or "get_TickCount64",
+            _ => false,
+        };
 
     internal static string[] TargetProjects(string root) =>
         [
