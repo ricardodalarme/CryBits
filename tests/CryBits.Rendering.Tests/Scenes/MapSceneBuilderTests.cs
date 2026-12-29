@@ -6,7 +6,6 @@ using CryBits.Core.Hashing;
 using CryBits.Core.Math;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Map;
-using CryBits.Rendering.Scenes;
 
 namespace CryBits.Rendering.Tests.Scenes;
 

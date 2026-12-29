@@ -7,7 +7,6 @@ using CryBits.Content.Definitions.Npcs;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
 
 namespace CryBits.Client.World;

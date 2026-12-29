@@ -1,7 +1,6 @@
 using CryBits.Client.MonoGame;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Map;
 using CryBits.Rendering.Scenes;

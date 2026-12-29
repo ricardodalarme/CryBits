@@ -1,5 +1,4 @@
 using CryBits.Core.Ids;
-using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
 
 namespace CryBits.Rendering.Scenes;

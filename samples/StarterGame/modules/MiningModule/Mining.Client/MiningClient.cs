@@ -6,7 +6,6 @@ using CryBits.Content.Localization;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Rendering.DrawLists;
-using CryBits.Rendering.Scenes;
 using Mining.Shared;
 
 namespace Mining.Client;

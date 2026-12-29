@@ -3,11 +3,10 @@ using CryBits.Content.Maps;
 using CryBits.Content.Maps.Areas;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
-using CryBits.Rendering.Scenes;
+using CryBits.Rendering.Map;
 
-namespace CryBits.Rendering.Map;
+namespace CryBits.Rendering.Scenes;
 
 /// <summary>
 /// Builds renderer-agnostic map overview surfaces and minimap marker overlays (ADR-062).

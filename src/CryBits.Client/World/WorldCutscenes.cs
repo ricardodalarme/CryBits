@@ -7,7 +7,6 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Cutscenes;
 using CryBits.Rendering.Animation;
-using CryBits.Rendering.Camera;
 using CryBits.Rendering.Cutscenes;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Views;

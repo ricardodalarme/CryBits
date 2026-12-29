@@ -3,7 +3,6 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Atmosphere;
-using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
 
 namespace CryBits.Rendering.Tests.Atmosphere;

@@ -1,7 +1,7 @@
 using CryBits.Rendering.DrawLists;
-using CryBits.Rendering.Scenes;
+using CryBits.Rendering.Map;
 
-namespace CryBits.Rendering.Map;
+namespace CryBits.Rendering.Scenes;
 
 /// <summary>The shapes of the minimap's marks, told apart without their colours.</summary>
 internal static class MinimapGlyphs

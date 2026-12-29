@@ -3,7 +3,6 @@ using Avalonia.Media;
 using Avalonia.Rendering.SceneGraph;
 using Avalonia.Skia;
 using CryBits.Core.Ids;
-using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
 
 namespace CryBits.Editor.Skia;

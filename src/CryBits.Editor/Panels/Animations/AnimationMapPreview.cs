@@ -7,7 +7,6 @@ using CryBits.Editor.Rendering;
 using CryBits.Editor.Skia;
 using CryBits.Rendering.Animation;
 using CryBits.Rendering.DrawLists;
-using CryBits.Rendering.Scenes;
 using CryBits.Rendering.Text;
 
 namespace CryBits.Editor.Panels.Animations;

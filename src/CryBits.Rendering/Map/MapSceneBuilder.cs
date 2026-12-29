@@ -5,7 +5,6 @@ using CryBits.Content.Maps.Tiles;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.DrawLists;
-using CryBits.Rendering.Scenes;
 
 namespace CryBits.Rendering.Map;
 

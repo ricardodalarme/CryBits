@@ -43,7 +43,7 @@ public sealed class DrawListBuilderTests
     public void Build_KeepsStructuralCommandsInInsertionOrder()
     {
         var builder = new DrawListBuilder();
-        var camera = new Rendering.Camera.CameraView(0, 0, 1, 32, 320, 200);
+        var camera = new CameraView(0, 0, 1, 32, 320, 200);
         var scissor = new SetScissor(new RectI(4, 5, 6, 7));
         builder.Add(Sprite(AssetA, layer: 1, ySort: 1));
         builder.Add(scissor);
@@ -80,7 +80,7 @@ public sealed class DrawListBuilderTests
     public void Build_MidFrameScissorStaysBetweenTheDrawRuns()
     {
         var builder = new DrawListBuilder();
-        var camera = new Rendering.Camera.CameraView(0, 0, 1, 32, 320, 200);
+        var camera = new CameraView(0, 0, 1, 32, 320, 200);
         var clip = new SetScissor(new RectI(1, 2, 3, 4));
         builder.Add(new SetCamera(camera));
         builder.Add(Sprite(AssetA, layer: 2, ySort: 2));
@@ -133,7 +133,7 @@ public sealed class DrawListBuilderTests
     [Fact]
     public void QuadAndTextAreOrderedByTheirOwnLayer()
     {
-        var camera = new Rendering.Camera.CameraView(0, 0, 1, 32, 320, 200);
+        var camera = new CameraView(0, 0, 1, 32, 320, 200);
         var builder = new DrawListBuilder();
         builder.Add(new SetCamera(camera));
         builder.Add(new DrawQuad(new RectF(0, 0, 4, 4), Rgba.White, Layer: 9, YSort: 1));

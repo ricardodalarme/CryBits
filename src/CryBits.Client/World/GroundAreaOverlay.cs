@@ -4,7 +4,6 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Areas;
 using CryBits.Rendering.DrawLists;
-using CryBits.Rendering.Scenes;
 
 namespace CryBits.Client.World;
 

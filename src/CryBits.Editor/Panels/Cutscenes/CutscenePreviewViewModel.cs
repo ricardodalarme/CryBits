@@ -16,7 +16,6 @@ using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Skia;
 using CryBits.Rendering.Animation;
-using CryBits.Rendering.Camera;
 using CryBits.Rendering.Cutscenes;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Map;

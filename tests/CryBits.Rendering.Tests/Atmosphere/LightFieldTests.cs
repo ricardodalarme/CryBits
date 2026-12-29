@@ -1,6 +1,5 @@
 using CryBits.Core.Math;
 using CryBits.Rendering.Atmosphere;
-using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
 
 namespace CryBits.Rendering.Tests.Atmosphere;

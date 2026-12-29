@@ -2,7 +2,6 @@ using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
 using CryBits.Core.Math;
 using CryBits.Rendering.DrawLists;
-using CryBits.Rendering.Scenes;
 using static CryBits.Rendering.ArtMath;
 
 namespace CryBits.Rendering.Effects;

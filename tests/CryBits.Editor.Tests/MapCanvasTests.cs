@@ -8,7 +8,6 @@ using CryBits.Core.Math;
 using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Skia;
-using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
 
 namespace CryBits.Editor.Tests;

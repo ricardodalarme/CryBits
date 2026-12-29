@@ -1,4 +1,4 @@
-namespace CryBits.Rendering.Scenes;
+namespace CryBits.Rendering.DrawLists;
 
 /// <summary>
 /// The render layers of a composed scene.

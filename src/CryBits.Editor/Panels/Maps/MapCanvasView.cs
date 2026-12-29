@@ -13,7 +13,6 @@ using CryBits.Editor.Skia;
 using CryBits.Rendering.Assets;
 using CryBits.Rendering.Atmosphere;
 using CryBits.Rendering.DrawLists;
-using CryBits.Rendering.Scenes;
 using CryBits.Rendering.Text;
 
 namespace CryBits.Editor.Panels.Maps;

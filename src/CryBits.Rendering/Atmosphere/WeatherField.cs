@@ -1,8 +1,6 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
-using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
-using CryBits.Rendering.Scenes;
 using static CryBits.Rendering.ArtMath;
 
 namespace CryBits.Rendering.Atmosphere;

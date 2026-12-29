@@ -1,6 +1,5 @@
 using CryBits.Core.Ids;
 using CryBits.Rendering.DrawLists;
-using CryBits.Rendering.Scenes;
 
 namespace CryBits.Client.World;
 

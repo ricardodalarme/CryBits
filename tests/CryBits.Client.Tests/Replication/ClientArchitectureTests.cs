@@ -59,7 +59,7 @@ public sealed class ClientArchitectureTests
         foreach (
             var folder in new[]
             {
-                "CryBits.Rendering/Camera",
+                "CryBits.Rendering/DrawLists",
                 "CryBits.Rendering/Interpolation",
                 "CryBits.Rendering/Views",
                 "CryBits.Client/Commands",

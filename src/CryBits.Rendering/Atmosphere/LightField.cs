@@ -1,6 +1,4 @@
-using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
-using CryBits.Rendering.Scenes;
 
 namespace CryBits.Rendering.Atmosphere;
 

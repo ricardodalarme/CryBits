@@ -8,6 +8,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Maps;
 using CryBits.Rendering.Map;
+using CryBits.Rendering.Scenes;
 using Gum.DataTypes;
 using Gum.Forms.Controls;
 using Gum.GueDeriving;

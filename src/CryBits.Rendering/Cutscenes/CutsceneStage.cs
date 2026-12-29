@@ -5,7 +5,6 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Animation;
 using CryBits.Rendering.DrawLists;
-using CryBits.Rendering.Scenes;
 
 namespace CryBits.Rendering.Cutscenes;
 

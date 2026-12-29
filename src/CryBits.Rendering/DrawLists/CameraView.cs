@@ -1,7 +1,6 @@
 using CryBits.Core.Math;
-using CryBits.Rendering.DrawLists;
 
-namespace CryBits.Rendering.Camera;
+namespace CryBits.Rendering.DrawLists;
 
 /// <summary>
 /// An immutable, integer-origin camera view: the transform a backend applies to a draw list.
