@@ -351,6 +351,7 @@
           "CryBits.Contracts": "[0.8.0, )",
           "CryBits.Core": "[0.8.0, )",
           "CryBits.Gameplay.Shared": "[0.8.0, )",
+          "CryBits.Processes": "[0.8.0, )",
           "CryBits.Rendering": "[0.8.0, )",
           "Microsoft.Extensions.DependencyInjection": "[11.0.1, )",
           "Nox.Avalonia": "[1.1.1, )",
@@ -366,6 +367,9 @@
           "CryBits.Contracts": "[0.8.0, )",
           "CryBits.Core": "[0.8.0, )"
         }
+      },
+      "crybits.processes": {
+        "type": "Project"
       },
       "crybits.rendering": {
         "type": "Project",

@@ -1,5 +1,5 @@
 using CryBits.Client.Connection;
-using CryBits.Core.Processes;
+using CryBits.Processes;
 
 namespace CryBits.Client.Desktop.SinglePlayer;
 

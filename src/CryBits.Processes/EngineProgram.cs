@@ -1,4 +1,4 @@
-namespace CryBits.Core.Processes;
+namespace CryBits.Processes;
 
 /// <summary>How to start another engine program, from a source build or from a download.</summary>
 public static class EngineProgram

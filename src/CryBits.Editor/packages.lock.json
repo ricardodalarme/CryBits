@@ -287,6 +287,9 @@
           "CryBits.Core": "[0.8.0, )"
         }
       },
+      "crybits.processes": {
+        "type": "Project"
+      },
       "crybits.rendering": {
         "type": "Project",
         "dependencies": {

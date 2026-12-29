@@ -12,5 +12,6 @@
 
   <ItemGroup>
     <ProjectReference Include="../CryBits.Client/CryBits.Client.csproj" />
+    <ProjectReference Include="../CryBits.Processes/CryBits.Processes.csproj" />
   </ItemGroup>
 </Project>

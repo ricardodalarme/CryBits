@@ -16,6 +16,7 @@ public sealed class ArchitectureRules
     private static readonly Dictionary<string, string[]> AllowedReferences = new(StringComparer.Ordinal)
     {
         ["CryBits.Core"] = [],
+        ["CryBits.Processes"] = [],
         ["CryBits.Content"] = ["CryBits.Core"],
         ["CryBits.Content.Pipeline"] = ["CryBits.Core", "CryBits.Content"],
         ["CryBits.Contracts"] = ["CryBits.Core", "CryBits.Content", "CryBits.CodeGen"],
@@ -65,10 +66,11 @@ public sealed class ArchitectureRules
             "CryBits.Networking",
             "CryBits.Rendering",
         ],
-        ["CryBits.Client.Desktop"] = ["CryBits.Core", "CryBits.Client"],
+        ["CryBits.Client.Desktop"] = ["CryBits.Core", "CryBits.Client", "CryBits.Processes"],
         ["CryBits.Editor"] =
         [
             "CryBits.Core",
+            "CryBits.Processes",
             "CryBits.Content",
             "CryBits.Content.Pipeline",
             "CryBits.Contracts",
@@ -78,6 +80,7 @@ public sealed class ArchitectureRules
         ["CryBits.Cli"] =
         [
             "CryBits.Core",
+            "CryBits.Processes",
             "CryBits.Content",
             "CryBits.Content.Pipeline",
             "CryBits.Contracts",
@@ -170,6 +173,48 @@ public sealed class ArchitectureRules
                 if (!allowed.Contains(referenceName, StringComparer.Ordinal))
                 {
                     failures.Add($"{name}: reference to {referenceName} is not allowed by the layer graph.");
+                }
+            }
+        }
+
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    [Fact]
+    public void Core_DoesNotUseProcessesOrSockets()
+    {
+        var root = FindRepositoryRoot();
+        var project = Project(root, "CryBits.Core");
+        var failures = new List<string>();
+
+        string[] forbiddenTokens = ["System.Diagnostics.Process", "ProcessStartInfo", "System.Net.Sockets"];
+        foreach (var file in SourceFiles(project))
+        {
+            var text = File.ReadAllText(file);
+            foreach (var token in forbiddenTokens)
+            {
+                if (text.Contains(token, StringComparison.Ordinal))
+                {
+                    failures.Add($"{Path.GetRelativePath(root, file)}: forbidden token '{token}'.");
+                }
+            }
+        }
+
+        using (var stream = File.OpenRead(CompiledPath(root, project)))
+        using (var portable = new PEReader(stream))
+        {
+            var metadata = portable.GetMetadataReader();
+            foreach (var handle in metadata.TypeReferences)
+            {
+                var reference = metadata.GetTypeReference(handle);
+                var ns = metadata.GetString(reference.Namespace);
+                var name = metadata.GetString(reference.Name);
+                if (
+                    ns == "System.Net.Sockets"
+                    || (ns == "System.Diagnostics" && (name == "Process" || name == "ProcessStartInfo"))
+                )
+                {
+                    failures.Add($"CryBits.Core: compiled assembly must not reference {ns}.{name}.");
                 }
             }
         }

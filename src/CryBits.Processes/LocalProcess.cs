@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Diagnostics;
 
-namespace CryBits.Core.Processes;
+namespace CryBits.Processes;
 
 /// <summary>One line a child process wrote to its standard output or standard error.</summary>
 /// <param name="IsError">Whether the line came from standard error.</param>

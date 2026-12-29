@@ -29,6 +29,7 @@
     <ProjectReference Include="../CryBits.Content.Pipeline/CryBits.Content.Pipeline.csproj" />
     <ProjectReference Include="../CryBits.Contracts/CryBits.Contracts.csproj" />
     <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
+    <ProjectReference Include="../CryBits.Processes/CryBits.Processes.csproj" />
     <ProjectReference Include="../CryBits.Rendering/CryBits.Rendering.csproj" />
   </ItemGroup>
 </Project>

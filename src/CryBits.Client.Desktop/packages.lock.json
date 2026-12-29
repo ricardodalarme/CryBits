@@ -94,6 +94,9 @@
           "LiteNetLib": "[2.1.5, )"
         }
       },
+      "crybits.processes": {
+        "type": "Project"
+      },
       "crybits.rendering": {
         "type": "Project",
         "dependencies": {

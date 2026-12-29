@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 
-namespace CryBits.Core.Processes;
+namespace CryBits.Processes;
 
 /// <summary>Starts the server program on this computer and stops it again.</summary>
 /// <remarks>
@@ -241,7 +241,7 @@ public sealed class LocalServerProcess : IDisposable
                 return [];
             }
 
-            return [.. _lines.Skip(System.Math.Max(0, skip))];
+            return [.. _lines.Skip(Math.Max(0, skip))];
         }
     }
 

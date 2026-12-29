@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/CryBits.Processes/CryBits.Processes.csproj" />
+  </ItemGroup>
+</Project>

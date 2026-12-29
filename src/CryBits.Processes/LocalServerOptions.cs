@@ -1,4 +1,4 @@
-namespace CryBits.Core.Processes;
+namespace CryBits.Processes;
 
 /// <summary>How to start the server program on this computer.</summary>
 public sealed record LocalServerOptions

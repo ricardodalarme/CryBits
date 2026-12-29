@@ -482,6 +482,7 @@
           "CryBits.Gameplay.Shared": "[0.8.0, )",
           "CryBits.Networking": "[0.8.0, )",
           "CryBits.Persistence": "[0.8.0, )",
+          "CryBits.Processes": "[0.8.0, )",
           "CryBits.Rendering": "[0.8.0, )",
           "CryBits.Server": "[0.8.0, )",
           "Microsoft.Extensions.Hosting": "[11.0.1, )",
@@ -567,6 +568,9 @@
           "Microsoft.EntityFrameworkCore.Sqlite": "[11.0.1, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[11.0.0, )"
         }
+      },
+      "crybits.processes": {
+        "type": "Project"
       },
       "crybits.rendering": {
         "type": "Project",

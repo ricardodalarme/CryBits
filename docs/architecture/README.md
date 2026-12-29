@@ -66,6 +66,7 @@ offline game.
 ```mermaid
 flowchart BT
     core["Core<br/>ids, math, time, random"]
+    processes["Processes<br/>local server launcher"]
     codegen["CodeGen<br/>C# contract generator"]
     content["Content<br/>definitions, maps, bundle"]
     contracts["Contracts<br/>module API, wire format,<br/>position, movement kernel"]
@@ -134,15 +135,18 @@ flowchart BT
     editor --> pipeline
     editor --> contracts
     editor --> core
+    editor --> processes
     editor --> render
     editor --> shared
     serverapp --> server
     clientapp --> client
+    clientapp --> processes
     cli --> client
     cli --> content
     cli --> pipeline
     cli --> contracts
     cli --> core
+    cli --> processes
     cli --> pers
     cli --> render
     cli --> net
@@ -155,10 +159,10 @@ Arrows mean "depends on". Editor and client share scene building, camera and dra
 The editor never loads MonoGame and never reaches networking, the server or the database.
 
 ```text
-src/       Core  Content  Content.Pipeline  Contracts  Simulation  Gameplay.Shared
+src/       Core  Processes  Content  Content.Pipeline  Contracts  Simulation  Gameplay.Shared
            Gameplay.Server  Networking  Persistence  Server  Rendering  Client  Editor
            CodeGen  Server.App  Client.Desktop  Cli
-tests/     17 test projects: 15 per area, plus EndToEnd and Architecture; Testing is the
+tests/     18 test projects: 16 per area, plus EndToEnd and Architecture; Testing is the
            shared test library, not a test project
 benchmarks/ load and micro benchmarks
 samples/   a small demo game with its example module

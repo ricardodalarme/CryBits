@@ -444,6 +444,9 @@
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[11.0.0, )"
         }
       },
+      "crybits.processes": {
+        "type": "Project"
+      },
       "crybits.rendering": {
         "type": "Project",
         "dependencies": {

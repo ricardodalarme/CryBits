@@ -17,6 +17,7 @@
     <Project Path="src/CryBits.Contracts/CryBits.Contracts.csproj" />
     <Project Path="src/CryBits.Content.Pipeline/CryBits.Content.Pipeline.csproj" />
     <Project Path="src/CryBits.Core/CryBits.Core.csproj" />
+    <Project Path="src/CryBits.Processes/CryBits.Processes.csproj" />
     <Project Path="src/CryBits.Content/CryBits.Content.csproj" />
     <Project Path="src/CryBits.Networking/CryBits.Networking.csproj" />
     <Project Path="src/CryBits.CodeGen/CryBits.CodeGen.csproj" />
@@ -35,6 +36,7 @@
     <Project Path="tests/CryBits.Cli.Tests/CryBits.Cli.Tests.csproj" />
     <Project Path="tests/CryBits.Editor.Tests/CryBits.Editor.Tests.csproj" />
     <Project Path="tests/CryBits.Core.Tests/CryBits.Core.Tests.csproj" />
+    <Project Path="tests/CryBits.Processes.Tests/CryBits.Processes.Tests.csproj" />
     <Project Path="tests/CryBits.Content.Tests/CryBits.Content.Tests.csproj" />
     <Project Path="tests/CryBits.Simulation.Tests/CryBits.Simulation.Tests.csproj" />
     <Project Path="tests/CryBits.Gameplay.Shared.Tests/CryBits.Gameplay.Shared.Tests.csproj" />

@@ -58,6 +58,10 @@
       ReferenceOutputAssembly="false"
     />
     <ProjectReference
+      Include="../../src/CryBits.Processes/CryBits.Processes.csproj"
+      ReferenceOutputAssembly="false"
+    />
+    <ProjectReference
       Include="../../src/CryBits.Networking/CryBits.Networking.csproj"
       ReferenceOutputAssembly="false"
     />

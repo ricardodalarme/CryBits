@@ -323,7 +323,8 @@
       "crybits.client.desktop": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Client": "[0.8.0, )"
+          "CryBits.Client": "[0.8.0, )",
+          "CryBits.Processes": "[0.8.0, )"
         }
       },
       "crybits.content": {
@@ -389,6 +390,9 @@
           "Microsoft.EntityFrameworkCore.Sqlite": "[11.0.1, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[11.0.0, )"
         }
+      },
+      "crybits.processes": {
+        "type": "Project"
       },
       "crybits.rendering": {
         "type": "Project",

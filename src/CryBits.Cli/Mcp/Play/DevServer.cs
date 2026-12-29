@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
-using CryBits.Core.Processes;
+using CryBits.Processes;
 
 namespace CryBits.Cli.Mcp.Play;
 

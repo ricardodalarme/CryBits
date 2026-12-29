@@ -1,6 +1,4 @@
-using CryBits.Core.Processes;
-
-namespace CryBits.Core.Tests.Processes;
+namespace CryBits.Processes.Tests;
 
 /// <summary>Verifies how another engine program is started.</summary>
 public sealed class EngineProgramTests
