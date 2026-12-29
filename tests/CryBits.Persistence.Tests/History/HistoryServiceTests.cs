@@ -43,7 +43,7 @@ public sealed class HistoryServiceTests
             Trace,
             10,
             ItemHistoryKind.Created,
-            ItemHistoryReason.Shop,
+            ItemHistoryReasons.Shop,
             false,
             aria.Id,
             null,
@@ -56,7 +56,7 @@ public sealed class HistoryServiceTests
             Trace,
             11,
             ItemHistoryKind.Moved,
-            ItemHistoryReason.Trade,
+            ItemHistoryReasons.Trade,
             false,
             aria.Id,
             bruna.Id,
@@ -70,7 +70,7 @@ public sealed class HistoryServiceTests
             Trace,
             11,
             ItemHistoryKind.Moved,
-            ItemHistoryReason.Trade,
+            ItemHistoryReasons.Trade,
             false,
             bruna.Id,
             aria.Id,
@@ -126,7 +126,7 @@ public sealed class HistoryServiceTests
                 Guid.CreateVersion7(),
                 1,
                 ItemHistoryKind.Created,
-                ItemHistoryReason.Shop,
+                ItemHistoryReasons.Shop,
                 true,
                 aria.Id,
                 null,
@@ -139,7 +139,7 @@ public sealed class HistoryServiceTests
                 Guid.CreateVersion7(),
                 2,
                 ItemHistoryKind.Destroyed,
-                ItemHistoryReason.Shop,
+                ItemHistoryReasons.Shop,
                 true,
                 aria.Id,
                 null,
@@ -152,7 +152,7 @@ public sealed class HistoryServiceTests
                 Guid.CreateVersion7(),
                 3,
                 ItemHistoryKind.Moved,
-                ItemHistoryReason.Trade,
+                ItemHistoryReasons.Trade,
                 true,
                 aria.Id,
                 bruna.Id,
@@ -166,7 +166,7 @@ public sealed class HistoryServiceTests
                 Guid.CreateVersion7(),
                 3,
                 ItemHistoryKind.Moved,
-                ItemHistoryReason.Trade,
+                ItemHistoryReasons.Trade,
                 true,
                 bruna.Id,
                 aria.Id,
@@ -180,7 +180,7 @@ public sealed class HistoryServiceTests
                 Guid.CreateVersion7(),
                 4,
                 ItemHistoryKind.Created,
-                ItemHistoryReason.Quest,
+                ItemHistoryReasons.Quest,
                 false,
                 aria.Id,
                 null,
@@ -193,10 +193,10 @@ public sealed class HistoryServiceTests
         // Two rows claiming the same unique trace at creation look like a duplicated item.
         var duplicate = Guid.CreateVersion7();
         rows.Add(
-            Row(duplicate, 5, ItemHistoryKind.Created, ItemHistoryReason.Kill, false, aria.Id, null, Sword, 1, 2, 3)
+            Row(duplicate, 5, ItemHistoryKind.Created, ItemHistoryReasons.Kill, false, aria.Id, null, Sword, 1, 2, 3)
         );
         rows.Add(
-            Row(duplicate, 6, ItemHistoryKind.Created, ItemHistoryReason.Kill, false, bruna.Id, null, Sword, 1, 0, 1)
+            Row(duplicate, 6, ItemHistoryKind.Created, ItemHistoryReasons.Kill, false, bruna.Id, null, Sword, 1, 0, 1)
         );
         await AppendAsync(connection, [.. rows]);
 
@@ -214,7 +214,7 @@ public sealed class HistoryServiceTests
             }
         );
         Assert.True(report.IsSuccess, report.IsFailure ? report.Error.Message : null);
-        var money = report.Value.MoneyByReason.Single(entry => entry.Reason == ItemHistoryReason.Shop);
+        var money = report.Value.MoneyByReason.Single(entry => entry.Reason == ItemHistoryReasons.Shop);
         Assert.Equal(2000, money.Made);
         Assert.Equal(1500, money.Spent);
         Assert.Equal(200, report.Value.Richest.Single(entry => entry.CharacterId == aria.Id).Money);
@@ -271,7 +271,7 @@ public sealed class HistoryServiceTests
                 Trace,
                 20,
                 ItemHistoryKind.Moved,
-                ItemHistoryReason.Trade,
+                ItemHistoryReasons.Trade,
                 false,
                 aria.Id,
                 bruna.Id,
@@ -285,7 +285,7 @@ public sealed class HistoryServiceTests
                 Trace,
                 20,
                 ItemHistoryKind.Moved,
-                ItemHistoryReason.Trade,
+                ItemHistoryReasons.Trade,
                 false,
                 bruna.Id,
                 aria.Id,
@@ -299,7 +299,7 @@ public sealed class HistoryServiceTests
                 Guid.CreateVersion7(),
                 20,
                 ItemHistoryKind.Moved,
-                ItemHistoryReason.Trade,
+                ItemHistoryReasons.Trade,
                 true,
                 bruna.Id,
                 aria.Id,
@@ -313,7 +313,7 @@ public sealed class HistoryServiceTests
                 Guid.CreateVersion7(),
                 20,
                 ItemHistoryKind.Moved,
-                ItemHistoryReason.Trade,
+                ItemHistoryReasons.Trade,
                 true,
                 aria.Id,
                 bruna.Id,
@@ -356,7 +356,7 @@ public sealed class HistoryServiceTests
         Assert.True(applied.IsSuccess, applied.IsFailure ? applied.Error.Message : null);
         Assert.True(applied.Value.Applied);
         Assert.NotEmpty(applied.Value.Written);
-        Assert.All(applied.Value.Written, row => Assert.Equal(ItemHistoryReason.Repair, row.Reason));
+        Assert.All(applied.Value.Written, row => Assert.Equal(ItemHistoryReasons.Repair, row.Reason));
 
         await using (var store = EfPersistenceStore.CreateSqlite(connection))
         {
@@ -397,7 +397,7 @@ public sealed class HistoryServiceTests
         Assert.Equal(1, give.Value.Before);
         Assert.Equal(3, give.Value.After);
         Assert.Equal(ItemHistoryKind.Created, give.Value.Written.Kind);
-        Assert.Equal(ItemHistoryReason.Admin, give.Value.Written.Reason);
+        Assert.Equal(ItemHistoryReasons.Admin, give.Value.Written.Reason);
 
         var take = await service.TakeAsync(
             connection,
@@ -532,7 +532,7 @@ public sealed class HistoryServiceTests
             Guid.CreateVersion7(),
             900,
             ItemHistoryKind.Created,
-            ItemHistoryReason.Shop,
+            ItemHistoryReasons.Shop,
             false,
             aria.Id,
             null,
@@ -546,7 +546,7 @@ public sealed class HistoryServiceTests
             Guid.CreateVersion7(),
             5,
             ItemHistoryKind.Destroyed,
-            ItemHistoryReason.Shop,
+            ItemHistoryReasons.Shop,
             false,
             aria.Id,
             null,
@@ -577,7 +577,7 @@ public sealed class HistoryServiceTests
             Guid.CreateVersion7(),
             1,
             ItemHistoryKind.Created,
-            ItemHistoryReason.Shop,
+            ItemHistoryReasons.Shop,
             false,
             aria.Id,
             null,
@@ -591,7 +591,7 @@ public sealed class HistoryServiceTests
             Guid.CreateVersion7(),
             2,
             ItemHistoryKind.Moved,
-            ItemHistoryReason.Trade,
+            ItemHistoryReasons.Trade,
             false,
             aria.Id,
             null,
@@ -605,7 +605,7 @@ public sealed class HistoryServiceTests
             Guid.CreateVersion7(),
             3,
             ItemHistoryKind.Created,
-            ItemHistoryReason.Shop,
+            ItemHistoryReasons.Shop,
             false,
             aria.Id,
             null,
@@ -640,7 +640,7 @@ public sealed class HistoryServiceTests
         Guid traceId,
         long tick,
         ItemHistoryKind kind,
-        ItemHistoryReason reason,
+        string reason,
         bool isMoney,
         Guid characterId,
         Guid? otherCharacterId,

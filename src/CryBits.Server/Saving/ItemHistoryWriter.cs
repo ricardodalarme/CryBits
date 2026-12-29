@@ -223,7 +223,7 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
     ) =>
         new(
             kind,
-            ItemHistoryReason.Bank,
+            ItemHistoryReasons.Bank,
             change.Character,
             default,
             item,

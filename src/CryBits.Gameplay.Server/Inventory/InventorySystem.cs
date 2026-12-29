@@ -92,7 +92,7 @@ public sealed class InventorySystem : ISystem
 {
     private readonly IGameDay? _day;
     private readonly IInventoryReservationQuery? _reservations;
-    private readonly IItemHistoryJournal? _history;
+    private readonly ItemChanges _items;
     private readonly VariableStore? _variables;
     private readonly IPartyQuery? _parties;
 
@@ -117,7 +117,7 @@ public sealed class InventorySystem : ISystem
     {
         _day = day;
         _reservations = reservations;
-        _history = history;
+        _items = new ItemChanges(reservations, history);
         _variables = variables;
         _parties = parties;
     }
@@ -167,72 +167,22 @@ public sealed class InventorySystem : ISystem
             return;
         }
 
-        var owner = world.Entities.Key(command.Actor);
-        if (
-            InventoryOperations.IsReserved(_reservations, owner, command.Command.FromSlot)
-            || InventoryOperations.IsReserved(_reservations, owner, command.Command.ToSlot)
-        )
+        var changeContext = new ItemChangeContext(in context);
+        var change = _items.Begin(changeContext, command.Actor);
+        if (!change.Move(command.Command.FromSlot, command.Command.ToSlot, command.Command.Amount))
         {
-            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.ReservationConflict);
-            return;
-        }
-
-        var inventory = world.Read<InventoryState>(command.Actor);
-        var source = inventory.GetSlot(command.Command.FromSlot);
-        if (source.IsEmpty || command.Command.FromSlot == command.Command.ToSlot)
-        {
-            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
-            return;
-        }
-
-        if (command.Command.ToSlot >= context.Content.Rules.Sizes.BagSlots)
-        {
-            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
-            return;
-        }
-
-        var target = inventory.GetSlot(command.Command.ToSlot);
-        var amount = Math.Min(command.Command.Amount, source.Amount);
-        var room = 0;
-        if (
-            !target.IsEmpty
-            && target.Item == source.Item
-            && context.Content.Definitions.Items.TryGet(source.Item, out var definition)
-            && definition.Stackable
-        )
-        {
-            room = Math.Max(0, definition.MaxStack - target.Amount);
-        }
-
-        InventoryState next;
-        if (target.IsEmpty || room > 0)
-        {
-            var moved = target.IsEmpty ? amount : Math.Min(amount, room);
-            next = inventory.WithSlot(
-                command.Command.ToSlot,
-                new ItemStack(source.Item, target.IsEmpty ? moved : target.Amount + moved)
+            Reject(
+                context,
+                command.Actor,
+                command.Sequence,
+                change.Failure == InventoryFailure.ReservationConflict ? CommandRejectionReason.ReservationConflict
+                    : change.Failure == InventoryFailure.InventoryFull ? CommandRejectionReason.InventoryFull
+                    : CommandRejectionReason.InvalidState
             );
-            next =
-                moved == source.Amount
-                    ? next.ClearSlot(command.Command.FromSlot)
-                    : next.WithAmount(command.Command.FromSlot, source.Amount - moved);
-        }
-        else if (amount == source.Amount)
-        {
-            next = inventory.WithSlot(command.Command.ToSlot, source).WithSlot(command.Command.FromSlot, target);
-        }
-        else
-        {
-            // Part of a stack has nowhere to go.
-            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InventoryFull);
             return;
         }
 
-        if (!next.Equals(inventory))
-        {
-            using var write = world.Write<InventoryState>(command.Actor);
-            write.Value = next;
-        }
+        _ = _items.Commit(changeContext, in change, ItemHistoryReasons.Other);
     }
 
     /// <summary>Resolves one use request: consume a consumable or route equipment to the equipment system.</summary>
@@ -283,7 +233,7 @@ public sealed class InventorySystem : ISystem
                 return;
 
             case ItemKind.Consumable:
-                Consume(context, world, command, inventory, stack, definition);
+                Consume(context, world, command, stack, definition);
                 return;
 
             case ItemKind.Equipment when definition.EquipSlot is not null:
@@ -315,7 +265,6 @@ public sealed class InventorySystem : ISystem
         in SystemContext context,
         World world,
         in PlayerCommand<UseItem> command,
-        in InventoryState inventory,
         in ItemStack stack,
         ItemDefinition definition
     )
@@ -348,40 +297,23 @@ public sealed class InventorySystem : ISystem
         }
 
         var owner = world.Entities.Key(command.Actor);
-        var reserved = InventoryOperations.IsReserved(_reservations, owner, command.Command.InventorySlot);
-
-        if (
-            InventoryOperations.TryRemoveAt(
-                inventory,
-                command.Command.InventorySlot,
-                1,
-                reserved,
-                out var updatedInventory
-            ) != InventoryFailure.None
-        )
+        var changeContext = new ItemChangeContext(in context);
+        var change = _items.Begin(changeContext, command.Actor);
+        if (!change.TakeAt(command.Command.InventorySlot, 1))
         {
             Reject(
                 context,
                 command.Actor,
                 command.Sequence,
-                reserved ? CommandRejectionReason.ReservationConflict : CommandRejectionReason.InvalidState
+                change.Failure == InventoryFailure.ReservationConflict
+                    ? CommandRejectionReason.ReservationConflict
+                    : CommandRejectionReason.InvalidState
             );
             return;
         }
 
-        using (var write = world.Write<InventoryState>(command.Actor))
-        {
-            write.Value = updatedInventory;
-        }
-
-        ItemHistoryFacts.RecordInventoryDelta(
-            in context,
-            _history,
-            command.Actor,
-            inventory,
-            updatedInventory,
-            ItemHistoryReason.Use
-        );
+        _ = _items.Commit(changeContext, in change, ItemHistoryReasons.Use);
+        var updatedInventory = change.After;
 
         var commands = context.Commands;
         var effects = definition.Effects;

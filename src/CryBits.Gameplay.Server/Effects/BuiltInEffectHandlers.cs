@@ -4,6 +4,7 @@ using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Determinism;
+using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Crafting;
@@ -260,26 +261,13 @@ internal sealed class GiveItemEffectHandler : IEffectHandler<GiveItemEffect>
             return false;
         }
 
-        var owner = world.Entities.Key(context.Target);
-        var failure = InventoryOperations.TryAdd(
-            context.Content,
-            world.Read<InventoryState>(context.Target),
-            effect.Item,
-            effect.Amount,
-            context.Reservations,
-            owner,
-            out var updated
-        );
-
-        if (failure != InventoryFailure.None)
+        var change = context.Items.Begin(context.Change, context.Target);
+        if (!change.Give(effect.Item, effect.Amount))
         {
             return false;
         }
 
-        using var write = world.Write<InventoryState>(context.Target);
-        write.Value = updated;
-
-        return true;
+        return context.Items.Commit(context.Change, in change, ItemHistoryReasons.Effect) == InventoryFailure.None;
     }
 }
 
@@ -299,26 +287,13 @@ internal sealed class TakeItemEffectHandler : IEffectHandler<TakeItemEffect>
             return false;
         }
 
-        var owner = world.Entities.Key(context.Target);
-        var failure = InventoryOperations.TryRemove(
-            context.Content,
-            world.Read<InventoryState>(context.Target),
-            effect.Item,
-            effect.Amount,
-            context.Reservations,
-            owner,
-            out var updated
-        );
-
-        if (failure != InventoryFailure.None)
+        var change = context.Items.Begin(context.Change, context.Target);
+        if (!change.Take(effect.Item, effect.Amount))
         {
             return false;
         }
 
-        using var write = world.Write<InventoryState>(context.Target);
-        write.Value = updated;
-
-        return true;
+        return context.Items.Commit(context.Change, in change, ItemHistoryReasons.Effect) == InventoryFailure.None;
     }
 }
 

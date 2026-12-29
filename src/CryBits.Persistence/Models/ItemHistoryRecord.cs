@@ -11,7 +11,7 @@ namespace CryBits.Persistence.Models;
 /// and after the change so a day or a trail can be read without replaying every older row. <see
 /// cref="TraceId"/> follows an item lot from creation through every move and destruction. <see
 /// cref="OtherCharacterId"/> names the other side of a trade or a pickup. <see cref="Reference"/> carries
-/// the trade identity when <see cref="Reason"/> is <see cref="ItemHistoryReason.Trade"/>; <see
+/// the trade identity when <see cref="Reason"/> is <c>"trade"</c>; <see
 /// cref="GroundKey"/> names the ground stack of a drop or pickup.
 /// </remarks>
 /// <param name="Id">The row identity.</param>
@@ -35,7 +35,7 @@ public sealed record ItemHistoryRecord(
     DateTimeOffset OccurredAt,
     long Tick,
     ItemHistoryKind Kind,
-    ItemHistoryReason Reason,
+    string Reason,
     bool IsMoney,
     Guid CharacterId,
     Guid? OtherCharacterId,
@@ -47,6 +47,9 @@ public sealed record ItemHistoryRecord(
     Guid? GroundKey
 )
 {
+    /// <summary>The most characters a history reason name may hold.</summary>
+    public const int MaxReasonLength = 64;
+
     /// <summary>The row identity.</summary>
     public Guid Id
     {

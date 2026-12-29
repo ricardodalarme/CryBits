@@ -57,6 +57,24 @@ public sealed class BankTests
         Assert.Empty(vault.Items);
     }
 
+    /// <summary>A slot a trade reserves is never deposited or written by a bank move.</summary>
+    [Fact]
+    public void A_reserved_bag_slot_is_refused()
+    {
+        var content = InventoryTestKit.NewContent();
+        var bank = content.Definitions.Banks.Get(InventoryTestKit.Vault);
+        var bag = InventoryTestKit.Inventory((InventoryTestKit.Rock, 5), (InventoryTestKit.Gold, 5));
+        var vault = BankVault.Empty;
+        var reserved = new StubReservations(0);
+
+        Assert.Equal(
+            CommandRejectionReason.ReservationConflict,
+            BankOperations.Move(content, bank, Deposit(0, 2), ref bag, ref vault, reserved, Owner)
+        );
+        Assert.Equal(InventoryTestKit.Inventory((InventoryTestKit.Rock, 5), (InventoryTestKit.Gold, 5)), bag);
+        Assert.Empty(vault.Items);
+    }
+
     /// <summary>A full bank refuses the whole deposit, and nothing changes.</summary>
     [Fact]
     public void A_deposit_that_does_not_fit_changes_nothing()

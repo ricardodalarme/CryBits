@@ -13,48 +13,64 @@ public enum ItemHistoryKind : byte
     Destroyed = 2,
 }
 
-/// <summary>Why an item or money was made, moved or destroyed.</summary>
-public enum ItemHistoryReason : byte
+/// <summary>
+/// The built-in reasons an item or money was made, moved or destroyed.
+/// </summary>
+/// <remarks>
+/// A reason is a short text name, not a number, so a game or module can add its own reason without a
+/// database migration. The names here are the ones the built-in features use; any short non-empty name is
+/// valid on the ledger.
+/// </remarks>
+public static class ItemHistoryReasons
 {
     /// <summary>A kill's loot or reward.</summary>
-    Kill = 0,
+    public const string Kill = "kill";
 
     /// <summary>Loot from the ground.</summary>
-    Loot = 1,
+    public const string Loot = "loot";
 
     /// <summary>A shop purchase or sale.</summary>
-    Shop = 2,
+    public const string Shop = "shop";
 
     /// <summary>A trade with another character.</summary>
-    Trade = 3,
+    public const string Trade = "trade";
 
     /// <summary>A quest hand-in or reward.</summary>
-    Quest = 4,
+    public const string Quest = "quest";
 
     /// <summary>An administrative change.</summary>
-    Admin = 5,
+    public const string Admin = "admin";
 
     /// <summary>A drop onto the ground.</summary>
-    Drop = 6,
+    public const string Drop = "drop";
 
     /// <summary>A pickup from the ground.</summary>
-    Pickup = 7,
+    public const string Pickup = "pickup";
 
-    /// <summary>An item was consumed.</summary>
-    Use = 8,
+    /// <summary>An item was consumed, or given back when its use was refused.</summary>
+    public const string Use = "use";
 
     /// <summary>An administrator's repair.</summary>
-    Repair = 9,
+    public const string Repair = "repair";
 
     /// <summary>Any other change.</summary>
-    Other = 10,
+    public const string Other = "other";
 
     /// <summary>Put into or taken out of a bank.</summary>
-    Bank = 11,
+    public const string Bank = "bank";
 
     /// <summary>Materials used and results made by crafting.</summary>
-    Crafting = 12,
+    public const string Crafting = "crafting";
 
     /// <summary>Items gathered from a spot.</summary>
-    Gathering = 13,
+    public const string Gathering = "gathering";
+
+    /// <summary>Items given or taken by an effect.</summary>
+    public const string Effect = "effect";
+
+    /// <summary>Items paid out as a class level reward.</summary>
+    public const string LevelReward = "level_reward";
+
+    /// <summary>An item spent as the cost of a spell.</summary>
+    public const string Spell = "spell";
 }

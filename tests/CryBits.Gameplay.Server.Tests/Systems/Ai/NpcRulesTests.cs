@@ -312,6 +312,7 @@ public sealed class NpcRulesTests
         var archer = Npc(zone, 1, 2, 2);
         zone.World.Add(archer, Casting.Empty);
         var player = AiTestKit.AddPlayer(zone, 2, new TilePosition(6, 2));
+        var projectiles = new ProjectileSystem();
         var combat = new CombatSystem();
         var spells = new SpellSystem();
         Hurt(zone, player, archer);
@@ -319,6 +320,7 @@ public sealed class NpcRulesTests
         for (var tick = 1; tick <= 120; tick++)
         {
             zone.RunGameplay(tick);
+            projectiles.Execute(zone.Context(tick));
             combat.Execute(zone.Context(tick));
             spells.Execute(zone.Context(tick));
             zone.Boundary.Commands.Clear();

@@ -13,6 +13,7 @@ using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.Movement;
 using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Requests;
 using CryBits.Gameplay.Server.Statuses;
 using CryBits.Gameplay.Server.Summons;
 using CryBits.Gameplay.Server.Variables;
@@ -86,10 +87,6 @@ public sealed class CombatSystem : ISystem
     // NPC swings are not client commands; any non-zero sequence satisfies the command contract.
     private const uint NpcSequence = 1;
 
-    // A shot advances in steps of at most a quarter tile, so none passes through a wall or a character.
-    private const int ShotStep = WorldUnits.PerTile / 4;
-    private const int ShotRadius = WorldUnits.PerTile / 2;
-
     private readonly List<(long Distance, EntityHandle Target)> _struck = [];
     private readonly IPartyQuery? _parties;
     private readonly VariableStore? _variables;
@@ -123,7 +120,7 @@ public sealed class CombatSystem : ISystem
         var random = context.Random.For(context.Tick.Tick, RandomStream.Combat);
 
         // Shots already flying move first, so a new one starts to fly on the next tick.
-        MoveShots(context, world, rules, ref random);
+        ResolveProjectileResults(context, world, rules, ref random);
         ResolvePendingHits(context, world, rules, ref random);
 
         if (context.Commands is { } commands)
@@ -252,13 +249,14 @@ public sealed class CombatSystem : ISystem
             }
 
             if (
-                !FightRules.MayHurt(
+                !Targeting.MayHarm(
                     context.Content,
                     world,
                     context.Tick,
                     command.Actor,
                     command.Command.Target,
                     _parties,
+                    HarmRule.FightRulesOnly,
                     out var refusal
                 )
             )
@@ -477,17 +475,22 @@ public sealed class CombatSystem : ISystem
             || !world.Has<VitalPools>(aimed)
             || aimed == attacker
             || world.Read<VitalPools>(aimed).IsDead
-            || StatusRules.HasRestriction(context.Content, world, aimed, StatusRestriction.Untargetable)
-            || !FightRules.MayHurt(context.Content, world, context.Tick, attacker, aimed, _parties, out _)
+            || !Targeting.MayHarm(
+                context.Content,
+                world,
+                context.Tick,
+                attacker,
+                aimed,
+                _parties,
+                HarmRule.FightRulesOnly,
+                out _
+            )
         )
         {
             return false;
         }
 
-        var target = world.Read<Position>(aimed);
-        return target.Map == position.Map
-            && AttackGeometry.InShape(shape, position, target.World, reach)
-            && AttackGeometry.HasLineOfSight(_collision!, position, target);
+        return Targeting.InShape(_collision!, shape, position, world.Read<Position>(aimed), reach);
     }
 
     private static (ItemDefinition? Weapon, WeaponProfile? Profile) ResolveAttackSource(
@@ -532,7 +535,6 @@ public sealed class CombatSystem : ISystem
             return;
         }
 
-        var attackerIsNpc = world.Has<NpcState>(attacker);
         foreach (var target in world.Query<Position, VitalPools>())
         {
             if (target == attacker || world.Read<VitalPools>(target).IsDead)
@@ -547,19 +549,18 @@ public sealed class CombatSystem : ISystem
                 continue;
             }
 
-            var opponent = attackerIsNpc
-                ? Factions.MayStrike(context.Content, world, attacker, target)
-                : world.Has<NpcState>(target);
             var other = world.Read<Position>(target);
             if (
-                !opponent
-                || FightRules.IsUntouchable(context.Content, world, target)
-                || !FightRules.MayHurt(context.Content, world, context.Tick, attacker, target, _parties, out _)
-                || NpcSight.Apart(world, attacker, target)
-                || other.Map != position.Map
-                || !AttackGeometry.InShape(shape, position, other.World, reach)
-                || StatusRules.HasRestriction(context.Content, world, target, StatusRestriction.Untargetable)
-                || !AttackGeometry.HasLineOfSight(_collision!, position, other)
+                !Targeting.MayHarm(
+                    context.Content,
+                    world,
+                    context.Tick,
+                    attacker,
+                    target,
+                    _parties,
+                    HarmRule.Swing,
+                    out _
+                ) || !Targeting.InShape(_collision!, shape, position, other, reach)
             )
             {
                 continue;
@@ -647,155 +648,56 @@ public sealed class CombatSystem : ISystem
         );
     }
 
-    private void MoveShots(in SystemContext context, World world, in CombatRules rules, ref DeterministicRandom random)
-    {
-        foreach (var shooter in world.Query<Casting, Position>())
-        {
-            for (var index = 0; index < Casting.ProjectileCapacity; index++)
-            {
-                var shot = world.Read<Casting>(shooter).Projectiles[index];
-                if (shot.IsEmpty)
-                {
-                    continue;
-                }
-
-                ItemDefinition? weapon = null;
-                WeaponProfile? profile;
-                if (context.Content.Definitions.Items.TryGet(new ContentId<ItemDefinition>(shot.Source), out var item))
-                {
-                    (weapon, profile) = (item, item.Weapon);
-                }
-                else if (
-                    context.Content.Definitions.Npcs.TryGet(new ContentId<NpcDefinition>(shot.Source), out var npc)
-                )
-                {
-                    profile = npc.Weapon;
-                }
-                else
-                {
-                    continue;
-                }
-
-                var moved = Fly(context, world, shooter, shot, weapon, profile, rules, ref random);
-                var casting = world.Read<Casting>(shooter);
-                using var write = world.Write<Casting>(shooter);
-                write.Value = casting.WithProjectile(index, moved);
-            }
-        }
-    }
-
-    /// <summary>Moves one shot for one tick; returns an empty one when it is spent.</summary>
-    private Projectile Fly(
+    /// <summary>Applies the weapon results the projectile system reported for hits and endings.</summary>
+    private void ResolveProjectileResults(
         in SystemContext context,
         World world,
-        EntityHandle shooter,
-        Projectile shot,
-        ItemDefinition? weapon,
-        WeaponProfile? profile,
         in CombatRules rules,
         ref DeterministicRandom random
     )
     {
-        // Fight rules compare the two characters, so a shot ends when its shooter leaves the map.
-        if (profile is null || world.Read<Position>(shooter).Map != shot.Map)
+        if (context.Commands is not { } commands)
         {
-            return default;
+            return;
         }
 
-        for (var travelled = 0; travelled < profile.ProjectileSpeed && shot.Remaining > 0; )
+        var results = commands.Get<ProjectileResult>();
+        for (var index = 0; index < results.Length; index++)
         {
-            var length = Math.Min(ShotStep, Math.Min(profile.ProjectileSpeed - travelled, shot.Remaining));
-            travelled += length;
-            var next = new WorldPosition(
-                shot.X + (shot.VelocityX * length / profile.ProjectileSpeed),
-                shot.Y + (shot.VelocityY * length / profile.ProjectileSpeed)
-            );
-            // A shot from a bridge flies over the walls of the ground.
-            if (
-                shot.Floor == Floors.Ground
-                    ? _collision!.IsBlocked(shot.Map, next.ToTile())
-                    : !_collision!.IsInBounds(shot.Map, next.ToTile())
-            )
+            var result = results[index];
+            if (!IsWeaponSource(context.Content, result.Source))
             {
-                ImpactCues.At(context, profile.ImpactVisual, shot.Map, new WorldPosition(shot.X, shot.Y), shooter);
-                return default;
+                continue;
             }
 
-            shot = shot with { X = next.X, Y = next.Y, Remaining = shot.Remaining - length };
-            var struck = FirstInTheWay(
-                context,
-                world,
-                shooter,
-                new Position(shot.Map, next, Direction.None, shot.Floor)
-            );
-            if (!struck.IsNone)
+            var (weapon, profile) = ResolveAttackSource(context, result.Source);
+            if (profile is null)
             {
-                Hit(context, world, shooter, struck, weapon, profile, rules, ref random);
+                continue;
+            }
+
+            if (!result.Target.IsNone)
+            {
+                Hit(context, world, result.Shooter, result.Target, weapon, profile, rules, ref random);
 
                 // A shot loosed at nobody becomes an attack when it lands.
-                if (world.Has<AttackState>(shooter))
+                if (world.Has<AttackState>(result.Shooter))
                 {
-                    var state = world.Read<AttackState>(shooter);
-                    using var write = world.Write<AttackState>(shooter);
+                    var state = world.Read<AttackState>(result.Shooter);
+                    using var write = world.Write<AttackState>(result.Shooter);
                     write.Value = state with { LastAttackTick = context.Tick.Tick.Value };
                 }
-
-                return default;
+            }
+            else
+            {
+                ImpactCues.At(context, profile.ImpactVisual, result.At.Map, result.At.World, result.Shooter);
             }
         }
-
-        if (shot.Remaining > 0)
-        {
-            return shot;
-        }
-
-        ImpactCues.At(context, profile.ImpactVisual, shot.Map, new WorldPosition(shot.X, shot.Y), shooter);
-        return default;
     }
 
-    private EntityHandle FirstInTheWay(in SystemContext context, World world, EntityHandle shooter, Position shot)
-    {
-        var at = shot.World;
-        var shooterIsNpc = world.Has<NpcState>(shooter);
-        var found = EntityHandle.None;
-        var closest = long.MaxValue;
-        foreach (var target in world.Query<Position, VitalPools>())
-        {
-            if (
-                target == shooter
-                || world.Read<VitalPools>(target).IsDead
-                || !(
-                    shooterIsNpc
-                        ? Factions.MayStrike(context.Content, world, shooter, target)
-                        : world.Has<NpcState>(target) || world.Has<PlayerProfile>(target)
-                )
-            )
-            {
-                continue;
-            }
-
-            var position = world.Read<Position>(target);
-            long x = position.World.X - at.X;
-            long y = position.World.Y - at.Y;
-            var distance = (x * x) + (y * y);
-            const long Radius = ShotRadius;
-            if (
-                position.Map != shot.Map
-                || !Floors.Meet(context.Content.Maps, shot, position)
-                || distance > Radius * Radius
-                || distance >= closest
-                || StatusRules.HasRestriction(context.Content, world, target, StatusRestriction.Untargetable)
-                || !FightRules.MayHurt(context.Content, world, context.Tick, shooter, target, _parties, out _)
-            )
-            {
-                continue;
-            }
-
-            (found, closest) = (target, distance);
-        }
-
-        return found;
-    }
+    private static bool IsWeaponSource(ContentSnapshot content, Guid source) =>
+        content.Definitions.Items.TryGet(new ContentId<ItemDefinition>(source), out _)
+        || content.Definitions.Npcs.TryGet(new ContentId<NpcDefinition>(source), out _);
 
     private static ItemDefinition? WeaponOf(in SystemContext context, World world, EntityHandle handle)
     {
@@ -925,7 +827,7 @@ public sealed class CombatSystem : ISystem
         DamageResolver.ApplyToTarget(world, target, in resolved);
 
         var commands = context.Commands;
-        Action<Requests.EffectRequest>? enqueue = commands is not null ? req => commands.Add(req) : null;
+        Action<EffectRequest>? enqueue = commands is not null ? req => commands.Add(req) : null;
         StatusRules.ClearByTrigger(
             context.Content,
             world,

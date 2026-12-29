@@ -7,6 +7,7 @@ using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.History;
+using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Combat;
@@ -40,7 +41,7 @@ namespace CryBits.Gameplay.Server.Trade;
 /// </para>
 /// <para>
 /// An offer reserves its slot in <see cref="TradeRegistry"/> at offer time. The composition root must pass
-/// that same registry as the <see cref="Inventory.IInventoryReservationQuery"/>
+/// that same registry as the <see cref="IInventoryReservationQuery"/>
 /// of the inventory, equipment, hotbar, shop, and ground-item systems; a mixed set would let one of them
 /// spend a slot the trade already reserved.
 /// </para>
@@ -83,6 +84,7 @@ namespace CryBits.Gameplay.Server.Trade;
 public sealed class TradeSystem : ISystem
 {
     private readonly IItemHistoryJournal? _history;
+    private readonly ItemChanges _items;
     private readonly List<PendingTradeEvent> _pendingEvents = [];
     private readonly TradeChangeFact[] _changes = new TradeChangeFact[TradeRegistry.ChangeCapacity];
 
@@ -98,6 +100,10 @@ public sealed class TradeSystem : ISystem
         ArgumentNullException.ThrowIfNull(registry);
         Registry = registry;
         _history = history;
+
+        // The trade journal stores the history facts with the trade, so the owner writes the bags without
+        // recording the difference again.
+        _items = new ItemChanges(registry);
     }
 
     /// <summary>Gets the registry this system drives.</summary>
@@ -401,16 +407,15 @@ public sealed class TradeSystem : ISystem
             return;
         }
 
+        var writeContext = new ItemChangeContext(in context);
         if (!plan.InventoryA.Equals(inventoryA))
         {
-            using var write = world.Write<InventoryState>(session.HandleA);
-            write.Value = plan.InventoryA;
+            _ = _items.Write(writeContext, session.HandleA, plan.InventoryA);
         }
 
         if (!plan.InventoryB.Equals(inventoryB))
         {
-            using var write = world.Write<InventoryState>(session.HandleB);
-            write.Value = plan.InventoryB;
+            _ = _items.Write(writeContext, session.HandleB, plan.InventoryB);
         }
 
         if (!Registry.JournalStoresHistory)
@@ -517,7 +522,7 @@ public sealed class TradeSystem : ISystem
             journal,
             giver,
             ItemHistoryKind.Moved,
-            ItemHistoryReason.Trade,
+            ItemHistoryReasons.Trade,
             offer.Item,
             offer.Amount,
             giverBefore,
@@ -530,7 +535,7 @@ public sealed class TradeSystem : ISystem
             journal,
             receiver,
             ItemHistoryKind.Moved,
-            ItemHistoryReason.Trade,
+            ItemHistoryReasons.Trade,
             offer.Item,
             offer.Amount,
             receiverBefore,

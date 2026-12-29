@@ -5,10 +5,12 @@ using CryBits.Contracts.Common;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
 using CryBits.Core.Determinism;
+using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Conditions;
 using CryBits.Gameplay.Server.Crafting;
 using CryBits.Gameplay.Server.Formulas;
+using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Requests;
@@ -131,6 +133,7 @@ public sealed class EffectSystem : IDescribedSystem
     public const int MaxScheduledEffects = 2048;
 
     private readonly IInventoryReservationQuery? _reservations;
+    private readonly ItemChanges _items;
     private readonly IPartyQuery? _parties;
     private readonly EffectHandlerRegistry _handlers;
     private readonly EffectDispatch _dispatch;
@@ -168,6 +171,7 @@ public sealed class EffectSystem : IDescribedSystem
     /// <param name="variables">The store variable effects write, or <see langword="null"/> to refuse them.</param>
     /// <param name="parties">The parties: who a party-wide effect reaches and who may not be hurt.</param>
     /// <param name="day">Optional game day provider for daily formulas.</param>
+    /// <param name="history">The item history port, or <see langword="null"/> when history is off.</param>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="maxChainDepth"/> is negative or <paramref name="maxApplicationsPerTick"/> is not positive.
     /// </exception>
@@ -178,13 +182,15 @@ public sealed class EffectSystem : IDescribedSystem
         int maxApplicationsPerTick = DefaultMaxApplicationsPerTick,
         VariableStore? variables = null,
         IPartyQuery? parties = null,
-        IGameDay? day = null
+        IGameDay? day = null,
+        IItemHistoryJournal? history = null
     )
     {
         ArgumentOutOfRangeException.ThrowIfNegative(maxChainDepth);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxApplicationsPerTick);
 
         _reservations = reservations;
+        _items = new ItemChanges(reservations, history);
         _variables = variables;
         _parties = parties;
         _day = day;
@@ -592,35 +598,22 @@ public sealed class EffectSystem : IDescribedSystem
         }
 
         // Back into the slot it came from; elsewhere only if an earlier effect this tick filled that slot.
-        var inventory = world.Read<InventoryState>(actor);
-        var stack = inventory.GetSlot(consumed.Slot);
-        InventoryState updated;
+        var changeContext = new ItemChangeContext(in context);
+        var change = _items.Begin(changeContext, actor);
+        var stack = change.Before.GetSlot(consumed.Slot);
         if (stack.IsEmpty || stack.Item == consumed.Item)
         {
-            updated = inventory.WithSlot(
-                consumed.Slot,
-                new ItemStack(consumed.Item, stack.IsEmpty ? 1 : stack.Amount + 1)
-            );
+            if (!change.SetSlot(consumed.Slot, new ItemStack(consumed.Item, stack.IsEmpty ? 1 : stack.Amount + 1)))
+            {
+                return;
+            }
         }
-        else if (
-            InventoryOperations.TryAdd(
-                context.Content,
-                inventory,
-                consumed.Item,
-                1,
-                _reservations,
-                world.Entities.Key(actor),
-                out updated
-            ) != InventoryFailure.None
-        )
+        else if (!change.Give(consumed.Item, 1))
         {
             return;
         }
 
-        using (var write = world.Write<InventoryState>(actor))
-        {
-            write.Value = updated;
-        }
+        _ = _items.Commit(changeContext, in change, ItemHistoryReasons.Use, ItemHistoryKind.Created, consumed.Item, 1);
 
         context.Events?.Emit(
             new CommandRejectedEvent(
@@ -703,6 +696,7 @@ public sealed class EffectSystem : IDescribedSystem
             context.Events,
             context.Commands,
             _reservations,
+            _items,
             _dispatch,
             request.Source,
             recipient,

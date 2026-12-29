@@ -18,8 +18,8 @@ public sealed class ItemHistoryEntity
     /// <summary>The kind of change.</summary>
     public byte Kind { get; set; }
 
-    /// <summary>Why the change happened.</summary>
-    public byte Reason { get; set; }
+    /// <summary>Why the change happened; a short text name.</summary>
+    public string Reason { get; set; } = string.Empty;
 
     /// <summary>Whether the item is the game's currency.</summary>
     public bool IsMoney { get; set; }

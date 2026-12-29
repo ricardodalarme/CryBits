@@ -257,14 +257,12 @@ internal static class CryBitsModel
             table.HasCheckConstraint("ck_item_history_tick", "\"Tick\" >= 0");
             table.HasCheckConstraint("ck_item_history_reference", "\"Reference\" >= 0");
             table.HasCheckConstraint("ck_item_history_kind", "\"Kind\" IN (0, 1, 2)");
-            table.HasCheckConstraint(
-                "ck_item_history_reason",
-                "\"Reason\" IN (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)"
-            );
+            table.HasCheckConstraint("ck_item_history_reason", "length(\"Reason\") > 0");
         });
 
         entity.HasKey(row => row.Id).HasName("pk_item_history");
         entity.Property(row => row.Id).ValueGeneratedNever();
+        entity.Property(row => row.Reason).HasMaxLength(ItemHistoryRecord.MaxReasonLength).IsRequired();
         entity.Property(row => row.OccurredAt).HasColumnType(types.Timestamp);
         entity.Property(row => row.TraceId);
         entity.Property(row => row.CharacterId);

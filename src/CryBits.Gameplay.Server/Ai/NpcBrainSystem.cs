@@ -10,10 +10,8 @@ using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Chat;
 using CryBits.Gameplay.Server.Combat;
 using CryBits.Gameplay.Server.Party;
-using CryBits.Gameplay.Server.Spells;
 using CryBits.Gameplay.Server.Statuses;
 using CryBits.Gameplay.Server.Summons;
-using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Maps;
@@ -180,6 +178,15 @@ public sealed class NpcBrainSystem : ISystem
             var focus = ResolveFocus(world, handle);
             var rules = BehaviorRules.Of(definition);
             var chosen = Choose(context, world, handle, rules, mind, focus, position, ref random);
+            if (
+                definition.Rules.IsEmpty
+                && chosen.Rule >= 0
+                && rules[chosen.Rule].Do is BehaviorDo.Attack or BehaviorDo.KeepDistance or BehaviorDo.CastSpell
+            )
+            {
+                chosen = ChooseFreeSpell(context, world, handle, definition, focus, chosen);
+            }
+
             Remember(world, handle, chosen);
 
             var does = chosen.Rule < 0 ? (BehaviorDo?)null : rules[chosen.Rule].Do;
@@ -437,8 +444,16 @@ public sealed class NpcBrainSystem : ISystem
         var at = world.Read<Position>(target);
         return at.Map == position.Map
             && Floors.Meet(context.Content.Maps, position, at)
-            && !StatusRules.HasRestriction(context.Content, world, target, StatusRestriction.Untargetable)
-            && FightRules.MayHurt(context.Content, world, context.Tick, owner, target, _parties, out _);
+            && Targeting.MayHarm(
+                context.Content,
+                world,
+                context.Tick,
+                owner,
+                target,
+                _parties,
+                HarmRule.FightRulesOnly,
+                out _
+            );
     }
 
     /// <summary>The rule an NPC follows this tick and the spell it asks for.</summary>
@@ -559,8 +574,7 @@ public sealed class NpcBrainSystem : ISystem
                     }
 
                     var reaches =
-                        target == handle
-                        || SpellSystem.CanReach(_sight!, position, world.Read<Position>(target), spell);
+                        target == handle || Targeting.CanReach(_sight!, position, world.Read<Position>(target), spell);
                     if (reaches)
                     {
                         return new Choice(index, id, target);
@@ -580,6 +594,80 @@ public sealed class NpcBrainSystem : ISystem
         }
 
         return Choice.None;
+    }
+
+    // A monster without authored rules casts the first of its own spells that is ready and reaches.
+    private Choice ChooseFreeSpell(
+        in SystemContext context,
+        World world,
+        EntityHandle handle,
+        NpcDefinition definition,
+        EntityHandle focus,
+        in Choice chosen
+    )
+    {
+        var none = chosen with { Spell = default, SpellTarget = EntityHandle.None };
+        if (
+            definition.Spells.IsDefaultOrEmpty
+            || focus.IsNone
+            || !world.Has<Casting>(handle)
+            || !world.Has<NpcMind>(handle)
+            || StatusRules.HasRestriction(context.Content, world, handle, StatusRestriction.CannotCast)
+        )
+        {
+            return none;
+        }
+
+        var tick = context.Tick.Tick.Value;
+        foreach (var id in definition.Spells)
+        {
+            if (
+                !context.Content.Definitions.Spells.TryGet(id, out var spell)
+                || (spell.Target == SpellTarget.Ally && !IsHurt(world, handle))
+                || (spell.Target is SpellTarget.Enemy or SpellTarget.Direction && !Reaches(world, handle, focus, spell))
+                || !IsReady(world, handle, spell, tick)
+            )
+            {
+                continue;
+            }
+
+            return chosen with
+            {
+                Spell = id,
+                SpellTarget = spell.Target == SpellTarget.Ally ? handle : focus,
+            };
+        }
+
+        return none;
+    }
+
+    private static bool IsHurt(World world, EntityHandle entity) =>
+        world.Has<VitalPools>(entity) && world.Read<VitalPools>(entity) is var vitals && vitals.Hp * 2 <= vitals.MaxHp;
+
+    private bool Reaches(World world, EntityHandle caster, EntityHandle target, SpellDefinition spell)
+    {
+        if (!world.Entities.IsAlive(target) || !world.Has<Position>(target))
+        {
+            return false;
+        }
+
+        var from = world.Read<Position>(caster);
+        var to = world.Read<Position>(target);
+        if (from.Map != to.Map || !Floors.Meet(_sight!.Maps, from, to))
+        {
+            return false;
+        }
+
+        if (spell.Target == SpellTarget.Direction)
+        {
+            // Only straight down a row or column is worth firing.
+            var (dx, dy) = (to.World.X - from.World.X, to.World.Y - from.World.Y);
+            var (x, y) = Targeting.Vector(Heading.FromVector(dx, dy).Facing);
+            return Math.Abs((x * dy) - (y * dx)) <= Targeting.HitRadius
+                && Targeting.Within(from.World, to.World, spell.RangeTiles);
+        }
+
+        return Targeting.Within(from.World, to.World, spell.RangeTiles > 0 ? spell.RangeTiles : spell.RadiusTiles);
     }
 
     private static bool IsNight(in SystemContext context) =>

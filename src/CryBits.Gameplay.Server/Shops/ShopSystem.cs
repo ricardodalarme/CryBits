@@ -88,7 +88,7 @@ public sealed class ShopSystem : ISystem
 
     private readonly IGameDay? _day;
     private readonly IInventoryReservationQuery? _reservations;
-    private readonly IItemHistoryJournal? _history;
+    private readonly ItemChanges _items;
     private readonly VariableStore? _variables;
     private readonly IPartyQuery? _parties;
     private readonly EventStage? _stage;
@@ -117,7 +117,7 @@ public sealed class ShopSystem : ISystem
         _day = day;
         _stage = stage;
         _reservations = reservations;
-        _history = history;
+        _items = new ItemChanges(reservations, history);
         _variables = variables;
         _parties = parties;
     }
@@ -475,8 +475,9 @@ public sealed class ShopSystem : ISystem
 
         var total = TotalPrice(entry.BuyPrice, command.Command.Amount);
         var owner = world.Entities.Key(command.Actor);
-        var inventory = world.Read<InventoryState>(command.Actor);
-        var next = inventory;
+        var changeContext = new ItemChangeContext(in context);
+        var change = _items.Begin(changeContext, command.Actor);
+        var inventory = change.Before;
 
         if (total > 0)
         {
@@ -486,60 +487,32 @@ public sealed class ShopSystem : ISystem
                 return;
             }
 
-            var removal = InventoryOperations.TryRemove(
-                context.Content,
-                inventory,
-                currency,
-                total,
-                _reservations,
-                owner,
-                out next
-            );
-
-            if (removal != InventoryFailure.None)
+            if (!change.Take(currency, total))
             {
                 Reject(
                     context,
                     command.Actor,
                     command.Sequence,
-                    removal == InventoryFailure.NotEnoughItems && IsItemReserved(inventory, currency, owner)
+                    change.Failure == InventoryFailure.NotEnoughItems && IsItemReserved(inventory, currency, owner)
                         ? CommandRejectionReason.ReservationConflict
-                        : BuyFailure(removal)
+                        : BuyFailure(change.Failure)
                 );
                 return;
             }
         }
 
-        var addition = InventoryOperations.TryAdd(
-            context.Content,
-            next,
-            command.Command.Item,
-            command.Command.Amount,
-            _reservations,
-            owner,
-            out next
-        );
-
-        if (addition != InventoryFailure.None)
+        if (!change.Give(command.Command.Item, command.Command.Amount))
         {
-            Reject(context, command.Actor, command.Sequence, BuyFailure(addition));
+            Reject(context, command.Actor, command.Sequence, BuyFailure(change.Failure));
             return;
         }
 
-        if (!next.Equals(inventory))
+        var commitFailure = _items.Commit(changeContext, in change, ItemHistoryReasons.Shop);
+        if (commitFailure != InventoryFailure.None)
         {
-            using var write = world.Write<InventoryState>(command.Actor);
-            write.Value = next;
+            Reject(context, command.Actor, command.Sequence, BuyFailure(commitFailure));
+            return;
         }
-
-        ItemHistoryFacts.RecordInventoryDelta(
-            in context,
-            _history,
-            command.Actor,
-            inventory,
-            next,
-            ItemHistoryReason.Shop
-        );
 
         context.Events?.Emit(
             new ShopPurchaseEvent(command.Actor, command.Command.Item, command.Command.Amount, total, context.Tick.Tick)
@@ -588,61 +561,36 @@ public sealed class ShopSystem : ISystem
 
         var total = TotalPrice(entry.SellPrice, command.Command.Amount);
         var owner = world.Entities.Key(command.Actor);
-        var inventory = world.Read<InventoryState>(command.Actor);
+        var changeContext = new ItemChangeContext(in context);
+        var change = _items.Begin(changeContext, command.Actor);
+        var inventory = change.Before;
 
-        var removal = InventoryOperations.TryRemove(
-            context.Content,
-            inventory,
-            command.Command.Item,
-            command.Command.Amount,
-            _reservations,
-            owner,
-            out var next
-        );
-
-        if (removal != InventoryFailure.None)
+        if (!change.Take(command.Command.Item, command.Command.Amount))
         {
             Reject(
                 context,
                 command.Actor,
                 command.Sequence,
-                removal == InventoryFailure.NotEnoughItems && IsItemReserved(inventory, command.Command.Item, owner)
+                change.Failure == InventoryFailure.NotEnoughItems
+                && IsItemReserved(inventory, command.Command.Item, owner)
                     ? CommandRejectionReason.ReservationConflict
-                    : SellFailure(removal)
+                    : SellFailure(change.Failure)
             );
             return;
         }
 
-        var addition = InventoryOperations.TryAdd(
-            context.Content,
-            next,
-            currency,
-            total,
-            _reservations,
-            owner,
-            out next
-        );
-
-        if (addition != InventoryFailure.None)
+        if (!change.Give(currency, total))
         {
-            Reject(context, command.Actor, command.Sequence, SellFailure(addition));
+            Reject(context, command.Actor, command.Sequence, SellFailure(change.Failure));
             return;
         }
 
-        if (!next.Equals(inventory))
+        var commitFailure = _items.Commit(changeContext, in change, ItemHistoryReasons.Shop);
+        if (commitFailure != InventoryFailure.None)
         {
-            using var write = world.Write<InventoryState>(command.Actor);
-            write.Value = next;
+            Reject(context, command.Actor, command.Sequence, SellFailure(commitFailure));
+            return;
         }
-
-        ItemHistoryFacts.RecordInventoryDelta(
-            in context,
-            _history,
-            command.Actor,
-            inventory,
-            next,
-            ItemHistoryReason.Shop
-        );
 
         context.Events?.Emit(
             new ShopSaleEvent(command.Actor, command.Command.Item, command.Command.Amount, total, context.Tick.Tick)

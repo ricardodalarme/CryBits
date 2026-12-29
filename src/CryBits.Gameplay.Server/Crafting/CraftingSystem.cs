@@ -65,6 +65,8 @@ public sealed class CraftingSystem(
     IGameDay? day = null
 ) : ISystem
 {
+    private readonly ItemChanges _items = new(reservations, history);
+
     /// <summary>How far a player may step from where they opened a crafting place before it closes.</summary>
     public const int LeaveRange = ShopSystem.LeaveRange - ShopSystem.InteractionRange;
 
@@ -492,20 +494,12 @@ public sealed class CraftingSystem(
             return false;
         }
 
-        var world = context.World;
         // The odds are rolled only once the attempt could succeed, so a full bag cannot be used to roll again.
         var succeeded =
             recipe.Chance >= 100
             || ConditionRandom.For(context, actor, salt ^ 0x63726674u).NextInt32(100) < recipe.Chance;
-        var before = world.Read<InventoryState>(actor);
         var after = succeeded ? made : failed;
-        if (!after.Equals(before))
-        {
-            using var write = world.Write<InventoryState>(actor);
-            write.Value = after;
-        }
-
-        ItemHistoryFacts.RecordInventoryDelta(in context, history, actor, before, after, ItemHistoryReason.Crafting);
+        _ = _items.Apply(new ItemChangeContext(in context), actor, after, ItemHistoryReasons.Crafting);
         if (succeeded)
         {
             context.Events?.Emit(new ItemCraftedEvent(actor, recipe.Id, context.Tick.Tick));

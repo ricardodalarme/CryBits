@@ -44,12 +44,14 @@ namespace CryBits.Gameplay.Server.Bank;
     RunsBefore = ["rpg.effects"],
     Cadence = 1
 )]
-public sealed class BankSystem(IBankVaults vaults, TradeRegistry? trades = null) : ISystem
+public sealed class BankSystem(IBankVaults vaults, IInventoryReservationQuery? reservations = null) : ISystem
 {
     /// <summary>How far a player may step from where they opened a bank before it closes.</summary>
     public const int LeaveRange = ShopSystem.LeaveRange - ShopSystem.InteractionRange;
 
     private readonly IBankVaults _vaults = vaults ?? throw new ArgumentNullException(nameof(vaults));
+    private readonly IInventoryReservationQuery? _reservations = reservations;
+    private readonly ItemChanges _items = new(reservations);
 
     /// <summary>Asks for a bank to be opened where the player stands.</summary>
     /// <returns><see langword="false"/> when the player or the bank does not exist.</returns>
@@ -107,7 +109,8 @@ public sealed class BankSystem(IBankVaults vaults, TradeRegistry? trades = null)
                 actor,
                 sequence,
                 move.From == BankPlace.Bag ? move.To : move.From,
-                (bank, _, ref bag, ref vault) => BankOperations.Move(content, bank, move, ref bag, ref vault)
+                (bank, owner, ref bag, ref vault) =>
+                    BankOperations.Move(content, bank, move, ref bag, ref vault, _reservations, owner)
             );
         }
 
@@ -117,7 +120,7 @@ public sealed class BankSystem(IBankVaults vaults, TradeRegistry? trades = null)
             var (actor, sequence, move) = (money[index].Actor, money[index].Sequence, money[index].Command);
             var content = context.Content;
             Change(context, actor, sequence, move.Place, (bank, owner, ref bag, ref vault) =>
-                BankOperations.MoveMoney(content, bank, move, owner, ref bag, ref vault)
+                BankOperations.MoveMoney(content, bank, move, owner, ref bag, ref vault, _reservations)
             );
         }
 
@@ -141,7 +144,7 @@ public sealed class BankSystem(IBankVaults vaults, TradeRegistry? trades = null)
             );
             var content = context.Content;
             Change(context, actor, sequence, place, (bank, owner, ref bag, ref vault) =>
-                BankOperations.BuyTab(content, bank, place, owner, ref bag, ref vault)
+                BankOperations.BuyTab(content, bank, place, owner, ref bag, ref vault, _reservations)
             );
         }
 
@@ -312,8 +315,19 @@ public sealed class BankSystem(IBankVaults vaults, TradeRegistry? trades = null)
 
         if (!bag.Equals(before))
         {
-            using var write = world.Write<InventoryState>(actor);
-            write.Value = bag;
+            var failure = _items.Write(new ItemChangeContext(in context), actor, bag);
+            if (failure != InventoryFailure.None)
+            {
+                Reject(
+                    context,
+                    actor,
+                    sequence,
+                    failure == InventoryFailure.ReservationConflict
+                        ? CommandRejectionReason.ReservationConflict
+                        : CommandRejectionReason.InvalidState
+                );
+                return;
+            }
         }
 
         Show(context, actor, session.Bank, place);
@@ -338,7 +352,7 @@ public sealed class BankSystem(IBankVaults vaults, TradeRegistry? trades = null)
 
         if (!gone)
         {
-            if (trades?.IsTrading(world.Entities.Key(actor)) == true)
+            if ((_reservations as TradeRegistry)?.IsTrading(world.Entities.Key(actor)) == true)
             {
                 refusal = CommandRejectionReason.Trading;
             }

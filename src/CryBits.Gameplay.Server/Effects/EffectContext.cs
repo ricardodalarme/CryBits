@@ -77,6 +77,7 @@ public readonly ref struct EffectContext
         EventBuffer? events,
         CommandBuffer? commands,
         IInventoryReservationQuery? reservations,
+        ItemChanges items,
         EffectDispatch dispatch,
         Core.Ids.EntityHandle source,
         Core.Ids.EntityHandle target,
@@ -98,6 +99,7 @@ public readonly ref struct EffectContext
         Events = events;
         Commands = commands;
         Reservations = reservations;
+        Items = items;
         _dispatch = dispatch;
         Source = source;
         Target = target;
@@ -130,6 +132,12 @@ public readonly ref struct EffectContext
 
     /// <summary>The trade reservation seam used when an effect moves inventory items.</summary>
     public IInventoryReservationQuery? Reservations { get; }
+
+    /// <summary>The item owner every effect uses to give, take and move items and money.</summary>
+    public ItemChanges Items { get; }
+
+    /// <summary>The tick facts of this effect, for the item owner.</summary>
+    public ItemChangeContext Change => new(World, Content, Tick);
 
     /// <summary>The entity the outcome is credited to, or <see cref="Core.Ids.EntityHandle.None"/>.</summary>
     public Core.Ids.EntityHandle Source { get; }

@@ -686,18 +686,18 @@ internal sealed class InventoryZone
             new VitalsRegenSystem(),
             new CustomVitalsSystem(),
             new LevelingSystem(),
-            new LevelRewardSystem(reservations),
+            new LevelRewardSystem(reservations, history),
             new DeathSystem(),
             new HotbarSystem(),
             new InventorySystem(reservations, history),
-            new EffectSystem(reservations, handlers, maxChainDepth, maxApplicationsPerTick),
+            new EffectSystem(reservations, handlers, maxChainDepth, maxApplicationsPerTick, history: history),
             new EquipmentSystem(reservations),
             new ShopSystem(reservations, history),
             new DialogueSystem(reservations, history),
             new GatheringSystem(reservations, history),
             new ChatSystem(),
             new EventsStandIn(),
-            new BankSystem(Banks),
+            new BankSystem(Banks, reservations),
             new CraftingSystem(reservations, history),
         ];
 
@@ -881,7 +881,10 @@ internal sealed class InventoryZone
     }
 
     /// <summary>Builds the tick context shared by the systems of one tick.</summary>
-    private SystemContext Context(long tick) =>
+    /// <summary>Creates the tick context the zone runs with.</summary>
+    /// <param name="tick">The tick number.</param>
+    /// <returns>The tick context.</returns>
+    internal SystemContext Context(long tick) =>
         new(
             World,
             Content,

@@ -99,9 +99,8 @@ public sealed class GroundItemSystem : ISystem
     /// <summary>The per-mille denominator used by loot rolls.</summary>
     public const int PerMille = 1000;
 
-    private readonly IInventoryReservationQuery? _reservations;
+    private readonly ItemChanges _items;
     private readonly IItemCustodyJournal? _custody;
-    private readonly IItemHistoryJournal? _history;
     private readonly IPartyQuery? _parties;
     private readonly VariableStore? _variables;
     private readonly IGameDay? _day;
@@ -143,10 +142,9 @@ public sealed class GroundItemSystem : ISystem
         IGameDay? day = null
     )
     {
-        _reservations = reservations;
+        _items = new ItemChanges(reservations, history);
         _despawnTicks = despawnTicks;
         _custody = custody;
-        _history = history;
         _parties = parties;
         _variables = variables;
         _day = day;
@@ -224,8 +222,9 @@ public sealed class GroundItemSystem : ISystem
             return;
         }
 
-        var inventory = world.Read<InventoryState>(command.Actor);
-        var stack = inventory.GetSlot(command.Command.InventorySlot);
+        var changeContext = new ItemChangeContext(in context);
+        var change = _items.Begin(changeContext, command.Actor);
+        var stack = change.Before.GetSlot(command.Command.InventorySlot);
         if (stack.IsEmpty || stack.Amount < command.Command.Amount)
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
@@ -239,26 +238,20 @@ public sealed class GroundItemSystem : ISystem
         }
 
         var owner = world.Entities.Key(command.Actor);
-        var reserved = InventoryOperations.IsReserved(_reservations, owner, command.Command.InventorySlot);
-
-        if (
-            InventoryOperations.TryRemoveAt(
-                inventory,
-                command.Command.InventorySlot,
-                command.Command.Amount,
-                reserved,
-                out var updated
-            ) != InventoryFailure.None
-        )
+        if (!change.TakeAt(command.Command.InventorySlot, command.Command.Amount))
         {
             Reject(
                 context,
                 command.Actor,
                 command.Sequence,
-                reserved ? CommandRejectionReason.ReservationConflict : CommandRejectionReason.InvalidState
+                change.Failure == InventoryFailure.ReservationConflict
+                    ? CommandRejectionReason.ReservationConflict
+                    : CommandRejectionReason.InvalidState
             );
             return;
         }
+
+        var updated = change.After;
 
         var position = world.Read<Position>(command.Actor);
         var groundKey = GroundKey(context, spawnIndex);
@@ -289,10 +282,15 @@ public sealed class GroundItemSystem : ISystem
             }
         }
 
-        using (var write = world.Write<InventoryState>(command.Actor))
-        {
-            write.Value = updated;
-        }
+        _ = _items.Commit(
+            changeContext,
+            in change,
+            ItemHistoryReasons.Drop,
+            ItemHistoryKind.Moved,
+            stack.Item,
+            command.Command.Amount,
+            groundKey: groundKey
+        );
 
         var dropOwnerSeconds = context.Content.Rules.FairPlay.DropOwnerSeconds;
         var dropOwner = dropOwnerSeconds > 0 ? owner : default;
@@ -313,19 +311,6 @@ public sealed class GroundItemSystem : ISystem
             ref spawnIndex
         );
         _owners[groundKey] = new OwnedDrop(owner, command.Actor);
-        ItemHistoryFacts.Record(
-            in context,
-            _history,
-            owner,
-            ItemHistoryKind.Moved,
-            ItemHistoryReason.Drop,
-            stack.Item,
-            command.Command.Amount,
-            ItemHistoryFacts.Total(inventory, stack.Item),
-            ItemHistoryFacts.Total(updated, stack.Item),
-            groundKey: groundKey
-        );
-
         context.Events?.Emit(new ItemDroppedEvent(command.Actor, ground, context.Tick.Tick));
     }
 
@@ -389,24 +374,18 @@ public sealed class GroundItemSystem : ISystem
         }
 
         var groundKey = world.Entities.Key(item);
-        var beforeInventory = world.Read<InventoryState>(command.Actor);
+        var changeContext = new ItemChangeContext(in context);
+        var change = _items.Begin(changeContext, command.Actor);
         var hadOwner = _owners.TryGetValue(groundKey, out var dropOwner);
         var fromLoot = _loot.Contains(groundKey);
-        var failure = InventoryOperations.TryAdd(
-            context.Content,
-            beforeInventory,
-            ground.Item,
-            ground.Amount,
-            _reservations,
-            owner,
-            out var updated
-        );
 
-        if (failure != InventoryFailure.None)
+        if (!change.Give(ground.Item, ground.Amount))
         {
-            Reject(context, command.Actor, command.Sequence, MapFailure(failure));
+            Reject(context, command.Actor, command.Sequence, MapFailure(change.Failure));
             return;
         }
+
+        var updated = change.After;
 
         if (_custody is not null)
         {
@@ -444,39 +423,28 @@ public sealed class GroundItemSystem : ISystem
             _owners.Remove(groundKey);
         }
 
-        using (var write = world.Write<InventoryState>(command.Actor))
-        {
-            write.Value = updated;
-        }
-
         if (hadOwner)
         {
-            ItemHistoryFacts.Record(
-                in context,
-                _history,
-                owner,
+            _ = _items.Commit(
+                changeContext,
+                in change,
+                ItemHistoryReasons.Pickup,
                 ItemHistoryKind.Moved,
-                ItemHistoryReason.Pickup,
                 ground.Item,
                 ground.Amount,
-                ItemHistoryFacts.Total(beforeInventory, ground.Item),
-                ItemHistoryFacts.Total(updated, ground.Item),
                 other: dropOwner.Key,
                 groundKey: groundKey
             );
         }
         else
         {
-            ItemHistoryFacts.Record(
-                in context,
-                _history,
-                owner,
+            _ = _items.Commit(
+                changeContext,
+                in change,
+                fromLoot ? ItemHistoryReasons.Kill : ItemHistoryReasons.Pickup,
                 ItemHistoryKind.Created,
-                fromLoot ? ItemHistoryReason.Kill : ItemHistoryReason.Pickup,
                 ground.Item,
                 ground.Amount,
-                ItemHistoryFacts.Total(beforeInventory, ground.Item),
-                ItemHistoryFacts.Total(updated, ground.Item),
                 groundKey: groundKey
             );
         }

@@ -106,7 +106,7 @@ public sealed class TradeHistoryDurabilityTests
             now,
             10,
             ItemHistoryKind.Moved,
-            ItemHistoryReason.Trade,
+            ItemHistoryReasons.Trade,
             false,
             aria.Id,
             bruna.Id,
@@ -152,7 +152,7 @@ public sealed class TradeHistoryDurabilityTests
     ) =>
         new(
             ItemHistoryKind.Moved,
-            ItemHistoryReason.Trade,
+            ItemHistoryReasons.Trade,
             new EntityKey(character),
             new EntityKey(other),
             item,

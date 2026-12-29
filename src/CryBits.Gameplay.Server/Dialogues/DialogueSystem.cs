@@ -92,7 +92,7 @@ public sealed class DialogueSystem : ISystem
 
     private readonly IGameDay? _day;
     private readonly IInventoryReservationQuery? _reservations;
-    private readonly IItemHistoryJournal? _history;
+    private readonly ItemChanges _items;
     private readonly VariableStore? _variables;
     private readonly IPartyQuery? _parties;
 
@@ -112,7 +112,7 @@ public sealed class DialogueSystem : ISystem
     {
         _day = day;
         _reservations = reservations;
-        _history = history;
+        _items = new ItemChanges(reservations, history);
         _variables = variables;
         _parties = parties;
     }
@@ -302,7 +302,7 @@ public sealed class DialogueSystem : ISystem
             hasInventory ? nextInventory : null,
             hasLog ? nextLog : null,
             experience,
-            _history
+            _items
         );
 
         if (!choice.Effects.IsDefaultOrEmpty && context.Commands is { } commandBuffer)

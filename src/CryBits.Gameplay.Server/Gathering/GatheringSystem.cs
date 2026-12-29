@@ -72,6 +72,7 @@ public sealed class GatheringSystem(
     IGameDay? day = null
 ) : ISystem
 {
+    private readonly ItemChanges _items = new(reservations, history);
     private readonly List<EntityHandle> _working = [];
     private readonly List<LootResult> _found = [];
 
@@ -291,26 +292,16 @@ public sealed class GatheringSystem(
             );
         }
 
-        var owner = world.Entities.Key(actor);
-        var before = world.Read<InventoryState>(actor);
-        var bag = before;
+        var changeContext = new ItemChangeContext(in context);
+        var change = _items.Begin(changeContext, actor);
         foreach (var found in _found)
         {
-            var failure = InventoryOperations.TryAdd(
-                context.Content,
-                bag,
-                found.Item,
-                found.Amount,
-                reservations,
-                owner,
-                out bag
-            );
-            if (failure != InventoryFailure.None)
+            if (!change.Give(found.Item, found.Amount))
             {
                 Reject(
                     context,
                     actor,
-                    failure == InventoryFailure.InventoryFull
+                    change.Failure == InventoryFailure.InventoryFull
                         ? CommandRejectionReason.InventoryFull
                         : CommandRejectionReason.InvalidState
                 );
@@ -318,13 +309,7 @@ public sealed class GatheringSystem(
             }
         }
 
-        if (!bag.Equals(before))
-        {
-            using var write = world.Write<InventoryState>(actor);
-            write.Value = bag;
-        }
-
-        ItemHistoryFacts.RecordInventoryDelta(in context, history, actor, before, bag, ItemHistoryReason.Gathering);
+        _ = _items.Commit(changeContext, in change, ItemHistoryReasons.Gathering);
         Wear(context, node, spot);
         ProfessionPractice.Practise(context, actor, spot.Profession, spot.ProfessionLevel, spot.ProfessionExperience);
 

@@ -27,7 +27,7 @@ namespace CryBits.Gameplay.Server.History;
 /// <param name="GroundKey">The ground stack identity for a drop or pickup, or <see cref="EntityKey.Empty"/>.</param>
 public readonly record struct ItemHistoryFact(
     ItemHistoryKind Kind,
-    ItemHistoryReason Reason,
+    string Reason,
     EntityKey Character,
     EntityKey Other,
     ContentId<ItemDefinition> Item,

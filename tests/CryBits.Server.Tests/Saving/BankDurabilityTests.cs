@@ -86,7 +86,7 @@ public sealed class BankDurabilityTests
             Assert.Empty((await after.Characters.GetAsync(aria.Id, ct)).Value.State.Inventory);
             var row = Assert.Single((await after.History.ListAllAsync(null, null, ct)).Value);
             Assert.Equal(
-                (ItemHistoryKind.Moved, ItemHistoryReason.Bank, held, 0),
+                (ItemHistoryKind.Moved, ItemHistoryReasons.Bank, held, 0),
                 (row.Kind, row.Reason, row.Before, row.After)
             );
 

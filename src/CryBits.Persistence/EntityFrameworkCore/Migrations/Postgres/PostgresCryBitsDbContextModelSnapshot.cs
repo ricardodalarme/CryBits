@@ -16,7 +16,7 @@ partial class PostgresCryBitsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228155644_Initial";
+    public override string LastMigrationId => "20261228190152_ItemHistoryReasonText";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -428,8 +428,10 @@ partial class PostgresCryBitsDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid?>("OtherCharacterId")
                     .HasColumnType("uuid");
 
-                b.Property<byte>("Reason")
-                    .HasColumnType("smallint");
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
 
                 b.Property<long>("Reference")
                     .HasColumnType("bigint");
@@ -468,7 +470,7 @@ partial class PostgresCryBitsDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("ck_item_history_kind", "\"Kind\" IN (0, 1, 2)");
 
-                        t.HasCheckConstraint("ck_item_history_reason", "\"Reason\" IN (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)");
+                        t.HasCheckConstraint("ck_item_history_reason", "length(\"Reason\") > 0");
 
                         t.HasCheckConstraint("ck_item_history_reference", "\"Reference\" >= 0");
 

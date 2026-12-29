@@ -231,8 +231,8 @@ public sealed class HistoryService
         var dayStart = day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var dayEnd = dayStart.AddDays(1);
 
-        var made = new long[Enum.GetValues<ItemHistoryReason>().Length];
-        var spent = new long[made.Length];
+        var made = new Dictionary<string, long>(StringComparer.Ordinal);
+        var spent = new Dictionary<string, long>(StringComparer.Ordinal);
         var richest = new Dictionary<Guid, long>();
         var alerts = new List<HistoryAlert>();
         var createdTraces = new Dictionary<Guid, int>();
@@ -258,7 +258,7 @@ public sealed class HistoryService
                 }
             }
 
-            if (row.Kind == ItemHistoryKind.Created && row.Reason != ItemHistoryReason.Admin)
+            if (row.Kind == ItemHistoryKind.Created && row.Reason != ItemHistoryReasons.Admin)
             {
                 var count = createdTraces.GetValueOrDefault(row.TraceId) + 1;
                 createdTraces[row.TraceId] = count;
@@ -268,23 +268,16 @@ public sealed class HistoryService
             {
                 if (row.IsMoney && (row.Kind == ItemHistoryKind.Created || row.Kind == ItemHistoryKind.Destroyed))
                 {
-                    var reason = (int)row.Reason;
-                    if (row.Kind == ItemHistoryKind.Created)
-                    {
-                        made[reason] += row.Amount;
-                    }
-                    else
-                    {
-                        spent[reason] += row.Amount;
-                    }
-
+                    var reason = row.Reason;
+                    var bucket = row.Kind == ItemHistoryKind.Created ? made : spent;
+                    bucket[reason] = bucket.GetValueOrDefault(reason) + row.Amount;
                     dayMoneyTotal += row.Amount;
                 }
             }
 
             if (
                 row.IsMoney
-                && row.Reason == ItemHistoryReason.Trade
+                && row.Reason == ItemHistoryReasons.Trade
                 && row.Kind == ItemHistoryKind.Moved
                 && row.OtherCharacterId is { } other
                 && row.Before > row.After
@@ -365,13 +358,13 @@ public sealed class HistoryService
         }
 
         var moneyByReason = new List<MoneyReasonTotal>();
-        foreach (var reason in Enum.GetValues<ItemHistoryReason>())
+        var reasons = new SortedSet<string>(made.Keys, StringComparer.Ordinal);
+        reasons.UnionWith(spent.Keys);
+        foreach (var reason in reasons)
         {
-            var index = (int)reason;
-            if (made[index] != 0 || spent[index] != 0)
-            {
-                moneyByReason.Add(new MoneyReasonTotal(reason, made[index], spent[index]));
-            }
+            moneyByReason.Add(
+                new MoneyReasonTotal(reason, made.GetValueOrDefault(reason), spent.GetValueOrDefault(reason))
+            );
         }
 
         var richestList = richest
@@ -489,7 +482,7 @@ public sealed class HistoryService
             return Result<UndoTradeResult>.Fail(HistoryErrors.PersistenceFailedError(entries.Error.Message));
         }
 
-        if (entries.Value.Any(row => row.Reason == ItemHistoryReason.Repair))
+        if (entries.Value.Any(row => row.Reason == ItemHistoryReasons.Repair))
         {
             return Result<UndoTradeResult>.Fail(AlreadyUndone(reference));
         }
@@ -498,7 +491,7 @@ public sealed class HistoryService
         foreach (var row in entries.Value)
         {
             if (
-                row.Reason != ItemHistoryReason.Trade
+                row.Reason != ItemHistoryReasons.Trade
                 || row.Kind != ItemHistoryKind.Moved
                 || row.OtherCharacterId is not { } giver
                 || row.After <= row.Before
@@ -616,7 +609,7 @@ public sealed class HistoryService
                     now,
                     nextTick,
                     ItemHistoryKind.Moved,
-                    ItemHistoryReason.Repair,
+                    ItemHistoryReasons.Repair,
                     move.IsMoney,
                     move.FromCharacterId,
                     move.ToCharacterId,
@@ -635,7 +628,7 @@ public sealed class HistoryService
                     now,
                     nextTick,
                     ItemHistoryKind.Moved,
-                    ItemHistoryReason.Repair,
+                    ItemHistoryReasons.Repair,
                     move.IsMoney,
                     move.ToCharacterId,
                     move.FromCharacterId,
@@ -664,7 +657,7 @@ public sealed class HistoryService
             return Result<UndoTradeResult>.Fail(HistoryErrors.PersistenceFailedError(current.Error.Message));
         }
 
-        if (current.Value.Any(row => row.Reason == ItemHistoryReason.Repair))
+        if (current.Value.Any(row => row.Reason == ItemHistoryReasons.Repair))
         {
             return Result<UndoTradeResult>.Fail(AlreadyUndone(reference));
         }
@@ -812,7 +805,7 @@ public sealed class HistoryService
             now,
             nextTick,
             give ? ItemHistoryKind.Created : ItemHistoryKind.Destroyed,
-            ItemHistoryReason.Admin,
+            ItemHistoryReasons.Admin,
             isMoney,
             record.Id,
             null,

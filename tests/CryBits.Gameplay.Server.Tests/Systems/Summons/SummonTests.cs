@@ -827,6 +827,8 @@ public sealed class SummonTests
                     new AggroSystem(),
                     new NpcBrainSystem(Parties),
                     new MovementSystem(parties: Parties),
+                    new MapAreaSystem(),
+                    new ProjectileSystem(Parties),
                     new CombatSystem(Parties),
                     new LevelingSystem(),
                     new DeathSystem(Parties),

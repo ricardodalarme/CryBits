@@ -9,6 +9,7 @@ using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Server.Combat;
 using CryBits.Gameplay.Server.Effects;
 using CryBits.Gameplay.Server.Spells;
 using CryBits.Gameplay.Server.Tests.Systems.Core;
@@ -134,6 +135,7 @@ public sealed class SpellSystemTests
         {
             Zone.Boundary.Events.BeginPhase();
             var context = Zone.Context(tick);
+            new ProjectileSystem().Execute(context);
             new SpellSystem().Execute(context);
             new EffectSystem().Execute(context);
             Zone.Boundary.Commands.Clear();

@@ -13,7 +13,7 @@ namespace CryBits.Gameplay.Server.Inventory;
 /// <see cref="Contracts.Common.CommandRejectionReason"/> before emitting a
 /// rejection, so the reason a client sees never depends on an internal enum numbering.
 /// </remarks>
-internal enum InventoryFailure
+public enum InventoryFailure
 {
     /// <summary>The operation succeeded.</summary>
     None = 0,
@@ -32,6 +32,9 @@ internal enum InventoryFailure
 
     /// <summary>The addressed slot is reserved by a pending trade offer.</summary>
     ReservationConflict,
+
+    /// <summary>The target entity is not alive or does not own an inventory.</summary>
+    MissingInventory,
 }
 
 /// <summary>

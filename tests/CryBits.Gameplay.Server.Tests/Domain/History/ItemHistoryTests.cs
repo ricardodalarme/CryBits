@@ -33,7 +33,7 @@ public sealed class ItemHistoryTests
         var key = zone.World.Entities.Key(player);
         Assert.Contains(history.Facts, fact =>
             fact.Character.Equals(key)
-            && fact.Reason == ItemHistoryReason.Shop
+            && fact.Reason == ItemHistoryReasons.Shop
             && fact.Kind == ItemHistoryKind.Destroyed
             && fact.Item.Equals(InventoryTestKit.Gold)
             && fact.IsMoney
@@ -43,7 +43,7 @@ public sealed class ItemHistoryTests
         );
         Assert.Contains(history.Facts, fact =>
             fact.Character.Equals(key)
-            && fact.Reason == ItemHistoryReason.Shop
+            && fact.Reason == ItemHistoryReasons.Shop
             && fact.Kind == ItemHistoryKind.Created
             && fact.Item.Equals(InventoryTestKit.Elixir)
             && !fact.IsMoney
@@ -72,7 +72,7 @@ public sealed class ItemHistoryTests
         var keyA = zone.World.Entities.Key(a);
         var keyB = zone.World.Entities.Key(b);
         Assert.True(zone.Trade.TryGetSession(keyA, out var session));
-        Assert.All(zone.History.Facts.Where(fact => fact.Reason == ItemHistoryReason.Trade), fact =>
+        Assert.All(zone.History.Facts.Where(fact => fact.Reason == ItemHistoryReasons.Trade), fact =>
             Assert.Equal(session.Id.Value, fact.Reference)
         );
 
@@ -123,7 +123,7 @@ public sealed class ItemHistoryTests
         var pickerKey = zone.World.Entities.Key(picker);
         Assert.Contains(zone.History.Facts, fact =>
             fact.Character.Equals(dropperKey)
-            && fact.Reason == ItemHistoryReason.Drop
+            && fact.Reason == ItemHistoryReasons.Drop
             && fact.Kind == ItemHistoryKind.Moved
             && fact.GroundKey.Equals(groundKey)
             && fact.Before == 1
@@ -131,7 +131,7 @@ public sealed class ItemHistoryTests
         );
         Assert.Contains(zone.History.Facts, fact =>
             fact.Character.Equals(pickerKey)
-            && fact.Reason == ItemHistoryReason.Pickup
+            && fact.Reason == ItemHistoryReasons.Pickup
             && fact.Kind == ItemHistoryKind.Moved
             && fact.Other.Equals(dropperKey)
             && fact.GroundKey.Equals(groundKey)

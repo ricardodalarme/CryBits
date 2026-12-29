@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using CryBits.Core.History;
 using CryBits.Core.Results;
 using CryBits.Persistence.Models;
 
@@ -95,7 +94,7 @@ public sealed record CharacterDayReport(
 /// <param name="Reason">The reason.</param>
 /// <param name="Made">Money created.</param>
 /// <param name="Spent">Money destroyed.</param>
-public sealed record MoneyReasonTotal(ItemHistoryReason Reason, long Made, long Spent);
+public sealed record MoneyReasonTotal(string Reason, long Made, long Spent);
 
 /// <summary>One character's current money from the latest money entry.</summary>
 /// <param name="CharacterId">The character identity.</param>

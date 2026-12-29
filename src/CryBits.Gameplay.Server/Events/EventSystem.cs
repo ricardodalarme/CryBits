@@ -144,7 +144,7 @@ public sealed partial class EventSystem : IDescribedSystem
     private ContentSnapshot? _content;
 
     private readonly IInventoryReservationQuery? _reservations;
-    private readonly IItemHistoryJournal? _history;
+    private readonly ItemChanges _items;
     private readonly IGameDay? _day;
     private readonly Simulation.Zones.ZoneCopy? _copy;
 
@@ -170,7 +170,7 @@ public sealed partial class EventSystem : IDescribedSystem
     {
         _commands = commands ?? new EventCommandHandlers();
         _reservations = reservations;
-        _history = history;
+        _items = new ItemChanges(reservations, history);
         _day = day;
         _copy = copy;
         _stage = stage ?? new EventStage();
@@ -1758,7 +1758,7 @@ public sealed partial class EventSystem : IDescribedSystem
                 )
             )
             {
-                QuestHandIn.Commit(context, actor, null, started, 0, _history);
+                QuestHandIn.Commit(context, actor, null, started, 0, _items);
             }
 
             return;
@@ -1780,7 +1780,7 @@ public sealed partial class EventSystem : IDescribedSystem
             )
         )
         {
-            QuestHandIn.Commit(context, actor, inventory, log, experience, _history);
+            QuestHandIn.Commit(context, actor, inventory, log, experience, _items);
         }
         else if (reason is CommandRejectionReason.InventoryFull or CommandRejectionReason.ReservationConflict)
         {

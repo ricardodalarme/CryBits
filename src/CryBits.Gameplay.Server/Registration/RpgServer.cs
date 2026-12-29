@@ -60,6 +60,7 @@ public sealed class ZoneServiceProvider : IServiceProvider
     private readonly IServiceProvider? _fallback;
     private readonly IBankVaults _bankVaults;
     private readonly ZoneCopy? _copy;
+    private readonly ItemChanges _items;
 
     /// <summary>Initializes the zone service provider.</summary>
     /// <param name="trades">The zone-scoped trade registry (also the inventory reservation query).</param>
@@ -111,6 +112,7 @@ public sealed class ZoneServiceProvider : IServiceProvider
         _fallback = fallback;
         _bankVaults = bankVaults ?? new MemoryBankVaults();
         _copy = copy;
+        _items = new ItemChanges(_trades, _itemHistory);
     }
 
     /// <inheritdoc />
@@ -126,6 +128,11 @@ public sealed class ZoneServiceProvider : IServiceProvider
         if (serviceType == typeof(IBankVaults))
         {
             return _bankVaults;
+        }
+
+        if (serviceType == typeof(ItemChanges))
+        {
+            return _items;
         }
 
         if (serviceType == typeof(PartyRegistry))
@@ -262,6 +269,7 @@ public sealed class RpgServer : IServerModule
                 )),
             static s => s.AddSystem(services => new Cutscenes.CutsceneSystem(Optional<VariableStore>(services))),
             static s => s.AddSystem(services => new EventTriggerSystem(Optional<VariableStore>(services))),
+            static s => s.AddSystem(services => new ProjectileSystem(Require<PartyRegistry>(services))),
             static s =>
                 s.AddSystem(services => new CombatSystem(
                     Require<PartyRegistry>(services),
@@ -286,14 +294,19 @@ public sealed class RpgServer : IServerModule
                     Require<PartyRegistry>(services),
                     Optional<IGameDay>(services)
                 )),
-            static s => s.AddSystem(services => new LevelRewardSystem(Require<TradeRegistry>(services))),
+            static s =>
+                s.AddSystem(services => new LevelRewardSystem(
+                    Require<TradeRegistry>(services),
+                    Optional<IItemHistoryJournal>(services)
+                )),
             static s =>
                 s.AddSystem(services => new EffectSystem(
                     Require<TradeRegistry>(services),
                     Optional<EffectHandlerRegistry>(services),
                     variables: Optional<VariableStore>(services),
                     parties: Require<PartyRegistry>(services),
-                    day: Optional<IGameDay>(services)
+                    day: Optional<IGameDay>(services),
+                    history: Optional<IItemHistoryJournal>(services)
                 )),
             static s => s.AddSystem(services => new EquipmentSystem(Require<TradeRegistry>(services))),
             static s =>

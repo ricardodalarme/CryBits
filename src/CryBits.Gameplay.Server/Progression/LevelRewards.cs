@@ -1,5 +1,6 @@
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
+using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Requests;
@@ -42,11 +43,7 @@ internal static class LevelRewards
     /// <summary>
     /// Pays every owed reward up to the character's level, stopping at the first one whose items do not fit.
     /// </summary>
-    internal static void Deliver(
-        in SystemContext context,
-        EntityHandle handle,
-        IInventoryReservationQuery? reservations
-    )
+    internal static void Deliver(in SystemContext context, EntityHandle handle, ItemChanges items)
     {
         var world = context.World;
         var pending = world.Read<PendingLevelReward>(handle);
@@ -60,7 +57,7 @@ internal static class LevelRewards
         var next = pending.Level;
         while (TryFindNext(definition, next, level, out var reward))
         {
-            if (!TryPay(context, handle, reward, reservations))
+            if (!TryPay(context, handle, reward, items))
             {
                 if (!pending.Told)
                 {
@@ -97,12 +94,13 @@ internal static class LevelRewards
         in SystemContext context,
         EntityHandle handle,
         LevelRewardDefinition reward,
-        IInventoryReservationQuery? reservations
+        ItemChanges items
     )
     {
         var world = context.World;
         var hasBag = world.Has<InventoryState>(handle);
-        var bag = hasBag ? world.Read<InventoryState>(handle) : default;
+        var changeContext = new ItemChangeContext(in context);
+        var change = items.Begin(changeContext, handle);
         var changed = false;
         foreach (var effect in reward.Effects)
         {
@@ -115,30 +113,17 @@ internal static class LevelRewards
                 continue;
             }
 
-            if (
-                !hasBag
-                || InventoryOperations.TryAdd(
-                    context.Content,
-                    bag,
-                    give.Item,
-                    give.Amount,
-                    reservations,
-                    world.Entities.Key(handle),
-                    out var next
-                ) != InventoryFailure.None
-            )
+            if (!hasBag || !change.Give(give.Item, give.Amount))
             {
                 return false;
             }
 
-            bag = next;
             changed = true;
         }
 
         if (changed)
         {
-            using var write = world.Write<InventoryState>(handle);
-            write.Value = bag;
+            _ = items.Commit(changeContext, in change, ItemHistoryReasons.LevelReward);
         }
 
         if (reward.StatPoints > 0)

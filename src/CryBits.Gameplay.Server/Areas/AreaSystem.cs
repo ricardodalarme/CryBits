@@ -5,10 +5,10 @@ using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Server.Combat;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Requests;
 using CryBits.Gameplay.Server.Statuses;
-using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Areas;
 using CryBits.Gameplay.Shared.Bank;
@@ -158,7 +158,7 @@ public sealed class AreaSystem : ISystem
                         || !world.Has<Position>(state.Source)
                         || world.Read<Position>(state.Source).Map != map
                         || world.Read<Position>(area).Map != map
-                        || (state.Source != player && !InParty(world, player, state.Source))
+                        || !Targeting.MayHelp(world, state.Source, player, _parties, HelpRule.Area)
                     )
                     {
                         continue;
@@ -360,18 +360,18 @@ public sealed class AreaSystem : ISystem
 
                 var position = world.Read<Position>(entity);
                 if (
-                    position.Map != areaPosition.Map
-                    || !Floors.Meet(context.Content.Maps, areaPosition, position)
-                    || !AreaGeometry.Contains(
-                        state.Shape,
+                    !Targeting.InShape(
+                        context.Content,
+                        null,
                         areaPosition,
+                        state.Shape,
                         state.RadiusTiles,
                         state.LengthTiles,
                         state.WidthTiles,
                         state.HeightTiles,
-                        position.World
-                    )
-                    || !Affects(context, world, state.Source, targets, entity)
+                        position,
+                        ShapeSight.Floors
+                    ) || !Affects(context, world, state.Source, targets, entity)
                 )
                 {
                     continue;
@@ -524,18 +524,18 @@ public sealed class AreaSystem : ISystem
 
                     var position = world.Read<Position>(entity);
                     if (
-                        position.Map != areaPosition.Map
-                        || !Floors.Meet(context.Content.Maps, areaPosition, position)
-                        || !AreaGeometry.Contains(
-                            state.Shape,
+                        !Targeting.InShape(
+                            context.Content,
+                            null,
                             areaPosition,
+                            state.Shape,
                             state.RadiusTiles,
                             state.LengthTiles,
                             state.WidthTiles,
                             state.HeightTiles,
-                            position.World
-                        )
-                        || !Affects(context, world, state.Source, targets, entity)
+                            position,
+                            ShapeSight.Floors
+                        ) || !Affects(context, world, state.Source, targets, entity)
                     )
                     {
                         continue;
@@ -663,7 +663,16 @@ public sealed class AreaSystem : ISystem
 
         return !source.IsNone
             && world.Entities.IsAlive(source)
-            && FightRules.MayHurt(context.Content, world, context.Tick, source, target, _parties, out _);
+            && Targeting.MayHarm(
+                context.Content,
+                world,
+                context.Tick,
+                source,
+                target,
+                _parties,
+                HarmRule.FightRulesOnly,
+                out _
+            );
     }
 
     private void TriggerTrap(World world, EntityHandle area, in AreaState state, AreaDefinition definition, long tick)
@@ -940,76 +949,19 @@ public sealed class AreaSystem : ISystem
 
         return targets switch
         {
-            AreaTargets.Enemies => IsOpponent(context, world, source, target),
-            AreaTargets.Allies => IsAlly(world, source, target),
+            AreaTargets.Enemies => Targeting.MayHarm(
+                context.Content,
+                world,
+                context.Tick,
+                source,
+                target,
+                _parties,
+                source.IsNone ? HarmRule.Sourceless : HarmRule.Spell,
+                out _
+            ),
+            AreaTargets.Allies => Targeting.MayHelp(world, source, target, _parties, HelpRule.Area),
             _ => true,
         };
-    }
-
-    private bool IsOpponent(in SystemContext context, World world, EntityHandle source, EntityHandle target)
-    {
-        if (
-            target == source
-            || StatusRules.HasRestriction(context.Content, world, target, StatusRestriction.Untargetable)
-        )
-        {
-            return false;
-        }
-
-        if (source.IsNone)
-        {
-            return true;
-        }
-
-        if (world.Has<NpcState>(source))
-        {
-            return world.Has<PlayerProfile>(target);
-        }
-
-        return world.Has<NpcState>(target)
-            || (
-                world.Has<PlayerProfile>(target)
-                && FightRules.MayHurt(context.Content, world, context.Tick, source, target, _parties, out _)
-            );
-    }
-
-    private bool IsAlly(World world, EntityHandle source, EntityHandle target)
-    {
-        if (target == source)
-        {
-            return true;
-        }
-
-        if (source.IsNone)
-        {
-            return false;
-        }
-
-        if (world.Has<NpcState>(source))
-        {
-            return world.Has<NpcState>(target);
-        }
-
-        return world.Has<PlayerProfile>(target) && InParty(world, source, target);
-    }
-
-    private bool InParty(World world, EntityHandle left, EntityHandle right)
-    {
-        if (_parties is null || !_parties.TryGetParty(world.Entities.Key(left), out var party))
-        {
-            return false;
-        }
-
-        var other = world.Entities.Key(right);
-        for (var index = 0; index < party.MemberCount; index++)
-        {
-            if (party.MemberAt(index).Equals(other))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private static void Enqueue(

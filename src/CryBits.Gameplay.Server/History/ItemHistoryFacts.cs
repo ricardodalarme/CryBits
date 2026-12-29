@@ -1,6 +1,8 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.History;
 using CryBits.Core.Ids;
+using CryBits.Core.Time;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Simulation.Scheduling;
 
@@ -16,7 +18,7 @@ public static class ItemHistoryFacts
     /// <param name="content">The pinned content snapshot.</param>
     /// <param name="item">The item definition.</param>
     /// <returns><see langword="true"/> when the item is of kind <see cref="ItemKind.Currency"/>.</returns>
-    public static bool IsCurrency(in Content.Catalogs.ContentSnapshot content, ContentId<ItemDefinition> item) =>
+    public static bool IsCurrency(in ContentSnapshot content, ContentId<ItemDefinition> item) =>
         content.Definitions.Items.TryGet(item, out var definition) && definition.Kind == ItemKind.Currency;
 
     /// <summary>Counts one item across an inventory's slots.</summary>
@@ -56,7 +58,52 @@ public static class ItemHistoryFacts
         IItemHistoryJournal? journal,
         EntityKey character,
         ItemHistoryKind kind,
-        ItemHistoryReason reason,
+        string reason,
+        ContentId<ItemDefinition> item,
+        int amount,
+        int before,
+        int after,
+        EntityKey other = default,
+        ulong reference = 0,
+        EntityKey groundKey = default
+    ) =>
+        Record(
+            context.Content,
+            context.Tick.Tick,
+            journal,
+            character,
+            kind,
+            reason,
+            item,
+            amount,
+            before,
+            after,
+            other,
+            reference,
+            groundKey
+        );
+
+    /// <summary>Reports one explicit fact for a system that carries the tick's values, not its context.</summary>
+    /// <param name="content">The pinned content snapshot.</param>
+    /// <param name="tick">The authoritative tick.</param>
+    /// <param name="journal">The history port, or <see langword="null"/> when history is off.</param>
+    /// <param name="character">The durable character whose holding changed.</param>
+    /// <param name="kind">Whether the item or money was created, moved or destroyed.</param>
+    /// <param name="reason">Why the change happened.</param>
+    /// <param name="item">The item definition of the stack.</param>
+    /// <param name="amount">How many units changed.</param>
+    /// <param name="before">The character's count before.</param>
+    /// <param name="after">The character's count after.</param>
+    /// <param name="other">The other character, or <see cref="EntityKey.Empty"/>.</param>
+    /// <param name="reference">The trade identity, or zero.</param>
+    /// <param name="groundKey">The ground stack identity, or <see cref="EntityKey.Empty"/>.</param>
+    internal static void Record(
+        ContentSnapshot content,
+        Tick tick,
+        IItemHistoryJournal? journal,
+        EntityKey character,
+        ItemHistoryKind kind,
+        string reason,
         ContentId<ItemDefinition> item,
         int amount,
         int before,
@@ -80,8 +127,8 @@ public static class ItemHistoryFacts
             amount,
             before,
             after,
-            IsCurrency(context.Content, item),
-            context.Tick.Tick,
+            IsCurrency(content, item),
+            tick,
             reference,
             groundKey
         );
@@ -104,7 +151,7 @@ public static class ItemHistoryFacts
         EntityHandle actor,
         in InventoryState before,
         in InventoryState after,
-        ItemHistoryReason reason
+        string reason
     )
     {
         if (journal is null || !context.World.Entities.IsAlive(actor))
@@ -112,8 +159,36 @@ public static class ItemHistoryFacts
             return;
         }
 
-        var character = context.World.Entities.Key(actor);
-        if (character.IsEmpty)
+        RecordInventoryDelta(
+            context.Content,
+            context.Tick.Tick,
+            journal,
+            context.World.Entities.Key(actor),
+            before,
+            after,
+            reason
+        );
+    }
+
+    /// <summary>Reports every item whose count changed between two inventories as created or destroyed.</summary>
+    /// <param name="content">The pinned content snapshot.</param>
+    /// <param name="tick">The authoritative tick.</param>
+    /// <param name="journal">The history port, or <see langword="null"/> when history is off.</param>
+    /// <param name="character">The durable identity of the character whose bag changed.</param>
+    /// <param name="before">The inventory before the change.</param>
+    /// <param name="after">The inventory after the change.</param>
+    /// <param name="reason">Why the change happened.</param>
+    internal static void RecordInventoryDelta(
+        ContentSnapshot content,
+        Tick tick,
+        IItemHistoryJournal? journal,
+        EntityKey character,
+        in InventoryState before,
+        in InventoryState after,
+        string reason
+    )
+    {
+        if (journal is null || character.IsEmpty)
         {
             return;
         }
@@ -137,7 +212,8 @@ public static class ItemHistoryFacts
             var kind = difference > 0 ? ItemHistoryKind.Created : ItemHistoryKind.Destroyed;
             var amount = Math.Abs(difference);
             Record(
-                in context,
+                content,
+                tick,
                 journal,
                 character,
                 kind,

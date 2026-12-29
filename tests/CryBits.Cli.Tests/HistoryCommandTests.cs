@@ -43,7 +43,7 @@ public sealed class HistoryCommandTests
             using var followJson = JsonDocument.Parse(follow.Output);
             var entries = followJson.RootElement.GetProperty("entries");
             Assert.Equal(1, entries.GetArrayLength());
-            Assert.Equal("Shop", entries[0].GetProperty("reason").GetString());
+            Assert.Equal("shop", entries[0].GetProperty("reason").GetString());
             Assert.Equal("Created", entries[0].GetProperty("kind").GetString());
             var traceId = entries[0].GetProperty("traceId").GetString()!;
             Assert.Equal(
@@ -255,7 +255,7 @@ public sealed class HistoryCommandTests
                 now,
                 10,
                 ItemHistoryKind.Destroyed,
-                ItemHistoryReason.Shop,
+                ItemHistoryReasons.Shop,
                 true,
                 CharacterId,
                 null,
@@ -272,7 +272,7 @@ public sealed class HistoryCommandTests
                 now,
                 10,
                 ItemHistoryKind.Created,
-                ItemHistoryReason.Shop,
+                ItemHistoryReasons.Shop,
                 false,
                 CharacterId,
                 null,

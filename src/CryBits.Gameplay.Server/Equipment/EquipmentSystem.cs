@@ -2,6 +2,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
+using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Vitals;
@@ -73,6 +74,7 @@ namespace CryBits.Gameplay.Server.Equipment;
 public sealed class EquipmentSystem : ISystem
 {
     private readonly IInventoryReservationQuery? _reservations;
+    private readonly ItemChanges _items;
 
     /// <summary>Initializes the equipment system.</summary>
     /// <param name="reservations">
@@ -81,6 +83,7 @@ public sealed class EquipmentSystem : ISystem
     public EquipmentSystem(IInventoryReservationQuery? reservations = null)
     {
         _reservations = reservations;
+        _items = new ItemChanges(reservations);
     }
 
     /// <inheritdoc />
@@ -186,11 +189,6 @@ public sealed class EquipmentSystem : ISystem
         }
 
         var previous = equipment.Get(destination);
-
-        var nextInventory =
-            stack.Amount == 1
-                ? inventory.ClearSlot(command.Command.InventorySlot)
-                : inventory.WithAmount(command.Command.InventorySlot, stack.Amount - 1);
         var nextEquipment = equipment.With(destination, new ItemStack(stack.Item, 1));
         if (BreaksRequirement(context.Content, profile, progression, equipment, nextEquipment))
         {
@@ -198,22 +196,45 @@ public sealed class EquipmentSystem : ISystem
             return;
         }
 
+        var changeContext = new ItemChangeContext(in context);
+        var change = _items.Begin(changeContext, command.Actor);
+        if (!change.TakeAt(command.Command.InventorySlot, 1))
+        {
+            Reject(
+                context,
+                command.Actor,
+                command.Sequence,
+                change.Failure == InventoryFailure.ReservationConflict
+                    ? CommandRejectionReason.ReservationConflict
+                    : CommandRejectionReason.InvalidState
+            );
+            return;
+        }
+
         if (!previous.IsEmpty)
         {
-            if (stack.Amount == 1)
+            var slot = command.Command.InventorySlot;
+            if (stack.Amount != 1)
             {
-                nextInventory = nextInventory.WithSlot(command.Command.InventorySlot, previous);
-            }
-            else
-            {
-                var free = InventoryOperations.FindFreeSlot(context.Content, nextInventory, _reservations, owner);
-                if (free < 0)
+                slot = change.FindFreeSlot();
+                if (slot < 0)
                 {
                     Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InventoryFull);
                     return;
                 }
+            }
 
-                nextInventory = nextInventory.WithSlot(free, previous);
+            if (!change.SetSlot(slot, previous))
+            {
+                Reject(
+                    context,
+                    command.Actor,
+                    command.Sequence,
+                    change.Failure == InventoryFailure.ReservationConflict
+                        ? CommandRejectionReason.ReservationConflict
+                        : CommandRejectionReason.InvalidState
+                );
+                return;
             }
         }
 
@@ -221,10 +242,10 @@ public sealed class EquipmentSystem : ISystem
         var vitals = hasVitals ? world.Read<VitalPools>(command.Actor) : default;
         var nextVitals = hasVitals ? Recompute(context, world, command.Actor, nextEquipment, vitals) : default;
 
-        if (!nextInventory.Equals(inventory))
+        if (_items.Commit(changeContext, in change, ItemHistoryReasons.Other) != InventoryFailure.None)
         {
-            using var write = world.Write<InventoryState>(command.Actor);
-            write.Value = nextInventory;
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
+            return;
         }
 
         if (!nextEquipment.Equals(equipment))
@@ -456,17 +477,21 @@ public sealed class EquipmentSystem : ISystem
             return;
         }
 
-        var inventory = world.Read<InventoryState>(command.Actor);
-        var owner = world.Entities.Key(command.Actor);
-        var free = InventoryOperations.FindFreeSlot(context.Content, inventory, _reservations, owner);
-
+        var changeContext = new ItemChangeContext(in context);
+        var change = _items.Begin(changeContext, command.Actor);
+        var free = change.FindFreeSlot();
         if (free < 0)
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InventoryFull);
             return;
         }
 
-        var nextInventory = inventory.WithSlot(free, worn);
+        if (!change.SetSlot(free, worn))
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
+            return;
+        }
+
         var nextEquipment = equipment.With(slotIndex, ItemStack.Empty);
         if (
             world.Has<PlayerProfile>(command.Actor)
@@ -488,10 +513,10 @@ public sealed class EquipmentSystem : ISystem
         var vitals = hasVitals ? world.Read<VitalPools>(command.Actor) : default;
         var nextVitals = Recompute(context, world, command.Actor, nextEquipment, vitals);
 
-        if (!nextInventory.Equals(inventory))
+        if (_items.Commit(changeContext, in change, ItemHistoryReasons.Other) != InventoryFailure.None)
         {
-            using var write = world.Write<InventoryState>(command.Actor);
-            write.Value = nextInventory;
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
+            return;
         }
 
         if (!nextEquipment.Equals(equipment))

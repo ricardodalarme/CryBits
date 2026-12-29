@@ -327,7 +327,10 @@ public sealed class CraftingTests
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         Assert.Equal(
-            [(InventoryTestKit.Rock, ItemHistoryReason.Crafting), (InventoryTestKit.Plate, ItemHistoryReason.Crafting)],
+            [
+                (InventoryTestKit.Rock, ItemHistoryReasons.Crafting),
+                (InventoryTestKit.Plate, ItemHistoryReasons.Crafting),
+            ],
             journal
                 .Facts.Select(static fact => (fact.Item, fact.Reason))
                 .OrderBy(static fact => fact.Item == InventoryTestKit.Plate)

@@ -32,13 +32,22 @@ public static class BankOperations
             : (long)bank.TabPrice * (vault.BoughtTabs + 1);
 
     /// <summary>Moves units from one square to another, or to wherever they fit.</summary>
+    /// <param name="content">The pinned content snapshot.</param>
+    /// <param name="bank">The bank being used.</param>
+    /// <param name="move">The move to make.</param>
+    /// <param name="bag">The character's bag, changed on success.</param>
+    /// <param name="vault">The bank's part, changed on success.</param>
+    /// <param name="reservations">The trade reservation seam, or <see langword="null"/> when no trade reserves slots.</param>
+    /// <param name="owner">The inventory owner whose reserved slots are left alone.</param>
     /// <returns><see langword="null"/> on success, otherwise why nothing changed.</returns>
     public static CommandRejectionReason? Move(
         ContentSnapshot content,
         BankDefinition bank,
         in MoveBankItem move,
         ref InventoryState bag,
-        ref BankVault vault
+        ref BankVault vault,
+        IInventoryReservationQuery? reservations = null,
+        EntityKey owner = default
     )
     {
         var (from, to, amount) = (move.From, move.To, move.Amount);
@@ -72,6 +81,18 @@ public static class BankOperations
         )
         {
             return CommandRejectionReason.InvalidState;
+        }
+
+        if (
+            (from == BankPlace.Bag && InventoryOperations.IsReserved(reservations, owner, move.FromSlot))
+            || (
+                to == BankPlace.Bag
+                && move.ToSlot != MoveBankItem.AnySlot
+                && InventoryOperations.IsReserved(reservations, owner, move.ToSlot)
+            )
+        )
+        {
+            return CommandRejectionReason.ReservationConflict;
         }
 
         if (
@@ -127,6 +148,11 @@ public static class BankOperations
                 var first = (viewed + turn) % tabs * size;
                 for (var slot = first; slot < first + size && left > 0; slot++)
                 {
+                    if (to == BankPlace.Bag && InventoryOperations.IsReserved(reservations, owner, slot))
+                    {
+                        continue;
+                    }
+
                     var there = side.Get(to, slot);
                     if (!there.IsEmpty && there.Item.Equals(source.Item) && there.Amount < cap)
                     {
@@ -138,12 +164,17 @@ public static class BankOperations
 
                 for (var slot = first; slot < first + size && left > 0; slot++)
                 {
-                    if (side.Get(to, slot).IsEmpty)
+                    if (
+                        (to == BankPlace.Bag && InventoryOperations.IsReserved(reservations, owner, slot))
+                        || !side.Get(to, slot).IsEmpty
+                    )
                     {
-                        var moved = Math.Min(cap, left);
-                        side.Set(to, slot, new ItemStack(source.Item, moved));
-                        left -= moved;
+                        continue;
                     }
+
+                    var moved = Math.Min(cap, left);
+                    side.Set(to, slot, new ItemStack(source.Item, moved));
+                    left -= moved;
                 }
             }
 
@@ -201,7 +232,7 @@ public static class BankOperations
             deposits
             && bank.Fee > 0
             && InventoryOperations.TryResolveCurrency(content, out var coin)
-            && InventoryOperations.TryRemove(content, next, coin, bank.Fee, null, default, out next)
+            && InventoryOperations.TryRemove(content, next, coin, bank.Fee, reservations, owner, out next)
                 != InventoryFailure.None
         )
         {
@@ -214,6 +245,13 @@ public static class BankOperations
     }
 
     /// <summary>Puts money into a part of a bank, or takes it out.</summary>
+    /// <param name="content">The pinned content snapshot.</param>
+    /// <param name="bank">The bank being used.</param>
+    /// <param name="move">The money move to make.</param>
+    /// <param name="owner">The inventory owner whose reserved slots are left alone.</param>
+    /// <param name="bag">The character's bag, changed on success.</param>
+    /// <param name="vault">The bank's part, changed on success.</param>
+    /// <param name="reservations">The trade reservation seam, or <see langword="null"/> when no trade reserves slots.</param>
     /// <returns><see langword="null"/> on success, otherwise why nothing changed.</returns>
     public static CommandRejectionReason? MoveMoney(
         ContentSnapshot content,
@@ -221,7 +259,8 @@ public static class BankOperations
         in MoveBankMoney move,
         EntityKey owner,
         ref InventoryState bag,
-        ref BankVault vault
+        ref BankVault vault,
+        IInventoryReservationQuery? reservations = null
     )
     {
         if (
@@ -244,7 +283,7 @@ public static class BankOperations
             }
 
             if (
-                InventoryOperations.TryAdd(content, bag, currency, move.Amount, null, owner, out next)
+                InventoryOperations.TryAdd(content, bag, currency, move.Amount, reservations, owner, out next)
                 != InventoryFailure.None
             )
             {
@@ -261,7 +300,7 @@ public static class BankOperations
             }
 
             if (
-                InventoryOperations.TryRemove(content, bag, currency, move.Amount, null, owner, out next)
+                InventoryOperations.TryRemove(content, bag, currency, move.Amount, reservations, owner, out next)
                 != InventoryFailure.None
             )
             {
@@ -337,6 +376,13 @@ public static class BankOperations
     }
 
     /// <summary>Buys one more tab of a part with the money in the bag.</summary>
+    /// <param name="content">The pinned content snapshot.</param>
+    /// <param name="bank">The bank being used.</param>
+    /// <param name="place">The part whose next tab is bought.</param>
+    /// <param name="owner">The inventory owner whose reserved slots are left alone.</param>
+    /// <param name="bag">The character's bag, changed on success.</param>
+    /// <param name="vault">The bank's part, changed on success.</param>
+    /// <param name="reservations">The trade reservation seam, or <see langword="null"/> when no trade reserves slots.</param>
     /// <returns><see langword="null"/> on success, otherwise why nothing changed.</returns>
     public static CommandRejectionReason? BuyTab(
         ContentSnapshot content,
@@ -344,7 +390,8 @@ public static class BankOperations
         BankPlace place,
         EntityKey owner,
         ref InventoryState bag,
-        ref BankVault vault
+        ref BankVault vault,
+        IInventoryReservationQuery? reservations = null
     )
     {
         if (NextTabPrice(bank, place, vault) is not { } price)
@@ -357,7 +404,7 @@ public static class BankOperations
             if (
                 !InventoryOperations.TryResolveCurrency(content, out var currency)
                 || price > int.MaxValue
-                || InventoryOperations.TryRemove(content, bag, currency, (int)price, null, owner, out var next)
+                || InventoryOperations.TryRemove(content, bag, currency, (int)price, reservations, owner, out var next)
                     != InventoryFailure.None
             )
             {

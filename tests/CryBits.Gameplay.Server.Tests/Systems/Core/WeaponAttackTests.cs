@@ -7,6 +7,8 @@ using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Server.Combat;
+using CryBits.Gameplay.Server.Movement;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Effects;
 using CryBits.Gameplay.Shared.Equipment;
@@ -330,7 +332,8 @@ public sealed class WeaponAttackTests
                 basis.Assets,
                 basis.Rules,
                 basis.Localization
-            )
+            ),
+            additional: [new ProjectileSystem(), new MapAreaSystem()]
         );
     }
 }

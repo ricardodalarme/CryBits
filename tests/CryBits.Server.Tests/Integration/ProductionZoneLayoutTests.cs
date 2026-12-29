@@ -748,7 +748,7 @@ public sealed class ProductionZoneLayoutTests
             await using (var store = EfPersistenceStore.CreateSqlite(options.ConnectionString))
             {
                 var rows = await store.History.ListAllAsync(null, null, TestContext.Current.CancellationToken);
-                reference = rows.Value.First(row => row.Reason == ItemHistoryReason.Trade).Reference;
+                reference = rows.Value.First(row => row.Reason == ItemHistoryReasons.Trade).Reference;
             }
 
             var service = new HistoryService();

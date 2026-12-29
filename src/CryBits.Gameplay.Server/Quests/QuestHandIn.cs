@@ -4,7 +4,6 @@ using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Conditions;
 using CryBits.Gameplay.Server.Formulas;
-using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Variables;
@@ -24,26 +23,13 @@ internal static class QuestHandIn
         InventoryState? nextInventory,
         QuestLog? nextLog,
         long experience,
-        IItemHistoryJournal? history
+        ItemChanges items
     )
     {
         var world = context.World;
         if (nextInventory is { } inventory)
         {
-            var previous = world.Read<InventoryState>(actor);
-            if (!inventory.Equals(previous))
-            {
-                using var write = world.Write<InventoryState>(actor);
-                write.Value = inventory;
-                ItemHistoryFacts.RecordInventoryDelta(
-                    in context,
-                    history,
-                    actor,
-                    previous,
-                    inventory,
-                    ItemHistoryReason.Quest
-                );
-            }
+            _ = items.Apply(new ItemChangeContext(in context), actor, inventory, ItemHistoryReasons.Quest);
         }
 
         if (nextLog is { } log)
