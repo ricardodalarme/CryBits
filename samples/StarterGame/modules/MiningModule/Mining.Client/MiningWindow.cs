@@ -1,5 +1,4 @@
 using System.Globalization;
-using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Client.Screens;
@@ -30,15 +29,5 @@ public sealed class MiningWindow(ScreenContext context) : ClientWindow(context)
         bindings.Flags["mygame.mining.open"] = () => IsOpen;
         bindings.Values["mygame.mining.count"] = () => State.Mined.ToString(CultureInfo.InvariantCulture);
         bindings.Values["mygame.mining.title"] = () => "Mining";
-    }
-
-    /// <inheritdoc />
-    public override void OnEvent(in ClientEvent raised)
-    {
-        if (raised is OreMined)
-        {
-            State.Mined++;
-            Context.Changed();
-        }
     }
 }

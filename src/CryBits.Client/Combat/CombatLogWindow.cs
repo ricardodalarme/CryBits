@@ -1,4 +1,3 @@
-using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Client.Screens;
@@ -71,14 +70,8 @@ public sealed class CombatLogWindow(ScreenContext context) : ClientWindow(contex
         _filter = CombatLogFilter.All;
     }
 
-    /// <inheritdoc />
-    public override void OnEvent(in ClientEvent raised)
+    internal void Read(DamageRaised damage)
     {
-        if (raised is not DamageRaised damage)
-        {
-            return;
-        }
-
         var self = Context.Player.Key;
         _lines.Add((damage.Subject == self, damage.Target == self, HitText.Of(Context, damage)));
         if (_lines.Count > Capacity)

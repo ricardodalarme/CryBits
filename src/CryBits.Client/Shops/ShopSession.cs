@@ -1,4 +1,3 @@
-using CryBits.Client.Events;
 using CryBits.Client.Inventory;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
@@ -23,18 +22,19 @@ public sealed class ShopSession(ScreenContext context) : ScreenPart(context), In
         }
     }
 
-    /// <inheritdoc />
-    public override void OnEvent(in ClientEvent raised)
+    internal void Read(ShopOpenedRaised opened)
     {
-        var self = Context.Player.Key;
-        switch (raised)
+        if (opened.Subject == Context.Player.Key)
         {
-            case ShopOpenedRaised opened when opened.Subject == self:
-                Current = opened.ShopId;
-                break;
-            case ShopClosedRaised when raised.Subject == self:
-                Current = null;
-                break;
+            Current = opened.ShopId;
+        }
+    }
+
+    internal void Read(ShopClosedRaised closed)
+    {
+        if (closed.Subject == Context.Player.Key)
+        {
+            Current = null;
         }
     }
 }

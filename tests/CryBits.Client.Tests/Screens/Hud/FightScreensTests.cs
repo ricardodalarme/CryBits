@@ -42,7 +42,7 @@ public sealed class FightScreensTests
             Assert.Equal(string.Empty, screens.Bindings.Values["player.combat_seconds"]());
 
             // Taking damage puts the local player in combat.
-            runtime.Publish(ClientEvent.Damage(10, Monster, Local, 12, critical: false));
+            runtime.Publish(DamageRaised.Create(10, Monster, Local, 12, critical: false));
             screens.Update();
 
             Assert.True(screens.State<CombatState>().InCombat);
@@ -56,7 +56,7 @@ public sealed class FightScreensTests
             Assert.Contains("before logging out", screens.Bindings.Values["game.notice"](), StringComparison.Ordinal);
 
             // Dying clears combat state.
-            runtime.Publish(ClientEvent.EntityDied(20, Local, Monster));
+            runtime.Publish(EntityDiedRaised.Create(20, Local, Monster));
             screens.Update();
 
             Assert.False(screens.State<CombatState>().InCombat);

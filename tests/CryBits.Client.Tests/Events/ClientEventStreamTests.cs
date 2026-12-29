@@ -1,8 +1,12 @@
+using CryBits.Client.Chat;
+using CryBits.Client.Combat;
 using CryBits.Client.Commands;
 using CryBits.Client.Events;
+using CryBits.Client.Party;
 using CryBits.Client.Prediction;
 using CryBits.Client.Replication;
 using CryBits.Client.Session;
+using CryBits.Client.Shops;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
@@ -29,9 +33,9 @@ public sealed class ClientEventStreamTests
         var first = stream.Subscribe();
         var second = stream.Subscribe();
 
-        stream.Publish(ClientEvent.Chat(1, Local, ChatChannel.Local, "one"));
-        stream.Publish(ClientEvent.Chat(2, Local, ChatChannel.Local, "two"));
-        stream.Publish(ClientEvent.Chat(3, Local, ChatChannel.Local, "three"));
+        stream.Publish(ChatRaised.Create(1, Local, ChatChannel.Local, "one"));
+        stream.Publish(ChatRaised.Create(2, Local, ChatChannel.Local, "two"));
+        stream.Publish(ChatRaised.Create(3, Local, ChatChannel.Local, "three"));
 
         var firstEvents = new List<ClientEvent>();
         var secondEvents = new List<ClientEvent>();
@@ -49,11 +53,11 @@ public sealed class ClientEventStreamTests
         var stream = new ClientEventStream();
         var reader = stream.Subscribe();
 
-        stream.Publish(ClientEvent.EntityMoved(1, Local));
+        stream.Publish(EntityMovedRaised.Create(1, Local));
         Assert.True(reader.TryRead(out var first));
         Assert.False(reader.TryRead(out _));
 
-        stream.Publish(ClientEvent.EntityDied(2, Local, EntityKey.Empty));
+        stream.Publish(EntityDiedRaised.Create(2, Local, EntityKey.Empty));
         Assert.True(reader.TryRead(out var second));
 
         Assert.IsType<EntityMovedRaised>(first);
@@ -68,7 +72,7 @@ public sealed class ClientEventStreamTests
 
         for (var tick = 1; tick <= 5; tick++)
         {
-            stream.Publish(ClientEvent.EntityMoved((ulong)tick, Local));
+            stream.Publish(EntityMovedRaised.Create((ulong)tick, Local));
         }
 
         Assert.True(reader.HasOverflowed);
@@ -87,7 +91,7 @@ public sealed class ClientEventStreamTests
         var stream = new ClientEventStream(capacity: 2);
         for (var tick = 1; tick <= 4; tick++)
         {
-            stream.Publish(ClientEvent.EntityMoved((ulong)tick, Local));
+            stream.Publish(EntityMovedRaised.Create((ulong)tick, Local));
         }
 
         var reader = stream.SubscribeFrom(0);
@@ -103,10 +107,10 @@ public sealed class ClientEventStreamTests
     {
         var stream = new ClientEventStream();
         var reader = stream.Subscribe();
-        stream.Publish(ClientEvent.EntityMoved(1, Local));
+        stream.Publish(EntityMovedRaised.Create(1, Local));
 
         stream.Clear();
-        stream.Publish(ClientEvent.EntityMoved(9, Local));
+        stream.Publish(EntityMovedRaised.Create(9, Local));
 
         // The absolute sequence is not rewound: the reader at zero clamps past the cleared event,
         // counts the gap, and reads the event published after the clear instead of stalling forever.
@@ -122,7 +126,7 @@ public sealed class ClientEventStreamTests
     {
         var stream = new ClientEventStream();
         var reader = stream.Subscribe();
-        stream.Publish(ClientEvent.EntityMoved(1, Local));
+        stream.Publish(EntityMovedRaised.Create(1, Local));
 
         var first = new List<ClientEvent>();
         Assert.Equal(1, reader.Drain(first));
@@ -130,7 +134,7 @@ public sealed class ClientEventStreamTests
         // The reader consumed everything before the clear, so the clear removes nothing it has not seen.
         // The next publish must reach it: rewinding PublishedEvents to zero would leave it parked at 1.
         stream.Clear();
-        stream.Publish(ClientEvent.EntityMoved(2, Local));
+        stream.Publish(EntityMovedRaised.Create(2, Local));
 
         var second = new List<ClientEvent>();
         Assert.Equal(1, reader.Drain(second));
@@ -144,12 +148,12 @@ public sealed class ClientEventStreamTests
     {
         var item = Guid.Parse("12345678-1234-4234-8234-123456789abc");
         var shop = Assert.IsType<ShopRaised>(
-            ClientEvent.Shop(7, Local, new ContentId<CryBits.Content.Definitions.ItemDefinition>(item), 3, 90)
+            ShopRaised.Create(7, Local, new ContentId<CryBits.Content.Definitions.ItemDefinition>(item), 3, 90)
         );
         var damage = Assert.IsType<DamageRaised>(
-            ClientEvent.Damage(8, Local, SnapshotFactory.NewKey(0x02), 12, critical: true)
+            DamageRaised.Create(8, Local, SnapshotFactory.NewKey(0x02), 12, critical: true)
         );
-        var party = Assert.IsType<PartyRaised>(ClientEvent.Party(9, Local, PartyChangeKind.Joined));
+        var party = Assert.IsType<PartyRaised>(PartyRaised.Create(9, Local, PartyChangeKind.Joined));
 
         Assert.Equal(3, shop.Amount);
         Assert.Equal(90, shop.Price);
@@ -392,7 +396,7 @@ public sealed class ClientEventStreamTests
         var runtime = new ClientRuntime(sync);
         var reader = runtime.Events.Subscribe();
 
-        runtime.Publish(ClientEvent.Chat(11, Local, ChatChannel.Global, "hello"));
+        runtime.Publish(ChatRaised.Create(11, Local, ChatChannel.Global, "hello"));
 
         Assert.True(reader.TryRead(out var chat));
         var chatRaised = Assert.IsType<ChatRaised>(chat);

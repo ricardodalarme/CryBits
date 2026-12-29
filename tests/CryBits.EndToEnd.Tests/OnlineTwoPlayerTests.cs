@@ -1,11 +1,15 @@
 using System.Diagnostics;
+using CryBits.Client.Chat;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
+using CryBits.Client.Dialogues;
 using CryBits.Client.Events;
+using CryBits.Client.Inventory;
 using CryBits.Client.Login;
 using CryBits.Client.Menus;
 using CryBits.Client.Screens;
 using CryBits.Client.Session;
+using CryBits.Client.Shops;
 using CryBits.Client.Startup;
 using CryBits.Client.Tests;
 using CryBits.Client.Trade;

@@ -1,5 +1,4 @@
 using CryBits.Client.Chat;
-using CryBits.Client.Events;
 using CryBits.Client.Screens;
 using CryBits.Client.Session;
 using CryBits.Client.Social;
@@ -389,22 +388,11 @@ public sealed class TradeState(ScreenContext context, PlayerNames names) : Scree
         }
     }
 
-    /// <inheritdoc />
-    public override void OnEvent(in ClientEvent raised)
-    {
-        switch (raised)
-        {
-            case TradeRaised trade:
-                RecordTrade(trade);
-                break;
-            case TradeUpdatedRaised updated:
-                RecordTradeUpdate(updated);
-                break;
-            case ReplicaResetRaised:
-                ResetTradeOnZoneChange();
-                break;
-        }
-    }
+    internal void Read(TradeRaised trade) => RecordTrade(trade);
+
+    internal void Read(TradeUpdatedRaised updated) => RecordTradeUpdate(updated);
+
+    internal void ResetFromReplica() => ResetTradeOnZoneChange();
 
     private void RecordTradeUpdate(in TradeUpdatedRaised raised)
     {
@@ -513,7 +501,7 @@ public sealed class TradeState(ScreenContext context, PlayerNames names) : Scree
         }
     }
 
-    private void RecordTrade(in ClientEvent raised)
+    private void RecordTrade(TradeRaised raised)
     {
         var self = Context.Player.Key;
         if (self.IsEmpty)

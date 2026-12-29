@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using CryBits.Client.Chat;
-using CryBits.Client.Events;
 using CryBits.Client.Screens;
 using CryBits.Client.Session;
 using CryBits.Content.Definitions;
@@ -427,32 +426,43 @@ public sealed class DialogueState(ScreenContext context) : ScreenPart(context)
         }
     }
 
-    /// <inheritdoc />
-    public override void OnEvent(in ClientEvent raised)
+    internal void Read(DialogueShownRaised shown)
     {
-        var self = Context.Player.Key;
-        switch (raised)
+        if (shown.Subject == Context.Player.Key)
         {
-            case DialogueShownRaised shown when shown.Subject == self:
-                Show(shown);
-                break;
-            case EventCueRaised cue when cue.Subject == self && cue.Page == EventCueEvent.CommandListed:
-                ListCommand(cue);
-                break;
-            case EventCueRaised cue when cue.Subject == self:
-                if (cue.CueCommand(Context.Content) is NoticeCommand notice)
-                {
-                    var codes = TextCodes.Of(Context.Content.Localization, TextCodes.Keys(notice));
-                    Context.State<ChatLog>().Add(Line(notice.Text, codes, cue.TextValues));
-                }
-
-                break;
-            case DialogueClosedRaised when raised.Subject == self:
-            case ReplicaResetRaised:
-                Close();
-                break;
+            Show(shown);
         }
     }
+
+    internal void Read(EventCueRaised cue)
+    {
+        if (cue.Subject != Context.Player.Key)
+        {
+            return;
+        }
+
+        if (cue.Page == EventCueEvent.CommandListed)
+        {
+            ListCommand(cue);
+            return;
+        }
+
+        if (cue.CueCommand(Context.Content) is NoticeCommand notice)
+        {
+            var codes = TextCodes.Of(Context.Content.Localization, TextCodes.Keys(notice));
+            Context.State<ChatLog>().Add(Line(notice.Text, codes, cue.TextValues));
+        }
+    }
+
+    internal void Read(DialogueClosedRaised closed)
+    {
+        if (closed.Subject == Context.Player.Key)
+        {
+            Close();
+        }
+    }
+
+    internal void ResetFromReplica() => Close();
 
     // One line of /help: the command, the values it takes and what the maker says about it.
     private void ListCommand(in EventCueRaised raised)

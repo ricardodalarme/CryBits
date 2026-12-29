@@ -1,4 +1,4 @@
-using CryBits.Client.Events;
+using CryBits.Client.Inventory;
 using CryBits.Client.Modules;
 using CryBits.Gameplay.Shared.Bank;
 
@@ -12,10 +12,21 @@ public sealed class BankClient : IClientModule
         client
             .AddState<BankState>(context => new BankState(context))
             .HandleEvent<BankShownEvent>(
-                static (shown, events) => events.Publish(ClientEvent.BankShown(events.KeyOf(shown.Entity), shown))
+                static (shown, events) => events.Publish(BankShownRaised.Create(events.KeyOf(shown.Entity), shown))
             )
             .HandleEvent<BankClosedEvent>(
                 static (closed, events) =>
-                    events.Publish(ClientEvent.BankClosed((ulong)closed.Tick.Value, events.KeyOf(closed.Entity)))
-            );
+                    events.Publish(BankClosedRaised.Create((ulong)closed.Tick.Value, events.KeyOf(closed.Entity)))
+            )
+            .HandleClientEvent<BankShownRaised>(
+                (shown, context) =>
+                {
+                    context.State<BankState>().Read(shown);
+                    if (shown.Subject == context.Player.Key)
+                    {
+                        context.Window<InventoryWindow>().OpenBeside();
+                    }
+                }
+            )
+            .HandleClientEvent<BankClosedRaised>((closed, context) => context.State<BankState>().Read(closed));
 }

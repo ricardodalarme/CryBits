@@ -1,5 +1,4 @@
 using System.Globalization;
-using CryBits.Client.Events;
 using CryBits.Client.Interface;
 using CryBits.Client.Items;
 using CryBits.Client.Screens;
@@ -54,14 +53,7 @@ public sealed class HotbarWindow : ClientWindow
         );
     }
 
-    /// <inheritdoc />
-    public override void OnEvent(in ClientEvent raised)
-    {
-        if (raised is ReplicaResetRaised)
-        {
-            ClearPendingHotbar();
-        }
-    }
+    internal void ResetFromReplica() => ClearPendingHotbar();
 
     /// <inheritdoc />
     public override void ReadWorldKeys(ScreenKeys keys)

@@ -1,4 +1,6 @@
+using CryBits.Client.Combat;
 using CryBits.Client.Content;
+using CryBits.Client.Dialogues;
 using CryBits.Client.Events;
 using CryBits.Client.Session;
 using CryBits.Client.Tests;

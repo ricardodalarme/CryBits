@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
-using CryBits.Client.Events;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;

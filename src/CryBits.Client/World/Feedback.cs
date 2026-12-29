@@ -1,5 +1,7 @@
 using System.Globalization;
+using CryBits.Client.Combat;
 using CryBits.Client.Events;
+using CryBits.Client.Progression;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Rendering.DrawLists;

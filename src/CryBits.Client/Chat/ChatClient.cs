@@ -1,4 +1,3 @@
-using CryBits.Client.Events;
 using CryBits.Client.Modules;
 using CryBits.Gameplay.Shared.Chat;
 

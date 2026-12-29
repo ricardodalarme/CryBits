@@ -1,4 +1,3 @@
-using CryBits.Client.Events;
 using CryBits.Client.Screens;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Party;
@@ -17,35 +16,33 @@ public sealed class PartyRoster(ScreenContext context) : ScreenPart(context)
     /// <param name="key">Its durable identity.</param>
     public bool Contains(EntityKey key) => _members.Contains(key);
 
-    /// <inheritdoc />
-    public override void OnEvent(in ClientEvent raised)
+    internal void Read(PartyRosterRaised roster)
     {
         var self = Context.Player.Key;
-        if (raised is PartyRosterRaised roster)
+        _members.Clear();
+        foreach (var member in roster.PartyMembers)
         {
-            _members.Clear();
-            foreach (var member in roster.PartyMembers)
+            if (!member.Key.IsEmpty && member.Key != self)
             {
-                if (!member.Key.IsEmpty && member.Key != self)
-                {
-                    _members.Add(member.Key);
-                }
+                _members.Add(member.Key);
             }
         }
-        else if (raised is PartyRaised party)
+    }
+
+    internal void Read(PartyRaised party)
+    {
+        var self = Context.Player.Key;
+        var kind = party.Change;
+        if (
+            kind == PartyChangeKind.Disbanded
+            || (party.Subject == self && kind is PartyChangeKind.Left or PartyChangeKind.Kicked)
+        )
         {
-            var kind = party.Change;
-            if (
-                kind == PartyChangeKind.Disbanded
-                || (raised.Subject == self && kind is PartyChangeKind.Left or PartyChangeKind.Kicked)
-            )
-            {
-                _members.Clear();
-            }
-            else if (kind is PartyChangeKind.Left or PartyChangeKind.Kicked)
-            {
-                _members.Remove(raised.Subject);
-            }
+            _members.Clear();
+        }
+        else if (kind is PartyChangeKind.Left or PartyChangeKind.Kicked)
+        {
+            _members.Remove(party.Subject);
         }
     }
 }

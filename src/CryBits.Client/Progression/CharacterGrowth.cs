@@ -1,5 +1,4 @@
 using CryBits.Client.Chat;
-using CryBits.Client.Events;
 using CryBits.Client.Interface;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
@@ -41,10 +40,9 @@ public sealed class CharacterGrowth(ScreenContext context) : ScreenPart(context)
         };
     }
 
-    /// <inheritdoc />
-    public override void OnEvent(in ClientEvent raised)
+    internal void Read(LevelUpRaised level)
     {
-        if (raised is not LevelUpRaised level || level.Subject != Context.Player.Key)
+        if (level.Subject != Context.Player.Key)
         {
             return;
         }

@@ -230,6 +230,36 @@ internal sealed class ModuleEventHandler<TEvent>(string module, Action<TEvent, I
     }
 }
 
+/// <summary>One feature's reading of a client event, registered with <see cref="ClientBuilder.HandleClientEvent{TEvent}"/>.</summary>
+internal abstract class ModuleClientEventReader(string module)
+{
+    /// <summary>The module that added the reader.</summary>
+    public string Module { get; } = module;
+
+    /// <summary>The client event type the reader handles.</summary>
+    public abstract Type EventType { get; }
+
+    /// <summary>Runs the reader when the event has its type.</summary>
+    /// <param name="raised">What happened.</param>
+    /// <param name="context">What the reader can see.</param>
+    public abstract void Read(ClientEvent raised, ScreenContext context);
+}
+
+internal sealed class ModuleClientEventReader<TEvent>(string module, Action<TEvent, ScreenContext> read)
+    : ModuleClientEventReader(module)
+    where TEvent : ClientEvent
+{
+    public override Type EventType => typeof(TEvent);
+
+    public override void Read(ClientEvent raised, ScreenContext context)
+    {
+        if (raised is TEvent typed)
+        {
+            read(typed, context);
+        }
+    }
+}
+
 /// <summary>Collects the values and bindings of a game.</summary>
 public sealed class ClientBuilder : GamePartBuilder
 {
@@ -238,6 +268,7 @@ public sealed class ClientBuilder : GamePartBuilder
     private readonly Dictionary<string, EntityVisual> _visuals = [with(StringComparer.Ordinal)];
     private readonly Dictionary<string, ModuleEventSound> _eventSounds = [with(StringComparer.Ordinal)];
     private readonly List<ModuleEventHandler> _eventHandlers = [];
+    private readonly List<ModuleClientEventReader> _clientEventReaders = [];
     private readonly List<ModuleWindow> _windows = [];
     private readonly List<ModuleState> _states = [];
     private readonly List<ModuleAction> _actions = [];
@@ -290,6 +321,17 @@ public sealed class ClientBuilder : GamePartBuilder
     {
         ArgumentNullException.ThrowIfNull(handle);
         _eventHandlers.Add(new ModuleEventHandler<TEvent>(Module, handle));
+        return this;
+    }
+
+    /// <summary>Registers what the feature does when a client event it owns arrives.</summary>
+    /// <typeparam name="TEvent">The client event record.</typeparam>
+    /// <param name="read">Reads the event and updates the feature's state or window.</param>
+    public ClientBuilder HandleClientEvent<TEvent>(Action<TEvent, ScreenContext> read)
+        where TEvent : ClientEvent
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        _clientEventReaders.Add(new ModuleClientEventReader<TEvent>(Module, read));
         return this;
     }
 
@@ -408,7 +450,8 @@ public sealed class ClientBuilder : GamePartBuilder
             [.. _eventSounds.Values.OrderBy(s => s.Name, StringComparer.Ordinal)],
             [.. _windows.OrderByDescending(w => w.BuiltIn)],
             [.. _states],
-            [.. _actions]
+            [.. _actions],
+            [.. _clientEventReaders]
         );
 
         foreach (var value in client.Values)

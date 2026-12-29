@@ -19,7 +19,7 @@ public sealed class CombatClient : IClientModule
             .HandleEvent<DamageDealtEvent>(
                 static (hit, events) =>
                     events.Publish(
-                        ClientEvent.Damage(
+                        DamageRaised.Create(
                             (ulong)hit.Tick.Value,
                             events.KeyOf(hit.Attacker),
                             events.KeyOf(hit.Victim),
@@ -33,17 +33,39 @@ public sealed class CombatClient : IClientModule
             )
             .HandleEvent<SwungEvent>(
                 static (swung, events) =>
-                    events.Publish(ClientEvent.Swung((ulong)swung.Tick.Value, events.KeyOf(swung.Attacker)))
+                    events.Publish(SwungRaised.Create((ulong)swung.Tick.Value, events.KeyOf(swung.Attacker)))
             )
             .HandleEvent<EntityDiedEvent>(
                 static (died, events) =>
                     events.Publish(
-                        ClientEvent.EntityDied(
+                        EntityDiedRaised.Create(
                             (ulong)died.Tick.Value,
                             events.KeyOf(died.Entity),
                             died.Killer is { } killer ? events.KeyOf(killer) : EntityKey.Empty
                         )
                     )
             )
-            .HandleEvent<EntityRespawnedEvent>(static (_, _) => { });
+            .HandleEvent<EntityRespawnedEvent>(static (_, _) => { })
+            .HandleClientEvent<DamageRaised>(
+                (damage, context) =>
+                {
+                    context.State<PlayerTarget>().Read(damage);
+                    context.State<CombatState>().Read(damage);
+                    context.Window<CombatLogWindow>().Read(damage);
+                }
+            )
+            .HandleClientEvent<ReplicaResetRaised>(
+                (_, context) =>
+                {
+                    context.State<PlayerTarget>().ResetFromReplica();
+                    context.State<CombatState>().ResetFromReplica();
+                }
+            )
+            .HandleClientEvent<EntityDiedRaised>(
+                (died, context) =>
+                {
+                    context.State<PlayerTarget>().EntityDied(died);
+                    context.State<CombatState>().EntityDied(died);
+                }
+            );
 }

@@ -1,4 +1,5 @@
 using CryBits.Client.Events;
+using CryBits.Client.Party;
 using CryBits.Client.Session;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;

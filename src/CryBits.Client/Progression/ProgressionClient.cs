@@ -1,4 +1,3 @@
-using CryBits.Client.Events;
 using CryBits.Client.Modules;
 using CryBits.Gameplay.Shared.Progression;
 
@@ -13,7 +12,7 @@ public sealed class ProgressionClient : IClientModule
             .HandleEvent<ExperienceAwardedEvent>(
                 static (award, events) =>
                     events.Publish(
-                        ClientEvent.Experience(
+                        ExperienceRaised.Create(
                             (ulong)award.Tick.Value,
                             events.KeyOf(award.Entity),
                             (int)Math.Clamp(award.Amount, int.MinValue, int.MaxValue)
@@ -23,7 +22,10 @@ public sealed class ProgressionClient : IClientModule
             .HandleEvent<LevelUpEvent>(
                 static (level, events) =>
                     events.Publish(
-                        ClientEvent.LevelUp((ulong)level.Tick.Value, events.KeyOf(level.Entity), level.NewLevel)
+                        LevelUpRaised.Create((ulong)level.Tick.Value, events.KeyOf(level.Entity), level.NewLevel)
                     )
+            )
+            .HandleClientEvent<LevelUpRaised>(
+                (level, context) => context.Shared(static c => new CharacterGrowth(c)).Read(level)
             );
 }

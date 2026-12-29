@@ -15,6 +15,7 @@ public sealed class ScreenContext
 {
     private readonly Dictionary<Type, object> _shared = [];
     private readonly Dictionary<Type, object> _states = [];
+    private readonly Dictionary<Type, object> _windows = [];
     private readonly Func<ContentSnapshot> _content;
     private readonly Action<ScreenPart> _added;
 
@@ -68,6 +69,20 @@ public sealed class ScreenContext
         ArgumentNullException.ThrowIfNull(state);
         _states.Add(type, state);
     }
+
+    /// <summary>Keeps a window so a registered event reader can reach it.</summary>
+    /// <param name="window">The window.</param>
+    internal void AddWindow(ClientWindow window) => _windows[window.GetType()] = window;
+
+    /// <summary>A window of the client, for a reader a module registered.</summary>
+    /// <typeparam name="T">The window's class.</typeparam>
+    /// <returns>The window.</returns>
+    /// <exception cref="KeyNotFoundException">No window of that class was added.</exception>
+    public T Window<T>()
+        where T : ClientWindow =>
+        _windows.TryGetValue(typeof(T), out var window)
+            ? (T)window
+            : throw new KeyNotFoundException($"No window of type {typeof(T).Name} was added.");
 
     /// <summary>
     /// The per-world state of one feature, made by its module with <c>AddState</c>, or the single state

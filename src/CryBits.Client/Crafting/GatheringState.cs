@@ -1,5 +1,4 @@
 using CryBits.Client.Chat;
-using CryBits.Client.Events;
 using CryBits.Client.Screens;
 using CryBits.Gameplay.Shared.Gathering;
 
@@ -11,10 +10,9 @@ public sealed class GatheringState(ScreenContext context) : ScreenPart(context)
     /// <summary>What the server says is being gathered; empty when nothing is.</summary>
     public GatheringJob Job => Context.Self?.Get<GatheringJob>() ?? default;
 
-    /// <inheritdoc />
-    public override void OnEvent(in ClientEvent raised)
+    internal void Read(GatheredRaised gathered)
     {
-        if (raised is not GatheredRaised gathered || gathered.Subject != Context.Player.Key)
+        if (gathered.Subject != Context.Player.Key)
         {
             return;
         }

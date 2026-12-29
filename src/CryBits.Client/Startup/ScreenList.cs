@@ -27,6 +27,7 @@ public sealed class ScreenList
     // The parts of the current game, then the windows: what is fed each frame.
     private ScreenPart[] _parts = [];
     private readonly ClientEventReader _events;
+    private readonly ClientModel _model;
     private readonly HudWatch _hud;
     private readonly LiveClientSession _session;
     private readonly ICommandSink _commands;
@@ -79,6 +80,7 @@ public sealed class ScreenList
 
         _session = session;
         _commands = new ModuleCommandSink(session.Commands);
+        _model = model;
         _events = runtime.Events.Subscribe();
         _stateFactories = model.States;
         Context = new ScreenContext(session, world, player, content, options, defaultBindings, actions, Bindings, Add);
@@ -122,6 +124,11 @@ public sealed class ScreenList
 
     private void Add(ScreenPart part)
     {
+        if (part is ClientWindow window)
+        {
+            Context.AddWindow(window);
+        }
+
         _windowParts.Add(part);
         Gather();
     }
@@ -185,10 +192,7 @@ public sealed class ScreenList
                 continue;
             }
 
-            foreach (var part in _parts)
-            {
-                part.OnEvent(raised);
-            }
+            _model.ReadClientEvent(raised, Context);
         }
 
         foreach (var part in _parts)

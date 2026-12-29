@@ -1,6 +1,5 @@
 using CryBits.Client.Content;
 using CryBits.Client.Dialogues;
-using CryBits.Client.Events;
 using CryBits.Client.Replication;
 using CryBits.Client.Session;
 using CryBits.Client.Startup;
@@ -36,7 +35,7 @@ public sealed class DialogueScreenTests
         (var screens, var runtime) = Offline();
 
         runtime.Publish(
-            ClientEvent.DialogueShown(
+            DialogueShownRaised.Create(
                 1,
                 Local,
                 ClientContentFixture.Merchant,
@@ -79,7 +78,7 @@ public sealed class DialogueScreenTests
         (var screens, var runtime) = Offline();
 
         runtime.Publish(
-            ClientEvent.DialogueShown(
+            DialogueShownRaised.Create(
                 1,
                 Local,
                 ClientContentFixture.Merchant,
@@ -100,7 +99,7 @@ public sealed class DialogueScreenTests
         (var screens, var runtime) = Offline();
 
         runtime.Publish(
-            ClientEvent.DialogueShown(
+            DialogueShownRaised.Create(
                 1,
                 Local,
                 ClientContentFixture.Merchant,
@@ -110,7 +109,7 @@ public sealed class DialogueScreenTests
             )
         );
         runtime.Publish(
-            ClientEvent.DialogueShown(
+            DialogueShownRaised.Create(
                 2,
                 Local,
                 ClientContentFixture.Merchant,
@@ -120,7 +119,7 @@ public sealed class DialogueScreenTests
             )
         );
         runtime.Publish(
-            ClientEvent.DialogueShown(
+            DialogueShownRaised.Create(
                 3,
                 Local,
                 new ContentId<NpcDefinition>(Guid.Parse("99999999-9999-4999-8999-999999999999")),
@@ -129,9 +128,9 @@ public sealed class DialogueScreenTests
                 choices: 0
             )
         );
-        runtime.Publish(ClientEvent.DialogueClosed(4, Local));
+        runtime.Publish(DialogueClosedRaised.Create(4, Local));
         runtime.Publish(
-            ClientEvent.DialogueShown(
+            DialogueShownRaised.Create(
                 5,
                 SnapshotFactory.NewKey(0x77),
                 ClientContentFixture.Merchant,
@@ -154,7 +153,7 @@ public sealed class DialogueScreenTests
         (var screens, var runtime) = Offline();
 
         runtime.Publish(
-            ClientEvent.DialogueShown(1, Local, ClientContentFixture.Villager, default, node: 0, choices: 0)
+            DialogueShownRaised.Create(1, Local, ClientContentFixture.Villager, default, node: 0, choices: 0)
         );
         screens.Update();
 
@@ -169,7 +168,7 @@ public sealed class DialogueScreenTests
         Assert.False(screens.State<DialogueState>().IsOpen);
 
         runtime.Publish(
-            ClientEvent.DialogueShown(2, Local, ClientContentFixture.Villager, default, node: 0, choices: 0)
+            DialogueShownRaised.Create(2, Local, ClientContentFixture.Villager, default, node: 0, choices: 0)
         );
         screens.Update();
         Assert.True(screens.State<DialogueState>().IsOpen);

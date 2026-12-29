@@ -1,6 +1,7 @@
 using System.Buffers;
 using CryBits.Client.Content;
 using CryBits.Client.Events;
+using CryBits.Client.Progression;
 using CryBits.Client.Tests;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;

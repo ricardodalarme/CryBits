@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using CryBits.Cli.Mcp;
 using CryBits.Cli.Mcp.Content;
 using CryBits.Cli.Mcp.Play;
+using CryBits.Client.Chat;
 using CryBits.Client.Events;
 using CryBits.Core.Ids;
 using Mining.Shared;
@@ -64,7 +65,15 @@ public sealed class McpModuleTests
             var until = DateTime.UtcNow.AddSeconds(20);
             while (mined is null && DateTime.UtcNow < until)
             {
-                player.Pump(static (_, happened) => happened is ChatRaised chat ? chat.Message : null);
+                player.Pump(
+                    static (_, happened) =>
+                        happened switch
+                        {
+                            ChatRaised chat => chat.Message,
+                            SystemMessageRaised system => system.Message,
+                            _ => null,
+                        }
+                );
                 if (player.World.Entities.FirstOrDefault(e => e.Npc == MiningContent.NodeDefinition) is { } node)
                 {
                     await player.Session.Commands.SendModuleCommandAsync(

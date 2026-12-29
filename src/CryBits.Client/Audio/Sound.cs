@@ -1,5 +1,10 @@
+using CryBits.Client.Bank;
+using CryBits.Client.Combat;
+using CryBits.Client.Crafting;
 using CryBits.Client.Events;
+using CryBits.Client.Progression;
 using CryBits.Client.Settings;
+using CryBits.Client.Shops;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using Microsoft.Xna.Framework.Audio;

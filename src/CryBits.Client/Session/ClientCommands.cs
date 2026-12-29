@@ -3,7 +3,6 @@ using System.Globalization;
 using System.Text;
 using CryBits.Client.Commands;
 using CryBits.Client.Connection;
-using CryBits.Client.Events;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Free;
@@ -362,7 +361,7 @@ public sealed class ClientCommands
     public Task<ClientCommandResult> UnequipSlotAsync(int slotIndex, CancellationToken cancellationToken = default) =>
         SendModuleCommandAsync(new UnequipItem(EquipmentSlot.Weapon, slotIndex), cancellationToken);
 
-    /// <summary>Talks to another entity. A shop keeper answers with <see cref="ShopOpenedRaised"/>.</summary>
+    /// <summary>Talks to another entity. A shop keeper answers with a shop-opened event.</summary>
     public Task<ClientCommandResult> InteractAsync(EntityKey target, CancellationToken cancellationToken = default) =>
         SendTargetAsync(target, static handle => new Interact(handle), cancellationToken);
 
@@ -459,7 +458,7 @@ public sealed class ClientCommands
         CancellationToken cancellationToken = default
     ) => SendModuleCommandAsync(new UseEmote(emote), cancellationToken);
 
-    /// <summary>Looks at what another player, or oneself, leaves open. Answered with <see cref="PlayerInspectedRaised"/>.</summary>
+    /// <summary>Looks at what another player, or oneself, leaves open. Answered with a player-inspected event.</summary>
     public Task<ClientCommandResult> InspectAsync(EntityKey target, CancellationToken cancellationToken = default) =>
         SendTargetAsync(target, static handle => new InspectPlayer(handle), cancellationToken);
 

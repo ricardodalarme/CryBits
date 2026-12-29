@@ -1,5 +1,4 @@
 using CryBits.Client.Chat;
-using CryBits.Client.Events;
 using CryBits.Client.Screens;
 using CryBits.Client.Session;
 using CryBits.Client.Social;
@@ -245,18 +244,9 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
         }
     }
 
-    /// <inheritdoc />
-    public override void OnEvent(in ClientEvent raised)
-    {
-        if (raised is PartyRaised party)
-        {
-            RecordParty(party);
-        }
-        else if (raised is PartyRosterRaised roster)
-        {
-            RecordPartyRoster(roster);
-        }
-    }
+    internal void Read(PartyRaised party) => RecordParty(party);
+
+    internal void Read(PartyRosterRaised roster) => RecordPartyRoster(roster);
 
     private void RecordPartyRoster(in PartyRosterRaised raised)
     {

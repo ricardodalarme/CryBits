@@ -1,4 +1,3 @@
-using CryBits.Client.Events;
 using CryBits.Client.Modules;
 using CryBits.Gameplay.Shared.Professions;
 
@@ -12,7 +11,7 @@ public sealed class ProfessionClient : IClientModule
         client.HandleEvent<ProfessionLevelEvent>(
             static (up, events) =>
                 events.Publish(
-                    ClientEvent.ProfessionLevel((ulong)up.Tick.Value, events.KeyOf(up.Entity), up.Profession, up.Level)
+                    ProfessionLevelRaised.Create((ulong)up.Tick.Value, events.KeyOf(up.Entity), up.Profession, up.Level)
                 )
         );
 }

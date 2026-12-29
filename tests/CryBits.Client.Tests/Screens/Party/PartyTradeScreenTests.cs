@@ -1,5 +1,4 @@
 using CryBits.Client.Chat;
-using CryBits.Client.Events;
 using CryBits.Client.Inventory;
 using CryBits.Client.Party;
 using CryBits.Client.Session;
@@ -48,7 +47,7 @@ public sealed class PartyTradeScreenTests
             "the invite send never completed"
         );
 
-        fixture.Runtime.Publish(ClientEvent.Party(101, SocialScreenFixture.Local, PartyChangeKind.Joined));
+        fixture.Runtime.Publish(PartyRaised.Create(101, SocialScreenFixture.Local, PartyChangeKind.Joined));
         screens.Update();
 
         Assert.Equal(2, screens.State<PartyState>().Members.Count);
@@ -163,7 +162,7 @@ public sealed class PartyTradeScreenTests
         var screens = fixture.Screens;
 
         fixture.Runtime.Publish(
-            ClientEvent.Party(101, SocialScreenFixture.Local, PartyChangeKind.Invited, SocialScreenFixture.Other)
+            PartyRaised.Create(101, SocialScreenFixture.Local, PartyChangeKind.Invited, SocialScreenFixture.Other)
         );
         screens.Update();
 
@@ -189,8 +188,8 @@ public sealed class PartyTradeScreenTests
         await using var fixture = await SocialScreenFixture.StartAsync();
         var screens = fixture.Screens;
 
-        fixture.Runtime.Publish(ClientEvent.Party(1, SocialScreenFixture.Local, PartyChangeKind.Joined));
-        fixture.Runtime.Publish(ClientEvent.Party(2, SocialScreenFixture.Other, PartyChangeKind.Joined));
+        fixture.Runtime.Publish(PartyRaised.Create(1, SocialScreenFixture.Local, PartyChangeKind.Joined));
+        fixture.Runtime.Publish(PartyRaised.Create(2, SocialScreenFixture.Other, PartyChangeKind.Joined));
         screens.Update();
         Assert.True(screens.State<PartyState>().InParty);
         Assert.Equal(2, screens.State<PartyState>().Members.Count);
@@ -231,16 +230,16 @@ public sealed class PartyTradeScreenTests
         live.Bindings.Actions["rpg.close_party"]();
         Assert.False(live.Get<PartyWindow>().IsOpen);
 
-        runtime.Publish(ClientEvent.Party(1, SocialScreenFixture.Local, PartyChangeKind.Invited));
+        runtime.Publish(PartyRaised.Create(1, SocialScreenFixture.Local, PartyChangeKind.Invited));
         live.Update();
         Assert.Contains("invite", live.Bindings.Values["party.status"](), StringComparison.OrdinalIgnoreCase);
 
-        runtime.Publish(ClientEvent.Party(2, SocialScreenFixture.Local, PartyChangeKind.Joined));
+        runtime.Publish(PartyRaised.Create(2, SocialScreenFixture.Local, PartyChangeKind.Joined));
         live.Update();
         Assert.Contains(SocialScreenFixture.Local, live.State<PartyState>().Members);
         Assert.Equal(SocialScreenFixture.Local, live.State<PartyState>().Leader);
 
-        runtime.Publish(ClientEvent.Party(3, SocialScreenFixture.Local, PartyChangeKind.Disbanded));
+        runtime.Publish(PartyRaised.Create(3, SocialScreenFixture.Local, PartyChangeKind.Disbanded));
         live.Update();
         Assert.False(live.State<PartyState>().InParty);
         Assert.Contains("disbanded", live.Bindings.Values["party.status"](), StringComparison.OrdinalIgnoreCase);
@@ -271,7 +270,7 @@ public sealed class PartyTradeScreenTests
         await fixture.PumpUntilAsync(() => !screens.State<TradeState>().Waiting, "the trade invite never completed");
 
         fixture.Runtime.Publish(
-            ClientEvent.TradeUpdated(
+            TradeUpdatedRaised.Create(
                 1,
                 SocialScreenFixture.Local,
                 SocialScreenFixture.Other,
@@ -397,7 +396,7 @@ public sealed class PartyTradeScreenTests
         Assert.True(screens.State<TradeState>().Offer(0));
         await fixture.PumpUntilAsync(() => screens.State<TradeState>().Offers.Count == 1, "the offer never appeared");
 
-        fixture.Runtime.Publish(ClientEvent.Trade(120, SocialScreenFixture.Local, SocialScreenFixture.Other));
+        fixture.Runtime.Publish(TradeRaised.Create(120, SocialScreenFixture.Local, SocialScreenFixture.Other));
         screens.Update();
 
         Assert.False(screens.State<TradeState>().IsOpen);
@@ -420,7 +419,7 @@ public sealed class PartyTradeScreenTests
         var potion = new ContentId<ItemDefinition>(ClientContentFixture.Potion.Value);
 
         fixture.Runtime.Publish(
-            ClientEvent.TradeUpdated(
+            TradeUpdatedRaised.Create(
                 1,
                 SocialScreenFixture.Local,
                 SocialScreenFixture.Other,
@@ -433,7 +432,7 @@ public sealed class PartyTradeScreenTests
             )
         );
         fixture.Runtime.Publish(
-            ClientEvent.TradeUpdated(
+            TradeUpdatedRaised.Create(
                 2,
                 SocialScreenFixture.Local,
                 SocialScreenFixture.Other,
@@ -449,7 +448,7 @@ public sealed class PartyTradeScreenTests
         Assert.True(live.State<TradeState>().Waiting);
 
         // The server frames the commit after the confirmed update.
-        fixture.Runtime.Publish(ClientEvent.Trade(3, SocialScreenFixture.Local, SocialScreenFixture.Other));
+        fixture.Runtime.Publish(TradeRaised.Create(3, SocialScreenFixture.Local, SocialScreenFixture.Other));
         live.Update();
 
         Assert.False(live.State<TradeState>().IsOpen);
@@ -462,7 +461,7 @@ public sealed class PartyTradeScreenTests
 
         // A late Confirmed update that arrives after the commit must not restore stale offers or wait state.
         fixture.Runtime.Publish(
-            ClientEvent.TradeUpdated(
+            TradeUpdatedRaised.Create(
                 4,
                 SocialScreenFixture.Local,
                 SocialScreenFixture.Other,
@@ -515,7 +514,7 @@ public sealed class PartyTradeScreenTests
         await using var fixture = await SocialScreenFixture.StartAsync();
         var screens = fixture.Screens;
         fixture.Runtime.Publish(
-            ClientEvent.TradeUpdated(
+            TradeUpdatedRaised.Create(
                 1,
                 SocialScreenFixture.Local,
                 SocialScreenFixture.Other,
@@ -578,7 +577,7 @@ public sealed class PartyTradeScreenTests
         var live = fixture.Screens;
 
         fixture.Runtime.Publish(
-            ClientEvent.Party(1, SocialScreenFixture.Local, PartyChangeKind.Invited, SocialScreenFixture.Other)
+            PartyRaised.Create(1, SocialScreenFixture.Local, PartyChangeKind.Invited, SocialScreenFixture.Other)
         );
         live.Update();
 
@@ -587,7 +586,7 @@ public sealed class PartyTradeScreenTests
         Assert.Contains("Friend invited you", live.Bindings.Values["party.status"](), StringComparison.Ordinal);
 
         fixture.Runtime.Publish(
-            ClientEvent.PartyRoster(
+            PartyRosterRaised.Create(
                 2,
                 SocialScreenFixture.Other,
                 [
@@ -619,19 +618,19 @@ public sealed class PartyTradeScreenTests
         var live = fixture.Screens;
 
         fixture.Runtime.Publish(
-            ClientEvent.Party(1, SocialScreenFixture.Local, PartyChangeKind.Invited, SocialScreenFixture.Other)
+            PartyRaised.Create(1, SocialScreenFixture.Local, PartyChangeKind.Invited, SocialScreenFixture.Other)
         );
         live.Update();
         Assert.Equal(SocialScreenFixture.Other, live.State<PartyState>().Selected);
 
         fixture.Runtime.Publish(
-            ClientEvent.Party(2, SocialScreenFixture.Local, PartyChangeKind.Declined, SocialScreenFixture.Other)
+            PartyRaised.Create(2, SocialScreenFixture.Local, PartyChangeKind.Declined, SocialScreenFixture.Other)
         );
         live.Update();
         Assert.Contains("Invitation declined", live.Bindings.Values["party.status"](), StringComparison.Ordinal);
 
         fixture.Runtime.Publish(
-            ClientEvent.Party(3, SocialScreenFixture.Other, PartyChangeKind.Declined, SocialScreenFixture.Local)
+            PartyRaised.Create(3, SocialScreenFixture.Other, PartyChangeKind.Declined, SocialScreenFixture.Local)
         );
         live.Update();
         Assert.Contains(
@@ -650,7 +649,7 @@ public sealed class PartyTradeScreenTests
         var runtime = fixture.Runtime;
 
         runtime.Publish(
-            ClientEvent.TradeUpdated(
+            TradeUpdatedRaised.Create(
                 1,
                 SocialScreenFixture.Local,
                 SocialScreenFixture.Other,
@@ -668,7 +667,7 @@ public sealed class PartyTradeScreenTests
         Assert.Contains("Friend wants to trade", live.Bindings.Values["trade.status"](), StringComparison.Ordinal);
 
         runtime.Publish(
-            ClientEvent.TradeUpdated(
+            TradeUpdatedRaised.Create(
                 2,
                 SocialScreenFixture.Local,
                 SocialScreenFixture.Other,
@@ -696,7 +695,7 @@ public sealed class PartyTradeScreenTests
         );
 
         runtime.Publish(
-            ClientEvent.TradeUpdated(
+            TradeUpdatedRaised.Create(
                 3,
                 SocialScreenFixture.Local,
                 SocialScreenFixture.Other,
@@ -712,7 +711,7 @@ public sealed class PartyTradeScreenTests
         Assert.Contains("Friend confirmed", live.Bindings.Values["trade.status"](), StringComparison.Ordinal);
 
         runtime.Publish(
-            ClientEvent.TradeUpdated(
+            TradeUpdatedRaised.Create(
                 4,
                 SocialScreenFixture.Local,
                 SocialScreenFixture.Other,
@@ -728,7 +727,7 @@ public sealed class PartyTradeScreenTests
         Assert.Contains("Both confirmed", live.Bindings.Values["trade.status"](), StringComparison.Ordinal);
 
         runtime.Publish(
-            ClientEvent.TradeUpdated(
+            TradeUpdatedRaised.Create(
                 5,
                 SocialScreenFixture.Local,
                 SocialScreenFixture.Other,

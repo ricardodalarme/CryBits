@@ -1,6 +1,5 @@
 using System.Globalization;
 using CryBits.Client.Chat;
-using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Client.Items;
@@ -160,12 +159,10 @@ public sealed class SpellBookWindow(ScreenContext context) : ClientWindow(contex
             .Add(Context.Texts.Local("ui.spells.hotbar_full", "The hotbar is full. Press a number to replace one."));
     }
 
-    /// <inheritdoc />
-    public override void OnEvent(in ClientEvent raised)
+    internal void Read(SpellRaised spellEvent)
     {
         if (
-            raised is not SpellRaised spellEvent
-            || spellEvent.Subject != Context.Player.Key
+            spellEvent.Subject != Context.Player.Key
             || _spells.Spell(new ContentId<SpellDefinition>(spellEvent.SpellId)) is not { } spell
         )
         {

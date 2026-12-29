@@ -1,5 +1,5 @@
 using System.Text.Json.Nodes;
-using CryBits.Client.Events;
+using CryBits.Client.Crafting;
 using CryBits.Client.Session;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;

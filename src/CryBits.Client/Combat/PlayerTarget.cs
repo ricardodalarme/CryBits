@@ -225,30 +225,32 @@ public sealed class PlayerTarget(ScreenContext context, PartyRoster party) : Scr
         }
     }
 
-    /// <inheritdoc />
-    public override void OnEvent(in ClientEvent raised)
+    internal void Read(DamageRaised damage)
     {
         var self = Context.Player.Key;
-        switch (raised)
+        if (damage.Outcome == HitOutcome.Heal)
         {
-            // Healing starts no fight and picks no target, and a chosen party member stays chosen.
-            case DamageRaised damage
-                when damage.Outcome != HitOutcome.Heal
-                    && damage.Subject == self
-                    && damage.Target != self
-                    && !_party.Contains(_key)
-                    && !_asAlly:
-                Select(damage.Target);
-                break;
-            case DamageRaised damage when damage.Outcome != HitOutcome.Heal && damage.Target == self && Key.IsEmpty:
-                Select(damage.Subject);
-                break;
-            case ReplicaResetRaised:
-                Clear();
-                break;
-            case EntityDiedRaised when raised.Subject == self || raised.Subject == _key:
-                Clear();
-                break;
+            return;
+        }
+
+        // A chosen party member stays chosen.
+        if (damage.Subject == self && damage.Target != self && !_party.Contains(_key) && !_asAlly)
+        {
+            Select(damage.Target);
+        }
+        else if (damage.Target == self && Key.IsEmpty)
+        {
+            Select(damage.Subject);
+        }
+    }
+
+    internal void ResetFromReplica() => Clear();
+
+    internal void EntityDied(EntityDiedRaised died)
+    {
+        if (died.Subject == Context.Player.Key || died.Subject == _key)
+        {
+            Clear();
         }
     }
 

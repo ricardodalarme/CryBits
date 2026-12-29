@@ -31,7 +31,7 @@ public sealed class MapMarkBookTests
         var (screens, runtime, _) = Enter(ClientContentFixture.StorySnapshot());
         var minimap = screens.Get<MinimapWindow>();
         runtime.Publish(
-            ClientEvent.MapMarked(
+            MapMarksRaised.Create(
                 1,
                 ClientContentFixture.Map,
                 [
@@ -59,7 +59,7 @@ public sealed class MapMarkBookTests
         );
 
         runtime.Publish(
-            ClientEvent.MapMarked(
+            MapMarksRaised.Create(
                 2,
                 new MapId(Guid.NewGuid()),
                 [new MapMark(MapMarkKind.Party, Guid.NewGuid(), 1024, 1024, string.Empty)]
@@ -120,7 +120,7 @@ public sealed class MapMarkBookTests
         var (screens, runtime, _) = Enter(ClientContentFixture.StorySnapshot());
         var book = screens.Get<MinimapWindow>().Marks;
         runtime.Publish(
-            ClientEvent.MapMarked(
+            MapMarksRaised.Create(
                 1,
                 ClientContentFixture.Map,
                 [new MapMark(MapMarkKind.Note, Guid.Empty, 1024, 1024, "Herbs")]

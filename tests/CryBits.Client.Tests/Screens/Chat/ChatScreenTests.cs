@@ -1,5 +1,4 @@
 using CryBits.Client.Chat;
-using CryBits.Client.Events;
 using CryBits.Client.Hud;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Testing;

@@ -74,5 +74,12 @@ public sealed class MiningClient : IClientModule
                     );
                 }
             })
-            .AddEventSound<Mined>("mining.mined_sound", _ => StrikeSound);
+            .AddEventSound<Mined>("mining.mined_sound", _ => StrikeSound)
+            .HandleClientEvent<OreMined>(
+                (_, context) =>
+                {
+                    context.State<MiningState>().Mined++;
+                    context.Changed();
+                }
+            );
 }

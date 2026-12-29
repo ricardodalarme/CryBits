@@ -182,33 +182,30 @@ public sealed class MapMarkBook(ScreenContext context, FogVersion fog) : ScreenP
         return _marks;
     }
 
-    /// <inheritdoc />
-    public override void OnEvent(in ClientEvent raised)
+    internal void ShowMarks(MapMarksRaised marks)
     {
-        if (raised is MapMarksRaised marks)
-        {
-            ForgetAnotherCharacter();
-            _toldMap = marks.Map;
-            _told = marks.Marks;
-            Context.Changed();
-        }
-        else if (raised is MapExploredRaised explored)
-        {
-            ForgetAnotherCharacter();
-            if (_exploredMap != explored.Map)
-            {
-                _exploredMap = explored.Map;
-                _explored.Clear();
-            }
+        ForgetAnotherCharacter();
+        _toldMap = marks.Map;
+        _told = marks.Marks;
+        Context.Changed();
+    }
 
-            foreach (var chunk in explored.Chunks)
-            {
-                _explored[(chunk.X, chunk.Y)] = chunk.Cells;
-            }
-
-            _fog.Next();
-            Context.Changed();
+    internal void ShowExplored(MapExploredRaised explored)
+    {
+        ForgetAnotherCharacter();
+        if (_exploredMap != explored.Map)
+        {
+            _exploredMap = explored.Map;
+            _explored.Clear();
         }
+
+        foreach (var chunk in explored.Chunks)
+        {
+            _explored[(chunk.X, chunk.Y)] = chunk.Cells;
+        }
+
+        _fog.Next();
+        Context.Changed();
     }
 
     private static int Tile(int units) => (units / WorldUnits.PerTile) - (units % WorldUnits.PerTile < 0 ? 1 : 0);

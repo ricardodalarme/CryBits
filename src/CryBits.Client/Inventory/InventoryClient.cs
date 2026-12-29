@@ -1,4 +1,3 @@
-using CryBits.Client.Events;
 using CryBits.Client.Modules;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.GroundItems;
@@ -18,6 +17,6 @@ public sealed class InventoryClient : IClientModule
             .HandleEvent<ItemDroppedEvent>(static (_, _) => { })
             .HandleEvent<ItemPickedUpEvent>(
                 static (picked, events) =>
-                    events.Publish(ClientEvent.PickUp((ulong)picked.Tick.Value, events.KeyOf(picked.Entity)))
+                    events.Publish(PickUpRaised.Create((ulong)picked.Tick.Value, events.KeyOf(picked.Entity)))
             );
 }

@@ -1,4 +1,5 @@
-using CryBits.Client.Events;
+using CryBits.Client.Combat;
+using CryBits.Client.Progression;
 using CryBits.Client.Screens;
 using CryBits.Client.World;
 using CryBits.Contracts.Common;
@@ -16,8 +17,8 @@ public sealed class WorldFeedbackTests
     public void Hits_and_experience_float_over_their_owner_and_fade()
     {
         var labels = new WorldLabels(default, 16);
-        Feedback.Show(labels, ClientEvent.Damage(1, Self, Spider, 12, critical: false), Self);
-        Feedback.Show(labels, ClientEvent.Experience(1, Self, 40), Self);
+        Feedback.Show(labels, DamageRaised.Create(1, Self, Spider, 12, critical: false), Self);
+        Feedback.Show(labels, ExperienceRaised.Create(1, Self, 40), Self);
         LabelSubject[] subjects =
         [
             new(Spider, 100, 80, "Spider", new Rgba(255, 0, 0, 255), 0.5),
@@ -36,7 +37,7 @@ public sealed class WorldFeedbackTests
     public void A_critical_hit_is_announced_with_an_exclamation_mark()
     {
         var labels = new WorldLabels(default, 16);
-        Feedback.Show(labels, ClientEvent.Damage(1, Self, Spider, 27, critical: true), Self);
+        Feedback.Show(labels, DamageRaised.Create(1, Self, Spider, 27, critical: true), Self);
 
         string[] texts =
         [

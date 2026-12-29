@@ -120,7 +120,7 @@ public sealed class TargetHudTests
         Assert.Equal(string.Empty, screens.Bindings.Values["target.health"]());
         Assert.Equal(0d, screens.Bindings.Percents["target.health_percent"]());
 
-        runtime.Publish(ClientEvent.Damage(101, Local, FirstNpc, 10, critical: false));
+        runtime.Publish(DamageRaised.Create(101, Local, FirstNpc, 10, critical: false));
         screens.Update();
 
         Assert.True(screens.Bindings.Flags["target.visible"]());
@@ -415,12 +415,12 @@ public sealed class TargetHudTests
         screens.Update();
 
         Assert.True(screens.State<PlayerTarget>().Select(SecondNpc));
-        runtime.Publish(ClientEvent.Damage(101, FirstNpc, Local, 5, critical: false));
+        runtime.Publish(DamageRaised.Create(101, FirstNpc, Local, 5, critical: false));
         screens.Update();
         Assert.Equal(SecondNpc, screens.State<PlayerTarget>().Key);
 
         screens.State<PlayerTarget>().Clear();
-        runtime.Publish(ClientEvent.Damage(102, FirstNpc, Local, 5, critical: false));
+        runtime.Publish(DamageRaised.Create(102, FirstNpc, Local, 5, critical: false));
         screens.Update();
         Assert.Equal(FirstNpc, screens.State<PlayerTarget>().Key);
     }
@@ -457,7 +457,7 @@ public sealed class TargetHudTests
         );
         var target = screens.State<PlayerTarget>();
         runtime.Publish(
-            ClientEvent.PartyRoster(
+            PartyRosterRaised.Create(
                 100,
                 Local,
                 [
@@ -478,7 +478,7 @@ public sealed class TargetHudTests
         Assert.Equal(Far, target.Key);
 
         // The healer's own damage does not pull the choice off a friend, and a swing never picks one.
-        runtime.Publish(ClientEvent.Damage(101, Local, FirstNpc, 5, critical: false));
+        runtime.Publish(DamageRaised.Create(101, Local, FirstNpc, 5, critical: false));
         screens.Update();
         Assert.Equal(Far, target.Key);
         Assert.True(target.Select(Near));
@@ -506,7 +506,7 @@ public sealed class TargetHudTests
         var screens = new ScreenList(session, runtime, world, player, () => content);
         var party = screens.State<PartyRoster>();
         runtime.Publish(
-            ClientEvent.PartyRoster(
+            PartyRosterRaised.Create(
                 100,
                 Local,
                 [new ClientPartyMember(Local, "Hero", 100, 100), new ClientPartyMember(Near, "Near", 100, 100)]
@@ -514,7 +514,7 @@ public sealed class TargetHudTests
         );
         screens.Update();
 
-        runtime.Publish(ClientEvent.ReplicaReset(101));
+        runtime.Publish(ReplicaResetRaised.Create(101));
         screens.Update();
         Assert.True(party.Contains(Near));
 

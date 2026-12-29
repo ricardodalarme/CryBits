@@ -1,4 +1,3 @@
-using CryBits.Client.Events;
 using CryBits.Client.Modules;
 using CryBits.Client.Social;
 using CryBits.Gameplay.Shared.Party;
@@ -16,13 +15,13 @@ public sealed class PartyClient : IClientModule
             .HandleEvent<PartyChangedEvent>(
                 static (change, events) =>
                     events.Publish(
-                        ClientEvent.Party((ulong)change.Tick.Value, change.Entity, change.Kind, change.Leader)
+                        PartyRaised.Create((ulong)change.Tick.Value, change.Entity, change.Kind, change.Leader)
                     )
             )
             .HandleEvent<PartyRosterNotice>(
                 static (roster, events) =>
                     events.Publish(
-                        ClientEvent.PartyRoster(
+                        PartyRosterRaised.Create(
                             (ulong)roster.Tick.Value,
                             roster.Leader,
                             [
@@ -35,5 +34,19 @@ public sealed class PartyClient : IClientModule
                             ]
                         )
                     )
+            )
+            .HandleClientEvent<PartyRaised>(
+                (party, context) =>
+                {
+                    context.State<PartyRoster>().Read(party);
+                    context.State<PartyState>().Read(party);
+                }
+            )
+            .HandleClientEvent<PartyRosterRaised>(
+                (roster, context) =>
+                {
+                    context.State<PartyRoster>().Read(roster);
+                    context.State<PartyState>().Read(roster);
+                }
             );
 }

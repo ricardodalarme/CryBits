@@ -52,24 +52,31 @@ public sealed class CombatState(ScreenContext context) : ScreenPart(context)
         Context.Changed();
     }
 
-    /// <inheritdoc />
-    public override void OnEvent(in ClientEvent raised)
+    internal void Read(DamageRaised damage)
     {
         var self = Context.Player.Key;
-        switch (raised)
+        if (damage.Outcome == HitOutcome.Heal)
         {
-            // Healing starts no fight and picks no target.
-            case DamageRaised damage
-                when damage.Outcome != HitOutcome.Heal && damage.Subject == self && damage.Target != self:
-                Record(damage.Target);
-                break;
-            case DamageRaised damage when damage.Outcome != HitOutcome.Heal && damage.Target == self:
-                Record(damage.Subject);
-                break;
-            case ReplicaResetRaised:
-            case EntityDiedRaised when raised.Subject == self:
-                Clear();
-                break;
+            return;
+        }
+
+        if (damage.Subject == self && damage.Target != self)
+        {
+            Record(damage.Target);
+        }
+        else if (damage.Target == self)
+        {
+            Record(damage.Subject);
+        }
+    }
+
+    internal void ResetFromReplica() => Clear();
+
+    internal void EntityDied(EntityDiedRaised died)
+    {
+        if (died.Subject == Context.Player.Key)
+        {
+            Clear();
         }
     }
 }

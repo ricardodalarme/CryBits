@@ -178,7 +178,7 @@ public sealed class ClientRuntime : IReplicaChangeSink
 
         // The event carries the shared contract enum directly; there is no mirror to map.
         Publish(
-            ClientEvent.CommandRejected(
+            CommandRejectedRaised.Create(
                 TickOf(rejected.Tick),
                 LocalPlayerKey,
                 rejected.Reason,
@@ -278,13 +278,13 @@ public sealed class ClientRuntime : IReplicaChangeSink
         // The keyframe replaced the live set without emitting a despawn per old entity. Tell the UI to
         // drop its per-entity cache and rebuild from the replica; the new spawns follow in this same
         // publish pass, so the replica holds the new set by the time the UI drains.
-        Events.Publish(ClientEvent.ReplicaReset(_tick));
+        Events.Publish(ReplicaResetRaised.Create(_tick));
     }
 
     /// <inheritdoc />
     void IReplicaChangeSink.OnEntitySpawned(ReplicaEntity entity)
     {
-        Events.Publish(ClientEvent.EntitySpawned(_tick, entity.Key));
+        Events.Publish(EntitySpawnedRaised.Create(_tick, entity.Key));
     }
 
     /// <inheritdoc />
@@ -302,14 +302,14 @@ public sealed class ClientRuntime : IReplicaChangeSink
 
         if (positionChanged)
         {
-            Events.Publish(ClientEvent.EntityMoved(_tick, entity.Key));
+            Events.Publish(EntityMovedRaised.Create(_tick, entity.Key));
         }
     }
 
     /// <inheritdoc />
     void IReplicaChangeSink.OnEntityDespawned(ReplicaEntity entity)
     {
-        Events.Publish(ClientEvent.EntityDespawned(_tick, entity.Key));
+        Events.Publish(EntityDespawnedRaised.Create(_tick, entity.Key));
     }
 
     private static ulong TickOf(Core.Time.Tick tick) => tick.Value > 0 ? (ulong)tick.Value : 0;

@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using CryBits.Client.Events;
 using CryBits.Client.Interface;
 using CryBits.Client.Inventory;
 using CryBits.Client.Items;
@@ -113,22 +112,19 @@ public sealed class BankState(ScreenContext context) : ScreenPart(context), Inve
         _ = Context.Requests.Run(async () => await Context.Session.Commands.SendModuleCommandAsync(new CloseBank()));
     }
 
-    /// <inheritdoc />
-    public override void OnEvent(in ClientEvent raised)
+    internal void Read(BankShownRaised shown)
     {
-        if (raised.Subject != Context.Player.Key)
+        if (shown.Subject == Context.Player.Key && shown.Bank is { } part)
         {
-            return;
+            Receive(part);
         }
+    }
 
-        switch (raised)
+    internal void Read(BankClosedRaised closed)
+    {
+        if (closed.Subject == Context.Player.Key)
         {
-            case BankShownRaised shown when shown.Bank is { } part:
-                Receive(part);
-                break;
-            case BankClosedRaised:
-                Forget();
-                break;
+            Forget();
         }
     }
 

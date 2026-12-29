@@ -1,5 +1,4 @@
 using System.Globalization;
-using CryBits.Client.Events;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
 

@@ -1,3 +1,4 @@
+using CryBits.Client.Chat;
 using CryBits.Client.Events;
 using CryBits.Networking.Messages;
 using CryBits.Server.Admin;
@@ -47,6 +48,10 @@ public sealed partial class OnlineTwoPlayerTests
                 {
                     helperLines.Add(helperChat.Message ?? string.Empty);
                 }
+                else if (helperEvent is SystemMessageRaised helperSystem)
+                {
+                    helperLines.Add(helperSystem.Message ?? string.Empty);
+                }
             }
 
             while (targetEvents.TryRead(out var targetEvent))
@@ -55,6 +60,10 @@ public sealed partial class OnlineTwoPlayerTests
                 if (targetEvent is ChatRaised targetChat)
                 {
                     targetLines.Add(targetChat.Message ?? string.Empty);
+                }
+                else if (targetEvent is SystemMessageRaised targetSystem)
+                {
+                    targetLines.Add(targetSystem.Message ?? string.Empty);
                 }
             }
 

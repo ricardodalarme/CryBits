@@ -1,4 +1,3 @@
-using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Client.Items;
@@ -120,17 +119,9 @@ public sealed class ProfileWindow(ScreenContext context, ITargetedPlayer target)
         bindings.Lists["profile.gear"] = Rows;
     }
 
-    /// <inheritdoc />
-    public override void OnEvent(in ClientEvent raised)
+    internal void Read(PlayerInspectedRaised inspected)
     {
-        if (raised is ReplicaResetRaised)
-        {
-            _seen = null;
-            IsOpen = false;
-            return;
-        }
-
-        if (raised is not PlayerInspectedRaised inspected || inspected.Seen is not { } seen)
+        if (inspected.Seen is not { } seen)
         {
             return;
         }
@@ -145,6 +136,12 @@ public sealed class ProfileWindow(ScreenContext context, ITargetedPlayer target)
 
         IsOpen = true;
         Context.Changed();
+    }
+
+    internal void ResetFromReplica()
+    {
+        _seen = null;
+        IsOpen = false;
     }
 
     /// <inheritdoc />

@@ -114,9 +114,9 @@ public sealed class AdminWireTests
             session.Pump();
             while (reader.TryRead(out var next))
             {
-                if (next is ChatRaised chat)
+                if (next is SystemMessageRaised message)
                 {
-                    observed = chat.Message;
+                    observed = message.Message;
                 }
             }
         }
@@ -157,9 +157,9 @@ public sealed class AdminWireTests
             session.Pump();
             while (reader.TryRead(out var next))
             {
-                if (next is ChatRaised chat)
+                if (next is SystemMessageRaised message)
                 {
-                    waiting = chat.Message;
+                    waiting = message.Message;
                 }
             }
         }

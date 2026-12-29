@@ -1,4 +1,6 @@
+using CryBits.Client.Combat;
 using CryBits.Client.Events;
+using CryBits.Client.Spells;
 using CryBits.Client.World;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
@@ -20,22 +22,22 @@ public sealed class WorldAnimationCuesTests
     {
         var cues = new WorldAnimationCues();
 
-        cues.Record(ClientEvent.Damage(1, Self, Spider, 12, critical: false), tick: 10);
+        cues.Record(DamageRaised.Create(1, Self, Spider, 12, critical: false), tick: 10);
 
         Assert.Equal(new CharacterAnimationCue(CharacterAnimation.Attack, 10), cues.CueFor(Self));
         Assert.Equal(new CharacterAnimationCue(CharacterAnimation.Hurt, 10), cues.CueFor(Spider));
 
-        cues.Record(ClientEvent.EntityDied(2, Spider, Self), tick: 12);
+        cues.Record(EntityDiedRaised.Create(2, Spider, Self), tick: 12);
 
         Assert.Equal(new CharacterAnimationCue(CharacterAnimation.Death, 12), cues.CueFor(Spider));
         Assert.Equal(new CharacterAnimationCue(CharacterAnimation.Attack, 10), cues.CueFor(Self));
 
-        cues.Record(ClientEvent.EntityDespawned(3, Spider), tick: 13);
+        cues.Record(EntityDespawnedRaised.Create(3, Spider), tick: 13);
 
         Assert.Null(cues.CueFor(Spider));
         Assert.Equal(new CharacterAnimationCue(CharacterAnimation.Attack, 10), cues.CueFor(Self));
 
-        cues.Record(ClientEvent.ReplicaReset(4), tick: 14);
+        cues.Record(ReplicaResetRaised.Create(4), tick: 14);
 
         Assert.Null(cues.CueFor(Self));
     }
@@ -45,12 +47,12 @@ public sealed class WorldAnimationCuesTests
     {
         var cues = new WorldAnimationCues();
 
-        cues.Record(ClientEvent.Swung(1, Spider), tick: 10);
+        cues.Record(SwungRaised.Create(1, Spider), tick: 10);
 
         Assert.Equal(new CharacterAnimationCue(CharacterAnimation.Attack, 10), cues.CueFor(Spider));
-        Assert.Equal("swing", Client.Audio.SoundBoard.Cue(ClientEvent.Swung(1, Spider), Self));
+        Assert.Equal("swing", Client.Audio.SoundBoard.Cue(SwungRaised.Create(1, Spider), Self));
         // Its own player heard it on the key press.
-        Assert.Null(Client.Audio.SoundBoard.Cue(ClientEvent.Swung(1, Self), Self));
+        Assert.Null(Client.Audio.SoundBoard.Cue(SwungRaised.Create(1, Self), Self));
     }
 
     /// <summary>A cast spell and an animation started by name reach the character.</summary>
@@ -80,13 +82,13 @@ public sealed class WorldAnimationCuesTests
     {
         var cues = new WorldAnimationCues();
 
-        cues.Record(ClientEvent.Spell(1, Self, Spider, Guid.NewGuid(), SpellEventKind.Cast), tick: 10);
-        cues.Record(ClientEvent.Damage(1, Self, Spider, 18, critical: false, source: DamageSource.Effect), tick: 11);
+        cues.Record(SpellRaised.Create(1, Self, Spider, Guid.NewGuid(), SpellEventKind.Cast), tick: 10);
+        cues.Record(DamageRaised.Create(1, Self, Spider, 18, critical: false, source: DamageSource.Effect), tick: 11);
 
         Assert.Equal(new CharacterAnimationCue(CharacterAnimation.Cast, 10), cues.CueFor(Self));
         Assert.Equal(CharacterAnimation.Hurt, cues.CueFor(Spider)!.Value.Animation);
 
-        cues.Record(ClientEvent.Damage(2, Self, Spider, 3, critical: false), tick: 12);
+        cues.Record(DamageRaised.Create(2, Self, Spider, 3, critical: false), tick: 12);
 
         Assert.Equal(CharacterAnimation.Attack, cues.CueFor(Self)!.Value.Animation);
     }
@@ -97,8 +99,8 @@ public sealed class WorldAnimationCuesTests
     {
         var cues = new WorldAnimationCues();
 
-        cues.Record(ClientEvent.Swung(1, Self), tick: 10);
-        cues.Record(ClientEvent.Damage(2, Self, Spider, 12, critical: false), tick: 13);
+        cues.Record(SwungRaised.Create(1, Self), tick: 10);
+        cues.Record(DamageRaised.Create(2, Self, Spider, 12, critical: false), tick: 13);
 
         Assert.Equal(new CharacterAnimationCue(CharacterAnimation.Attack, 10), cues.CueFor(Self));
         Assert.Equal(new CharacterAnimationCue(CharacterAnimation.Hurt, 13), cues.CueFor(Spider));
@@ -121,9 +123,9 @@ public sealed class WorldAnimationCuesTests
     {
         var cues = new WorldAnimationCues();
 
-        cues.Record(ClientEvent.Damage(1, Self, Spider, 12, critical: false), tick: 10);
-        cues.Record(ClientEvent.Damage(2, Spider, Self, 3, critical: false), tick: 11);
-        cues.Record(ClientEvent.Damage(3, Spider, Self, 3, critical: false), tick: 12);
+        cues.Record(DamageRaised.Create(1, Self, Spider, 12, critical: false), tick: 10);
+        cues.Record(DamageRaised.Create(2, Spider, Self, 3, critical: false), tick: 11);
+        cues.Record(DamageRaised.Create(3, Spider, Self, 3, critical: false), tick: 12);
 
         Assert.Equal(new CharacterAnimationCue(CharacterAnimation.Hurt, 12, 10), cues.CueFor(Self));
     }
@@ -133,7 +135,7 @@ public sealed class WorldAnimationCuesTests
     public void A_death_cue_ends_when_the_entity_comes_back_to_life()
     {
         var cues = new WorldAnimationCues();
-        cues.Record(ClientEvent.EntityDied(1, Self, Spider), tick: 10);
+        cues.Record(EntityDiedRaised.Create(1, Self, Spider), tick: 10);
 
         cues.Observe(Self, dead: false);
         Assert.NotNull(cues.CueFor(Self));

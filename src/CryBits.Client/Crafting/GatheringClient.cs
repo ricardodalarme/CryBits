@@ -1,4 +1,3 @@
-using CryBits.Client.Events;
 using CryBits.Client.Modules;
 using CryBits.Gameplay.Shared.Gathering;
 
@@ -14,7 +13,8 @@ public sealed class GatheringClient : IClientModule
             .HandleEvent<GatheredEvent>(
                 static (got, events) =>
                     events.Publish(
-                        ClientEvent.Gathered((ulong)got.Tick.Value, events.KeyOf(got.Entity), got.Item, got.Amount)
+                        GatheredRaised.Create((ulong)got.Tick.Value, events.KeyOf(got.Entity), got.Item, got.Amount)
                     )
-            );
+            )
+            .HandleClientEvent<GatheredRaised>((gathered, context) => context.State<GatheringState>().Read(gathered));
 }

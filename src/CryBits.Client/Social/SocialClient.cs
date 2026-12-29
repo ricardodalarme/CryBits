@@ -12,6 +12,10 @@ public sealed class SocialClient : IClientModule
         client
             .AddState<PlayerNames>(context => new PlayerNames(context))
             .HandleEvent<InspectionNotice>(
-                static (seen, events) => events.Publish(ClientEvent.PlayerInspected(events.KeyOf(seen.Viewer), seen))
-            );
+                static (seen, events) => events.Publish(PlayerInspectedRaised.Create(events.KeyOf(seen.Viewer), seen))
+            )
+            .HandleClientEvent<PlayerInspectedRaised>(
+                (inspected, context) => context.Window<ProfileWindow>().Read(inspected)
+            )
+            .HandleClientEvent<ReplicaResetRaised>((_, context) => context.Window<ProfileWindow>().ResetFromReplica());
 }

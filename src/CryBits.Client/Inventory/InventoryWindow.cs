@@ -1,6 +1,5 @@
 using System.Globalization;
 using CryBits.Client.Chat;
-using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Client.Items;
@@ -57,18 +56,8 @@ public sealed class InventoryWindow : ClientWindow
         _grids.Take(InventoryGrid, InventoryGrid, MoveInventory);
     }
 
-    /// <inheritdoc />
-    public override void OnEvent(in ClientEvent raised)
-    {
-        // The bag opens beside a shop, to sell from.
-        if (
-            raised is ShopOpenedRaised or BankShownRaised or CraftingOpenedRaised
-            && raised.Subject == Context.Player.Key
-        )
-        {
-            IsOpen = true;
-        }
-    }
+    /// <summary>Opens the bag beside a shop, bank or craft place, to sell from or move things.</summary>
+    internal void OpenBeside() => IsOpen = true;
 
     /// <inheritdoc />
     public override WindowKind Kind => WindowKind.Items;

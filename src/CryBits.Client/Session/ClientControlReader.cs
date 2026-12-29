@@ -6,7 +6,6 @@ using CryBits.Content.Localization;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
-using CryBits.Gameplay.Shared.Chat;
 using CryBits.Networking.Errors;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
@@ -67,7 +66,7 @@ public sealed class ClientControlReader
             case MessageIds.ServerNotice:
                 if (_decoder.TryRead(frame, out ServerNotice notice))
                 {
-                    _runtime.Publish(ClientEvent.Chat(0, EntityKey.Empty, ChatChannel.System, notice.Message));
+                    _runtime.Publish(SystemMessageRaised.Create(0, EntityKey.Empty, notice.Message));
                     EventCount++;
                 }
 
@@ -83,7 +82,7 @@ public sealed class ClientControlReader
                                 : "Administrative command failed with code " + adminResult.ErrorCode + "."
                         )
                         : adminResult.Message;
-                    _runtime.Publish(ClientEvent.Chat(0, EntityKey.Empty, ChatChannel.System, adminText));
+                    _runtime.Publish(SystemMessageRaised.Create(0, EntityKey.Empty, adminText));
                     EventCount++;
                 }
 
@@ -95,10 +94,9 @@ public sealed class ClientControlReader
                     if (reportsPage.Reports.Length == 0)
                     {
                         _runtime.Publish(
-                            ClientEvent.Chat(
+                            SystemMessageRaised.Create(
                                 0,
                                 EntityKey.Empty,
-                                ChatChannel.System,
                                 $"Reports page {reportsPage.Page} has no reports ({reportsPage.Total} total)."
                             )
                         );
@@ -108,10 +106,9 @@ public sealed class ClientControlReader
                         foreach (var report in reportsPage.Reports)
                         {
                             _runtime.Publish(
-                                ClientEvent.Chat(
+                                SystemMessageRaised.Create(
                                     0,
                                     EntityKey.Empty,
-                                    ChatChannel.System,
                                     $"#{report.Number} {report.Target}: {report.Reason}"
                                 )
                             );
@@ -128,10 +125,9 @@ public sealed class ClientControlReader
                 {
                     ServerError = (ProtocolErrorCode)error.Code;
                     _runtime.Publish(
-                        ClientEvent.Chat(
+                        SystemMessageRaised.Create(
                             0,
                             EntityKey.Empty,
-                            ChatChannel.System,
                             "The server reported protocol error " + error.Code + "."
                         )
                     );
@@ -204,8 +200,7 @@ public sealed class ClientControlReader
 
         public void Publish(ClientEvent raised) => reader._runtime.Publish(raised);
 
-        public void Log(string message) =>
-            reader._runtime.Publish(ClientEvent.Chat(tick, subject, ChatChannel.System, message));
+        public void Log(string message) => reader._runtime.Publish(SystemMessageRaised.Create(tick, subject, message));
 
         public string Text(LocalizationKey key) =>
             reader._activeContent.Snapshot?.Localization.Get(key) is { Length: > 0 } text ? text : key.Value;

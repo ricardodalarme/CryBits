@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using CryBits.Client.Events;
+using CryBits.Client.Screens;
 using CryBits.Contracts.Modules;
 
 namespace CryBits.Client.Modules;
@@ -11,6 +13,7 @@ public sealed class ClientModel
     private readonly Dictionary<Type, ModuleEventHandler[]> _eventHandlers;
     private readonly Dictionary<string, EntityVisual> _visuals;
     private readonly Dictionary<string, ModuleEventSound> _eventSounds;
+    private readonly Dictionary<Type, ModuleClientEventReader[]> _clientEventReaders;
 
     internal ClientModel(
         ImmutableArray<NamedValue> values,
@@ -20,7 +23,8 @@ public sealed class ClientModel
         ImmutableArray<ModuleEventSound> eventSounds = default,
         ImmutableArray<ModuleWindow> windows = default,
         ImmutableArray<ModuleState> states = default,
-        ImmutableArray<ModuleAction> actions = default
+        ImmutableArray<ModuleAction> actions = default,
+        ImmutableArray<ModuleClientEventReader> clientEventReaders = default
     )
     {
         Values = values.IsDefault ? [] : values;
@@ -40,6 +44,9 @@ public sealed class ClientModel
             .ToDictionary(group => group.Key, group => group.ToArray());
         _visuals = Visuals.ToDictionary(v => v.Name, StringComparer.Ordinal);
         _eventSounds = EventSounds.ToDictionary(s => s.Name, StringComparer.Ordinal);
+        _clientEventReaders = (clientEventReaders.IsDefault ? [] : clientEventReaders)
+            .GroupBy(reader => reader.EventType)
+            .ToDictionary(group => group.Key, group => group.ToArray());
     }
 
     /// <summary>Every value, in name order.</summary>
@@ -77,6 +84,25 @@ public sealed class ClientModel
 
     /// <summary>The event-sound mapping with a name, or <see langword="null"/>.</summary>
     public ModuleEventSound? EventSound(string name) => _eventSounds.GetValueOrDefault(name);
+
+    /// <summary>Lets each feature registered for the event's type read it.</summary>
+    /// <param name="raised">What happened.</param>
+    /// <param name="context">What the readers can see.</param>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    public void ReadClientEvent(ClientEvent raised, ScreenContext context)
+    {
+        ArgumentNullException.ThrowIfNull(raised);
+        ArgumentNullException.ThrowIfNull(context);
+        if (!_clientEventReaders.TryGetValue(raised.GetType(), out var readers))
+        {
+            return;
+        }
+
+        foreach (var reader in readers)
+        {
+            reader.Read(raised, context);
+        }
+    }
 
     /// <summary>Runs every handler registered for the decoded event's type.</summary>
     /// <param name="value">The decoded module event.</param>

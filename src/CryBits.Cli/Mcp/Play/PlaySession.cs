@@ -3,9 +3,12 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using CryBits.Client.Bank;
+using CryBits.Client.Chat;
+using CryBits.Client.Combat;
 using CryBits.Client.Crafting;
 using CryBits.Client.Dialogues;
 using CryBits.Client.Events;
+using CryBits.Client.Progression;
 using CryBits.Client.Quests;
 using CryBits.Client.Session;
 using CryBits.Client.Shops;
@@ -13,7 +16,6 @@ using CryBits.Client.Trade;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
-using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
@@ -942,6 +944,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         happened switch
         {
             ChatRaised chat => $"chat {Who(chat.Subject)}: {chat.Message}",
+            SystemMessageRaised system => $"chat {Who(system.Subject)}: {system.Message}",
             EventCueRaised cue when cue.Page == EventCueEvent.CommandListed => CommandListed(cue),
             EventCueRaised cue => cue.CueCommand(Content) switch
             {

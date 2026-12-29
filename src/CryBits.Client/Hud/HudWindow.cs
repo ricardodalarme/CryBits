@@ -4,6 +4,7 @@ using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Client.Items;
+using CryBits.Client.Progression;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
@@ -66,58 +67,74 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
         return false;
     }
 
-    /// <inheritdoc />
-    public override void OnEvent(in ClientEvent raised)
-    {
-        var self = Context.Player.Key;
-        switch (raised)
-        {
-            case ChatRaised chat:
-                Heard(chat);
-                break;
-            case DamageRaised damage when damage.Outcome != HitOutcome.Heal:
-                var plain = damage.Outcome is HitOutcome.Normal or HitOutcome.Critical;
-                if (damage.Subject == self && damage.Target != self)
-                {
-                    Context
-                        .State<ChatLog>()
-                        .Add(
-                            plain
-                                ? Context.Texts.Format(
-                                    "ui.chat.hit_dealt",
-                                    "You hit {0} for {1}.",
-                                    Context.Names.Of(damage.Target),
-                                    damage.DamageAmount
-                                )
-                                : HitText.Of(Context, damage)
-                        );
-                }
-                else if (damage.Target == self)
-                {
-                    Context
-                        .State<ChatLog>()
-                        .Add(
-                            plain
-                                ? Context.Texts.Format(
-                                    "ui.chat.hit_taken",
-                                    "{0} hits you for {1}.",
-                                    Context.Names.Of(damage.Subject),
-                                    damage.DamageAmount
-                                )
-                                : HitText.Of(Context, damage)
-                        );
-                }
+    internal void Read(ChatRaised chat) => Heard(chat);
 
-                break;
-            case ExperienceRaised experience when experience.Subject == self:
-                Context
-                    .State<ChatLog>()
-                    .Add(Context.Texts.Format("ui.chat.experience", "You gain {0} experience.", experience.Amount));
-                break;
-            case EntityDiedRaised when raised.Subject == self:
-                Context.State<ChatLog>().Add(Context.Texts.Local("ui.chat.defeated", "You were defeated."));
-                Context.State<ChatLog>().Announce(DeathNotice(), 6);
-                break;
+    internal void Read(SystemMessageRaised line)
+    {
+        Context.State<ChatLog>().Add(line.Message);
+        if (IsBoss(line.Subject))
+        {
+            Context.State<ChatLog>().Announce(line.Message);
+        }
+    }
+
+    internal void Read(DamageRaised damage)
+    {
+        if (damage.Outcome == HitOutcome.Heal)
+        {
+            return;
+        }
+
+        var self = Context.Player.Key;
+        var plain = damage.Outcome is HitOutcome.Normal or HitOutcome.Critical;
+        if (damage.Subject == self && damage.Target != self)
+        {
+            Context
+                .State<ChatLog>()
+                .Add(
+                    plain
+                        ? Context.Texts.Format(
+                            "ui.chat.hit_dealt",
+                            "You hit {0} for {1}.",
+                            Context.Names.Of(damage.Target),
+                            damage.DamageAmount
+                        )
+                        : HitText.Of(Context, damage)
+                );
+        }
+        else if (damage.Target == self)
+        {
+            Context
+                .State<ChatLog>()
+                .Add(
+                    plain
+                        ? Context.Texts.Format(
+                            "ui.chat.hit_taken",
+                            "{0} hits you for {1}.",
+                            Context.Names.Of(damage.Subject),
+                            damage.DamageAmount
+                        )
+                        : HitText.Of(Context, damage)
+                );
+        }
+    }
+
+    internal void Read(ExperienceRaised experience)
+    {
+        if (experience.Subject == Context.Player.Key)
+        {
+            Context
+                .State<ChatLog>()
+                .Add(Context.Texts.Format("ui.chat.experience", "You gain {0} experience.", experience.Amount));
+        }
+    }
+
+    internal void Read(EntityDiedRaised died)
+    {
+        if (died.Subject == Context.Player.Key)
+        {
+            Context.State<ChatLog>().Add(Context.Texts.Local("ui.chat.defeated", "You were defeated."));
+            Context.State<ChatLog>().Announce(DeathNotice(), 6);
         }
     }
 

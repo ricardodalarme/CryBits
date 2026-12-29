@@ -15,7 +15,7 @@ public sealed class DialoguesClient : IClientModule
             .HandleEvent<DialogueShownEvent>(
                 static (shown, events) =>
                     events.Publish(
-                        ClientEvent.DialogueShown(
+                        DialogueShownRaised.Create(
                             (ulong)shown.Tick.Value,
                             events.KeyOf(shown.Entity),
                             shown.Speaker,
@@ -27,12 +27,12 @@ public sealed class DialoguesClient : IClientModule
             )
             .HandleEvent<DialogueClosedEvent>(
                 static (closed, events) =>
-                    events.Publish(ClientEvent.DialogueClosed((ulong)closed.Tick.Value, events.KeyOf(closed.Entity)))
+                    events.Publish(DialogueClosedRaised.Create((ulong)closed.Tick.Value, events.KeyOf(closed.Entity)))
             )
             .HandleEvent<EventShown>(
                 static (cue, events) =>
                     events.Publish(
-                        ClientEvent.EventCue(
+                        EventCueRaised.Create(
                             (ulong)cue.Tick.Value,
                             events.KeyOf(cue.Entity),
                             cue.Event.Value,
@@ -41,5 +41,9 @@ public sealed class DialoguesClient : IClientModule
                             cue.Values
                         )
                     )
-            );
+            )
+            .HandleClientEvent<DialogueShownRaised>((shown, context) => context.State<DialogueState>().Read(shown))
+            .HandleClientEvent<EventCueRaised>((cue, context) => context.State<DialogueState>().Read(cue))
+            .HandleClientEvent<DialogueClosedRaised>((closed, context) => context.State<DialogueState>().Read(closed))
+            .HandleClientEvent<ReplicaResetRaised>((_, context) => context.State<DialogueState>().ResetFromReplica());
 }

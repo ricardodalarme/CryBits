@@ -1,4 +1,5 @@
 using CryBits.Client.Bank;
+using CryBits.Client.Chat;
 using CryBits.Client.Combat;
 using CryBits.Client.Crafting;
 using CryBits.Client.Cutscenes;
@@ -21,6 +22,7 @@ using CryBits.Client.Social;
 using CryBits.Client.Spells;
 using CryBits.Client.Statuses;
 using CryBits.Client.Trade;
+using CryBits.Client.World;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
@@ -28,7 +30,6 @@ using CryBits.Gameplay.Shared.Areas;
 using CryBits.Gameplay.Shared.Effects;
 using CryBits.Gameplay.Shared.Maps;
 using CryBits.Gameplay.Shared.Registration;
-using CryBits.Gameplay.Shared.Spells;
 
 namespace CryBits.Client.Startup;
 
@@ -52,7 +53,12 @@ public sealed class BuiltInWindows : IClientModule
         // Maps has no client module of its own: one in Maps would add a folder circle through Modules.
         // The fog count outlives the world, so a picture of it always sees a new number.
         var fog = new FogVersion();
-        client.AddState<MapMarkBook>(context => new MapMarkBook(context, fog));
+        client
+            .AddState<MapMarkBook>(context => new MapMarkBook(context, fog))
+            .HandleClientEvent<MapMarksRaised>((marks, context) => context.State<MapMarkBook>().ShowMarks(marks))
+            .HandleClientEvent<MapExploredRaised>(
+                (explored, context) => context.State<MapMarkBook>().ShowExplored(explored)
+            );
         client.Game.AddClient(new Chat.ChatClient());
         client.Game.AddClient(new DialoguesClient());
         client.Game.AddClient(new InventoryClient());
@@ -63,13 +69,14 @@ public sealed class BuiltInWindows : IClientModule
         client.Game.AddClient(new CraftingClient());
         client.Game.AddClient(new GatheringClient());
         client.Game.AddClient(new ProfessionClient());
+        client.Game.AddClient(new SpellsClient());
         client
             // Prediction reads a refusal before any handler; the screens show nothing for it.
             .HandleEvent<CommandRejectedEvent>(static (_, _) => { })
             .HandleEvent<MapMarks>(
                 static (marks, events) =>
                     events.Publish(
-                        ClientEvent.MapMarked(
+                        MapMarksRaised.Create(
                             marks.Tick,
                             new MapId(marks.Map),
                             marks.Marks.IsDefault ? [] : marks.Marks
@@ -78,12 +85,12 @@ public sealed class BuiltInWindows : IClientModule
             )
             .HandleEvent<MapExplored>(
                 static (explored, events) =>
-                    events.Publish(ClientEvent.Explored(new MapId(explored.Map), explored.Chunks))
+                    events.Publish(MapExploredRaised.Create(new MapId(explored.Map), explored.Chunks))
             )
             .HandleEvent<VisualCueEvent>(
                 static (cue, events) =>
                     events.Publish(
-                        ClientEvent.VisualCue(
+                        VisualCueRaised.Create(
                             (ulong)cue.Tick.Value,
                             events.KeyOf(cue.Entity),
                             cue.Visual,
@@ -94,22 +101,16 @@ public sealed class BuiltInWindows : IClientModule
                         )
                     )
             )
-            .HandleEvent<SpellEvent>(
-                static (spell, events) =>
-                    events.Publish(
-                        ClientEvent.Spell(
-                            (ulong)spell.Tick.Value,
-                            events.KeyOf(spell.Caster),
-                            events.KeyOf(spell.Target),
-                            spell.SpellId.Value,
-                            spell.Kind
-                        )
-                    )
-            )
             .HandleEvent<AreaSpawnedEvent>(static (_, _) => { })
             .HandleEvent<AreaEffectEvent>(static (_, _) => { })
             .HandleEvent<Gameplay.Shared.Summons.SummonSpawnedEvent>(static (_, _) => { })
             .HandleEvent<Gameplay.Shared.Summons.SummonEndedEvent>(static (_, _) => { })
+            .HandleClientEvent<ChatRaised>((chat, context) => context.Window<HudWindow>().Read(chat))
+            .HandleClientEvent<SystemMessageRaised>((line, context) => context.Window<HudWindow>().Read(line))
+            .HandleClientEvent<DamageRaised>((damage, context) => context.Window<HudWindow>().Read(damage))
+            .HandleClientEvent<ExperienceRaised>((experience, context) => context.Window<HudWindow>().Read(experience))
+            .HandleClientEvent<EntityDiedRaised>((died, context) => context.Window<HudWindow>().Read(died))
+            .HandleClientEvent<ReplicaResetRaised>((_, context) => context.Window<HotbarWindow>().ResetFromReplica())
             .AddWindow("rpg.cutscene", context => new CutsceneWindow(context))
             .AddWindow("rpg.menus", context => new MenusWindow(context))
             .AddWindow("rpg.combat_log", context => new CombatLogWindow(context))

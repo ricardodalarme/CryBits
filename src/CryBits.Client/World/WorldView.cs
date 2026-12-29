@@ -1,10 +1,14 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
+using CryBits.Client.Combat;
 using CryBits.Client.Events;
+using CryBits.Client.Inventory;
 using CryBits.Client.Modules;
 using CryBits.Client.MonoGame;
 using CryBits.Client.Prediction;
+using CryBits.Client.Progression;
 using CryBits.Client.Settings;
+using CryBits.Client.Spells;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;

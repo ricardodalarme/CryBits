@@ -1,9 +1,13 @@
 using System.Collections.ObjectModel;
+using CryBits.Client.Bank;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
+using CryBits.Client.Crafting;
+using CryBits.Client.Dialogues;
 using CryBits.Client.Events;
 using CryBits.Client.Login;
 using CryBits.Client.Session;
+using CryBits.Client.Shops;
 using CryBits.Client.Startup;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;

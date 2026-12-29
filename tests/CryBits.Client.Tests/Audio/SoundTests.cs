@@ -1,5 +1,7 @@
 using CryBits.Client.Audio;
+using CryBits.Client.Combat;
 using CryBits.Client.Events;
+using CryBits.Client.Progression;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 
@@ -13,10 +15,10 @@ public sealed class SoundTests
     [Fact]
     public void Events_name_their_sounds()
     {
-        Assert.Equal("hit", SoundBoard.Cue(ClientEvent.Damage(1, Self, Other, 3, false), Self));
-        Assert.Equal("hurt", SoundBoard.Cue(ClientEvent.Damage(1, Other, Self, 3, false), Self));
-        Assert.Equal("death", SoundBoard.Cue(ClientEvent.EntityDied(1, Self, Other), Self));
-        Assert.Null(SoundBoard.Cue(ClientEvent.LevelUp(1, Other, 2), Self));
+        Assert.Equal("hit", SoundBoard.Cue(DamageRaised.Create(1, Self, Other, 3, false), Self));
+        Assert.Equal("hurt", SoundBoard.Cue(DamageRaised.Create(1, Other, Self, 3, false), Self));
+        Assert.Equal("death", SoundBoard.Cue(EntityDiedRaised.Create(1, Self, Other), Self));
+        Assert.Null(SoundBoard.Cue(LevelUpRaised.Create(1, Other, 2), Self));
     }
 
     [Theory]
@@ -80,8 +82,8 @@ public sealed class SoundTests
     [InlineData(HitOutcome.Heal, "heal")]
     public void Each_outcome_has_its_own_sound(HitOutcome outcome, string cue)
     {
-        var mine = ClientEvent.Damage(1, Self, Other, 3, false, outcome);
-        var theirs = ClientEvent.Damage(1, Other, Other, 3, false, outcome);
+        var mine = DamageRaised.Create(1, Self, Other, 3, false, outcome);
+        var theirs = DamageRaised.Create(1, Other, Other, 3, false, outcome);
 
         Assert.Equal(cue, SoundBoard.Cue(mine, Self));
         Assert.Null(SoundBoard.Cue(theirs, Self));

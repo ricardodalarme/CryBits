@@ -1,4 +1,4 @@
-using CryBits.Client.Events;
+using CryBits.Client.Chat;
 using CryBits.Client.Replication;
 using CryBits.Client.Session;
 using CryBits.Client.Startup;
@@ -57,12 +57,12 @@ public sealed class BossBarTests
         Assert.Equal(75d, screens.Bindings.Percents["boss.health_percent"]());
 
         // What the boss shouts is also the large notice; what others say is not.
-        runtime.Publish(ClientEvent.Chat(101, Boss, ChatChannel.Local, "Stand back!"));
+        runtime.Publish(ChatRaised.Create(101, Boss, ChatChannel.Local, "Stand back!"));
         screens.Update();
         Assert.Equal("Stand back!", screens.Bindings.Values["game.notice"]());
 
         // So is a boss's refusal of its loot, which comes as a system line.
-        runtime.Publish(ClientEvent.Chat(102, Boss, ChatChannel.System, "No more today."));
+        runtime.Publish(ChatRaised.Create(102, Boss, ChatChannel.System, "No more today."));
         screens.Update();
         Assert.Equal("No more today.", screens.Bindings.Values["game.notice"]());
 

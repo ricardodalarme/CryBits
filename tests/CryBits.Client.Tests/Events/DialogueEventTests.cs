@@ -1,3 +1,4 @@
+using CryBits.Client.Dialogues;
 using CryBits.Client.Events;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
@@ -17,7 +18,7 @@ public sealed class DialogueEventTests
     [Fact]
     public void Dialogue_shown_event_keeps_its_payload()
     {
-        var shown = ClientEvent.DialogueShown(
+        var shown = DialogueShownRaised.Create(
             serverTick: 12,
             entity: Local,
             speaker: Speaker,
@@ -39,7 +40,7 @@ public sealed class DialogueEventTests
     [Fact]
     public void Dialogue_closed_event_names_the_player_and_tick()
     {
-        var closed = ClientEvent.DialogueClosed(13, Local);
+        var closed = DialogueClosedRaised.Create(13, Local);
 
         Assert.IsType<DialogueClosedRaised>(closed);
         Assert.Equal(13ul, closed.ServerTick);
@@ -53,8 +54,8 @@ public sealed class DialogueEventTests
         var stream = new ClientEventStream();
         var reader = stream.Subscribe();
 
-        stream.Publish(ClientEvent.DialogueShown(1, Local, Speaker, Dialogue, 0, 0));
-        stream.Publish(ClientEvent.DialogueClosed(2, Local));
+        stream.Publish(DialogueShownRaised.Create(1, Local, Speaker, Dialogue, 0, 0));
+        stream.Publish(DialogueClosedRaised.Create(2, Local));
 
         var events = new List<ClientEvent>();
         Assert.Equal(2, reader.Drain(events));

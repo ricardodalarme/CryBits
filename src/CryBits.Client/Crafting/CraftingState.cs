@@ -1,5 +1,5 @@
 using CryBits.Client.Chat;
-using CryBits.Client.Events;
+using CryBits.Client.Progression;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
@@ -71,73 +71,115 @@ public sealed class CraftingState(ScreenContext context) : ScreenPart(context)
     public void Stop() =>
         _ = Context.Requests.Run(async () => await Context.Session.Commands.SendModuleCommandAsync(new StopCrafting()));
 
-    /// <inheritdoc />
-    public override void OnEvent(in ClientEvent raised)
+    internal void Read(ProfessionLevelRaised gained)
     {
-        if (raised.Subject != Context.Player.Key)
+        if (gained.Subject != Context.Player.Key)
         {
             return;
         }
 
-        switch (raised)
+        if (!Context.Content.Definitions.Professions.TryGet(gained.ProfessionId, out var profession))
         {
-            case ProfessionLevelRaised gained
-                when Context.Content.Definitions.Professions.TryGet(gained.ProfessionId, out var profession):
-                Context
-                    .State<ChatLog>()
-                    .Add(
-                        Context.Texts.Format(
-                            "ui.profession.up",
-                            "{0} is now level {1}.",
-                            Context.Texts.Text(profession.Name),
-                            gained.Level
-                        )
-                    );
-                Context.Changed();
-                break;
-            case RecipeLearnedRaised learned
-                when Context.Content.Definitions.Recipes.TryGet(learned.RecipeId, out var taught):
-                var lesson = Context.Texts.Format(
-                    "ui.crafting.learned",
-                    "You learned how to make {0}.",
-                    Context.Texts.Text(taught.Name)
-                );
-                Context.State<ChatLog>().Add(lesson);
-                Context.State<ChatLog>().Announce(lesson);
-                Check();
-                break;
-            case RecipeCheckedRaised checkedRecipe:
-                _ = checkedRecipe.Allowed
-                    ? _locked.Remove(checkedRecipe.RecipeId)
-                    : _locked.Add(checkedRecipe.RecipeId);
-                Context.Changed();
-                break;
-            // Making something or gaining a level can change what is allowed.
-            case LevelUpRaised when Current is not null:
-                Check();
-                break;
-            case CraftingOpenedRaised opened:
-                Current = opened.StationId;
-                Check();
-                break;
-            case CraftingClosedRaised:
-                Current = null;
-                break;
-            case CraftedRaised crafted
-                when Context.Content.Definitions.Recipes.TryGet(crafted.RecipeId, out var recipe):
-                Context
-                    .State<ChatLog>()
-                    .Add(Context.Texts.Format("ui.crafting.made", "You made {0}.", Context.Texts.Text(recipe.Name)));
-                Check();
-                break;
-            case CraftFailedRaised failed
-                when Context.Content.Definitions.Recipes.TryGet(failed.RecipeId, out var recipe):
-                Context
-                    .State<ChatLog>()
-                    .Add(
-                        Context.Texts.Format("ui.crafting.failed", "{0} did not work.", Context.Texts.Text(recipe.Name))
-                    );
-                break;
+            return;
         }
+
+        Context
+            .State<ChatLog>()
+            .Add(
+                Context.Texts.Format(
+                    "ui.profession.up",
+                    "{0} is now level {1}.",
+                    Context.Texts.Text(profession.Name),
+                    gained.Level
+                )
+            );
+        Context.Changed();
+    }
+
+    internal void Read(RecipeLearnedRaised learned)
+    {
+        if (
+            learned.Subject != Context.Player.Key
+            || !Context.Content.Definitions.Recipes.TryGet(learned.RecipeId, out var taught)
+        )
+        {
+            return;
+        }
+
+        var lesson = Context.Texts.Format(
+            "ui.crafting.learned",
+            "You learned how to make {0}.",
+            Context.Texts.Text(taught.Name)
+        );
+        Context.State<ChatLog>().Add(lesson);
+        Context.State<ChatLog>().Announce(lesson);
+        Check();
+    }
+
+    internal void Read(RecipeCheckedRaised checkedRecipe)
+    {
+        if (checkedRecipe.Subject != Context.Player.Key)
+        {
+            return;
+        }
+
+        _ = checkedRecipe.Allowed ? _locked.Remove(checkedRecipe.RecipeId) : _locked.Add(checkedRecipe.RecipeId);
+        Context.Changed();
+    }
+
+    internal void Read(LevelUpRaised levelUp)
+    {
+        if (levelUp.Subject == Context.Player.Key && Current is not null)
+        {
+            Check();
+        }
+    }
+
+    internal void Read(CraftingOpenedRaised opened)
+    {
+        if (opened.Subject == Context.Player.Key)
+        {
+            Current = opened.StationId;
+            Check();
+        }
+    }
+
+    internal void Read(CraftingClosedRaised closed)
+    {
+        if (closed.Subject == Context.Player.Key)
+        {
+            Current = null;
+        }
+    }
+
+    internal void Read(CraftedRaised crafted)
+    {
+        if (
+            crafted.Subject != Context.Player.Key
+            || !Context.Content.Definitions.Recipes.TryGet(crafted.RecipeId, out var recipe)
+        )
+        {
+            return;
+        }
+
+        Context
+            .State<ChatLog>()
+            .Add(Context.Texts.Format("ui.crafting.made", "You made {0}.", Context.Texts.Text(recipe.Name)));
+        Check();
+    }
+
+    internal void Read(CraftFailedRaised failed)
+    {
+        if (
+            failed.Subject != Context.Player.Key
+            || !Context.Content.Definitions.Recipes.TryGet(failed.RecipeId, out var recipe)
+        )
+        {
+            return;
+        }
+
+        Context
+            .State<ChatLog>()
+            .Add(Context.Texts.Format("ui.crafting.failed", "{0} did not work.", Context.Texts.Text(recipe.Name)));
     }
 }

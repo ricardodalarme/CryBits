@@ -1,4 +1,3 @@
-using CryBits.Client.Events;
 using CryBits.Client.Interface;
 
 namespace CryBits.Client.Screens;
@@ -19,10 +18,6 @@ public abstract class ScreenPart(ScreenContext context)
 
     /// <summary>Runs each frame before the server's events are read.</summary>
     public virtual void BeginFrame() { }
-
-    /// <summary>Reacts to one thing that happened.</summary>
-    /// <param name="raised">The event. A refused command arrives through <see cref="OnRefused"/> instead.</param>
-    public virtual void OnEvent(in ClientEvent raised) { }
 
     /// <summary>Runs each frame after the server's events were read.</summary>
     public virtual void Update() { }

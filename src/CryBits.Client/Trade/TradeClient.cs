@@ -19,7 +19,7 @@ public sealed class TradeClient : IClientModule
             .HandleEvent<TradeUpdatedEvent>(
                 static (trade, events) =>
                     events.Publish(
-                        ClientEvent.TradeUpdated(
+                        TradeUpdatedRaised.Create(
                             (ulong)trade.Tick.Value,
                             trade.ParticipantA,
                             trade.ParticipantB,
@@ -35,9 +35,12 @@ public sealed class TradeClient : IClientModule
             .HandleEvent<TradeCommittedEvent>(
                 static (trade, events) =>
                     events.Publish(
-                        ClientEvent.Trade((ulong)trade.Tick.Value, events.KeyOf(trade.A), events.KeyOf(trade.B))
+                        TradeRaised.Create((ulong)trade.Tick.Value, events.KeyOf(trade.A), events.KeyOf(trade.B))
                     )
-            );
+            )
+            .HandleClientEvent<TradeRaised>((trade, context) => context.State<TradeState>().Read(trade))
+            .HandleClientEvent<TradeUpdatedRaised>((updated, context) => context.State<TradeState>().Read(updated))
+            .HandleClientEvent<ReplicaResetRaised>((_, context) => context.State<TradeState>().ResetFromReplica());
 
     private static ImmutableArray<ClientTradeOffer> Offers(TradeOfferList offers, int count)
     {
