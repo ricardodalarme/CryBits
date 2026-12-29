@@ -1,6 +1,6 @@
-using CryBits.Client.Game;
+using CryBits.Client.Startup;
 
-namespace CryBits.Client.Startup;
+namespace CryBits.Client.Game;
 
 /// <summary>Opens the game window; the client program only calls this.</summary>
 public static class ClientProgram

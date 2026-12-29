@@ -3,7 +3,7 @@ using CryBits.Contracts.Modules;
 namespace CryBits.Contracts.Commands;
 
 /// <summary>The shared part of this feature: the commands and events that cross the network.</summary>
-public sealed class CommonModule : IGameModule
+public sealed class CommandsModule : IGameModule
 {
     /// <inheritdoc />
     public void Configure(GameBuilder game)

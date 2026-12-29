@@ -1,5 +1,5 @@
 using CryBits.Client.Desktop;
-using CryBits.Client.Startup;
+using CryBits.Client.Game;
 
 try
 {
