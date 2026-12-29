@@ -7,7 +7,6 @@ using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Maps.Areas;
-using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Maps;
 using CryBits.Content.Pipeline.Workspace.Documents;

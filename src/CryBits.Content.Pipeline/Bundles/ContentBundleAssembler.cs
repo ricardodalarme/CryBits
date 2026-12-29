@@ -5,7 +5,6 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Authoring;
 using CryBits.Content.Reading;
-using CryBits.Content.Serialization;
 using CryBits.Core.Hashing;
 
 namespace CryBits.Content.Pipeline.Bundles;

@@ -1,5 +1,6 @@
 using CryBits.Content.Definitions;
 using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Maps.Areas;

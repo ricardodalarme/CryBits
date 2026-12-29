@@ -75,7 +75,7 @@ public sealed class WorkspaceSessionTests
                     new Core.Math.ChunkCoord(0, 0),
                     MapTileLayer.Ground,
                     0,
-                    new Content.Maps.Tiles.MapTile(0, 1, 0, Content.Maps.Tiles.TileFlags.None)
+                    new Content.Maps.Tiles.MapTile(0, 1, 0, Content.Definitions.Tilesets.TileFlags.None)
                 )
             )
         );

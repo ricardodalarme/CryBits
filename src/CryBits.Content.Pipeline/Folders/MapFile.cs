@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Maps;
 using CryBits.Content.Maps.Areas;
 using CryBits.Content.Maps.Tiles;

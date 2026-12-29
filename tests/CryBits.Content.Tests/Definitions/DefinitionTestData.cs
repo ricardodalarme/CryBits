@@ -8,7 +8,6 @@ using CryBits.Content.Definitions.Shops;
 using CryBits.Content.Definitions.Stats;
 using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Localization;
-using CryBits.Content.Maps.Tiles;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;

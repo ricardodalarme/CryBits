@@ -3,7 +3,6 @@ using CryBits.Content.Definitions.Items;
 using CryBits.Content.Definitions.Stats;
 using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Maps.Areas;
-using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Validation;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Math;

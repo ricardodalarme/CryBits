@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Pipeline.Session;

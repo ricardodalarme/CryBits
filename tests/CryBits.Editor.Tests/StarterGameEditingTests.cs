@@ -1,5 +1,6 @@
 using Avalonia.Headless;
 using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;

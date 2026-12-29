@@ -1,6 +1,6 @@
 using System.IO.Compression;
 
-namespace CryBits.Content.Serialization;
+namespace CryBits.Content.Bundles;
 
 /// <summary>
 /// The Zstd codec used for section payloads.

@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json;
+using CryBits.Content.Bundles;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Content.Maps.Tiles;

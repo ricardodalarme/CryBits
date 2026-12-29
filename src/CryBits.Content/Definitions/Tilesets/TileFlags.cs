@@ -1,4 +1,4 @@
-namespace CryBits.Content.Maps.Tiles;
+namespace CryBits.Content.Definitions.Tilesets;
 
 /// <summary>Per-tile rendering and authoring flags stored in a map layer.</summary>
 [Flags]

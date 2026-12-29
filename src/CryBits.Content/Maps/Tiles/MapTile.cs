@@ -1,3 +1,5 @@
+using CryBits.Content.Definitions.Tilesets;
+
 namespace CryBits.Content.Maps.Tiles;
 
 /// <summary>

@@ -1,5 +1,5 @@
 using CryBits.Content.Assets;
-using CryBits.Content.Maps.Tiles;
+using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Validation;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;

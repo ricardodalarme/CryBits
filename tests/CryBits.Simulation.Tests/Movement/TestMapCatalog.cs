@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Maps.Tiles;

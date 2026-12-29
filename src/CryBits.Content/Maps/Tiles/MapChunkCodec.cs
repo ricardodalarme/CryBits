@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Collections.Immutable;
 using System.Text;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Maps.Areas;
 using CryBits.Core.Hashing;
 using CryBits.Core.Math;

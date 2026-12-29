@@ -1,6 +1,5 @@
 using System.Text;
 using CryBits.Content.Bundles;
-using CryBits.Content.Serialization;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 

@@ -1,7 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
 using CryBits.Content.Definitions.Tilesets;
-using CryBits.Content.Maps.Tiles;
 using CryBits.Editor.Panels.Tilesets;
 
 namespace CryBits.Editor.Tests;

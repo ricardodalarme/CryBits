@@ -1,4 +1,4 @@
-using CryBits.Content.Serialization;
+using CryBits.Content.Bundles;
 
 namespace CryBits.Content.Reading;
 

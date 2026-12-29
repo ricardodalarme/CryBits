@@ -1,5 +1,4 @@
 using System.Buffers;
-using CryBits.Content.Serialization;
 
 namespace CryBits.Content.Bundles;
 

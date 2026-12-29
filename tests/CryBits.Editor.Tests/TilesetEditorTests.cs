@@ -1,6 +1,6 @@
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Maps.Tiles;
+using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Diffs;
 using CryBits.Content.Pipeline.Workspace.Documents;
@@ -112,8 +112,8 @@ public sealed class TilesetEditorTests
         {
             Tiles =
             [
-                new Content.Definitions.Tilesets.TilesetTile(0, 0, 0, 32, 32, false, TileFlags.None),
-                new Content.Definitions.Tilesets.TilesetTile(1, 16, 16, 32, 32, false, TileFlags.None),
+                new TilesetTile(0, 0, 0, 32, 32, false, TileFlags.None),
+                new TilesetTile(1, 16, 16, 32, 32, false, TileFlags.None),
             ],
         };
         var definitions = new DefinitionSet(
@@ -121,7 +121,7 @@ public sealed class TilesetEditorTests
             snapshot.Definitions.Items,
             snapshot.Definitions.Npcs,
             snapshot.Definitions.Shops,
-            new DefinitionCatalog<Content.Definitions.Tilesets.TilesetDefinition>([overlapping])
+            new DefinitionCatalog<TilesetDefinition>([overlapping])
         );
         var broken = new ContentSnapshot(
             snapshot.Revision,
@@ -154,8 +154,8 @@ public sealed class TilesetEditorTests
         {
             Tiles =
             [
-                new Content.Definitions.Tilesets.TilesetTile(0, 0, 0, 32, 32, false, TileFlags.None),
-                new Content.Definitions.Tilesets.TilesetTile(0, 32, 0, 32, 32, false, TileFlags.None),
+                new TilesetTile(0, 0, 0, 32, 32, false, TileFlags.None),
+                new TilesetTile(0, 32, 0, 32, 32, false, TileFlags.None),
             ],
         };
         var definitions = new DefinitionSet(
@@ -163,7 +163,7 @@ public sealed class TilesetEditorTests
             snapshot.Definitions.Items,
             snapshot.Definitions.Npcs,
             snapshot.Definitions.Shops,
-            new DefinitionCatalog<Content.Definitions.Tilesets.TilesetDefinition>([duplicate])
+            new DefinitionCatalog<TilesetDefinition>([duplicate])
         );
         var broken = new ContentSnapshot(
             snapshot.Revision,
