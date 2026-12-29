@@ -101,9 +101,9 @@ public sealed class ArchitectureRules
         ("KernSmith", ["CryBits.Client"]),
         ("Avalonia", ["CryBits.Editor"]),
         ("SkiaSharp", ["CryBits.Editor", "CryBits.Content.Pipeline"]),
-        ("Microsoft.EntityFrameworkCore", ["CryBits.Persistence", "CryBits.Server"]),
-        ("Npgsql", ["CryBits.Persistence", "CryBits.Server"]),
-        ("Microsoft.Data.Sqlite", ["CryBits.Persistence", "CryBits.Server"]),
+        ("Microsoft.EntityFrameworkCore", ["CryBits.Persistence"]),
+        ("Npgsql", ["CryBits.Persistence"]),
+        ("Microsoft.Data.Sqlite", ["CryBits.Persistence"]),
     ];
 
     // The only project that may use LiteNetLib (ADR-063).

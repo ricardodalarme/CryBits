@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using CryBits.Core.Time;
+using CryBits.Persistence.EntityFrameworkCore;
 
 namespace CryBits.Server.Options;
 
@@ -175,7 +176,7 @@ public sealed record ServerOptions
     public string ResolveConnectionString()
     {
         var configured = Persistence.ResolveConnectionString(ConnectionString);
-        return string.IsNullOrWhiteSpace(configured) && Persistence.Provider == ServerPersistenceProvider.Sqlite
+        return string.IsNullOrWhiteSpace(configured) && Persistence.Provider == PersistenceProvider.Sqlite
             ? "Data Source=crybits.db"
             : configured;
     }

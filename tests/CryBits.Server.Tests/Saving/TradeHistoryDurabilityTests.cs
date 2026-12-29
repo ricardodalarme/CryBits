@@ -185,7 +185,7 @@ public sealed class TradeHistoryDurabilityTests
             var options = new ServerOptions
             {
                 ConnectionString = $"Data Source={Path.Combine(root, "server.db")};Pooling=False",
-                Persistence = new ServerPersistenceOptions { Provider = ServerPersistenceProvider.Sqlite },
+                Persistence = new ServerPersistenceOptions { Provider = PersistenceProvider.Sqlite },
                 Backup = new ServerBackupOptions { Enabled = false },
             };
             await PersistenceBootstrapper.ApplyMigrationsAsync(options, ct);

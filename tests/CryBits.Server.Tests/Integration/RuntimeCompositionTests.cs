@@ -1,3 +1,4 @@
+using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Server.Metrics;
 using CryBits.Server.Options;
 using CryBits.Server.Replication;
@@ -60,7 +61,7 @@ public sealed class RuntimeCompositionTests
                 new ServerOptions
                 {
                     ConnectionString = "Data Source=:memory:",
-                    Persistence = new ServerPersistenceOptions { Provider = ServerPersistenceProvider.Sqlite },
+                    Persistence = new ServerPersistenceOptions { Provider = PersistenceProvider.Sqlite },
                 }
             ),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<ServerRuntime>.Instance,

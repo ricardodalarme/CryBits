@@ -1,3 +1,5 @@
+using CryBits.Persistence.EntityFrameworkCore;
+
 namespace CryBits.Server.Options;
 
 /// <summary>
@@ -10,7 +12,7 @@ namespace CryBits.Server.Options;
 public sealed record ServerPersistenceOptions
 {
     /// <summary>The provider the composition root selects.</summary>
-    public ServerPersistenceProvider Provider { get; init; } = ServerPersistenceProvider.Sqlite;
+    public PersistenceProvider Provider { get; init; } = PersistenceProvider.Sqlite;
 
     /// <summary>The provider connection string, or blank to use <see cref="ServerOptions.ConnectionString"/>.</summary>
     public string ConnectionString { get; init; } = "";

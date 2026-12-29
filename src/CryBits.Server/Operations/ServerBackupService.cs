@@ -1,8 +1,6 @@
 using CryBits.Core.Results;
-using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.EntityFrameworkCore.Archive;
 using CryBits.Server.Options;
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -57,10 +55,7 @@ public sealed class ServerBackupService
         return new BackupRequest
         {
             Database = _options.ResolveConnectionString(),
-            Provider =
-                _options.Persistence.Provider == ServerPersistenceProvider.Sqlite
-                    ? PersistenceProvider.Sqlite
-                    : PersistenceProvider.Postgres,
+            Provider = _options.Persistence.Provider,
             GameFolder = gameFolder,
             OutputFolder = folder,
             Keep = Math.Max(1, _options.Backup.Keep),
@@ -151,14 +146,11 @@ public sealed class ServerBackupService
             exclusions.Add(request.CopyTo);
         }
 
-        var databaseFile =
-            request.Provider == PersistenceProvider.Sqlite
-                ? new SqliteConnectionStringBuilder(request.Database).DataSource
-                : null;
+        var databaseFile = BackupFiles.DatabaseFile(request.Database, request.Provider);
         var fingerprint = BackupFiles.FingerprintGameFolder(
             request.GameFolder ?? string.Empty,
             exclusions,
-            string.IsNullOrWhiteSpace(databaseFile) ? null : databaseFile
+            databaseFile
         );
         var existing = BackupFiles.List(request.OutputFolder);
         if (existing.Length > 0)

@@ -1,3 +1,4 @@
+using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Server.App;
 using CryBits.Server.Options;
 using CryBits.Server.Setup;
@@ -302,7 +303,7 @@ public sealed class HostEndpointTests
                 new ServerOptions
                 {
                     ConnectionString = "Data Source=:memory:",
-                    Persistence = new ServerPersistenceOptions { Provider = ServerPersistenceProvider.Sqlite },
+                    Persistence = new ServerPersistenceOptions { Provider = PersistenceProvider.Sqlite },
                 }
             ),
             NullLogger<ServerRuntime>.Instance

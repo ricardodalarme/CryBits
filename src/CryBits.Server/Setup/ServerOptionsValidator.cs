@@ -1,4 +1,5 @@
 using CryBits.Networking.Security;
+using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Server.Accounts.Login;
 using CryBits.Server.Options;
 using Microsoft.Extensions.Options;
@@ -47,7 +48,7 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
         }
 
         if (
-            options.Persistence.Provider != ServerPersistenceProvider.Sqlite
+            options.Persistence.Provider != PersistenceProvider.Sqlite
             && string.IsNullOrWhiteSpace(options.ConnectionString)
             && string.IsNullOrWhiteSpace(options.Persistence.ConnectionString)
         )

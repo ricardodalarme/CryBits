@@ -30,10 +30,7 @@ public sealed class EfPersistenceStoreFactory : IPersistenceStoreFactory
     public static EfPersistenceStoreFactory FromOptions(ServerOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        var provider =
-            options.Persistence.Provider == ServerPersistenceProvider.Sqlite
-                ? PersistenceProvider.Sqlite
-                : PersistenceProvider.Postgres;
+        var provider = options.Persistence.Provider;
         var connectionString = options.ResolveConnectionString();
         return new EfPersistenceStoreFactory(() => EfPersistenceStore.Create(provider, connectionString));
     }

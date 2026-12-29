@@ -178,7 +178,7 @@ public sealed class ServerBackupServiceTests
         {
             ConnectionString = $"Data Source={databasePath};Pooling=False",
             Game = game ?? string.Empty,
-            Persistence = new ServerPersistenceOptions { Provider = ServerPersistenceProvider.Sqlite },
+            Persistence = new ServerPersistenceOptions { Provider = PersistenceProvider.Sqlite },
             Backup = new ServerBackupOptions
             {
                 Enabled = true,

@@ -1,5 +1,6 @@
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Messages;
+using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Accounts.Login;
 using CryBits.Server.Admin;
@@ -377,7 +378,7 @@ public sealed class ServerRuntimeShutdownTests
         new()
         {
             ConnectionString = "Data Source=:memory:",
-            Persistence = new ServerPersistenceOptions { Provider = ServerPersistenceProvider.Sqlite },
+            Persistence = new ServerPersistenceOptions { Provider = PersistenceProvider.Sqlite },
         };
 }
 
@@ -462,7 +463,7 @@ public sealed class ServerHostTests
         var options = new ServerOptions
         {
             ConnectionString = "Data Source=" + path + ";Pooling=False",
-            Persistence = new ServerPersistenceOptions { Provider = ServerPersistenceProvider.Sqlite },
+            Persistence = new ServerPersistenceOptions { Provider = PersistenceProvider.Sqlite },
         };
 
         try
@@ -548,7 +549,7 @@ public sealed class ServerHostTests
         new()
         {
             ConnectionString = "Data Source=:memory:",
-            Persistence = new ServerPersistenceOptions { Provider = ServerPersistenceProvider.Sqlite },
+            Persistence = new ServerPersistenceOptions { Provider = PersistenceProvider.Sqlite },
         };
 }
 

@@ -1,4 +1,5 @@
 using System.Globalization;
+using CryBits.Persistence.EntityFrameworkCore;
 
 namespace CryBits.Server.Options;
 
@@ -52,7 +53,7 @@ public sealed record ServerBackupOptions
             return Path.GetFullPath(Folder);
         }
 
-        if (server.Persistence.Provider == ServerPersistenceProvider.Sqlite)
+        if (server.Persistence.Provider == PersistenceProvider.Sqlite)
         {
             var connection = server.ResolveConnectionString();
             foreach (var part in connection.Split(';', StringSplitOptions.RemoveEmptyEntries))

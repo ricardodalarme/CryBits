@@ -1,4 +1,5 @@
 using CryBits.Networking.Udp;
+using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Server.Accounts.Login;
 using CryBits.Server.Options;
 using CryBits.Server.Setup;
@@ -66,7 +67,7 @@ public sealed class ServerOptionsValidatorTests
         var options = Valid() with
         {
             ConnectionString = "",
-            Persistence = new ServerPersistenceOptions { Provider = ServerPersistenceProvider.Postgres },
+            Persistence = new ServerPersistenceOptions { Provider = PersistenceProvider.Postgres },
         };
 
         var result = _validator.Validate(null, options);
@@ -271,6 +272,6 @@ public sealed class ServerOptionsValidatorTests
         new()
         {
             ConnectionString = "Host=localhost;Database=crybits",
-            Persistence = new ServerPersistenceOptions { Provider = ServerPersistenceProvider.Postgres },
+            Persistence = new ServerPersistenceOptions { Provider = PersistenceProvider.Postgres },
         };
 }

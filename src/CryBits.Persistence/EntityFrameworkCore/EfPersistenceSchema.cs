@@ -13,7 +13,7 @@ namespace CryBits.Persistence.EntityFrameworkCore;
 /// <remarks>
 /// <para>
 /// Migrations are applied only when a host explicitly asks for it (development, a migration command, or
-/// a test). Production hosts call <see cref="VerifyAsync"/> at startup so a stale or newer database
+/// a test). Production hosts call <see cref="VerifyAsync(CryBitsDbContext, CancellationToken)"/> at startup so a stale or newer database
 /// fails fast instead of surfacing as a runtime write failure.
 /// </para>
 /// <para>
@@ -188,6 +188,67 @@ public static class EfPersistenceSchema
                 )
             );
     }
+
+    /// <summary>Applies every pending migration for the specified provider and connection string.</summary>
+    /// <param name="provider">The database provider.</param>
+    /// <param name="connectionString">The database connection string.</param>
+    /// <param name="cancellationToken">Cancels the migration.</param>
+    /// <returns>A task that completes when the schema is current.</returns>
+    public static async Task ApplyMigrationsAsync(
+        PersistenceProvider provider,
+        string connectionString,
+        CancellationToken cancellationToken = default
+    )
+    {
+        await using var context = CreateContext(provider, connectionString);
+        await ApplyMigrationsAsync(context, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Creates a SQLite database that has no schema yet; any other database is left alone.</summary>
+    /// <param name="provider">The database provider.</param>
+    /// <param name="connectionString">The database connection string.</param>
+    /// <param name="cancellationToken">Cancels the creation.</param>
+    /// <returns>A task that completes when a new database is ready.</returns>
+    public static async Task CreateIfMissingAsync(
+        PersistenceProvider provider,
+        string connectionString,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (provider != PersistenceProvider.Sqlite)
+        {
+            return;
+        }
+
+        await using var context = new SqliteCryBitsDbContext(connectionString);
+        var applied = await context.Database.GetAppliedMigrationsAsync(cancellationToken).ConfigureAwait(false);
+        if (!applied.Any())
+        {
+            await ApplyMigrationsAsync(context, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Checks that the database schema for the specified provider and connection string matches this build.</summary>
+    /// <param name="provider">The database provider.</param>
+    /// <param name="connectionString">The database connection string.</param>
+    /// <param name="cancellationToken">Cancels the check.</param>
+    /// <returns>Success, or a stable persistence failure.</returns>
+    public static async Task<Result> VerifyAsync(
+        PersistenceProvider provider,
+        string connectionString,
+        CancellationToken cancellationToken = default
+    )
+    {
+        await using var context = CreateContext(provider, connectionString);
+        return await VerifyAsync(context, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static CryBitsDbContext CreateContext(PersistenceProvider provider, string connectionString) =>
+        provider switch
+        {
+            PersistenceProvider.Sqlite => new SqliteCryBitsDbContext(connectionString),
+            _ => new PostgresCryBitsDbContext(connectionString),
+        };
 
     /// <summary>Returns the provider name of the context's connection.</summary>
     /// <param name="context">The context to inspect.</param>

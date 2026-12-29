@@ -709,7 +709,7 @@ public sealed class ItemHistoryWriterTests
             Options = new ServerOptions
             {
                 ConnectionString = Connection,
-                Persistence = new ServerPersistenceOptions { Provider = ServerPersistenceProvider.Sqlite },
+                Persistence = new ServerPersistenceOptions { Provider = PersistenceProvider.Sqlite },
                 Backup = new ServerBackupOptions { Enabled = false },
             };
         }

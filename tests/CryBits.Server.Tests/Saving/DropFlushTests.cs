@@ -29,7 +29,7 @@ public sealed class DropFlushTests
             var options = new ServerOptions
             {
                 ConnectionString = connection,
-                Persistence = new ServerPersistenceOptions { Provider = ServerPersistenceProvider.Sqlite },
+                Persistence = new ServerPersistenceOptions { Provider = PersistenceProvider.Sqlite },
                 Backup = new ServerBackupOptions { Enabled = false },
             };
             await PersistenceBootstrapper.ApplyMigrationsAsync(options, ct);

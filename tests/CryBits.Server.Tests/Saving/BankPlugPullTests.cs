@@ -142,7 +142,7 @@ public sealed class BankPlugPullTests
         new()
         {
             ConnectionString = $"Data Source={path};Pooling=False",
-            Persistence = new ServerPersistenceOptions { Provider = ServerPersistenceProvider.Sqlite },
+            Persistence = new ServerPersistenceOptions { Provider = PersistenceProvider.Sqlite },
             Backup = new ServerBackupOptions { Enabled = false },
         };
 

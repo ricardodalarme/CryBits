@@ -1,4 +1,3 @@
-using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.EntityFrameworkCore.Workers;
 using CryBits.Server.Options;
 using CryBits.Server.Saving;
@@ -32,9 +31,7 @@ public sealed class EfCharacterPersistenceWorker : ICharacterPersistenceWorker, 
         ArgumentNullException.ThrowIfNull(options);
 
         var gateway = EfCharacterPersistenceGateway.For(
-            options.Persistence.Provider == ServerPersistenceProvider.Sqlite
-                ? PersistenceProvider.Sqlite
-                : PersistenceProvider.Postgres,
+            options.Persistence.Provider,
             options.ResolveConnectionString()
         );
 
