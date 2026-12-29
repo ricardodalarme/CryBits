@@ -1,3 +1,4 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 
 namespace CryBits.Content.Validation;
@@ -679,6 +680,15 @@ internal static class EffectRules
                 source
             );
             return;
+        }
+
+        foreach (var problem in ModuleReferences.ProblemsOf(effect))
+        {
+            context.Error(
+                ValidationCodes.InvalidEffect,
+                FormattableString.Invariant($"The field '{field}' {problem}"),
+                source
+            );
         }
 
         if (effect is SummonEffect && !allowSummon)

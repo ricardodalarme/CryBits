@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using CryBits.Content.Assets;
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
@@ -392,6 +393,11 @@ internal static class EventRules
             var path = FormattableString.Invariant($"{field}[{index}]");
             void Fail(string problem) =>
                 context.Error(ValidationCodes.InvalidEvent, $"The command at '{path}' {problem}", source);
+
+            foreach (var problem in ModuleReferences.ProblemsOf(commands[index]))
+            {
+                Fail(problem);
+            }
 
             switch (commands[index])
             {

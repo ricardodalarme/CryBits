@@ -57,20 +57,32 @@ public static class ModuleReferences
             is LocalizationKey { IsEmpty: true }
             ? ["field 'name' is empty. Give it a text key."]
             : [];
-        if (definition is not IValidatedDefinition validated)
+        return [.. unnamed, .. ProblemsOf(definition)];
+    }
+
+    /// <summary>Each problem an <see cref="IValidatedDefinition"/> reports, without checking a name field.</summary>
+    /// <param name="value">A definition, effect, condition, or event command.</param>
+    /// <returns>
+    /// Each problem its <see cref="IValidatedDefinition.Validate"/> reports, or the message of what it
+    /// threw; empty when there is nothing to report.
+    /// </returns>
+    public static IReadOnlyList<string> ProblemsOf(object value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        if (value is not IValidatedDefinition validated)
         {
-            return unnamed;
+            return [];
         }
 
         try
         {
             // Enumerate here: an iterator method runs, and throws, only now.
-            return [.. unnamed, .. validated.Validate()];
+            return [.. validated.Validate()];
         }
         catch (Exception exception)
         {
             // Module code reading a broken file must not end the editor or the game.
-            return [.. unnamed, $"its rules could not be checked: {exception.Message}"];
+            return [$"its rules could not be checked: {exception.Message}"];
         }
     }
 }

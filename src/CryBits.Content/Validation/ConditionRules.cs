@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Formulas;
 
@@ -62,6 +63,11 @@ internal static class ConditionRules
         {
             Error(FormattableString.Invariant($"is nested more than {ConditionLimits.MaxDepth} deep."));
             return;
+        }
+
+        foreach (var problem in ModuleReferences.ProblemsOf(condition))
+        {
+            Error(problem);
         }
 
         switch (condition)
