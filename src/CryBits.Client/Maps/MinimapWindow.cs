@@ -1,8 +1,6 @@
 using CryBits.Client.Interface;
 using CryBits.Client.Screens;
 using CryBits.Client.Settings;
-using CryBits.Core.Math;
-using CryBits.Rendering.Map;
 using Gum.DataTypes;
 using Gum.GueDeriving;
 using Gum.Managers;
@@ -92,26 +90,6 @@ public sealed class MinimapWindow(ScreenContext context) : ClientWindow(context)
     /// <summary>The marks of the current map.</summary>
     public MapMarkBook Marks => Context.State<MapMarkBook>();
 
-    /// <summary>Writes a note where the minimap was chosen, or takes the note there away.</summary>
-    /// <param name="across">How far across the minimap, from 0 at the left to 1 at the right.</param>
-    /// <param name="down">How far down the minimap, from 0 at the top to 1 at the bottom.</param>
-    public void Mark(float across, float down)
-    {
-        if (!IsVisibleOnHud || Context.Self is not { } self)
-        {
-            return;
-        }
-
-        var span = MinimapSceneBuilder.VisibleSpanTiles(Zoom) * WorldUnits.PerTile;
-        var focus = Context.Content.Maps.TryGet(Context.World.CurrentMap, out var map)
-            ? MinimapSceneBuilder.Focus(map.Definition.Bounds, self.Position.World, Zoom, IsRound)
-            : self.Position.World;
-        var at = new WorldPosition(focus.X + (int)((across - 0.5f) * span), focus.Y + (int)((down - 0.5f) * span));
-
-        // Within a twenty-fourth of the view either way, about the size of the flag on screen.
-        Marks.ToggleNote(at, span / 24, string.Empty);
-    }
-
     /// <inheritdoc />
     public override void Shown(string screen, GumInterface ui)
     {
@@ -172,7 +150,7 @@ public sealed class MinimapWindow(ScreenContext context) : ClientWindow(context)
         if (
             _canvas is not { Visible: true } canvas
             || Gum.GumService.Default.Cursor is not { } cursor
-            || (cursor.ScrollWheelChange == 0 && !cursor.SecondaryClick)
+            || cursor.ScrollWheelChange == 0
         )
         {
             return;
@@ -185,11 +163,7 @@ public sealed class MinimapWindow(ScreenContext context) : ClientWindow(context)
             return;
         }
 
-        if (cursor.SecondaryClick)
-        {
-            Mark(across, down);
-        }
-        else if (cursor.ScrollWheelChange > 0)
+        if (cursor.ScrollWheelChange > 0)
         {
             ZoomIn();
         }

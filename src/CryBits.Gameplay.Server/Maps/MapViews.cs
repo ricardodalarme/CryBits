@@ -15,7 +15,7 @@ using CryBits.Simulation.Ecs;
 
 namespace CryBits.Gameplay.Server.Maps;
 
-/// <summary>Tells each player what guides them on their map: explored fog, their party, landmarks and notes.</summary>
+/// <summary>Tells each player what guides them on their map: explored fog, their party and landmarks.</summary>
 public sealed class MapViews
 {
     // Marks only guide the way, so twice a second is enough.
@@ -23,7 +23,6 @@ public sealed class MapViews
 
     private readonly IMapObservers _observers;
     private readonly PartyRegistry? _parties;
-    private readonly MapNotesStore? _notes;
     private readonly ExploredStore? _explored;
     private readonly Dictionary<Guid, ulong> _mapMarks = [];
     private readonly Dictionary<Guid, ToldFog> _mapFog = [];
@@ -33,18 +32,11 @@ public sealed class MapViews
     /// <summary>Creates the map view producer.</summary>
     /// <param name="observers">The live observers of the host.</param>
     /// <param name="parties">The world-scoped party registry, or <see langword="null"/>.</param>
-    /// <param name="notes">The per-character map notes store, or <see langword="null"/>.</param>
     /// <param name="explored">The per-character explored map fog store, or <see langword="null"/>.</param>
-    public MapViews(
-        IMapObservers observers,
-        PartyRegistry? parties,
-        MapNotesStore? notes = null,
-        ExploredStore? explored = null
-    )
+    public MapViews(IMapObservers observers, PartyRegistry? parties, ExploredStore? explored = null)
     {
         _observers = observers ?? throw new ArgumentNullException(nameof(observers));
         _parties = parties;
-        _notes = notes;
         _explored = explored;
     }
 
@@ -83,7 +75,6 @@ public sealed class MapViews
             var map = world.Read<Position>(entry.LocalPlayer).Map;
             UpdateMapFog(entry, map, content, tick);
             _markScratch.Clear();
-            AddNoteMarks(entry, map);
             AddDeathMark(entry, world, map);
             AddPartyMarks(entry, map, content);
             AddCharacterMarks(entry, world, map, content);
@@ -94,7 +85,6 @@ public sealed class MapViews
                 hash = Mix(hash, (ulong)mark.Kind);
                 hash = Mix(hash, (uint)mark.Subject.GetHashCode());
                 hash = Mix(hash, ((ulong)(uint)mark.X << 32) | (uint)mark.Y);
-                hash = Mix(hash, (uint)mark.Text.GetHashCode(StringComparison.Ordinal));
             }
 
             var told = _mapMarks.TryGetValue(entry.Session, out var previous);
@@ -108,20 +98,6 @@ public sealed class MapViews
         }
 
         _markScratch.Clear();
-    }
-
-    // Notes go first, so a crowded map never hides what the player wrote.
-    private void AddNoteMarks(MapObserver entry, MapId map)
-    {
-        if (_notes is null)
-        {
-            return;
-        }
-
-        foreach (var note in MapNotes.On(_notes, entry.Character, map))
-        {
-            _markScratch.Add(new MapMark(MapMarkKind.Note, Guid.Empty, note.Position.X, note.Position.Y, note.Text));
-        }
     }
 
     private void AddDeathMark(MapObserver entry, World world, MapId map)
@@ -230,8 +206,7 @@ public sealed class MapViews
                     kind,
                     subject,
                     (tile.X * WorldUnits.PerTile) + (WorldUnits.PerTile / 2),
-                    (tile.Y * WorldUnits.PerTile) + (WorldUnits.PerTile / 2),
-                    string.Empty
+                    (tile.Y * WorldUnits.PerTile) + (WorldUnits.PerTile / 2)
                 )
             );
         }

@@ -19,7 +19,6 @@ public sealed class MapsServer : IServerModule
                 ZoneServiceLookup.Require<PartyRegistry>(services),
                 ZoneServiceLookup.Optional<IGameDay>(services)
             ))
-            .AddSystem(services => new MapNoteSystem(ZoneServiceLookup.Optional<MapNotesStore>(services)))
             .AddSystem(services => new ExploreSystem(ZoneServiceLookup.Optional<ExploredStore>(services)))
             .SendEvent(static (in MapMarks f, IEventViewer viewer) => true)
             .SendEvent(static (in MapExplored f, IEventViewer viewer) => true);

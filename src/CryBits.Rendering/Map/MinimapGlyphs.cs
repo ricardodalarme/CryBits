@@ -84,16 +84,6 @@ internal static class MinimapGlyphs
         "..###..",
         "..###..",
     ];
-    private static readonly string[] Own =
-    [
-        "##.....",
-        "#####..",
-        "#######",
-        "#####..",
-        "##.....",
-        "##.....",
-        "##.....",
-    ];
     private static readonly string[] Party =
     [
         "...#...",
@@ -124,7 +114,6 @@ internal static class MinimapGlyphs
             MinimapMarkKind.QuestOffer => (QuestOffer, new Rgba(255, 238, 70, 255)),
             MinimapMarkKind.QuestReady => (QuestReady, new Rgba(255, 238, 70, 255)),
             MinimapMarkKind.Death => (Death, new Rgba(196, 196, 214, 255)),
-            MinimapMarkKind.Own => (Own, new Rgba(255, 92, 164, 255)),
             MinimapMarkKind.Party => (Party, new Rgba(108, 232, 118, 255)),
             _ => (Friendly, new Rgba(244, 244, 236, 255)),
         };

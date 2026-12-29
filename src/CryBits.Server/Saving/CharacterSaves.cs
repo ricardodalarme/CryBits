@@ -107,7 +107,6 @@ public static class CharacterSaves
     [
         with(StringComparer.Ordinal),
         VariableStore.CharacterSectionName,
-        MapNotesStore.SectionNameValue,
         ExploredStore.SectionNameValue,
         QuestHistoryStore.SectionNameValue,
         CutsceneHistoryStore.SectionNameValue,

@@ -26,7 +26,7 @@ namespace CryBits.Client.Maps;
 public sealed record MapPlace(string Name, string Kind, WorldPosition Position);
 
 /// <summary>
-/// The map window: the whole current map with the names of its places, a search, the player's notes and
+/// The map window: the whole current map with the names of its places, a search and
 /// coordinates.
 /// </summary>
 /// <param name="context">What every window can see.</param>
@@ -45,7 +45,6 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
     private GraphicalUiElement? _canvas;
     private SpriteRuntime? _surface;
     private TextBox? _search;
-    private TextBox? _note;
     private int _page;
     private TilePosition _shownTile;
 
@@ -69,12 +68,6 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
                 {
                     _search.Text = string.Empty;
                     _search.IsFocused = false;
-                }
-
-                if (_note is not null)
-                {
-                    _note.Text = string.Empty;
-                    _note.IsFocused = false;
                 }
             }
 
@@ -146,15 +139,6 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
                 case MapMarkKind.Death:
                     places.Add(new MapPlace(texts.Local("ui.map.death", "Where you died"), string.Empty, at));
                     break;
-                case MapMarkKind.Note:
-                    places.Add(
-                        new MapPlace(
-                            mark.Text.Length > 0 ? mark.Text : texts.Local("ui.map.unnamed_note", "Marked place"),
-                            texts.Local("ui.map.note", "Note"),
-                            at
-                        )
-                    );
-                    break;
             }
         }
 
@@ -179,25 +163,6 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
 
         places.Sort(static (a, b) => string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase));
         return places;
-    }
-
-    /// <summary>Writes a note at the picked place, or where the player stands.</summary>
-    public void AddNote()
-    {
-        if ((Chosen ?? Context.Self?.Position.World) is { } at)
-        {
-            Marks.AddNote(at, _note?.Text ?? string.Empty);
-            _note?.Text = string.Empty;
-        }
-    }
-
-    /// <summary>Takes away the note at the picked place, or where the player stands.</summary>
-    public void RemoveNote()
-    {
-        if ((Chosen ?? Context.Self?.Position.World) is { } at && Marks.NoteNear(at, WorldUnits.PerTile) is { } note)
-        {
-            Marks.ToggleNote(new WorldPosition(note.X, note.Y), 0, string.Empty);
-        }
     }
 
     /// <summary>The size of the picture to draw, or <see langword="null"/> while the window shows none.</summary>
@@ -228,7 +193,7 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
     public override void Shown(string screen, GumInterface ui)
     {
         ArgumentNullException.ThrowIfNull(ui);
-        (_canvas, _surface, _search, _note) = (null, null, null, null);
+        (_canvas, _surface, _search) = (null, null, null);
         _labels.Clear();
         if (screen != "Hud" || ui.ElementOrNull("MapCanvas") is not { } canvas)
         {
@@ -237,7 +202,6 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
 
         _canvas = canvas;
         _search = ui.ElementOrNull("MapSearchBox") is null ? null : ui.TextBox("MapSearchBox");
-        _note = ui.ElementOrNull("MapNoteBox") is null ? null : ui.TextBox("MapNoteBox");
         var sprite = new SpriteRuntime
         {
             Name = "MapSurface",
@@ -334,36 +298,28 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
         }
 
         // A box the player is typing in keeps every key.
-        foreach (var box in (ReadOnlySpan<TextBox?>)[_search, _note])
+        if (_search is { IsFocused: true })
         {
-            if (box is { IsFocused: true })
+            if (keys.Pressed(Keys.Escape) || keys.Pressed(Keys.Enter))
             {
-                if (keys.Pressed(Keys.Escape) || keys.Pressed(Keys.Enter))
-                {
-                    if (keys.Pressed(Keys.Enter) && box == _note)
-                    {
-                        AddNote();
-                    }
-
-                    box.IsFocused = false;
-                }
-
-                return true;
+                _search.IsFocused = false;
             }
+
+            return true;
         }
 
         ReadPointer();
         return false;
     }
 
-    // A click picks a place on the map; a right click writes a note there or takes it away.
+    // A click picks a place on the map.
     private void ReadPointer()
     {
         if (
             _canvas is not { } canvas
             || Current is not { } map
             || Gum.GumService.Default.Cursor is not { } cursor
-            || !(cursor.PrimaryClick || cursor.SecondaryClick)
+            || !cursor.PrimaryClick
         )
         {
             return;
@@ -378,11 +334,6 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
         }
 
         Choose(at);
-        if (cursor.SecondaryClick)
-        {
-            // As far as the flag reaches on screen.
-            Marks.ToggleNote(at, (int)(8 / fit.Scale), _note?.Text ?? string.Empty);
-        }
     }
 
     private string Coordinates()
@@ -431,17 +382,12 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
         bindings.Values["map.hint"] = () =>
             Current is { Minimap.Enabled: false }
                 ? texts.Local("ui.map.none", "This place cannot be mapped.")
-                : texts.Local("ui.map.hint", "Right click to write or remove a note.");
+                : string.Empty;
         bindings.Values["map.search_box"] = () => texts.Local("ui.map.search", "Search");
-        bindings.Values["map.note_box"] = () => texts.Local("ui.map.note_text", "Note text");
-        bindings.Values["map.note_add"] = () => texts.Local("ui.map.note_add", "Add note");
-        bindings.Values["map.note_remove"] = () => texts.Local("ui.map.note_remove", "Remove");
         bindings.Values["map.more"] = () => texts.Local("ui.map.more", "More");
         bindings.Lists[PlacesList] = Rows;
         bindings.Actions["rpg.toggle_map"] = () => IsOpen = !IsOpen;
         bindings.Actions["rpg.close_map"] = () => IsOpen = false;
-        bindings.Actions["rpg.map_note_add"] = AddNote;
-        bindings.Actions["rpg.map_note_remove"] = RemoveNote;
         bindings.Actions["rpg.map_more"] = () => _page++;
     }
 }

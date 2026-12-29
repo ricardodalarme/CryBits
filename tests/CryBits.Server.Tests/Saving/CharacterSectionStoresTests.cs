@@ -31,7 +31,6 @@ public sealed class CharacterSectionStoresTests
         var key = new EntityKey(characterId);
         CharacterSectionStore[] stores =
         [
-            new MapNotesStore(),
             new ExploredStore(),
             new QuestHistoryStore(),
             new CutsceneHistoryStore(),

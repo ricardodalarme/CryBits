@@ -95,7 +95,6 @@ public static class TickLoopBuilder
         var mapViews = new MapViews(
             new MapObserverPort(observers, router, worldRuntime, content),
             world.Parties,
-            characterStates?.OfType<MapNotesStore>().FirstOrDefault(),
             characterStates?.OfType<ExploredStore>().FirstOrDefault()
         );
         var groups = replication.Groups ?? (world.Parties is null ? null : new PartyMapCopyGroups(world.Parties));

@@ -33,11 +33,11 @@ public sealed class MapMarkBookTests
                 1,
                 ClientContentFixture.Map,
                 [
-                    new MapMark(MapMarkKind.Character, ClientContentFixture.Merchant.Value, 1024, 1024, string.Empty),
-                    new MapMark(MapMarkKind.Character, ClientContentFixture.Villager.Value, 2048, 1024, string.Empty),
-                    new MapMark(MapMarkKind.Character, ClientContentFixture.Elder.Value, 3072, 1024, string.Empty),
-                    new MapMark(MapMarkKind.Party, Guid.NewGuid(), 4096, 1024, string.Empty),
-                    new MapMark(MapMarkKind.Death, Guid.Empty, 5120, 1024, string.Empty),
+                    new MapMark(MapMarkKind.Character, ClientContentFixture.Merchant.Value, 1024, 1024),
+                    new MapMark(MapMarkKind.Character, ClientContentFixture.Villager.Value, 2048, 1024),
+                    new MapMark(MapMarkKind.Character, ClientContentFixture.Elder.Value, 3072, 1024),
+                    new MapMark(MapMarkKind.Party, Guid.NewGuid(), 4096, 1024),
+                    new MapMark(MapMarkKind.Death, Guid.Empty, 5120, 1024),
                 ]
             )
         );
@@ -60,7 +60,7 @@ public sealed class MapMarkBookTests
             MapMarksRaised.Create(
                 2,
                 new MapId(Guid.NewGuid()),
-                [new MapMark(MapMarkKind.Party, Guid.NewGuid(), 1024, 1024, string.Empty)]
+                [new MapMark(MapMarkKind.Party, Guid.NewGuid(), 1024, 1024)]
             )
         );
         screens.Update();
@@ -110,25 +110,6 @@ public sealed class MapMarkBookTests
         var kinds = screens.Get<MinimapWindow>().Marks.Collect(null).Select(static mark => mark.Kind).Order();
 
         Assert.Equal(allowed ? [MinimapMarkKind.Enemy, MinimapMarkKind.Boss] : [], kinds);
-    }
-
-    [Fact]
-    public void Told_notes_are_drawn_as_flags_and_found_by_the_place_chosen()
-    {
-        var (screens, runtime, _) = Enter(ClientContentFixture.StorySnapshot());
-        var book = screens.Get<MinimapWindow>().Marks;
-        runtime.Publish(
-            MapMarksRaised.Create(
-                1,
-                ClientContentFixture.Map,
-                [new MapMark(MapMarkKind.Note, Guid.Empty, 1024, 1024, "Herbs")]
-            )
-        );
-        screens.Update();
-
-        Assert.Equal(MinimapMarkKind.Own, Assert.Single(book.Collect(null)).Kind);
-        Assert.Equal("Herbs", book.NoteNear(new WorldPosition(1500, 1100), 512)?.Text);
-        Assert.Null(book.NoteNear(new WorldPosition(3000, 1024), 512));
     }
 
     private static (ScreenList Screens, ClientRuntime Runtime, ReplicaSynchronizer Synchronizer) Enter(

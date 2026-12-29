@@ -75,14 +75,13 @@ public sealed record ZoneServices
         SaveOptions = saveOptions;
         Fallback = fallback;
         Variables = variables ?? characterStates?.OfType<VariableStore>().FirstOrDefault() ?? new VariableStore();
-        MapNotes = characterStates?.OfType<MapNotesStore>().FirstOrDefault() ?? new MapNotesStore();
         Explored = characterStates?.OfType<ExploredStore>().FirstOrDefault() ?? new ExploredStore();
         QuestHistory = characterStates?.OfType<QuestHistoryStore>().FirstOrDefault() ?? new QuestHistoryStore();
         CutsceneHistory = characterStates?.OfType<CutsceneHistoryStore>().FirstOrDefault()
             ?? new CutsceneHistoryStore();
         ChatCooldowns = characterStates?.OfType<ChatCooldownStore>().FirstOrDefault() ?? new ChatCooldownStore();
         EventState = characterStates?.OfType<EventStateStore>().FirstOrDefault() ?? new EventStateStore();
-        CharacterStates = [Variables, MapNotes, Explored, QuestHistory, CutsceneHistory, ChatCooldowns, EventState];
+        CharacterStates = [Variables, Explored, QuestHistory, CutsceneHistory, ChatCooldowns, EventState];
         Copy = copy;
         BankVaults = bankVaults ?? new MemoryBankVaults();
         EventStage = new EventStage();
@@ -124,9 +123,6 @@ public sealed record ZoneServices
 
     /// <summary>Gets the variable store for character and world variables.</summary>
     public VariableStore Variables { get; }
-
-    /// <summary>Gets the per-character map notes store.</summary>
-    public MapNotesStore MapNotes { get; }
 
     /// <summary>Gets the per-character explored map fog store.</summary>
     public ExploredStore Explored { get; }
@@ -268,7 +264,6 @@ public sealed class ZoneServiceProvider : IServiceProvider
             _ when serviceType == typeof(GroundItemOptions) => Services.GroundItemOptions,
             _ when serviceType == typeof(CharacterSaveOptions) => Services.SaveOptions,
             _ when serviceType == typeof(VariableStore) => Services.Variables,
-            _ when serviceType == typeof(MapNotesStore) => Services.MapNotes,
             _ when serviceType == typeof(ExploredStore) => Services.Explored,
             _ when serviceType == typeof(QuestHistoryStore) => Services.QuestHistory,
             _ when serviceType == typeof(CutsceneHistoryStore) => Services.CutsceneHistory,

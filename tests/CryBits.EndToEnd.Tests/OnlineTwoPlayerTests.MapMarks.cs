@@ -171,72 +171,6 @@ public sealed partial class OnlineTwoPlayerTests
     }
 
     [Fact]
-    public async Task A_note_is_told_only_to_who_wrote_it_and_is_still_there_after_a_restart()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var folder = BuildGameWithCaveDoorInTheVillage();
-        try
-        {
-            WorldPosition at = default;
-            await using (var server = await Server.StartAsync(folder, ct))
-            {
-                await using var alice = server.Client();
-                await using var bruno = server.Client();
-                var mine = new MarkListener(alice);
-                var his = new MarkListener(bruno);
-                int Pump() => mine.Pump() + his.Pump();
-                await JoinAsync(alice, "alice_account", "Alice", ct);
-                await JoinAsync(bruno, "bruno_account", "Bruno", ct);
-                await WaitUntilAsync(() => Sees(alice, bruno) && Sees(bruno, alice), Pump, ct);
-
-                at = Self(alice).Position.World;
-                var village = alice.Runtime.Synchronizer.World.CurrentMap.Value;
-
-                // A note for a map she is not on is refused.
-                AssertOk(
-                    await alice.Commands.SendModuleCommandAsync(
-                        new SetMapNote(WildsMap.Value, at.X, at.Y, "Elsewhere", Remove: false),
-                        ct
-                    )
-                );
-                AssertOk(
-                    await alice.Commands.SendModuleCommandAsync(
-                        new SetMapNote(village, at.X, at.Y, "Good\nherbs", Remove: false),
-                        ct
-                    )
-                );
-                await WaitUntilAsync(() => mine.Note is "Goodherbs", Pump, ct);
-                Assert.Null(his.Note);
-            }
-
-            await using (var server = await Server.StartAsync(folder, ct))
-            {
-                await using var alice = server.Client();
-                var mine = new MarkListener(alice);
-                await ReturnAsync(alice, "alice_account", ct);
-                await WaitUntilAsync(() => mine.Note is "Goodherbs", mine.Pump, ct);
-
-                AssertOk(
-                    await alice.Commands.SendModuleCommandAsync(
-                        new SetMapNote(mine.Latest.Map.Value, at.X, at.Y, string.Empty, Remove: true),
-                        ct
-                    )
-                );
-                await WaitUntilAsync(() => mine.Note is null, mine.Pump, ct);
-
-                // The refused note was never written.
-                await EnterWildsAsync(alice, mine.Latest.Map, ct);
-                await WaitUntilAsync(() => mine.Latest.Map == WildsMap, mine.Pump, ct);
-                Assert.Null(mine.Note);
-            }
-        }
-        finally
-        {
-            folder.Delete(recursive: true);
-        }
-    }
-
-    [Fact]
     public async Task Ground_is_under_fog_until_walked_and_stays_explored_after_a_restart()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -293,35 +227,6 @@ public sealed partial class OnlineTwoPlayerTests
                     {
                         Cells[(chunk.X, chunk.Y)] = chunk.Cells;
                     }
-                }
-            }
-
-            return read;
-        }
-    }
-
-    private sealed class MarkListener(ServerConnection client)
-    {
-        private readonly ClientEventReader _heard = client.Runtime.Events.Subscribe();
-
-        public MapMarksRaised Latest { get; private set; } = new();
-
-        public string? Note =>
-            Latest.Marks.IsDefault
-                ? null
-                : Latest
-                    .Marks.Where(static mark => mark.Kind == MapMarkKind.Note)
-                    .Select(static mark => mark.Text)
-                    .FirstOrDefault();
-
-        public int Pump()
-        {
-            var read = client.Pump();
-            while (_heard.TryRead(out var raised))
-            {
-                if (raised is MapMarksRaised marks)
-                {
-                    Latest = marks;
                 }
             }
 

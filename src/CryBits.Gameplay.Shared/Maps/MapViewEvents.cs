@@ -14,9 +14,6 @@ public enum MapMarkKind : byte
 
     /// <summary>Where the player last died; the subject is empty.</summary>
     Death = 3,
-
-    /// <summary>A note the player wrote; the text is the note.</summary>
-    Note = 4,
 }
 
 /// <summary>One mark, at a world position on the map the event names.</summary>
@@ -24,8 +21,7 @@ public enum MapMarkKind : byte
 /// <param name="Subject">The subject identity, or empty.</param>
 /// <param name="X">The world x position.</param>
 /// <param name="Y">The world y position.</param>
-/// <param name="Text">The note text, or empty.</param>
-public readonly record struct MapMark(MapMarkKind Kind, Guid Subject, int X, int Y, string Text);
+public readonly record struct MapMark(MapMarkKind Kind, Guid Subject, int X, int Y);
 
 /// <summary>One chunk of what the receiving character has explored, as <c>ExploredCells</c> writes it.</summary>
 /// <param name="X">The chunk's x index.</param>

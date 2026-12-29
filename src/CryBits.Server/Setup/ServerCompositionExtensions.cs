@@ -300,7 +300,6 @@ public static class ServerCompositionExtensions
         // One store for the world: every zone ticks on the same thread, and a character keeps its variables
         // when it changes zones.
         services.TryAddSingleton<VariableStore>();
-        services.TryAddSingleton<MapNotesStore>();
         services.TryAddSingleton<ExploredStore>();
         services.TryAddSingleton<QuestHistoryStore>();
         services.TryAddSingleton<CutsceneHistoryStore>();
@@ -311,11 +310,6 @@ public static class ServerCompositionExtensions
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<ICharacterSaveState, VariableStore>(static provider =>
                 provider.GetRequiredService<VariableStore>()
-            )
-        );
-        services.TryAddEnumerable(
-            ServiceDescriptor.Singleton<ICharacterSaveState, MapNotesStore>(static provider =>
-                provider.GetRequiredService<MapNotesStore>()
             )
         );
         services.TryAddEnumerable(

@@ -26,9 +26,6 @@ public enum MinimapMarkKind
     /// <summary>Where the player died.</summary>
     Death,
 
-    /// <summary>The mark the player put down.</summary>
-    Own,
-
     /// <summary>Another member of the party.</summary>
     Party,
 }
@@ -39,6 +36,5 @@ public enum MinimapMarkKind
 public readonly record struct MinimapMark(MinimapMarkKind Kind, WorldPosition Position)
 {
     /// <summary>Whether it stays on the minimap's edge, pointing the way, when it is out of view.</summary>
-    public bool PointsTheWay =>
-        Kind is MinimapMarkKind.Party or MinimapMarkKind.Own or MinimapMarkKind.Death or MinimapMarkKind.QuestReady;
+    public bool PointsTheWay => Kind is MinimapMarkKind.Party or MinimapMarkKind.Death or MinimapMarkKind.QuestReady;
 }

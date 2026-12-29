@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using CryBits.Client.Chat;
 using CryBits.Client.Events;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions.Npcs;
@@ -11,7 +10,7 @@ using CryBits.Rendering.Map;
 namespace CryBits.Client.Maps;
 
 /// <summary>
-/// The marks of the map the player stands on: what the server told, the player's notes among them, and what
+/// The marks of the map the player stands on: what the server told and what
 /// the player's own screen shows, and how much of the map is still under fog.
 /// </summary>
 public sealed class MapMarkBook(ScreenContext context, FogVersion fog) : ScreenPart(context)
@@ -57,73 +56,6 @@ public sealed class MapMarkBook(ScreenContext context, FogVersion fog) : ScreenP
         }
     }
 
-    /// <summary>
-    /// Takes away the note within reach of a place, or writes a new one there. The server decides; the
-    /// change shows when it answers.
-    /// </summary>
-    /// <param name="at">A position on the current map.</param>
-    /// <param name="reach">How close, in world units, counts as choosing a note.</param>
-    /// <param name="text">What a new note says.</param>
-    public void ToggleNote(WorldPosition at, int reach, string text)
-    {
-        if (NoteNear(at, reach) is { } note)
-        {
-            Send(new SetMapNote(Context.World.CurrentMap.Value, note.X, note.Y, string.Empty, Remove: true));
-        }
-        else
-        {
-            AddNote(at, text);
-        }
-    }
-
-    /// <summary>Writes a note at a place, replacing one already there.</summary>
-    public void AddNote(WorldPosition at, string text)
-    {
-        var count = 0;
-        foreach (var mark in Told)
-        {
-            if (mark.Kind == MapMarkKind.Note && (mark.X != at.X || mark.Y != at.Y))
-            {
-                count++;
-            }
-        }
-
-        if (count >= SetMapNote.MaxPerMap)
-        {
-            Context
-                .State<ChatLog>()
-                .Announce(
-                    Context.Texts.Format(
-                        "ui.map.notes_full",
-                        "This map holds {0} notes. Remove one first.",
-                        SetMapNote.MaxPerMap
-                    )
-                );
-            return;
-        }
-
-        Send(new SetMapNote(Context.World.CurrentMap.Value, at.X, at.Y, text, Remove: false));
-    }
-
-    /// <summary>The note closest to a place, if one is within reach.</summary>
-    public MapMark? NoteNear(WorldPosition at, int reach)
-    {
-        MapMark? near = null;
-        var best = long.MaxValue;
-        foreach (var mark in Told)
-        {
-            long dx = Math.Abs(mark.X - at.X);
-            long dy = Math.Abs(mark.Y - at.Y);
-            if (mark.Kind == MapMarkKind.Note && dx <= reach && dy <= reach && (dx * dx) + (dy * dy) < best)
-            {
-                best = (dx * dx) + (dy * dy);
-                near = mark;
-            }
-        }
-
-        return near;
-    }
-
     /// <summary>Everything to mark on the current map. The list is reused by the next call.</summary>
     /// <param name="questMark">"?", "!" or empty for a kind of NPC.</param>
     public IReadOnlyList<MinimapMark> Collect(Func<ContentId<NpcDefinition>, string>? questMark)
@@ -139,9 +71,6 @@ public sealed class MapMarkBook(ScreenContext context, FogVersion fog) : ScreenP
                 var at = new WorldPosition(mark.X, mark.Y);
                 switch (mark.Kind)
                 {
-                    case MapMarkKind.Note:
-                        _marks.Add(new MinimapMark(MinimapMarkKind.Own, at));
-                        break;
                     case MapMarkKind.Party:
                         _marks.Add(new MinimapMark(MinimapMarkKind.Party, at));
                         break;
@@ -221,9 +150,6 @@ public sealed class MapMarkBook(ScreenContext context, FogVersion fog) : ScreenP
             _fog.Next();
         }
     }
-
-    private void Send(SetMapNote note) =>
-        Context.Requests.Send(() => Context.Session.Commands.SendModuleCommandAsync(note));
 
     private static MinimapMarkKind KindOf(NpcDefinition npc, string? quest) =>
         quest switch

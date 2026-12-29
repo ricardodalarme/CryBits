@@ -210,7 +210,6 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
         IReadOnlyList<ICharacterSaveState> states =
         [
             world,
-            characterStates?.OfType<MapNotesStore>().FirstOrDefault() ?? new MapNotesStore(),
             characterStates?.OfType<ExploredStore>().FirstOrDefault() ?? new ExploredStore(),
             characterStates?.OfType<QuestHistoryStore>().FirstOrDefault() ?? new QuestHistoryStore(),
             characterStates?.OfType<CutsceneHistoryStore>().FirstOrDefault() ?? new CutsceneHistoryStore(),
