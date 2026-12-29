@@ -171,7 +171,7 @@ public sealed class EditorToolTests
     public async Task Disposing_an_editor_process_stops_it()
     {
         var ct = TestContext.Current.CancellationToken;
-        var process = await EditorProcess.StartAsync(new Repository(Root()), ct);
+        var process = await EditorConnection.StartAsync(new Repository(Root()), ct);
         Assert.True(process.IsRunning);
         await process.DisposeAsync();
         Assert.False(process.IsRunning);

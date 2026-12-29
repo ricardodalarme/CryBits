@@ -40,7 +40,7 @@ public sealed class LiveEditorAttachTests
     public async Task Attach_connects_over_the_live_pipe_runs_grouped_map_commands_and_disconnects()
     {
         var project = Directory.CreateTempSubdirectory("crybits-live-attach-").FullName;
-        var descriptorPath = LiveEditorConnection.DescriptorPath(project);
+        var descriptorPath = EditorConnection.DescriptorPath(project);
         var pipeName = "cbt-" + Guid.NewGuid().ToString("N")[..12];
         const string Token = "test-secret-token";
         var received = new List<string>();

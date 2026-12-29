@@ -6,17 +6,17 @@ namespace CryBits.Cli.Mcp.Editor;
 internal sealed class EditorSession(Repository repository, string project) : IAsyncDisposable
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private IEditorTransport? _transport;
+    private EditorConnection? _transport;
 
     public string Project { get; } = project;
 
     public bool IsRunning => _transport is { IsRunning: true };
 
-    public bool IsLive => _transport is LiveEditorConnection;
+    public bool IsLive => _transport is { IsLive: true };
 
     public async Task<JsonNode> OpenAsync(CancellationToken ct)
     {
-        var process = await EditorProcess.StartAsync(repository, ct).ConfigureAwait(false);
+        var process = await EditorConnection.StartAsync(repository, ct).ConfigureAwait(false);
         _transport = process;
         try
         {
@@ -34,9 +34,7 @@ internal sealed class EditorSession(Repository repository, string project) : IAs
 
     public async Task<JsonNode> AttachAsync(string client, CancellationToken ct)
     {
-        (var connection, var snapshot) = await LiveEditorConnection
-            .AttachAsync(Project, client, ct)
-            .ConfigureAwait(false);
+        (var connection, var snapshot) = await EditorConnection.AttachAsync(Project, client, ct).ConfigureAwait(false);
         _transport = connection;
         return snapshot;
     }
