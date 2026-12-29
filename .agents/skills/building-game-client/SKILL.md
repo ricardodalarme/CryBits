@@ -45,14 +45,17 @@ working prototype of both in one window is in `.work/research/spikes/gum-window/
 ## Add a window
 
 1. `<Feature>/<Name>Window.cs` in `CryBits.Client`, or `Screens/<Name>/` when no feature owns
-   it, deriving from `ClientWindow`: override `Kind`, `ToggleAction`, `Bind`, `OnEvent` and the
-   `Read*Keys` methods you need.
-2. Keep what the server told in `<Feature>/<Name>State.cs`, a `ScreenPart` without MonoGame or Gum held by
-   `Screens/GameSession.cs`. The window reads it through `Context.Game` and never keeps it.
-3. One `AddWindow("rpg.<name>", ...)` line in `Screens/BuiltInWindows.cs`.
-4. Add new binding names to `InterfaceBindingNames` in `CryBits.Content`.
+   it, deriving from `ClientWindow`: override `Kind`, `ToggleAction`, `Bind` and the
+   `Read*Keys` methods you need. Register event handlers with `HandleClientEvent<T>` in the module.
+2. Keep what the server told in `<Feature>/<Name>State.cs`, a class without MonoGame or Gum; the feature's
+   module registers it with `AddState`, and the window reads it through `Context.State<TState>()` and never
+   keeps it.
+3. One `AddWindow("mygame.<name>", ...)` line in the module's `Configure` (or `Startup/BuiltInWindows.cs`
+   for the engine). A key the player can change is added with `AddInputAction` or `BindCommand`.
+4. Declare the screen names in the shared module with `AddWindowValue`, `AddWindowPercent`,
+   `AddWindowFlag`, `AddWindowList` or `AddWindowAction`.
 
-Never use another window's class: move what both need to its feature folder or `Screens/Shared`.
+Never use another window's class: move what both need to its feature folder or `Screens`.
 
 ## Prove it
 

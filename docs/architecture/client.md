@@ -92,17 +92,20 @@ instance, for example `HealthLabel.ValueName = player.health` or
 
 Each window is a class deriving from `ClientWindow`, in the folder of its feature, `CryBits.Client/<Feature>`, or in `Screens/<Name>` when it belongs to no feature. It holds
 declares the names its screen file binds and reads its own keys. What two windows need is a
-small class in its feature folder or `Screens/Shared`, reached through `ScreenContext.Shared<T>()`. `ScreenList` alone opens,
+small class in its feature folder or `Screens`, reached through `ScreenContext.Shared<T>()`. `ScreenList` alone opens,
 closes and feeds them.
 
-What the player knows about the world is not kept in windows. Each feature has a state class without MonoGame or Gum
-(`TradeState`, `PartyState`, `DialogueState`), and `GameSession` holds them. It is made on entering the world and thrown
-away on leaving, so nothing is cleared by hand. Windows show it, and tools without a screen read it. Where the player
-is (signing in, choosing a character, in the world) is a `ClientScreen` value.
+What the player knows about the world is not kept in windows. Each feature registers its own state class without
+MonoGame or Gum (`TradeState`, `PartyState`, `DialogueState`) with `ClientBuilder.AddState<T>()`; the client makes
+it on entering the world and throws it away on leaving, so nothing is cleared by hand. Windows read the state
+they need with `ScreenContext.State<T>()` and never keep it. Where the player is (signing in, choosing a
+character, in the world) is a `ClientScreen` value.
 
-To add one, make the folder and add one `AddWindow` line: in `Screens/BuiltInWindows.cs` for the engine,
-or in a client module's `Configure` for a game. The content check still knows only the engine's binding
-names, so a module's window cannot bind new names from `ui/` files yet.
+To add one, make the folder and add one `AddWindow` line: in `Startup/BuiltInWindows.cs` for the engine, or in
+a client module's `Configure` for a game. A shared module declares the names its screen files use with
+`AddWindowValue`, `AddWindowPercent`, `AddWindowFlag`, `AddWindowList` and `AddWindowAction`; the content
+check reads them from the game model. A game's key is a named action with a default key, added with
+`AddInputAction` or `BindCommand`, so players can change it in the settings.
 
 ## Input
 
