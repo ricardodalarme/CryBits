@@ -534,7 +534,7 @@ internal sealed class DialogueQuestZone
             new CustomVitalsSystem(),
             new LevelRewardSystem(),
             new LevelingSystem(),
-            new DeathSystem(Parties, Variables),
+            new DeathSystem(Parties),
             new HotbarSystem(),
             new InventorySystem(reservations, variables: Variables, parties: Parties),
             new EquipmentSystem(reservations),

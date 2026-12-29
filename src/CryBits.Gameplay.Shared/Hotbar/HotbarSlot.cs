@@ -38,7 +38,7 @@ public readonly record struct HotbarSlot(ContentId<ItemDefinition> Item, SlotTyp
     public override int GetHashCode() => Hash(this);
 
     /// <summary>Hashes one hotbar binding with a process-stable 32-bit digest.</summary>
-    public static int Hash(HotbarSlot slot)
+    internal static int Hash(HotbarSlot slot)
     {
         const int EntrySize = StableValueHash.GuidSize + StableValueHash.Int32Size;
         Span<byte> buffer = stackalloc byte[EntrySize];
@@ -47,7 +47,7 @@ public readonly record struct HotbarSlot(ContentId<ItemDefinition> Item, SlotTyp
     }
 
     /// <summary>Hashes an ordered sequence of hotbar bindings with a process-stable 32-bit digest.</summary>
-    public static int HashAll(ReadOnlySpan<HotbarSlot> slots)
+    internal static int HashAll(ReadOnlySpan<HotbarSlot> slots)
     {
         const int EntrySize = StableValueHash.GuidSize + StableValueHash.Int32Size;
         Span<byte> buffer = stackalloc byte[slots.Length * EntrySize];

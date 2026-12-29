@@ -74,7 +74,7 @@ public readonly struct ItemStack : IEquatable<ItemStack>
     public override int GetHashCode() => Hash(this);
 
     /// <summary>Hashes one item stack with a process-stable 32-bit digest.</summary>
-    public static int Hash(ItemStack stack)
+    internal static int Hash(ItemStack stack)
     {
         const int EntrySize = StableValueHash.GuidSize + StableValueHash.Int32Size;
         Span<byte> buffer = stackalloc byte[EntrySize];
@@ -83,7 +83,7 @@ public readonly struct ItemStack : IEquatable<ItemStack>
     }
 
     /// <summary>Hashes an ordered sequence of item stacks with a process-stable 32-bit digest.</summary>
-    public static int HashAll(ReadOnlySpan<ItemStack> slots)
+    internal static int HashAll(ReadOnlySpan<ItemStack> slots)
     {
         const int EntrySize = StableValueHash.GuidSize + StableValueHash.Int32Size;
         Span<byte> buffer = stackalloc byte[slots.Length * EntrySize];

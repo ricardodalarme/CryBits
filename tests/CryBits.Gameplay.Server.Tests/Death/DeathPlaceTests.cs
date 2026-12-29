@@ -3,7 +3,6 @@ using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Death;
 using CryBits.Gameplay.Server.Progression;
 using CryBits.Gameplay.Server.Tests.Registration;
-using CryBits.Gameplay.Server.Variables;
 using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Death;
@@ -14,12 +13,11 @@ public sealed class DeathPlaceTests
     [Fact]
     public void The_place_is_kept_through_the_respawn_and_forgotten_when_the_player_walks_back()
     {
-        var variables = new VariableStore();
         var rules = CoreSystemTestKit.Rules(vitals: new Content.Rules.VitalsRules(0, 0, 0));
         var zone = new CoreZone(
             CoreSystemTestKit.NewContent(rules),
             withSystems: false,
-            additional: [new LevelingSystem(), new DeathSystem(variables: variables)]
+            additional: [new LevelingSystem(), new DeathSystem()]
         );
         var player = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(9, 9), hp: 0);
         long respawnAt = 16 + (Content.Rules.DeathRules.DefaultRespawnSeconds * 30);

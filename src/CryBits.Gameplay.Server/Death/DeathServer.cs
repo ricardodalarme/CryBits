@@ -1,6 +1,5 @@
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Services;
-using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Death;
 using CryBits.Simulation.Modules;
 
@@ -14,10 +13,7 @@ public sealed class DeathServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
-            .AddSystem(services => new DeathSystem(
-                ZoneServiceLookup.Require<PartyRegistry>(services),
-                ZoneServiceLookup.Optional<VariableStore>(services)
-            ))
+            .AddSystem(services => new DeathSystem(ZoneServiceLookup.Require<PartyRegistry>(services)))
             .SendEvent<EntityDiedEvent, EntityDiedEvent>(ShowDeath);
     }
 
