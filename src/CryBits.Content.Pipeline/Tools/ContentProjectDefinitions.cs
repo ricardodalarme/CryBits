@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Workspace.Editing;
 
@@ -26,11 +27,23 @@ public sealed record DefinitionSummary(
 /// <param name="Result">The save and validation outcome.</param>
 public sealed record ContentDefinitionChange(Guid Id, ContentEditResult Result);
 
-public sealed partial class ContentProject
+/// <summary>Reads, adds, changes and deletes definitions in a <see cref="ContentProject"/>.</summary>
+internal sealed class ContentProjectDefinitions
 {
-    /// <summary>The content type a tool's kind text means.</summary>
-    /// <param name="kind">A name such as <c>item</c>, <c>items</c> or <c>mygame.ore</c>.</param>
-    /// <exception cref="ContentToolException">The text is not a definition kind.</exception>
+    private readonly ContentProject _project;
+    private readonly ContentVocabulary _effects;
+
+    public ContentProjectDefinitions(ContentProject project, ContentVocabulary effects)
+    {
+        _project = project;
+        _effects = effects;
+    }
+
+    public IEnumerable<ContentType> Types => ContentType.BuiltIn.Concat(ModuleTypes);
+
+    internal IEnumerable<ContentType> ModuleTypes =>
+        _project.Snapshot.Definitions.ModuleCatalogs.Select(static catalog => ContentType.Of(catalog.DefinitionType));
+
     public ContentType ResolveType(string? kind) =>
         ContentType.Find(kind, ModuleTypes)
         ?? throw new ContentToolException(
@@ -40,18 +53,9 @@ public sealed partial class ContentProject
             )
         );
 
-    /// <summary>The content types of the project: the engine's and its modules'.</summary>
-    public IEnumerable<ContentType> Types => ContentType.BuiltIn.Concat(ModuleTypes);
-
-    private IEnumerable<ContentType> ModuleTypes =>
-        Snapshot.Definitions.ModuleCatalogs.Select(static catalog => ContentType.Of(catalog.DefinitionType));
-
-    /// <summary>Lists the definitions of the draft, optionally filtered by type.</summary>
-    /// <param name="type">The type to list, or <see langword="null"/> for every type.</param>
-    /// <returns>The summaries in deterministic type and identity order.</returns>
-    public IReadOnlyList<DefinitionSummary> ListDefinitions(ContentType? type = null)
+    public IReadOnlyList<DefinitionSummary> List(ContentType? type = null)
     {
-        var snapshot = Snapshot;
+        var snapshot = _project.Snapshot;
         var rows = new List<DefinitionSummary>();
         foreach (var catalog in snapshot.Definitions.Catalogs)
         {
@@ -82,25 +86,13 @@ public sealed partial class ContentProject
         return rows;
     }
 
-    /// <summary>Reads one definition as authoring JSON.</summary>
-    /// <param name="kind">The definition kind.</param>
-    /// <param name="id">The definition identity.</param>
-    /// <returns>The authoring JSON object.</returns>
-    /// <exception cref="ContentToolException">No definition of that kind and identity exists.</exception>
-    public JsonObject ReadDefinition(ContentType kind, Guid id)
+    public JsonObject Read(ContentType kind, Guid id)
     {
-        var definition = FindDefinition(kind, id) ?? throw NotFound(kind, id);
-
+        var definition = Find(kind, id) ?? throw NotFound(kind, id);
         return ContentDocumentCodec.WriteDefinition(definition, _effects);
     }
 
-    /// <summary>Adds one definition from authoring JSON fields.</summary>
-    /// <param name="kind">The definition kind.</param>
-    /// <param name="fields">The authoring fields; an absent <c>id</c> is derived deterministically.</param>
-    /// <param name="id">An optional identity to assign or verify.</param>
-    /// <returns>The new identity and save outcome.</returns>
-    /// <exception cref="ContentToolException">The fields are invalid or the identity already exists.</exception>
-    public ContentDefinitionChange AddDefinition(ContentType kind, JsonObject fields, Guid? id = null)
+    public ContentDefinitionChange Add(ContentType kind, JsonObject fields, Guid? id = null)
     {
         ArgumentNullException.ThrowIfNull(fields);
         var copy = (JsonObject)fields.DeepClone();
@@ -134,7 +126,7 @@ public sealed partial class ContentProject
             var seedName = copy["name"]?.GetValue<string>();
             id = ContentToolIds.Derive(
                 FormattableString.Invariant(
-                    $"{Root}:{kind}:{(string.IsNullOrWhiteSpace(seedName) ? copy.ToJsonString() : seedName)}"
+                    $"{_project.Root}:{kind}:{(string.IsNullOrWhiteSpace(seedName) ? copy.ToJsonString() : seedName)}"
                 )
             );
         }
@@ -144,17 +136,11 @@ public sealed partial class ContentProject
 
         var parsed = ContentDocumentCodec.ParseDefinition(kind, copy, _effects, $"tool/{kind.Name}.json");
         var edit = DefinitionEdit.Add(parsed);
-        var result = ApplyEdits([edit]);
+        var result = _project.ApplyEdits([edit]);
         return new ContentDefinitionChange(assigned, result);
     }
 
-    /// <summary>Changes some fields of one definition from a partial JSON object.</summary>
-    /// <param name="kind">The definition kind.</param>
-    /// <param name="id">The definition identity.</param>
-    /// <param name="changes">The fields to change; null removes an optional field.</param>
-    /// <returns>The save and validation outcome.</returns>
-    /// <exception cref="ContentToolException">The definition is missing or the patched fields are invalid.</exception>
-    public ContentEditResult ChangeDefinition(ContentType kind, Guid id, JsonObject changes)
+    public ContentEditResult Change(ContentType kind, Guid id, JsonObject changes)
     {
         ArgumentNullException.ThrowIfNull(changes);
         ContentDocumentCodec.RequireKnownPatch(kind, changes);
@@ -169,32 +155,27 @@ public sealed partial class ContentProject
             }
         }
 
-        var current = ReadDefinition(kind, id);
+        var current = Read(kind, id);
         ContentDocumentCodec.ApplyPatch(current, changes);
         current["id"] = id.ToString("D");
         var parsed = ContentDocumentCodec.ParseDefinition(kind, current, _effects, $"tool/{kind.Name}.json");
         var edit = DefinitionEdit.Update(id, parsed);
-        return ApplyEdits([edit]);
+        return _project.ApplyEdits([edit]);
     }
 
-    /// <summary>Removes one definition from its catalog.</summary>
-    /// <param name="kind">The definition kind.</param>
-    /// <param name="id">The definition identity.</param>
-    /// <returns>The save and validation outcome.</returns>
-    /// <exception cref="ContentToolException">The definition does not exist.</exception>
-    public ContentEditResult DeleteDefinition(ContentType kind, Guid id)
+    public ContentEditResult Delete(ContentType kind, Guid id)
     {
-        if (FindDefinition(kind, id) is null)
+        if (Find(kind, id) is null)
         {
             throw NotFound(kind, id);
         }
 
         var edit = DefinitionEdit.Remove(kind, id);
-        return ApplyEdits([edit]);
+        return _project.ApplyEdits([edit]);
     }
 
-    private object? FindDefinition(ContentType type, Guid id) =>
-        type.Items(Snapshot.Definitions).FirstOrDefault(definition => type.IdOf(definition) == id);
+    private object? Find(ContentType type, Guid id) =>
+        type.Items(_project.Snapshot.Definitions).FirstOrDefault(definition => type.IdOf(definition) == id);
 
     private static ContentToolException NotFound(ContentType kind, Guid id) =>
         new(

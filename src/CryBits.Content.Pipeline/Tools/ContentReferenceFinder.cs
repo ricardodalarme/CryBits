@@ -1,5 +1,4 @@
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
 using CryBits.Content.Definitions.Stats;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
@@ -7,41 +6,20 @@ using static CryBits.Content.Pipeline.ContentReferences;
 
 namespace CryBits.Content.Pipeline.Tools;
 
-public sealed partial class ContentProject
+/// <summary>Finds references to definitions, maps, assets and localization keys in a snapshot.</summary>
+internal static class ContentReferenceFinder
 {
-    /// <summary>Finds every built-in definition or map of a snapshot that uses a localization key.</summary>
-    /// <param name="snapshot">The content to search.</param>
-    /// <param name="key">The localization key looked for.</param>
-    /// <returns>One use for each root document that references the key.</returns>
-    public static IReadOnlyList<ReferenceUsage> UsesOfLocalizationKey(ContentSnapshot snapshot, LocalizationKey key) =>
-        ContentReferences.UsesOfLocalizationKey(snapshot, key);
-
-    /// <summary>Finds every built-in definition of a snapshot that names one definition.</summary>
-    /// <param name="snapshot">The content to search.</param>
-    /// <param name="id">The definition looked for.</param>
-    /// <returns>One use for each definition that names it.</returns>
-    public static IReadOnlyList<ReferenceUsage> UsesOfDefinition<T>(ContentSnapshot snapshot, ContentId<T> id)
-        where T : Definition<T> => ContentReferences.UsesOfDefinition(snapshot, id);
-
-    /// <summary>Finds every reference to one definition, map, asset, or localization key.</summary>
-    /// <remarks>
-    /// Module-defined definition roots are loaded by the runtime module loader and are not part of the
-    /// folder draft yet, so this search covers built-in definitions, maps, assets and localization.
-    /// </remarks>
-    /// <param name="kind">
-    /// A definition kind (<c>item</c>, <c>npc</c>, and so on), <c>map</c>, <c>asset</c>, or
-    /// <c>localization</c>.
-    /// </param>
-    /// <param name="target">The target UUID, or the localization key when <paramref name="kind"/> is localization.</param>
-    /// <returns>The references in deterministic order.</returns>
-    /// <exception cref="ContentToolException">The kind or target is invalid.</exception>
-    public IReadOnlyList<ReferenceUsage> FindUses(string kind, string target)
+    public static IReadOnlyList<ReferenceUsage> FindUses(
+        ContentSnapshot snapshot,
+        IEnumerable<ContentType> moduleTypes,
+        string kind,
+        string target
+    )
     {
         ArgumentNullException.ThrowIfNull(target);
-        var snapshot = Snapshot;
         var references = new List<ReferenceUsage>();
 
-        if (ContentType.Find(kind, ModuleTypes) is { } type)
+        if (ContentType.Find(kind, moduleTypes) is { } type)
         {
             if (
                 type.RecordType == typeof(StatDefinition)

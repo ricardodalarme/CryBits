@@ -11,28 +11,28 @@ namespace CryBits.Content.Pipeline.Tools;
 /// <param name="Text">The localized text.</param>
 public sealed record LocalizationEntry(string Locale, string Key, string Text);
 
-public sealed partial class ContentProject
+/// <summary>Reads and changes rules and localization entries in a <see cref="ContentProject"/>.</summary>
+internal sealed class ContentProjectRules
 {
-    /// <summary>Reads the full rules document.</summary>
-    /// <returns>
-    /// The rules as authoring JSON, including <c>fallbackLocale</c> and every rule group.
-    /// </returns>
+    private readonly ContentProject _project;
+
+    public ContentProjectRules(ContentProject project)
+    {
+        _project = project;
+    }
+
     public JsonObject ReadRules()
     {
-        var snapshot = Snapshot;
+        var snapshot = _project.Snapshot;
         return RulesDocument.Write(snapshot.Rules, snapshot.Localization.FallbackLocale);
     }
 
-    /// <summary>Changes some rule tunables from a partial JSON object.</summary>
-    /// <param name="changes">The fields to change; nested groups are merged per field.</param>
-    /// <returns>The save and validation outcome.</returns>
-    /// <exception cref="ContentToolException">The changed rules are invalid or the patch is unknown.</exception>
     public ContentEditResult ChangeRules(JsonObject changes)
     {
         ArgumentNullException.ThrowIfNull(changes);
         ContentDocumentCodec.RequireKnownRulesPatch(changes);
 
-        var snapshot = Snapshot;
+        var snapshot = _project.Snapshot;
         if (changes["fallbackLocale"] is { } fallbackNode)
         {
             var requested = fallbackNode.GetValue<string>();
@@ -50,13 +50,9 @@ public sealed partial class ContentProject
         var current = RulesDocument.Write(snapshot.Rules, snapshot.Localization.FallbackLocale);
         ContentDocumentCodec.ApplyPatch(current, changes);
         var rules = ContentDocumentCodec.ParseRules(current, "tool/rules.json");
-        return ApplyEdits([new SetRuleEdit(rules)]);
+        return _project.ApplyEdits([new SetRuleEdit(rules)]);
     }
 
-    /// <summary>Lists localization entries, optionally for one locale.</summary>
-    /// <param name="locale">The locale to list, or <see langword="null"/> for every locale.</param>
-    /// <returns>The entries in locale and key order.</returns>
-    /// <exception cref="ContentToolException">The locale code is invalid.</exception>
     public IReadOnlyList<LocalizationEntry> ListLocalization(string? locale = null)
     {
         if (locale is not null)
@@ -64,7 +60,7 @@ public sealed partial class ContentProject
             RequireLocale(locale);
         }
 
-        var localization = Snapshot.Localization;
+        var localization = _project.Snapshot.Localization;
         var rows = new List<LocalizationEntry>();
         foreach (var code in localization.SortedLocales)
         {
@@ -83,16 +79,11 @@ public sealed partial class ContentProject
         return rows;
     }
 
-    /// <summary>Reads one localization entry.</summary>
-    /// <param name="locale">The locale code.</param>
-    /// <param name="key">The localization key.</param>
-    /// <returns>The localized text.</returns>
-    /// <exception cref="ContentToolException">The locale or key is invalid or the entry is absent.</exception>
     public string ReadLocalization(string locale, string key)
     {
         RequireLocale(locale);
         var localizationKey = RequireLocalizationKey(key);
-        if (!Snapshot.Localization.TryGet(localizationKey, locale, out var text))
+        if (!_project.Snapshot.Localization.TryGet(localizationKey, locale, out var text))
         {
             throw new ContentToolException(
                 "content.localization.not-found",
@@ -103,30 +94,19 @@ public sealed partial class ContentProject
         return text;
     }
 
-    /// <summary>Creates or changes one localization entry.</summary>
-    /// <param name="locale">The locale code.</param>
-    /// <param name="key">The localization key.</param>
-    /// <param name="text">The localized text.</param>
-    /// <returns>The save and validation outcome.</returns>
-    /// <exception cref="ContentToolException">The locale or key is invalid.</exception>
     public ContentEditResult SetLocalization(string locale, string key, string text)
     {
         RequireLocale(locale);
         var localizationKey = RequireLocalizationKey(key);
         ArgumentNullException.ThrowIfNull(text);
-        return ApplyEdits([new SetLocalizationEdit(locale, localizationKey, text)]);
+        return _project.ApplyEdits([new SetLocalizationEdit(locale, localizationKey, text)]);
     }
 
-    /// <summary>Deletes one localization entry.</summary>
-    /// <param name="locale">The locale code.</param>
-    /// <param name="key">The localization key.</param>
-    /// <returns>The save and validation outcome.</returns>
-    /// <exception cref="ContentToolException">The locale or key is invalid or the entry is absent.</exception>
     public ContentEditResult DeleteLocalization(string locale, string key)
     {
         RequireLocale(locale);
         var localizationKey = RequireLocalizationKey(key);
-        if (!Snapshot.Localization.ContainsInLocale(localizationKey, locale))
+        if (!_project.Snapshot.Localization.ContainsInLocale(localizationKey, locale))
         {
             throw new ContentToolException(
                 "content.localization.not-found",
@@ -134,7 +114,7 @@ public sealed partial class ContentProject
             );
         }
 
-        return ApplyEdits([new SetLocalizationEdit(locale, localizationKey, null)]);
+        return _project.ApplyEdits([new SetLocalizationEdit(locale, localizationKey, null)]);
     }
 
     private static void RequireLocale(string locale)

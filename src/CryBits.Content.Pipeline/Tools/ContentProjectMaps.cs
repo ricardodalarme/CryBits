@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text;
+using CryBits.Content.Definitions;
 using CryBits.Content.Definitions.Events;
 using CryBits.Content.Definitions.Npcs;
 using CryBits.Content.Definitions.Tilesets;
@@ -41,15 +42,22 @@ public sealed record MapSummary(
 /// <param name="Result">The save and validation outcome.</param>
 public sealed record ContentMapChange(MapId Id, ContentEditResult Result);
 
-public sealed partial class ContentProject
+/// <summary>Reads, creates, edits and removes maps in a <see cref="ContentProject"/>.</summary>
+internal sealed class ContentProjectMaps
 {
     private const int LargestMapSide = 1024;
+    private readonly ContentProject _project;
+    private readonly ContentVocabulary _effects;
 
-    /// <summary>Lists the maps of the draft.</summary>
-    /// <returns>The maps in identity order.</returns>
-    public IReadOnlyList<MapSummary> ListMaps()
+    public ContentProjectMaps(ContentProject project, ContentVocabulary effects)
     {
-        var snapshot = Snapshot;
+        _project = project;
+        _effects = effects;
+    }
+
+    public IReadOnlyList<MapSummary> List()
+    {
+        var snapshot = _project.Snapshot;
         var rows = new List<MapSummary>(snapshot.Maps.Count);
         foreach (var map in snapshot.Maps.Items)
         {
@@ -72,26 +80,13 @@ public sealed partial class ContentProject
         return rows;
     }
 
-    /// <summary>Reads one map in the authoring JSON shape, including its chunks.</summary>
-    /// <param name="mapId">The map identity.</param>
-    /// <returns>The map JSON text.</returns>
-    /// <exception cref="ContentToolException">The map does not exist.</exception>
-    public string ReadMapJson(MapId mapId)
+    public string ReadJson(MapId mapId)
     {
         var map = RequireMap(mapId);
         return Encoding.UTF8.GetString(MapFile.Write(map, _effects));
     }
 
-    /// <summary>Creates an empty map and its display-name localization entry.</summary>
-    /// <param name="displayName">The map display name.</param>
-    /// <param name="width">The width in tiles, from 1 to 1024.</param>
-    /// <param name="height">The height in tiles, from 1 to 1024.</param>
-    /// <param name="id">An optional map identity; otherwise one is derived from the project and name.</param>
-    /// <param name="zoneId">An optional zone identity; otherwise the map identity is its zone.</param>
-    /// <param name="tilesetId">An optional tileset whose texture seeds the map palette.</param>
-    /// <returns>The map identity and save outcome.</returns>
-    /// <exception cref="ContentToolException">The arguments are invalid or the map already exists.</exception>
-    public ContentMapChange CreateMap(
+    public ContentMapChange Create(
         string displayName,
         int width,
         int height,
@@ -112,8 +107,8 @@ public sealed partial class ContentProject
             throw new ContentToolException("content.id.invalid", "The zone identity must not be empty.");
         }
 
-        var snapshot = Snapshot;
-        var mapId = id ?? ContentToolIds.Derive(FormattableString.Invariant($"{Root}:map:{name}"));
+        var snapshot = _project.Snapshot;
+        var mapId = id ?? ContentToolIds.Derive(FormattableString.Invariant($"{_project.Root}:map:{name}"));
         if (snapshot.Maps.TryGet(new MapId(mapId), out _))
         {
             throw new ContentToolException(
@@ -157,32 +152,16 @@ public sealed partial class ContentProject
             new SetLocalizationEdit(snapshot.Localization.FallbackLocale, nameKey, name),
             new SetMapEdit(definition.Id, definition),
         };
-        var result = ApplyEdits(edits);
+        var result = _project.ApplyEdits(edits);
         return new ContentMapChange(definition.Id, result);
     }
 
-    /// <summary>Deletes one map and all its chunks.</summary>
-    /// <param name="mapId">The map identity.</param>
-    /// <returns>The save and validation outcome.</returns>
-    /// <exception cref="ContentToolException">The map does not exist.</exception>
-    public ContentEditResult DeleteMap(MapId mapId)
+    public ContentEditResult Delete(MapId mapId)
     {
         RequireMap(mapId);
-        return ApplyEdits([new SetMapEdit(mapId, null)]);
+        return _project.ApplyEdits([new SetMapEdit(mapId, null)]);
     }
 
-    /// <summary>Paints a rectangle of tiles with one tileset tile or an autotile rule.</summary>
-    /// <param name="mapId">The map identity.</param>
-    /// <param name="x">The left tile X coordinate.</param>
-    /// <param name="y">The top tile Y coordinate.</param>
-    /// <param name="width">The rectangle width in tiles.</param>
-    /// <param name="height">The rectangle height in tiles.</param>
-    /// <param name="layer">The tile layer to paint.</param>
-    /// <param name="tilesetId">The tileset definition identity.</param>
-    /// <param name="tile">The tileset tile index to paint, or <see langword="null"/> for autotile painting.</param>
-    /// <param name="autotile">The autotile rule name to paint, or <see langword="null"/> for one tile.</param>
-    /// <returns>The save and validation outcome.</returns>
-    /// <exception cref="ContentToolException">The area, map, tileset, tile, or autotile is invalid.</exception>
     public ContentEditResult PaintArea(
         MapId mapId,
         int x,
@@ -221,7 +200,7 @@ public sealed partial class ContentProject
             );
         }
 
-        var snapshot = Snapshot;
+        var snapshot = _project.Snapshot;
         var map = RequireMap(mapId);
         var definition = map.Definition;
         if (
@@ -331,19 +310,9 @@ public sealed partial class ContentProject
             throw new ContentToolException(problem.Code, problem.Message);
         }
 
-        return ApplyEdits([.. painted.Edits]);
+        return _project.ApplyEdits([.. painted.Edits]);
     }
 
-    /// <summary>Marks the tiles of a rectangle as bridge, stairs or neither.</summary>
-    /// <param name="mapId">The map identity.</param>
-    /// <param name="x">The left tile X coordinate.</param>
-    /// <param name="y">The top tile Y coordinate.</param>
-    /// <param name="width">The rectangle width in tiles.</param>
-    /// <param name="height">The rectangle height in tiles.</param>
-    /// <param name="bridge">Whether a bridge crosses the tiles.</param>
-    /// <param name="stairs">Whether the tiles are stairs.</param>
-    /// <returns>The save and validation outcome.</returns>
-    /// <exception cref="ContentToolException">The area or map is invalid, or both marks are asked for.</exception>
     public ContentEditResult PaintFloor(MapId mapId, int x, int y, int width, int height, bool bridge, bool stairs)
     {
         var map = RequireMap(mapId);
@@ -369,22 +338,13 @@ public sealed partial class ContentProject
         }
 
         var edits = MapEditing.SetFloor(map, x, y, width, height, bridge, stairs);
-        return edits.IsEmpty ? new ContentEditResult(false, [], _session.Validate()) : ApplyEdits([.. edits]);
+        return edits.IsEmpty ? new ContentEditResult(false, [], _project.Validate()) : _project.ApplyEdits([.. edits]);
     }
 
-    /// <summary>Puts a copy of an event on a map.</summary>
-    /// <param name="mapId">The map identity.</param>
-    /// <param name="eventId">The event definition identity.</param>
-    /// <param name="x">The left tile.</param>
-    /// <param name="y">The top tile.</param>
-    /// <param name="width">How many tiles across.</param>
-    /// <param name="height">How many tiles down.</param>
-    /// <returns>The save and validation outcome.</returns>
-    /// <exception cref="ContentToolException">The map, event or size is invalid.</exception>
     public ContentEditResult PlaceEvent(MapId mapId, Guid eventId, int x, int y, int width = 1, int height = 1)
     {
         var map = RequireMap(mapId);
-        if (!Snapshot.Definitions.Events.TryGet(new ContentId<EventDefinition>(eventId), out _))
+        if (!_project.Snapshot.Definitions.Events.TryGet(new ContentId<EventDefinition>(eventId), out _))
         {
             throw new ContentToolException(
                 "content.event.not-found",
@@ -413,15 +373,9 @@ public sealed partial class ContentProject
             width,
             height
         );
-        return ApplyEdits([MapEditing.PlaceEvent(mapId, placement)]);
+        return _project.ApplyEdits([MapEditing.PlaceEvent(mapId, placement)]);
     }
 
-    /// <summary>Removes the event copies that cover a tile.</summary>
-    /// <param name="mapId">The map identity.</param>
-    /// <param name="x">The tile X.</param>
-    /// <param name="y">The tile Y.</param>
-    /// <returns>The save and validation outcome.</returns>
-    /// <exception cref="ContentToolException">No event covers the tile.</exception>
     public ContentEditResult RemoveEvent(MapId mapId, int x, int y)
     {
         var placements = MapEditing.EventsAt(RequireMap(mapId).Definition, new TilePosition(x, y));
@@ -430,25 +384,9 @@ public sealed partial class ContentProject
                 "content.event.not-found",
                 FormattableString.Invariant($"No event covers {x},{y}.")
             )
-            : ApplyEdits([.. MapEditing.RemoveEvents(mapId, placements)]);
+            : _project.ApplyEdits([.. MapEditing.RemoveEvents(mapId, placements)]);
     }
 
-    /// <summary>Places an NPC definition on a free map tile and writes its tile mirror.</summary>
-    /// <param name="mapId">The map identity.</param>
-    /// <param name="npcId">The NPC definition identity.</param>
-    /// <param name="x">The tile X coordinate.</param>
-    /// <param name="y">The tile Y coordinate.</param>
-    /// <param name="respawnSeconds">A non-negative respawn override, or <see langword="null"/> to inherit.</param>
-    /// <param name="worldX">The exact world X position inside the tile, or <see langword="null"/> for the tile center.</param>
-    /// <param name="worldY">The exact world Y position inside the tile, or <see langword="null"/> for the tile center.</param>
-    /// <param name="radius">How many tiles around the tile the NPCs appear in.</param>
-    /// <param name="count">How many are kept alive by day.</param>
-    /// <param name="nightCount">How many are kept alive by night, or <see langword="null"/> for as many as by day.</param>
-    /// <param name="also">Other kinds that appear there too, each an NPC id with an optional <c>:weight</c>.</param>
-    /// <param name="nightX">The tile X the NPC walks to at night.</param>
-    /// <param name="nightY">The tile Y the NPC walks to at night.</param>
-    /// <returns>The save and validation outcome.</returns>
-    /// <exception cref="ContentToolException">The map, NPC, or tile is invalid or already occupied.</exception>
     public ContentEditResult PlaceNpc(
         MapId mapId,
         Guid npcId,
@@ -465,7 +403,7 @@ public sealed partial class ContentProject
         int? nightY = null
     )
     {
-        var snapshot = Snapshot;
+        var snapshot = _project.Snapshot;
         var map = RequireMap(mapId);
         if (!snapshot.Definitions.Npcs.TryGet(new ContentId<NpcDefinition>(npcId), out _))
         {
@@ -535,7 +473,7 @@ public sealed partial class ContentProject
                 new ContentId<NpcDefinition>(npcId),
                 position,
                 respawnSeconds ?? NpcPlacement.InheritedRespawnSeconds,
-                worldX is { } wx && worldY is { } wy ? new CryBits.Core.Math.WorldPosition(wx, wy) : null
+                worldX is { } wx && worldY is { } wy ? new WorldPosition(wx, wy) : null
             )
             {
                 NightPosition = nightX is { } atX && nightY is { } atY ? new TilePosition(atX, atY) : null,
@@ -550,18 +488,9 @@ public sealed partial class ContentProject
             throw new ContentToolException("content.map.respawn-invalid", exception.Message, exception);
         }
 
-        return ApplyEdits(MapEditing.AddNpc(map, placement));
+        return _project.ApplyEdits(MapEditing.AddNpc(map, placement));
     }
 
-    /// <summary>Places a player or event spawn on a free map tile and writes its tile mirror.</summary>
-    /// <param name="mapId">The map identity.</param>
-    /// <param name="x">The tile X coordinate.</param>
-    /// <param name="y">The tile Y coordinate.</param>
-    /// <param name="kind">The spawn kind; use <see cref="SpawnKind.Player"/> or <see cref="SpawnKind.Event"/>.</param>
-    /// <param name="facing">The starting facing direction.</param>
-    /// <param name="spawnId">An optional map-local spawn id; otherwise the next free id is assigned.</param>
-    /// <returns>The save and validation outcome.</returns>
-    /// <exception cref="ContentToolException">The map or tile is invalid, occupied, or the spawn kind is not allowed.</exception>
     public ContentEditResult PlaceSpawn(
         MapId mapId,
         int x,
@@ -625,15 +554,10 @@ public sealed partial class ContentProject
         }
 
         var spawn = new SpawnPoint(id, position, facing, kind);
-        return ApplyEdits(MapEditing.AddSpawn(map, spawn));
+        return _project.ApplyEdits(MapEditing.AddSpawn(map, spawn));
     }
 
-    /// <summary>Chooses whether each party or player gets their own copy of a map.</summary>
-    /// <param name="mapId">The map.</param>
-    /// <param name="copies">Who gets a copy.</param>
-    /// <param name="resetSeconds">The wait before an empty copy closes; <see langword="null"/> for one minute.</param>
-    /// <returns>The edit result.</returns>
-    public ContentEditResult SetMapCopies(MapId mapId, MapCopies copies, int? resetSeconds = null)
+    public ContentEditResult SetCopies(MapId mapId, MapCopies copies, int? resetSeconds = null)
     {
         if (!Enum.IsDefined(copies) || resetSeconds is < 0 or > MapCopyRule.MaxResetSeconds)
         {
@@ -644,32 +568,16 @@ public sealed partial class ContentProject
         }
 
         _ = RequireMap(mapId);
-        return ApplyEdits([MapEditing.SetMapCopy(mapId, new MapCopyRule(copies, resetSeconds))]);
+        return _project.ApplyEdits([MapEditing.SetMapCopy(mapId, new MapCopyRule(copies, resetSeconds))]);
     }
 
-    /// <summary>Sets whether a map shows the corner minimap, and optionally an image to draw instead of its tiles.</summary>
-    /// <param name="mapId">The map.</param>
-    /// <param name="enabled">Whether the minimap is shown on this map.</param>
-    /// <param name="picture">An optional texture asset drawn instead of the map's tiles.</param>
-    /// <param name="fog">Whether places a character has not been to are covered.</param>
-    /// <returns>The edit result.</returns>
-    public ContentEditResult SetMapMinimap(MapId mapId, bool enabled, AssetId? picture = null, bool fog = true)
+    public ContentEditResult SetMinimap(MapId mapId, bool enabled, AssetId? picture = null, bool fog = true)
     {
         var map = RequireMap(mapId);
         var updated = map.Definition with { Minimap = new MapMinimap(enabled, picture, fog) };
-        return ApplyEdits([MapEditing.SetMap(updated)]);
+        return _project.ApplyEdits([MapEditing.SetMap(updated)]);
     }
 
-    /// <summary>Adds a directed warp from one map tile to a tile on another map.</summary>
-    /// <param name="mapId">The source map identity.</param>
-    /// <param name="x">The source tile X coordinate.</param>
-    /// <param name="y">The source tile Y coordinate.</param>
-    /// <param name="targetMapId">The destination map identity.</param>
-    /// <param name="targetX">The destination tile X coordinate.</param>
-    /// <param name="targetY">The destination tile Y coordinate.</param>
-    /// <param name="facing">The facing applied after the warp.</param>
-    /// <returns>The save and validation outcome.</returns>
-    /// <exception cref="ContentToolException">A map, tile, or warp is invalid or already authored.</exception>
     public ContentEditResult PlaceWarp(
         MapId mapId,
         int x,
@@ -685,7 +593,7 @@ public sealed partial class ContentProject
             throw new ContentToolException("content.map.facing", $"'{facing}' is not a facing direction.");
         }
 
-        var snapshot = Snapshot;
+        var snapshot = _project.Snapshot;
         var map = RequireMap(mapId);
         if (!snapshot.Maps.TryGet(targetMapId, out var targetMap))
         {
@@ -724,15 +632,9 @@ public sealed partial class ContentProject
         }
 
         var warp = new WarpEdge(from, new WarpTarget(targetMapId, destination, facing));
-        return ApplyEdits(MapEditing.AddWarp(map, warp));
+        return _project.ApplyEdits(MapEditing.AddWarp(map, warp));
     }
 
-    /// <summary>Removes the NPC placement on one tile and clears its mirror.</summary>
-    /// <param name="mapId">The map identity.</param>
-    /// <param name="x">The tile X coordinate.</param>
-    /// <param name="y">The tile Y coordinate.</param>
-    /// <returns>The save and validation outcome.</returns>
-    /// <exception cref="ContentToolException">No NPC placement exists on that tile.</exception>
     public ContentEditResult RemoveNpc(MapId mapId, int x, int y)
     {
         var map = RequireMap(mapId);
@@ -742,14 +644,9 @@ public sealed partial class ContentProject
                 "content.map.npc-not-found",
                 FormattableString.Invariant($"No NPC placement exists at {x},{y}.")
             );
-        return ApplyEdits(MapEditing.RemoveNpc(map, placement));
+        return _project.ApplyEdits(MapEditing.RemoveNpc(map, placement));
     }
 
-    /// <summary>Removes a named spawn point and clears its mirror.</summary>
-    /// <param name="mapId">The map identity.</param>
-    /// <param name="spawnId">The map-local spawn identifier.</param>
-    /// <returns>The save and validation outcome.</returns>
-    /// <exception cref="ContentToolException">No spawn with that identifier exists.</exception>
     public ContentEditResult RemoveSpawn(MapId mapId, int spawnId)
     {
         var map = RequireMap(mapId);
@@ -771,15 +668,9 @@ public sealed partial class ContentProject
             );
         }
 
-        return ApplyEdits(MapEditing.RemoveSpawn(map, found));
+        return _project.ApplyEdits(MapEditing.RemoveSpawn(map, found));
     }
 
-    /// <summary>Removes the warp starting on one tile and clears its mirror.</summary>
-    /// <param name="mapId">The map identity.</param>
-    /// <param name="x">The source tile X coordinate.</param>
-    /// <param name="y">The source tile Y coordinate.</param>
-    /// <returns>The save and validation outcome.</returns>
-    /// <exception cref="ContentToolException">No warp starts on that tile.</exception>
     public ContentEditResult RemoveWarp(MapId mapId, int x, int y)
     {
         var map = RequireMap(mapId);
@@ -792,12 +683,12 @@ public sealed partial class ContentProject
             );
         }
 
-        return ApplyEdits(MapEditing.RemoveWarp(map, position));
+        return _project.ApplyEdits(MapEditing.RemoveWarp(map, position));
     }
 
     private MapContent RequireMap(MapId mapId)
     {
-        if (mapId.IsEmpty || !Snapshot.Maps.TryGet(mapId, out var map))
+        if (mapId.IsEmpty || !_project.Snapshot.Maps.TryGet(mapId, out var map))
         {
             throw new ContentToolException(
                 "content.map.not-found",
