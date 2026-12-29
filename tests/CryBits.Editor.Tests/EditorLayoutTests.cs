@@ -102,14 +102,11 @@ public sealed class EditorLayoutTests
             var layers = Named<ListBox>(view, "Layers");
             Assert.Equal(module.LayerNames.Count, layers.ItemCount);
 
-            var mapSelector = Named<ComboBox>(view, "Map");
-            Assert.Equal(module.Explorer.Choices.Count, mapSelector.ItemCount);
             var paint = Named<ToggleButton>(view, "Tool Paint");
             Assert.True(paint.IsChecked);
             var select = Named<ToggleButton>(view, "Tool Select");
             Assert.False(select.IsChecked);
             Assert.NotNull(Named<Button>(view, "Fit map"));
-            Assert.NotNull(Named<ComboBox>(view, "Layer"));
             Assert.NotNull(Named<ComboBox>(view, "Paint flags"));
 
             var canvas = Assert.Single(view.GetVisualDescendants().OfType<MapCanvasControl>());
@@ -170,38 +167,6 @@ public sealed class EditorLayoutTests
                     new Avalonia.Media.Imaging.PngBitmapEncoderOptions()
                 );
             }
-
-            window.Close();
-            AvaloniaTestHost.Pump();
-        });
-
-    [Fact]
-    public Task MapPicker_StillShowsTheMapAfterPickingOrRenamingOne() =>
-        AvaloniaTestHost.Run(() =>
-        {
-            var baseSnapshot = MapTestData.TwoMapBase();
-            using var session = new ProjectSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
-            using var module = new MapEditorViewModel();
-            module.AttachSession(session);
-            var view = new MapModuleView { DataContext = module };
-            var window = new Window
-            {
-                Content = view,
-                Width = 1440,
-                Height = 900,
-            };
-            window.Show();
-            AvaloniaTestHost.Pump();
-            var picker = Named<ComboBox>(view, "Map");
-
-            module.Explorer.SelectedEntry = module.Explorer.FilteredMaps[1];
-            AvaloniaTestHost.Pump();
-            Assert.Equal(1, picker.SelectedIndex);
-
-            picker.SelectedIndex = 0;
-            AvaloniaTestHost.Pump();
-            Assert.Equal(0, picker.SelectedIndex);
-            Assert.Equal(module.Explorer.FilteredMaps[0], module.Explorer.SelectedEntry);
 
             window.Close();
             AvaloniaTestHost.Pump();

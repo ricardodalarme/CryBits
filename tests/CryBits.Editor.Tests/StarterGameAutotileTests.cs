@@ -41,8 +41,9 @@ public sealed class StarterGameAutotileTests : IDisposable
         using var session = new ProjectSession(folder.Snapshot, store);
         using var module = new MapEditorViewModel();
         module.AttachSession(session);
-        module.Explorer.SelectedIndex = module.Explorer.Choices.ToList().IndexOf("Clearing village");
-        Assert.True(module.Explorer.SelectedIndex >= 0);
+        module.Explorer.SelectedEntry = module.Explorer.FilteredMaps.Single(static entry =>
+            entry.Name == "Clearing village"
+        );
 
         var waterIndex = -1;
         for (var i = 0; i < module.Brush.Entries.Count; i++)

@@ -144,7 +144,7 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IDisposable
     /// <summary>The tool picker labels.</summary>
     public IReadOnlyList<string> ToolNames => _toolNames;
 
-    /// <summary>The layer picker labels.</summary>
+    /// <summary>The layer list labels.</summary>
     public IReadOnlyList<string> LayerNames => _layerNames;
 
     /// <summary>The editor-only map diagnostics.</summary>
@@ -187,7 +187,7 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IDisposable
         }
     } = MapTileLayer.Ground;
 
-    /// <summary>The active layer index for the layer picker.</summary>
+    /// <summary>The active layer index for the layer list.</summary>
     public int ActiveLayerIndex
     {
         get => (int)ActiveLayer;

@@ -26,9 +26,8 @@ public sealed class MapExplorer : ViewModelBase
     private readonly ObservableCollection<MapExplorerEntry> _filteredMaps = [];
     private MapExplorerEntry? _selectedMapEntry;
     private string _mapFilter = string.Empty;
-    private bool _replacingChoices;
 
-    /// <summary>The map picker labels.</summary>
+    /// <summary>The map names offered where a map is a target, such as a warp.</summary>
     public IReadOnlyList<string> Choices => _mapChoices;
 
     /// <summary>The maps the Map Explorer shows after applying <see cref="Filter"/>.</summary>
@@ -71,22 +70,7 @@ public sealed class MapExplorer : ViewModelBase
         }
     }
 
-    /// <summary>The selected map index.</summary>
-    public int SelectedIndex
-    {
-        get => _replacingChoices ? -1 : _draft.IndexOfMap(_draft.SelectedMapId);
-        set
-        {
-            if (value < 0 || value >= _draft.MapIds.Length || value == _draft.IndexOfMap(_draft.SelectedMapId))
-            {
-                return;
-            }
-
-            _draft.SelectMap(_draft.MapIds[value]);
-        }
-    }
-
-    /// <summary>Applies <see cref="Filter"/> to the Map Explorer list without changing the map picker.</summary>
+    /// <summary>Applies <see cref="Filter"/> to the Map Explorer list without changing <see cref="Choices"/>.</summary>
     private void ApplyFilter()
     {
         var filter = _mapFilter.Trim();
@@ -224,20 +208,13 @@ public sealed class MapExplorer : ViewModelBase
 
         if (!names.SequenceEqual(_mapChoices, StringComparer.Ordinal))
         {
-            // The picker drops its selection with its items, but the binding only pushes an index
-            // that differs from the last one it read, so it is shown "none" first.
-            _replacingChoices = true;
             _mapChoices.Clear();
             foreach (var name in names)
             {
                 _mapChoices.Add(name);
             }
-
-            OnPropertyChanged(nameof(SelectedIndex));
-            _replacingChoices = false;
         }
 
-        OnPropertyChanged(nameof(SelectedIndex));
         ApplyFilter();
     }
 

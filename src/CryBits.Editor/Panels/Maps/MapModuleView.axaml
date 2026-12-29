@@ -78,15 +78,6 @@
           Background="{DynamicResource PanelBackground1}"
         >
           <WrapPanel Orientation="Horizontal">
-            <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,6,3">
-              <TextBlock Text="Map" VerticalAlignment="Center" FontSize="11" Opacity="0.7" />
-              <ComboBox
-                Width="170"
-                AutomationProperties.Name="Map"
-                ItemsSource="{Binding Explorer.Choices}"
-                SelectedIndex="{Binding Explorer.SelectedIndex, Mode=TwoWay}"
-              />
-            </StackPanel>
             <Button
               Content="Fit"
               AutomationProperties.Name="Fit map"
@@ -168,15 +159,6 @@
                 Tag="Object"
                 IsChecked="{Binding ActiveToolIndex, Converter={StaticResource IndexEqualsConverter}, ConverterParameter=8, Mode=OneWay}"
                 Click="OnToolClick"
-              />
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,6,3">
-              <TextBlock Text="Layer" VerticalAlignment="Center" FontSize="11" Opacity="0.7" />
-              <ComboBox
-                Width="96"
-                AutomationProperties.Name="Layer"
-                ItemsSource="{Binding LayerNames}"
-                SelectedIndex="{Binding ActiveLayerIndex, Mode=TwoWay}"
               />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,0,3">
