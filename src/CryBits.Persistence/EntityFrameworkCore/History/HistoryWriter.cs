@@ -10,7 +10,7 @@ namespace CryBits.Persistence.EntityFrameworkCore.History;
 /// <summary>
 /// Applies administrator item and trade repairs and prunes old history ledger rows.
 /// </summary>
-internal static class HistoryWriter
+public static class HistoryWriter
 {
     private const byte HostRole = 3;
     private const string AdminReason = "admin";
@@ -18,6 +18,18 @@ internal static class HistoryWriter
     private const string TradeReason = "trade";
     private const string ServerIsRunning = "The server is using this database. Stop it, then run the repair again.";
 
+    /// <summary>Gives items or money to a character as an administrator repair.</summary>
+    /// <param name="connectionString">The database connection string.</param>
+    /// <param name="provider">The database provider.</param>
+    /// <param name="character">The character identity or display name.</param>
+    /// <param name="itemId">The item definition identity.</param>
+    /// <param name="amount">The positive amount to give.</param>
+    /// <param name="isMoney">Whether the item is the game's currency.</param>
+    /// <param name="requester">Who requested the repair, for the audit row.</param>
+    /// <param name="maxStack">The most one inventory slot may hold of the item: one when it does not stack.</param>
+    /// <param name="timeProvider">The clock for timestamps, or <see langword="null"/> for the system clock.</param>
+    /// <param name="cancellationToken">Cancels the work.</param>
+    /// <returns>What changed, or a stable failure after which nothing changed.</returns>
     public static Task<Result<ItemRepairResult>> GiveAsync(
         string connectionString,
         PersistenceProvider provider,
@@ -27,7 +39,7 @@ internal static class HistoryWriter
         bool isMoney,
         string requester,
         int maxStack,
-        TimeProvider timeProvider,
+        TimeProvider? timeProvider = null,
         CancellationToken cancellationToken = default
     ) =>
         RepairItemAsync(
@@ -40,10 +52,21 @@ internal static class HistoryWriter
             requester,
             give: true,
             maxStack,
-            timeProvider,
+            timeProvider ?? TimeProvider.System,
             cancellationToken
         );
 
+    /// <summary>Takes items or money away from a character as an administrator repair.</summary>
+    /// <param name="connectionString">The database connection string.</param>
+    /// <param name="provider">The database provider.</param>
+    /// <param name="character">The character identity or display name.</param>
+    /// <param name="itemId">The item definition identity.</param>
+    /// <param name="amount">The positive amount to take.</param>
+    /// <param name="isMoney">Whether the item is the game's currency.</param>
+    /// <param name="requester">Who requested the repair, for the audit row.</param>
+    /// <param name="timeProvider">The clock for timestamps, or <see langword="null"/> for the system clock.</param>
+    /// <param name="cancellationToken">Cancels the work.</param>
+    /// <returns>What changed, or a stable failure after which nothing changed.</returns>
     public static Task<Result<ItemRepairResult>> TakeAsync(
         string connectionString,
         PersistenceProvider provider,
@@ -52,7 +75,7 @@ internal static class HistoryWriter
         int amount,
         bool isMoney,
         string requester,
-        TimeProvider timeProvider,
+        TimeProvider? timeProvider = null,
         CancellationToken cancellationToken = default
     ) =>
         RepairItemAsync(
@@ -65,20 +88,30 @@ internal static class HistoryWriter
             requester,
             give: false,
             maxStack: 1,
-            timeProvider,
+            timeProvider ?? TimeProvider.System,
             cancellationToken
         );
 
+    /// <summary>Previews or applies the reversal of one trade from its ledger entries.</summary>
+    /// <param name="connectionString">The database connection string.</param>
+    /// <param name="provider">The database provider.</param>
+    /// <param name="reference">The trade identity recorded on the ledger rows.</param>
+    /// <param name="apply">Whether to write the reversed rows; <see langword="false"/> only previews.</param>
+    /// <param name="requester">Who requested the repair, for the audit row.</param>
+    /// <param name="timeProvider">The clock for timestamps, or <see langword="null"/> for the system clock.</param>
+    /// <param name="cancellationToken">Cancels the work.</param>
+    /// <returns>The preview or applied result, or a stable failure after which nothing changed.</returns>
     public static async Task<Result<UndoTradeResult>> UndoTradeAsync(
         string connectionString,
         PersistenceProvider provider,
         long reference,
         bool apply,
         string requester,
-        TimeProvider timeProvider,
+        TimeProvider? timeProvider = null,
         CancellationToken cancellationToken = default
     )
     {
+        timeProvider ??= TimeProvider.System;
         if (reference <= 0)
         {
             return Result<UndoTradeResult>.Fail(
@@ -326,6 +359,13 @@ internal static class HistoryWriter
             : Result<UndoTradeResult>.Ok(new UndoTradeResult(reference, true, publicMoves, warning, history));
     }
 
+    /// <summary>Removes ledger rows older than a cutoff by kind, for the retention policy.</summary>
+    /// <param name="connectionString">The database connection string.</param>
+    /// <param name="provider">The database provider.</param>
+    /// <param name="cutoff">Rows recorded before this time are removed.</param>
+    /// <param name="kind">The kind to prune, or <see langword="null"/> for every kind.</param>
+    /// <param name="cancellationToken">Cancels the work.</param>
+    /// <returns>How many rows were removed.</returns>
     public static async Task<Result<int>> PruneAsync(
         string connectionString,
         PersistenceProvider provider,

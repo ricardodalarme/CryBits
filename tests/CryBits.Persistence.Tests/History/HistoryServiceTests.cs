@@ -68,25 +68,28 @@ public sealed class HistoryServiceTests
         );
         await AppendAsync(connection, created, outRow, inRow);
 
-        var service = new HistoryService();
-        var byTrace = await service.FollowAsync(connection, PersistenceProvider.Sqlite, Trace.ToString("D"));
+        var byTrace = await HistoryReader.FollowAsync(connection, PersistenceProvider.Sqlite, Trace.ToString("D"));
         Assert.True(byTrace.IsSuccess, byTrace.IsFailure ? byTrace.Error.Message : null);
         Assert.Equal("trace", byTrace.Value.MatchedBy);
         Assert.Equal(3, byTrace.Value.Entries.Length);
         Assert.Equal("Aria", byTrace.Value.Names[aria.Id]);
         Assert.Equal("Bruna", byTrace.Value.Names[bruna.Id]);
 
-        var byEntry = await service.FollowAsync(connection, PersistenceProvider.Sqlite, outRow.Id.ToString("D"));
+        var byEntry = await HistoryReader.FollowAsync(connection, PersistenceProvider.Sqlite, outRow.Id.ToString("D"));
         Assert.True(byEntry.IsSuccess);
         Assert.Equal("entry", byEntry.Value.MatchedBy);
         Assert.Equal(3, byEntry.Value.Entries.Length);
 
-        var byItem = await service.FollowAsync(connection, PersistenceProvider.Sqlite, Sword.ToString("D"));
+        var byItem = await HistoryReader.FollowAsync(connection, PersistenceProvider.Sqlite, Sword.ToString("D"));
         Assert.True(byItem.IsSuccess);
         Assert.Equal("item", byItem.Value.MatchedBy);
         Assert.Equal(3, byItem.Value.Entries.Length);
 
-        var missing = await service.FollowAsync(connection, PersistenceProvider.Sqlite, Guid.NewGuid().ToString("D"));
+        var missing = await HistoryReader.FollowAsync(
+            connection,
+            PersistenceProvider.Sqlite,
+            Guid.NewGuid().ToString("D")
+        );
         Assert.True(missing.IsFailure);
         Assert.Equal(HistoryErrors.NotFound, missing.Error.Code);
     }
@@ -158,9 +161,8 @@ public sealed class HistoryServiceTests
         rows.Add(Row(duplicate, 6, ItemHistoryKind.Created, "kill", false, bruna.Id, null, Sword, 1, 0, 1));
         await AppendAsync(connection, [.. rows]);
 
-        var service = new HistoryService(new FakeTimeProvider(Day));
         var day = DateOnly.FromDateTime(Day.UtcDateTime);
-        var report = await service.DailyReportAsync(
+        var report = await HistoryReader.DailyReportAsync(
             connection,
             PersistenceProvider.Sqlite,
             day,
@@ -182,7 +184,7 @@ public sealed class HistoryServiceTests
         Assert.Contains(report.Value.Alerts, alert => alert.Code == "money.one_way_same_account");
         Assert.Contains(report.Value.Alerts, alert => alert.Code == "item.duplicate_trace");
 
-        var ariaDay = await service.CharacterDayAsync(connection, PersistenceProvider.Sqlite, "Aria", day);
+        var ariaDay = await HistoryReader.CharacterDayAsync(connection, PersistenceProvider.Sqlite, "Aria", day);
         Assert.True(ariaDay.IsSuccess, ariaDay.IsFailure ? ariaDay.Error.Message : null);
         Assert.Equal("Aria", ariaDay.Value.Name);
         Assert.Equal("Aria", ariaDay.Value.Names[aria.Id]);
@@ -258,13 +260,14 @@ public sealed class HistoryServiceTests
         };
         await AppendAsync(connection, tradeRows);
 
-        var service = new HistoryService(new FakeTimeProvider(Day));
-        var preview = await service.UndoTradeAsync(
+        var clock = new FakeTimeProvider(Day);
+        var preview = await HistoryWriter.UndoTradeAsync(
             connection,
             PersistenceProvider.Sqlite,
             55,
             apply: false,
-            requester: "reviewer"
+            requester: "reviewer",
+            timeProvider: clock
         );
         Assert.True(preview.IsSuccess, preview.IsFailure ? preview.Error.Message : null);
         Assert.False(preview.Value.Applied);
@@ -278,12 +281,13 @@ public sealed class HistoryServiceTests
             Assert.Equal(0, Total(stillAria.State, Sword));
         }
 
-        var applied = await service.UndoTradeAsync(
+        var applied = await HistoryWriter.UndoTradeAsync(
             connection,
             PersistenceProvider.Sqlite,
             55,
             apply: true,
-            requester: "reviewer"
+            requester: "reviewer",
+            timeProvider: clock
         );
         Assert.True(applied.IsSuccess, applied.IsFailure ? applied.Error.Message : null);
         Assert.True(applied.Value.Applied);
@@ -305,17 +309,18 @@ public sealed class HistoryServiceTests
             );
         }
 
-        var again = await service.UndoTradeAsync(
+        var again = await HistoryWriter.UndoTradeAsync(
             connection,
             PersistenceProvider.Sqlite,
             55,
             apply: true,
-            requester: "reviewer"
+            requester: "reviewer",
+            timeProvider: clock
         );
         Assert.True(again.IsFailure);
         Assert.Equal(HistoryErrors.Conflict, again.Error.Code);
 
-        var give = await service.GiveAsync(
+        var give = await HistoryWriter.GiveAsync(
             connection,
             PersistenceProvider.Sqlite,
             "Aria",
@@ -323,7 +328,8 @@ public sealed class HistoryServiceTests
             2,
             isMoney: false,
             "reviewer",
-            maxStack: 10
+            maxStack: 10,
+            timeProvider: clock
         );
         Assert.True(give.IsSuccess, give.IsFailure ? give.Error.Message : null);
         Assert.Equal(1, give.Value.Before);
@@ -331,21 +337,22 @@ public sealed class HistoryServiceTests
         Assert.Equal(ItemHistoryKind.Created, give.Value.Written.Kind);
         Assert.Equal("admin", give.Value.Written.Reason);
 
-        var take = await service.TakeAsync(
+        var take = await HistoryWriter.TakeAsync(
             connection,
             PersistenceProvider.Sqlite,
             "Aria",
             Sword,
             1,
             isMoney: false,
-            "reviewer"
+            "reviewer",
+            timeProvider: clock
         );
         Assert.True(take.IsSuccess, take.IsFailure ? take.Error.Message : null);
         Assert.Equal(3, take.Value.Before);
         Assert.Equal(2, take.Value.After);
 
         // A gift fills the stacks it may, spills into free slots and is refused whole when it cannot fit.
-        var spilled = await service.GiveAsync(
+        var spilled = await HistoryWriter.GiveAsync(
             connection,
             PersistenceProvider.Sqlite,
             "Aria",
@@ -353,7 +360,8 @@ public sealed class HistoryServiceTests
             5,
             isMoney: false,
             "reviewer",
-            maxStack: 3
+            maxStack: 3,
+            timeProvider: clock
         );
         Assert.True(spilled.IsSuccess, spilled.IsFailure ? spilled.Error.Message : null);
         await using (var stacks = EfPersistenceStore.CreateSqlite(connection))
@@ -366,7 +374,7 @@ public sealed class HistoryServiceTests
             Assert.All(held, amount => Assert.InRange(amount, 1, 3));
         }
 
-        var tooBig = await service.GiveAsync(
+        var tooBig = await HistoryWriter.GiveAsync(
             connection,
             PersistenceProvider.Sqlite,
             "Aria",
@@ -374,31 +382,34 @@ public sealed class HistoryServiceTests
             int.MaxValue,
             isMoney: false,
             "reviewer",
-            maxStack: 3
+            maxStack: 3,
+            timeProvider: clock
         );
         Assert.Equal(HistoryErrors.InventoryFull, tooBig.Error.Code);
         Assert.True(
             (
-                await service.TakeAsync(
+                await HistoryWriter.TakeAsync(
                     connection,
                     PersistenceProvider.Sqlite,
                     "Aria",
                     Sword,
                     5,
                     isMoney: false,
-                    "reviewer"
+                    "reviewer",
+                    timeProvider: clock
                 )
             ).IsSuccess
         );
 
-        var tooMuch = await service.TakeAsync(
+        var tooMuch = await HistoryWriter.TakeAsync(
             connection,
             PersistenceProvider.Sqlite,
             "Aria",
             Sword,
             99,
             isMoney: false,
-            "reviewer"
+            "reviewer",
+            timeProvider: clock
         );
         Assert.True(tooMuch.IsFailure);
         Assert.Equal(HistoryErrors.InsufficientItems, tooMuch.Error.Code);
@@ -421,12 +432,10 @@ public sealed class HistoryServiceTests
         await MigrateAsync(connection);
         var aria = TestData.Character(id: TestData.CharacterId, nameNormalized: "ARIA", nameDisplay: "Aria");
         await SeedAsync(connection, aria);
-        var service = new HistoryService();
-
         using (var server = ServerDatabaseLock.TryAcquire(connection, PersistenceProvider.Sqlite))
         {
             Assert.NotNull(server);
-            var refused = await service.GiveAsync(
+            var refused = await HistoryWriter.GiveAsync(
                 connection,
                 PersistenceProvider.Sqlite,
                 "Aria",
@@ -439,7 +448,7 @@ public sealed class HistoryServiceTests
             Assert.Equal(HistoryErrors.Conflict, refused.Error.Code);
         }
 
-        var given = await service.GiveAsync(
+        var given = await HistoryWriter.GiveAsync(
             connection,
             PersistenceProvider.Sqlite,
             "Aria",
@@ -549,8 +558,7 @@ public sealed class HistoryServiceTests
         );
         await AppendAsync(connection, oldCreated, oldMoved, newCreated);
 
-        var service = new HistoryService();
-        var pruned = await service.PruneAsync(
+        var pruned = await HistoryWriter.PruneAsync(
             connection,
             PersistenceProvider.Sqlite,
             Day.AddDays(-1),

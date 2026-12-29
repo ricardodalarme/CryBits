@@ -10,10 +10,22 @@ namespace CryBits.Persistence.EntityFrameworkCore.Archive;
 /// <summary>
 /// Opens, verifies and inspects backup packages and checks whether a database holds data.
 /// </summary>
-internal static class BackupVerifier
+public static class BackupVerifier
 {
-    public sealed record LoadedBackup(byte[] Zip, BackupManifest Manifest, BackupVerification Verification);
+    internal sealed record LoadedBackup(
+        BackupPackage.OpenedPackage Package,
+        BackupManifest Manifest,
+        BackupVerification Verification
+    ) : IDisposable
+    {
+        public void Dispose() => Package.Dispose();
+    }
 
+    /// <summary>Verifies that a backup package can be read and its contents match the manifest.</summary>
+    /// <param name="backupPath">The backup file.</param>
+    /// <param name="password">The password, or <see langword="null"/> when the package is not protected.</param>
+    /// <param name="cancellationToken">Cancels the work.</param>
+    /// <returns>The verification summary, or the reason the backup is unusable.</returns>
     public static async Task<Result<BackupVerification>> VerifyAsync(
         string backupPath,
         string? password = null,
@@ -28,11 +40,20 @@ internal static class BackupVerifier
         }
 
         var loaded = await LoadAndVerifyAsync(backupPath, password, cancellationToken).ConfigureAwait(false);
-        return loaded.IsFailure
-            ? Result<BackupVerification>.Fail(loaded.Error)
-            : Result<BackupVerification>.Ok(loaded.Value.Verification);
+        if (loaded.IsFailure)
+        {
+            return Result<BackupVerification>.Fail(loaded.Error);
+        }
+
+        using var owned = loaded.Value;
+        return Result<BackupVerification>.Ok(owned.Verification);
     }
 
+    /// <summary>Reads the manifest of a backup without checking every file checksum.</summary>
+    /// <param name="backupPath">The backup file.</param>
+    /// <param name="password">The password, or <see langword="null"/> when the package is not protected.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The manifest, or a stable failure.</returns>
     public static async Task<Result<BackupManifest>> ReadManifestAsync(
         string backupPath,
         string? password = null,
@@ -46,16 +67,16 @@ internal static class BackupVerifier
             );
         }
 
-        var bytes = await File.ReadAllBytesAsync(backupPath, cancellationToken).ConfigureAwait(false);
-        var unwrapped = BackupPackage.Unwrap(bytes, password);
-        if (unwrapped.IsFailure)
+        var opened = await BackupPackage.OpenAsync(backupPath, password, cancellationToken).ConfigureAwait(false);
+        if (opened.IsFailure)
         {
-            return Result<BackupManifest>.Fail(unwrapped.Error);
+            return Result<BackupManifest>.Fail(opened.Error);
         }
 
+        using var package = opened.Value;
         try
         {
-            using var archive = new ZipArchive(new MemoryStream(unwrapped.Value.Zip), ZipArchiveMode.Read);
+            using var archive = new ZipArchive(package.ZipStream, ZipArchiveMode.Read, leaveOpen: true);
             return BackupPackage.ReadManifest(archive);
         }
         catch (InvalidDataException exception)
@@ -66,6 +87,11 @@ internal static class BackupVerifier
         }
     }
 
+    /// <summary>Reports whether a database has a CryBits schema with at least one account or character.</summary>
+    /// <param name="connectionString">The database connection string.</param>
+    /// <param name="provider">The database provider.</param>
+    /// <param name="cancellationToken">Cancels the check.</param>
+    /// <returns>True when there is data to back up; false for a missing or empty database.</returns>
     public static async Task<Result<bool>> HasDataAsync(
         string connectionString,
         PersistenceProvider provider,
@@ -124,7 +150,7 @@ internal static class BackupVerifier
         }
     }
 
-    public static async Task<Result<LoadedBackup>> LoadAndVerifyAsync(
+    internal static async Task<Result<LoadedBackup>> LoadAndVerifyAsync(
         string backupPath,
         string? password,
         CancellationToken cancellationToken
@@ -135,17 +161,17 @@ internal static class BackupVerifier
             return Result<LoadedBackup>.Fail(BackupErrors.NotFoundError($"The backup '{backupPath}' does not exist."));
         }
 
-        var bytes = await File.ReadAllBytesAsync(backupPath, cancellationToken).ConfigureAwait(false);
-        var unwrapped = BackupPackage.Unwrap(bytes, password);
-        if (unwrapped.IsFailure)
+        var opened = await BackupPackage.OpenAsync(backupPath, password, cancellationToken).ConfigureAwait(false);
+        if (opened.IsFailure)
         {
-            return Result<LoadedBackup>.Fail(unwrapped.Error);
+            return Result<LoadedBackup>.Fail(opened.Error);
         }
 
-        var (zip, encrypted) = unwrapped.Value;
+        var package = opened.Value;
+        var transferred = false;
         try
         {
-            using var archive = new ZipArchive(new MemoryStream(zip), ZipArchiveMode.Read);
+            using var archive = new ZipArchive(package.ZipStream, ZipArchiveMode.Read, leaveOpen: true);
             var manifestResult = BackupPackage.ReadManifest(archive);
             if (manifestResult.IsFailure)
             {
@@ -216,8 +242,8 @@ internal static class BackupVerifier
                     archive,
                     manifest,
                     backupPath,
-                    bytes.Length,
-                    encrypted,
+                    package.PackageBytes,
+                    package.Encrypted,
                     cancellationToken
                 )
                 .ConfigureAwait(false);
@@ -226,7 +252,9 @@ internal static class BackupVerifier
                 return Result<LoadedBackup>.Fail(verification.Error);
             }
 
-            return Result<LoadedBackup>.Ok(new LoadedBackup(zip, manifest, verification.Value));
+            package.ZipStream.Position = 0;
+            transferred = true;
+            return Result<LoadedBackup>.Ok(new LoadedBackup(package, manifest, verification.Value));
         }
         catch (InvalidDataException exception)
         {
@@ -234,9 +262,16 @@ internal static class BackupVerifier
                 BackupErrors.InvalidFormatError("The backup archive is damaged: " + exception.Message)
             );
         }
+        finally
+        {
+            if (!transferred)
+            {
+                package.Dispose();
+            }
+        }
     }
 
-    public static async Task<Result<ImmutableArray<CharacterRecord>>> ReadCharactersAsync(
+    internal static async Task<Result<ImmutableArray<CharacterRecord>>> ReadCharactersAsync(
         CryBitsDbContext context,
         CancellationToken cancellationToken
     )
@@ -265,7 +300,7 @@ internal static class BackupVerifier
         return Result<ImmutableArray<CharacterRecord>>.Ok(records.ToImmutable());
     }
 
-    public static CryBitsDbContext CreateContext(string connectionString, PersistenceProvider provider) =>
+    internal static CryBitsDbContext CreateContext(string connectionString, PersistenceProvider provider) =>
         provider == PersistenceProvider.Sqlite
             ? new SqliteCryBitsDbContext(connectionString)
             : new PostgresCryBitsDbContext(connectionString);

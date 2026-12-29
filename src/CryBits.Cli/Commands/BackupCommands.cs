@@ -41,8 +41,7 @@ public sealed class BackupCommand : AsyncCommand<BackupSettings>
             return 1;
         }
 
-        var service = new BackupService();
-        var result = await service
+        var result = await BackupCreator
             .CreateAsync(
                 new BackupRequest
                 {
@@ -54,7 +53,7 @@ public sealed class BackupCommand : AsyncCommand<BackupSettings>
                     CopyTo = string.IsNullOrWhiteSpace(settings.CopyTo) ? null : settings.CopyTo,
                     Password = PasswordOf(settings.Password),
                 },
-                cancellationToken
+                cancellationToken: cancellationToken
             )
             .ConfigureAwait(false);
 
@@ -211,15 +210,13 @@ public sealed class RestoreCommand : AsyncCommand<RestoreSettings>
             return 1;
         }
 
-        var service = new BackupService();
         var password = BackupCommand.PasswordOf(settings.Password);
         return string.IsNullOrWhiteSpace(settings.Character)
-            ? await RunWholeAsync(service, settings, hasTo, password, cancellationToken).ConfigureAwait(false)
-            : await RunCharacterAsync(service, settings, password, cancellationToken).ConfigureAwait(false);
+            ? await RunWholeAsync(settings, hasTo, password, cancellationToken).ConfigureAwait(false)
+            : await RunCharacterAsync(settings, password, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<int> RunWholeAsync(
-        BackupService service,
         RestoreSettings settings,
         bool toFolder,
         string? password,
@@ -241,7 +238,7 @@ public sealed class RestoreCommand : AsyncCommand<RestoreSettings>
 
         if (toFolder)
         {
-            var restored = await service
+            var restored = await BackupRestorer
                 .RestoreToFolderAsync(
                     new RestoreToFolderRequest
                     {
@@ -297,7 +294,7 @@ public sealed class RestoreCommand : AsyncCommand<RestoreSettings>
             return 0;
         }
 
-        var inPlace = await service
+        var inPlace = await BackupRestorer
             .RestoreInPlaceAsync(
                 new RestoreInPlaceRequest
                 {
@@ -308,7 +305,7 @@ public sealed class RestoreCommand : AsyncCommand<RestoreSettings>
                     TargetGameFolder = string.IsNullOrWhiteSpace(settings.Game) ? null : settings.Game,
                     Force = settings.Force,
                 },
-                cancellationToken
+                cancellationToken: cancellationToken
             )
             .ConfigureAwait(false);
         if (inPlace.IsFailure)
@@ -364,7 +361,6 @@ public sealed class RestoreCommand : AsyncCommand<RestoreSettings>
     }
 
     private async Task<int> RunCharacterAsync(
-        BackupService service,
         RestoreSettings settings,
         string? password,
         CancellationToken cancellationToken
@@ -383,7 +379,7 @@ public sealed class RestoreCommand : AsyncCommand<RestoreSettings>
             return 1;
         }
 
-        var compared = await service
+        var compared = await BackupRestorer
             .RestoreCharacterAsync(
                 new CharacterRestoreRequest
                 {

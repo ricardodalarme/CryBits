@@ -81,13 +81,13 @@ public sealed class TradeHistoryDurabilityTests
             );
         }
 
-        var undone = await new HistoryService().UndoTradeAsync(
+        var undone = await HistoryWriter.UndoTradeAsync(
             database.Options.ConnectionString,
             PersistenceProvider.Sqlite,
             reference,
             apply: true,
             "reviewer",
-            ct
+            cancellationToken: ct
         );
         Assert.True(undone.IsSuccess, undone.IsFailure ? undone.Error.Message : null);
     }

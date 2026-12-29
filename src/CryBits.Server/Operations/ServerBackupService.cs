@@ -21,7 +21,6 @@ public sealed class ServerBackupService
     private readonly ServerOptions _options;
     private readonly BackupStatusTracker? _status;
     private readonly ILogger<ServerBackupService> _logger;
-    private readonly BackupService _backups;
     private readonly TimeProvider _timeProvider;
 
     /// <summary>Creates the service.</summary>
@@ -41,7 +40,6 @@ public sealed class ServerBackupService
         _status = status;
         _logger = logger ?? NullLogger<ServerBackupService>.Instance;
         _timeProvider = timeProvider ?? TimeProvider.System;
-        _backups = new BackupService(_timeProvider);
     }
 
     /// <summary>Builds the backup request implied by the server options.</summary>
@@ -86,12 +84,12 @@ public sealed class ServerBackupService
         Result<BackupResult> result;
         try
         {
-            result = await _backups.CreateAsync(request, cancellationToken).ConfigureAwait(false);
+            result = await BackupCreator.CreateAsync(request, _timeProvider, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             result = Result<BackupResult>.Fail(
-                BackupErrors.RestoreFailedError("The backup threw: " + exception.Message)
+                BackupErrors.CreateFailedError("The backup threw: " + exception.Message)
             );
         }
 
@@ -132,7 +130,7 @@ public sealed class ServerBackupService
             return Result<BackupResult?>.Ok(null);
         }
 
-        var hasData = await BackupService
+        var hasData = await BackupVerifier
             .HasDataAsync(request.Database, request.Provider, cancellationToken)
             .ConfigureAwait(false);
         if (hasData.IsFailure)
@@ -157,16 +155,16 @@ public sealed class ServerBackupService
             request.Provider == PersistenceProvider.Sqlite
                 ? new SqliteConnectionStringBuilder(request.Database).DataSource
                 : null;
-        var fingerprint = BackupService.FingerprintGameFolder(
+        var fingerprint = BackupFiles.FingerprintGameFolder(
             request.GameFolder ?? string.Empty,
             exclusions,
             string.IsNullOrWhiteSpace(databaseFile) ? null : databaseFile
         );
-        var existing = BackupService.List(request.OutputFolder);
+        var existing = BackupFiles.List(request.OutputFolder);
         if (existing.Length > 0)
         {
             var newest = existing[0];
-            var manifest = await _backups
+            var manifest = await BackupVerifier
                 .ReadManifestAsync(newest.Path, request.Password, cancellationToken)
                 .ConfigureAwait(false);
             if (manifest.IsSuccess)
@@ -193,7 +191,7 @@ public sealed class ServerBackupService
                 );
 
                 if (
-                    string.Equals(manifest.Value.EngineVersion, BackupService.EngineVersion, StringComparison.Ordinal)
+                    string.Equals(manifest.Value.EngineVersion, BackupCreator.EngineVersion, StringComparison.Ordinal)
                     && string.Equals(manifest.Value.GameFingerprint, fingerprint, StringComparison.Ordinal)
                 )
                 {
@@ -226,7 +224,7 @@ public sealed class ServerBackupService
             return Result<BackupResult?>.Ok(null);
         }
 
-        var hasData = await BackupService
+        var hasData = await BackupVerifier
             .HasDataAsync(request.Database, request.Provider, cancellationToken)
             .ConfigureAwait(false);
         if (hasData.IsFailure)

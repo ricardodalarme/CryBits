@@ -9,11 +9,17 @@ namespace CryBits.Persistence.EntityFrameworkCore.History;
 /// <summary>
 /// Queries item and money history timelines, character day logs and daily reports.
 /// </summary>
-internal static class HistoryReader
+public static class HistoryReader
 {
     private const string AdminReason = "admin";
     private const string TradeReason = "trade";
 
+    /// <summary>Follows one trace, one entry or one item definition through the ledger.</summary>
+    /// <param name="connectionString">The database connection string.</param>
+    /// <param name="provider">The database provider.</param>
+    /// <param name="key">A trace identity, an entry identity, or an item definition identity.</param>
+    /// <param name="cancellationToken">Cancels the work.</param>
+    /// <returns>The timeline, or a stable failure.</returns>
     public static async Task<Result<HistoryTimeline>> FollowAsync(
         string connectionString,
         PersistenceProvider provider,
@@ -79,6 +85,13 @@ internal static class HistoryReader
         return Result<HistoryTimeline>.Ok(new HistoryTimeline(key, "item", byItem.Value, itemNames));
     }
 
+    /// <summary>Returns one character's ledger day and totals.</summary>
+    /// <param name="connectionString">The database connection string.</param>
+    /// <param name="provider">The database provider.</param>
+    /// <param name="character">The character identity or display name.</param>
+    /// <param name="day">The UTC day.</param>
+    /// <param name="cancellationToken">Cancels the work.</param>
+    /// <returns>The day report, or a stable failure.</returns>
     public static async Task<Result<CharacterDayReport>> CharacterDayAsync(
         string connectionString,
         PersistenceProvider provider,
@@ -171,6 +184,13 @@ internal static class HistoryReader
         );
     }
 
+    /// <summary>Builds the daily report: money by reason, richest characters and alerts.</summary>
+    /// <param name="connectionString">The database connection string.</param>
+    /// <param name="provider">The database provider.</param>
+    /// <param name="day">The UTC day.</param>
+    /// <param name="thresholds">The alert limits, or <see langword="null"/> for the defaults.</param>
+    /// <param name="cancellationToken">Cancels the work.</param>
+    /// <returns>The report, or a stable failure.</returns>
     public static async Task<Result<HistoryDailyReport>> DailyReportAsync(
         string connectionString,
         PersistenceProvider provider,
@@ -338,7 +358,7 @@ internal static class HistoryReader
         return Result<HistoryDailyReport>.Ok(new HistoryDailyReport(day, [.. moneyByReason], richestList, [.. alerts]));
     }
 
-    public static async Task<Result<(Guid Id, string Name, CharacterRecord Record)>> ResolveCharacterAsync(
+    internal static async Task<Result<(Guid Id, string Name, CharacterRecord Record)>> ResolveCharacterAsync(
         EfPersistenceStore store,
         string key,
         CancellationToken cancellationToken
@@ -376,7 +396,7 @@ internal static class HistoryReader
             : Result<(Guid, string, CharacterRecord)>.Ok((entity.Id, entity.NameDisplay, mapped.Value));
     }
 
-    public static async Task<Dictionary<Guid, (string Name, Guid AccountId)>> LoadCharacterNamesAsync(
+    internal static async Task<Dictionary<Guid, (string Name, Guid AccountId)>> LoadCharacterNamesAsync(
         EfPersistenceStore store,
         CancellationToken cancellationToken
     )
@@ -400,7 +420,7 @@ internal static class HistoryReader
         return map;
     }
 
-    public static string NameOf(Dictionary<Guid, (string Name, Guid AccountId)> names, Guid id) =>
+    internal static string NameOf(Dictionary<Guid, (string Name, Guid AccountId)> names, Guid id) =>
         names.TryGetValue(id, out var entry) ? entry.Name : id.ToString("D", CultureInfo.InvariantCulture);
 
     private static (DateTimeOffset From, DateTimeOffset To) DayRange(DateOnly day)

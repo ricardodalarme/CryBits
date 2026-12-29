@@ -750,25 +750,24 @@ public sealed class ProductionZoneLayoutTests
                 reference = rows.Value.First(row => row.Reason == ItemHistoryReasons.Trade).Reference;
             }
 
-            var service = new HistoryService();
-            var undone = await service.UndoTradeAsync(
+            var undone = await HistoryWriter.UndoTradeAsync(
                 options.ConnectionString,
                 PersistenceProvider.Sqlite,
                 reference,
                 apply: true,
                 "reviewer",
-                TestContext.Current.CancellationToken
+                cancellationToken: TestContext.Current.CancellationToken
             );
             Assert.True(undone.IsSuccess, undone.IsFailure ? undone.Error.Message : null);
 
             // Both still hold enough to move again, so only the recorded repair can stop a second run.
-            var again = await service.UndoTradeAsync(
+            var again = await HistoryWriter.UndoTradeAsync(
                 options.ConnectionString,
                 PersistenceProvider.Sqlite,
                 reference,
                 apply: true,
                 "reviewer",
-                TestContext.Current.CancellationToken
+                cancellationToken: TestContext.Current.CancellationToken
             );
             Assert.Equal(HistoryErrors.Conflict, again.Error.Code);
 

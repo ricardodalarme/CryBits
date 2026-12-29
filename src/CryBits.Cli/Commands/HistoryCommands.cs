@@ -156,7 +156,7 @@ public sealed class HistoryFollowCommand : AsyncCommand<HistoryFollowSettings>
             return 1;
         }
 
-        var result = await new HistoryService()
+        var result = await HistoryReader
             .FollowAsync(settings.Database, provider, settings.Key, cancellationToken)
             .ConfigureAwait(false);
         if (result.IsFailure)
@@ -217,7 +217,7 @@ public sealed class HistoryDayCommand : AsyncCommand<HistoryDaySettings>
             return 1;
         }
 
-        var result = await new HistoryService()
+        var result = await HistoryReader
             .CharacterDayAsync(settings.Database, provider, settings.Character, day, cancellationToken)
             .ConfigureAwait(false);
         if (result.IsFailure)
@@ -278,7 +278,7 @@ public sealed class HistoryReportCommand : AsyncCommand<HistoryReportSettings>
             return 1;
         }
 
-        var result = await new HistoryService()
+        var result = await HistoryReader
             .DailyReportAsync(
                 settings.Database,
                 provider,
@@ -399,14 +399,14 @@ public sealed class HistoryUndoTradeCommand : AsyncCommand<HistoryUndoTradeSetti
             return 1;
         }
 
-        var result = await new HistoryService()
+        var result = await HistoryWriter
             .UndoTradeAsync(
                 settings.Database,
                 provider,
                 settings.Reference,
                 settings.Force,
                 settings.Requester,
-                cancellationToken
+                cancellationToken: cancellationToken
             )
             .ConfigureAwait(false);
         if (result.IsFailure)
@@ -485,7 +485,7 @@ public sealed class HistoryPruneCommand : AsyncCommand<HistoryPruneSettings>
         }
 
         var cutoff = new DateTimeOffset(before.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
-        var result = await new HistoryService()
+        var result = await HistoryWriter
             .PruneAsync(settings.Database, provider, cutoff, kind, cancellationToken)
             .ConfigureAwait(false);
         if (result.IsFailure)
@@ -625,9 +625,8 @@ internal static class HistoryCli
             return 1;
         }
 
-        var service = new HistoryService();
         var result = give
-            ? await service
+            ? await HistoryWriter
                 .GiveAsync(
                     settings.Database,
                     provider,
@@ -637,10 +636,10 @@ internal static class HistoryCli
                     settings.Money,
                     settings.Requester,
                     maxStack,
-                    ct
+                    cancellationToken: ct
                 )
                 .ConfigureAwait(false)
-            : await service
+            : await HistoryWriter
                 .TakeAsync(
                     settings.Database,
                     provider,
@@ -649,7 +648,7 @@ internal static class HistoryCli
                     settings.Amount,
                     settings.Money,
                     settings.Requester,
-                    ct
+                    cancellationToken: ct
                 )
                 .ConfigureAwait(false);
         if (result.IsFailure)

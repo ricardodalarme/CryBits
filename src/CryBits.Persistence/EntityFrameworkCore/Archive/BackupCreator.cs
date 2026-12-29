@@ -1,3 +1,4 @@
+using System.Reflection;
 using CryBits.Core.Results;
 
 namespace CryBits.Persistence.EntityFrameworkCore.Archive;
@@ -5,15 +6,27 @@ namespace CryBits.Persistence.EntityFrameworkCore.Archive;
 /// <summary>
 /// Creates, verifies, copies and prunes backup packages.
 /// </summary>
-internal static class BackupCreator
+public static class BackupCreator
 {
+    /// <summary>The engine version recorded in manifests and used to detect a version change.</summary>
+    public static string EngineVersion =>
+        typeof(BackupCreator).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+        ?? typeof(BackupCreator).Assembly.GetName().Version?.ToString()
+        ?? "unknown";
+
+    /// <summary>Takes a backup, verifies it, copies it when asked, and applies the retention limit.</summary>
+    /// <param name="request">What to back up and where to put it.</param>
+    /// <param name="timeProvider">The clock used for timestamps and names, or <see langword="null"/> for the system clock.</param>
+    /// <param name="cancellationToken">Cancels the work.</param>
+    /// <returns>The created backup, or a stable failure after which no partial backup is left behind.</returns>
     public static async Task<Result<BackupResult>> CreateAsync(
         BackupRequest request,
-        TimeProvider timeProvider,
+        TimeProvider? timeProvider = null,
         CancellationToken cancellationToken = default
     )
     {
         ArgumentNullException.ThrowIfNull(request);
+        timeProvider ??= TimeProvider.System;
 
         var validation = ValidateRequest(request);
         if (validation.IsFailure)
@@ -32,6 +45,7 @@ internal static class BackupCreator
         }
 
         var work = Directory.CreateTempSubdirectory("crybits-backup-").FullName;
+        string? temporaryPath = null;
         try
         {
             var databaseWork = Path.Combine(work, "database");
@@ -87,7 +101,7 @@ internal static class BackupCreator
             var manifest = new BackupManifest(
                 BackupManifest.CurrentFormatVersion,
                 timeProvider.GetUtcNow(),
-                BackupService.EngineVersion,
+                EngineVersion,
                 request.Provider == PersistenceProvider.Sqlite ? "sqlite" : "postgres",
                 dump.Value.Schema,
                 databaseEntry,
@@ -98,16 +112,15 @@ internal static class BackupCreator
 
             var zipPath = Path.Combine(work, "payload.zip");
             BackupFiles.WriteZip(zipPath, manifest, work);
-            var package = BackupPackage.Wrap(
-                await File.ReadAllBytesAsync(zipPath, cancellationToken).ConfigureAwait(false),
-                request.Password
-            );
 
             Directory.CreateDirectory(outputFolder);
             var finalPath = BackupFiles.UniqueBackupPath(outputFolder, manifest.CreatedAt);
-            var temporaryPath = finalPath + ".partial";
-            await File.WriteAllBytesAsync(temporaryPath, package, cancellationToken).ConfigureAwait(false);
+            temporaryPath = finalPath + ".partial";
+            await BackupPackage
+                .WrapFileAsync(zipPath, temporaryPath, request.Password, cancellationToken)
+                .ConfigureAwait(false);
             File.Move(temporaryPath, finalPath, overwrite: false);
+            temporaryPath = null;
 
             var verified = await BackupVerifier
                 .VerifyAsync(finalPath, request.Password, cancellationToken)
@@ -135,7 +148,7 @@ internal static class BackupCreator
                     BackupFiles.TryDelete(copyPath);
                     BackupFiles.TryDelete(finalPath);
                     return Result<BackupResult>.Fail(
-                        BackupErrors.RestoreFailedError($"The copy to '{copyTo}' does not match the backup.")
+                        BackupErrors.CreateFailedError($"The copy to '{copyTo}' does not match the backup.")
                     );
                 }
 
@@ -158,11 +171,16 @@ internal static class BackupCreator
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return Result<BackupResult>.Fail(
-                BackupErrors.RestoreFailedError("The backup could not be written: " + exception.Message)
+                BackupErrors.CreateFailedError("The backup could not be written: " + exception.Message)
             );
         }
         finally
         {
+            if (temporaryPath is not null)
+            {
+                BackupFiles.TryDelete(temporaryPath);
+            }
+
             BackupFiles.TryDeleteDirectory(work);
         }
     }

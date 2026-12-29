@@ -30,7 +30,7 @@ public sealed class ServerBackupServiceTests
         var first = await service.EnsureVersionBackupAsync(TestContext.Current.CancellationToken);
         Assert.True(first.IsSuccess, first.IsFailure ? first.Error.Message : null);
         Assert.NotNull(first.Value);
-        Assert.Single(BackupService.List(backups));
+        Assert.Single(BackupFiles.List(backups));
         var snapshot = tracker.Snapshot;
         Assert.NotNull(snapshot.LastBackupAt);
         Assert.True(snapshot.LastBackupBytes > 0);
@@ -42,7 +42,7 @@ public sealed class ServerBackupServiceTests
         var second = await restarted.EnsureVersionBackupAsync(TestContext.Current.CancellationToken);
         Assert.True(second.IsSuccess, second.IsFailure ? second.Error.Message : null);
         Assert.Null(second.Value);
-        Assert.Single(BackupService.List(backups));
+        Assert.Single(BackupFiles.List(backups));
         Assert.NotNull(trackerAfterRestart.Snapshot.LastBackupAt);
         Assert.True(trackerAfterRestart.Snapshot.LastBackupBytes > 0);
 
@@ -56,7 +56,7 @@ public sealed class ServerBackupServiceTests
         var third = await restarted.EnsureVersionBackupAsync(TestContext.Current.CancellationToken);
         Assert.True(third.IsSuccess, third.IsFailure ? third.Error.Message : null);
         Assert.NotNull(third.Value);
-        Assert.Equal(2, BackupService.List(backups).Length);
+        Assert.Equal(2, BackupFiles.List(backups).Length);
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public sealed class ServerBackupServiceTests
         var skipped = await emptyService.BeforeMigrationAsync(TestContext.Current.CancellationToken);
         Assert.True(skipped.IsSuccess, skipped.IsFailure ? skipped.Error.Message : null);
         Assert.Null(skipped.Value);
-        Assert.Empty(BackupService.List(emptyOptions.Backup.ResolveFolder(emptyOptions)));
+        Assert.Empty(BackupFiles.List(emptyOptions.Backup.ResolveFolder(emptyOptions)));
 
         var db = Path.Combine(workspace.Root, "filled.db");
         var backups = Path.Combine(workspace.Root, "filled-backups");
@@ -81,11 +81,7 @@ public sealed class ServerBackupServiceTests
         var taken = await service.BeforeMigrationAsync(TestContext.Current.CancellationToken);
         Assert.True(taken.IsSuccess, taken.IsFailure ? taken.Error.Message : null);
         Assert.NotNull(taken.Value);
-        var verified = await new BackupService().VerifyAsync(
-            taken.Value!.Path,
-            null,
-            TestContext.Current.CancellationToken
-        );
+        var verified = await BackupVerifier.VerifyAsync(taken.Value!.Path, null, TestContext.Current.CancellationToken);
         Assert.True(verified.IsSuccess, verified.IsFailure ? verified.Error.Message : null);
         Assert.Equal(1, verified.Value.Characters);
     }
@@ -111,6 +107,7 @@ public sealed class ServerBackupServiceTests
 
         var failed = await service.CreateAsync("test", TestContext.Current.CancellationToken);
         Assert.True(failed.IsFailure);
+        Assert.Equal(BackupErrors.CreateFailed, failed.Error.Code);
         var snapshot = tracker.Snapshot;
         Assert.False(string.IsNullOrEmpty(snapshot.LastBackupProblem));
         Assert.Equal(good.LastBackupAt, snapshot.LastBackupAt);

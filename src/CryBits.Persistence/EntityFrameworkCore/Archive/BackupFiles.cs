@@ -9,8 +9,11 @@ namespace CryBits.Persistence.EntityFrameworkCore.Archive;
 /// <summary>
 /// Scans game and backup folders, writes zip payloads, and cleans up temporary backup files.
 /// </summary>
-internal static class BackupFiles
+public static class BackupFiles
 {
+    /// <summary>Lists the backup files in a folder, newest first.</summary>
+    /// <param name="folder">The folder to scan.</param>
+    /// <returns>The backup files, or an empty list when the folder does not exist.</returns>
     public static ImmutableArray<BackupFileInfo> List(string folder)
     {
         if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
@@ -31,6 +34,11 @@ internal static class BackupFiles
         ];
     }
 
+    /// <summary>Computes the fingerprint of a game folder from its relative file list and content hashes.</summary>
+    /// <param name="folder">The game folder.</param>
+    /// <param name="excludedFolders">Folders inside it to ignore, such as a backup destination.</param>
+    /// <param name="databaseFile">The SQLite database file to ignore when it lies inside the folder.</param>
+    /// <returns>The lowercase hex fingerprint, or an empty string when the folder is absent or empty.</returns>
     public static string FingerprintGameFolder(
         string folder,
         IReadOnlyCollection<string>? excludedFolders = null,
@@ -63,6 +71,9 @@ internal static class BackupFiles
     }
 
     /// <summary>The database file of a SQLite connection, or <see langword="null"/> for any other database.</summary>
+    /// <param name="connectionString">The database connection string.</param>
+    /// <param name="provider">The database provider.</param>
+    /// <returns>The full SQLite file path, or <see langword="null"/> when not applicable.</returns>
     public static string? DatabaseFile(string connectionString, PersistenceProvider provider) =>
         provider == PersistenceProvider.Sqlite
         && BackupSqliteDatabase.DataSource(connectionString) is { IsSuccess: true } source
@@ -73,7 +84,7 @@ internal static class BackupFiles
     /// Whether a file is left out of the game files: an older backup, a server lock, or a database or one of its
     /// companions. The database is saved by its own consistent dump, and a lock is held open by the running server.
     /// </summary>
-    public static bool IsDatabaseFile(string path, string? database)
+    internal static bool IsDatabaseFile(string path, string? database)
     {
         if (
             path.EndsWith(ServerDatabaseLock.FileSuffix, StringComparison.OrdinalIgnoreCase)
@@ -103,7 +114,7 @@ internal static class BackupFiles
             || rest.StartsWith(".before-restore-", StringComparison.OrdinalIgnoreCase);
     }
 
-    public static ImmutableArray<(string Relative, string Full)> CollectGameFiles(
+    internal static ImmutableArray<(string Relative, string Full)> CollectGameFiles(
         string root,
         IReadOnlyCollection<string> excludedFolders,
         string? database
@@ -170,7 +181,7 @@ internal static class BackupFiles
         }
     }
 
-    public static string Fingerprint(IEnumerable<BackupFileEntry> gameEntries)
+    internal static string Fingerprint(IEnumerable<BackupFileEntry> gameEntries)
     {
         var builder = new StringBuilder();
         foreach (var entry in gameEntries.OrderBy(entry => entry.Path, StringComparer.Ordinal))
@@ -184,7 +195,7 @@ internal static class BackupFiles
         return builder.Length == 0 ? string.Empty : BackupPackage.HashText(builder.ToString());
     }
 
-    public static void WriteZip(string zipPath, BackupManifest manifest, string work)
+    internal static void WriteZip(string zipPath, BackupManifest manifest, string work)
     {
         using var stream = File.Create(zipPath);
         using var archive = new ZipArchive(stream, ZipArchiveMode.Create);
@@ -204,7 +215,7 @@ internal static class BackupFiles
         }
     }
 
-    public static string UniqueBackupPath(string folder, DateTimeOffset createdAt)
+    internal static string UniqueBackupPath(string folder, DateTimeOffset createdAt)
     {
         var stamp = createdAt.UtcDateTime.ToString("yyyyMMddTHHmmssfff", CultureInfo.InvariantCulture);
         var ticks = createdAt.UtcTicks.ToString(CultureInfo.InvariantCulture);
@@ -223,7 +234,7 @@ internal static class BackupFiles
         return path;
     }
 
-    public static bool TryDelete(string path)
+    internal static bool TryDelete(string path)
     {
         try
         {
@@ -241,7 +252,7 @@ internal static class BackupFiles
         return false;
     }
 
-    public static void TryDeleteDirectory(string path)
+    internal static void TryDeleteDirectory(string path)
     {
         try
         {

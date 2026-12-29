@@ -9,9 +9,9 @@ namespace CryBits.Persistence.EntityFrameworkCore.Archive;
 /// <summary>
 /// Takes consistent snapshots and reads schema details of SQLite databases for backups.
 /// </summary>
-internal static class BackupSqliteDatabase
+public static class BackupSqliteDatabase
 {
-    public static async Task<Result<(string FilePath, string Schema)>> DumpAsync(
+    internal static async Task<Result<(string FilePath, string Schema)>> DumpAsync(
         string connectionString,
         string folder,
         CancellationToken cancellationToken
@@ -59,7 +59,7 @@ internal static class BackupSqliteDatabase
     }
 
     /// <summary>Copies the database a restore is about to replace, including what only its log holds.</summary>
-    public static async Task CopyBeforeRestoreAsync(string database, string copy, CancellationToken cancellationToken)
+    internal static async Task CopyBeforeRestoreAsync(string database, string copy, CancellationToken cancellationToken)
     {
         try
         {
@@ -78,7 +78,14 @@ internal static class BackupSqliteDatabase
         }
     }
 
-    public static async Task<Result> CheckSchemaAsync(string connectionString, CancellationToken cancellationToken)
+    /// <summary>Reports whether a SQLite database at the given connection string has a CryBits schema.</summary>
+    /// <param name="connectionString">The SQLite connection string.</param>
+    /// <param name="cancellationToken">Cancels the check.</param>
+    /// <returns>Success when the database can be opened and holds the schema tables.</returns>
+    public static async Task<Result> CheckSchemaAsync(
+        string connectionString,
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
@@ -96,7 +103,7 @@ internal static class BackupSqliteDatabase
         }
     }
 
-    public static async Task<ImmutableArray<string>> ReadTablesAsync(
+    internal static async Task<ImmutableArray<string>> ReadTablesAsync(
         CryBitsDbContext context,
         CancellationToken cancellationToken
     )
@@ -108,6 +115,9 @@ internal static class BackupSqliteDatabase
         return [.. names];
     }
 
+    /// <summary>Resolves the full file path of a SQLite connection string.</summary>
+    /// <param name="connectionString">The SQLite connection string.</param>
+    /// <returns>The full database path, or an invalid-request failure for missing or in-memory sources.</returns>
     public static Result<string> DataSource(string connectionString)
     {
         try

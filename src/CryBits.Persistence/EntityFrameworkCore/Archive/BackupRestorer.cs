@@ -14,10 +14,14 @@ namespace CryBits.Persistence.EntityFrameworkCore.Archive;
 /// <summary>
 /// Restores backup packages to folders, over live databases, or for a single character.
 /// </summary>
-internal static class BackupRestorer
+public static class BackupRestorer
 {
     private const string ServerIsRunning = "The server is using this database. Stop it, then restore again.";
 
+    /// <summary>Restores a backup into a new or empty folder, suitable for a test server.</summary>
+    /// <param name="request">The backup and target folder.</param>
+    /// <param name="cancellationToken">Cancels the work.</param>
+    /// <returns>What was restored, or a stable failure.</returns>
     public static async Task<Result<RestoreToFolderResult>> RestoreToFolderAsync(
         RestoreToFolderRequest request,
         CancellationToken cancellationToken = default
@@ -46,10 +50,12 @@ internal static class BackupRestorer
             return Result<RestoreToFolderResult>.Fail(loaded.Error);
         }
 
+        using var backup = loaded.Value;
         var staging = Directory.CreateTempSubdirectory("crybits-restore-").FullName;
         try
         {
-            using var archive = new ZipArchive(new MemoryStream(loaded.Value.Zip), ZipArchiveMode.Read);
+            backup.Package.ZipStream.Position = 0;
+            using var archive = new ZipArchive(backup.Package.ZipStream, ZipArchiveMode.Read, leaveOpen: true);
             var extracted = BackupPackage.ExtractTo(archive, staging);
             if (extracted.IsFailure)
             {
@@ -105,13 +111,19 @@ internal static class BackupRestorer
         }
     }
 
+    /// <summary>Describes or applies a restore over a live database.</summary>
+    /// <param name="request">The backup, target, and whether the restore is confirmed.</param>
+    /// <param name="timeProvider">The clock used for safety-copy names, or <see langword="null"/> for the system clock.</param>
+    /// <param name="cancellationToken">Cancels the work.</param>
+    /// <returns>The warning and, when confirmed, what was replaced.</returns>
     public static async Task<Result<RestoreInPlaceResult>> RestoreInPlaceAsync(
         RestoreInPlaceRequest request,
-        TimeProvider timeProvider,
+        TimeProvider? timeProvider = null,
         CancellationToken cancellationToken = default
     )
     {
         ArgumentNullException.ThrowIfNull(request);
+        timeProvider ??= TimeProvider.System;
 
         if (string.IsNullOrWhiteSpace(request.TargetDatabase))
         {
@@ -128,24 +140,25 @@ internal static class BackupRestorer
             return Result<RestoreInPlaceResult>.Fail(loaded.Error);
         }
 
+        using var backup = loaded.Value;
         if (
-            loaded.Value.Manifest.Provider == "sqlite" && request.Provider != PersistenceProvider.Sqlite
-            || loaded.Value.Manifest.Provider == "postgres" && request.Provider != PersistenceProvider.Postgres
+            backup.Manifest.Provider == "sqlite" && request.Provider != PersistenceProvider.Sqlite
+            || backup.Manifest.Provider == "postgres" && request.Provider != PersistenceProvider.Postgres
         )
         {
             return Result<RestoreInPlaceResult>.Fail(
                 BackupErrors.InvalidRequestError(
-                    $"The backup is from the {loaded.Value.Manifest.Provider} provider, not {request.Provider}."
+                    $"The backup is from the {backup.Manifest.Provider} provider, not {request.Provider}."
                 )
             );
         }
 
-        var warning = await DescribeLossAsync(loaded.Value, request.TargetDatabase, request.Provider, cancellationToken)
+        var warning = await DescribeLossAsync(backup, request.TargetDatabase, request.Provider, cancellationToken)
             .ConfigureAwait(false);
         if (!request.Force)
         {
             return Result<RestoreInPlaceResult>.Ok(
-                new RestoreInPlaceResult(false, warning, null, null, 0, loaded.Value.Verification)
+                new RestoreInPlaceResult(false, warning, null, null, 0, backup.Verification)
             );
         }
 
@@ -158,7 +171,8 @@ internal static class BackupRestorer
         var staging = Directory.CreateTempSubdirectory("crybits-restore-").FullName;
         try
         {
-            using var archive = new ZipArchive(new MemoryStream(loaded.Value.Zip), ZipArchiveMode.Read);
+            backup.Package.ZipStream.Position = 0;
+            using var archive = new ZipArchive(backup.Package.ZipStream, ZipArchiveMode.Read, leaveOpen: true);
             var extracted = BackupPackage.ExtractTo(archive, staging);
             if (extracted.IsFailure)
             {
@@ -290,6 +304,10 @@ internal static class BackupRestorer
         }
     }
 
+    /// <summary>Compares one character in a backup with the target database and optionally restores it.</summary>
+    /// <param name="request">The backup, character, target database, and whether to apply.</param>
+    /// <param name="cancellationToken">Cancels the work.</param>
+    /// <returns>The comparison, warning, and whether the row was replaced.</returns>
     public static async Task<Result<CharacterRestoreResult>> RestoreCharacterAsync(
         CharacterRestoreRequest request,
         CancellationToken cancellationToken = default
@@ -318,7 +336,8 @@ internal static class BackupRestorer
             return Result<CharacterRestoreResult>.Fail(loaded.Error);
         }
 
-        if (loaded.Value.Manifest.Provider != "sqlite")
+        using var openedBackup = loaded.Value;
+        if (openedBackup.Manifest.Provider != "sqlite")
         {
             return Result<CharacterRestoreResult>.Fail(
                 BackupErrors.UnsupportedError(
@@ -338,7 +357,8 @@ internal static class BackupRestorer
         try
         {
             string backupDatabase;
-            using (var archive = new ZipArchive(new MemoryStream(loaded.Value.Zip), ZipArchiveMode.Read))
+            openedBackup.Package.ZipStream.Position = 0;
+            using (var archive = new ZipArchive(openedBackup.Package.ZipStream, ZipArchiveMode.Read, leaveOpen: true))
             {
                 var extracted = BackupPackage.ExtractTo(archive, staging);
                 if (extracted.IsFailure)
@@ -348,7 +368,7 @@ internal static class BackupRestorer
 
                 backupDatabase = Path.Combine(
                     staging,
-                    loaded.Value.Manifest.DatabaseEntry.Replace('/', Path.DirectorySeparatorChar)
+                    openedBackup.Manifest.DatabaseEntry.Replace('/', Path.DirectorySeparatorChar)
                 );
             }
 
@@ -565,7 +585,8 @@ internal static class BackupRestorer
         var temp = Directory.CreateTempSubdirectory("crybits-compare-").FullName;
         try
         {
-            using var archive = new ZipArchive(new MemoryStream(backup.Zip), ZipArchiveMode.Read);
+            backup.Package.ZipStream.Position = 0;
+            using var archive = new ZipArchive(backup.Package.ZipStream, ZipArchiveMode.Read, leaveOpen: true);
             var entry = archive.GetEntry(backup.Manifest.DatabaseEntry);
             if (entry is null)
             {

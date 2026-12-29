@@ -29,6 +29,9 @@ public static class BackupErrors
     /// <summary>The database could not be read or dumped.</summary>
     public const string DatabaseFailed = "backup.database_failed";
 
+    /// <summary>The backup could not be created or written.</summary>
+    public const string CreateFailed = "backup.create_failed";
+
     /// <summary>The restore could not be applied.</summary>
     public const string RestoreFailed = "backup.restore_failed";
 
@@ -73,6 +76,11 @@ public static class BackupErrors
     /// <param name="message">The human-readable detail.</param>
     /// <returns>An <see cref="Error"/> carrying <see cref="DatabaseFailed"/>.</returns>
     public static Error DatabaseFailedError(string message) => new(DatabaseFailed, message);
+
+    /// <summary>Creates a backup-creation failure.</summary>
+    /// <param name="message">The human-readable detail.</param>
+    /// <returns>An <see cref="Error"/> carrying <see cref="CreateFailed"/>.</returns>
+    public static Error CreateFailedError(string message) => new(CreateFailed, message);
 
     /// <summary>Creates a restore failure.</summary>
     /// <param name="message">The human-readable detail.</param>
