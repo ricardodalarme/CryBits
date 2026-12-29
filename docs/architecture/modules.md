@@ -130,10 +130,10 @@ own uses `RegisterComponents` and `CreateDescriptors` to build one graph from bo
 
 | Builder | Members |
 |---|---|
-| `GameBuilder` | `Add`, `AddComponent<T>`, `AddCommand<T>`, `AddEvent<T>`, `AddDefinition<T>`, `AddEffect<T>`, `AddCondition<T>`, `AddEventCommand<T>`, `AddWindowValue`, `AddWindowAction`, `AddServer`, `AddClient`, `Build` |
+| `GameBuilder` | `Add`, `AddComponent<T>`, `AddCommand<T>`, `AddEvent<T>`, `AddDefinition<T>`, `AddEffect<T>`, `AddCondition<T>`, `AddEventCommand<T>`, `AddRefusal`, `AddWindowValue`, `AddWindowAction`, `AddServer`, `AddClient`, `Build` |
 | `ServerBuilder` | `AddSystem<TSystem>`, with no argument, a factory for settings, or a factory that takes the zone's services; `AddEffectHandler`, `AddConditionHandler`, `AddEventCommandHandler`, `AddPlace` |
 | `ClientBuilder` | `AddValue`, `BindCommand`, `HandleEvent`, `AddWindow`, `AddEntityVisual`, `AddEventSound` |
-| `GameModel` | `Components`, `Commands`, `Events`, `Definitions` (names and numbers), `ContractHash`, `Warnings`, `VisitComponents`, `LoadDefinitions`, `Server()`, `Client()` |
+| `GameModel` | `Components`, `Commands`, `Events`, `Definitions`, `Refusals` (names, numbers and fallback texts), `ContractHash`, `Warnings`, `VisitComponents`, `LoadDefinitions`, `Server()`, `Client()` |
 
 A handler gets `IClientEventSink`: `Log`, `Text(key)` for the game's translated text and `NameOf(id)` for the
 name of any definition. The editor labels a module's fields with the standard `[DisplayName]`,
@@ -153,14 +153,14 @@ declared there once and never in an engine list.
 | A game adds | Shared part | Server or client part |
 |---|---|---|
 | Effect, condition, event command | a record and `AddEffect`, `AddCondition` or `AddEventCommand` | its handler |
-| Refusal | an entry in the game's localization | `ModuleCommands.Reject(context, sent, "mygame.key")` |
+| Refusal | `AddRefusal(name, textKey, fallbackText)` and an entry in localization | `ModuleCommands.Reject(context, sent, name)` |
 | Screen value or action | `AddWindowValue`, `AddWindowAction` | `AddValue`, `BindCommand` under the same name |
 | Client event | nothing | a record derived from `ClientEvent`, published from `HandleEvent` |
 
 An event command handler names the components it writes. A module system that writes one of them
 too needs an order against `rpg.events`, or a place in the pre-simulation phase. An event command
 handler returns an `EventCommandResult`: `Next`, `End`, `Ask`, or `Wait(state)` to pause with a
-small state string saved in the character's variables so it resumes across a reconnect or restart.
+small state string saved in the feature's `EventStateStore` so it resumes across a reconnect or restart.
 
 Effects, conditions and event commands can implement `IValidatedDefinition` to report their own
 content problems in `crybits validate`, `crybits build` and the editor. A place a player can open
@@ -355,10 +355,16 @@ module can bring items, text and definitions of its own. Without `--modules`, th
 
 ## Still open
 
-- **Built-in features** register their commands and events like any module, in `<Feature>Module` and
-  `<Feature>Server`. `[Command]` can declare `PerSecond` and `WorksWhileDead`, and `ServerBuilder.SendEvent`
-  gives an event its own audience. Movement stays an engine message, for prediction. A module's client part
-  has no audience or rate declaration of its own, and `ModuleEvent` only says "one player" or "the zone".
+- **Built-in features** register their components, commands, events, refusals, sounds, systems and handlers
+  like any module, in `<Feature>Module` and `<Feature>Server`. `RpgShared` and `RpgServer` only list the
+  features in explicit registration order, and feature modules resolve zone dependencies through
+  `ZoneServices` / `ZoneServiceLookup` (which fails startup with a `ModuleException` naming any missing
+  required service). Feature-owned per-character runtime data lives in saved components (`DeathLocation`,
+  `RespawnLocation`, `NameStyle`) or dedicated `ICharacterSaveState` / `ITickUndo` stores
+  (`CharacterSectionStore`) rather than in `VariableStore`, which rejects the `sys.` and `rpg.` prefixes.
+  `[Command]` can declare `PerSecond` and `WorksWhileDead`, and `ServerBuilder.SendEvent` gives an event its
+  own audience. Movement stays an engine message, for prediction (E34-10). A module's client part has no
+  audience or rate declaration of its own, and `ModuleEvent` only says "one player" or "the zone".
 - **Systems that write what built-in systems write.** A module system cannot write `InventoryState` in
   the simulation phase: it has no order against the built-in inventory system, so startup fails. The
   sample uses the pre-simulation phase.
