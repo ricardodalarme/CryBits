@@ -5,11 +5,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Replaying a recording runs the real server inside the tools. -->
-    <FrameworkReference Include="Microsoft.AspNetCore.App" />
-  </ItemGroup>
-
-  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="Spectre.Console" />
     <PackageReference Include="Spectre.Console.Cli" />
     <PackageReference Include="ModelContextProtocol" />
