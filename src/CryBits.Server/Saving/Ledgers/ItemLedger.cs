@@ -14,7 +14,7 @@ namespace CryBits.Server.Saving.Ledgers;
 /// their zone, so that no stop or failure loses or doubles one.
 /// </summary>
 /// <remarks>Guarded by the gate of <see cref="CharacterRoster"/>.</remarks>
-public sealed class ItemLedger : IItemCustodyJournal
+public sealed class ItemLedger : IItemCustodyJournal, IZoneStagedLedger
 {
     private readonly ICharacterPersistenceWorker _worker;
 
@@ -619,7 +619,9 @@ public sealed class ItemLedger : IItemCustodyJournal
     internal bool OwnsAnyStackLocked(Guid characterId) =>
         _droppedStacks.Values.Any(stack => stack.OwnerCharacterId == characterId);
 
-    internal void BeginZone(ZoneId zone)
+    bool IZoneStagedLedger.HasStaged => _stagedCustody.Count > 0;
+
+    void IZoneStagedLedger.BeginZone(ZoneId zone)
     {
         lock (_roster.Gate)
         {
@@ -630,9 +632,9 @@ public sealed class ItemLedger : IItemCustodyJournal
         _stagingZone = zone;
     }
 
-    internal void CloseZone() => _stagingZone = ZoneId.Empty;
+    void IZoneStagedLedger.CloseZone() => _stagingZone = ZoneId.Empty;
 
-    internal void DiscardStaged()
+    void IZoneStagedLedger.DiscardStaged()
     {
         _stagedCustody.Clear();
         lock (_roster.Gate)
@@ -643,9 +645,7 @@ public sealed class ItemLedger : IItemCustodyJournal
         _stagingZone = ZoneId.Empty;
     }
 
-    internal bool HasStaged => _stagedCustody.Count > 0;
-
-    internal void AddStagedKeys(HashSet<EntityKey> saved)
+    void IZoneStagedLedger.AddStagedKeys(HashSet<EntityKey> saved)
     {
         foreach (var staged in _stagedCustody)
         {
@@ -666,7 +666,7 @@ public sealed class ItemLedger : IItemCustodyJournal
 
     /// <summary>Checks that every staged drop and pickup can commit.</summary>
     /// <returns>How many of them write two characters.</returns>
-    internal int PrepareStaged(ZoneId zone)
+    int IZoneStagedLedger.PrepareStaged(ZoneId zone)
     {
         lock (_roster.Gate)
         {
@@ -726,7 +726,7 @@ public sealed class ItemLedger : IItemCustodyJournal
         }
     }
 
-    internal void CommitStaged(ZoneId zone)
+    void IZoneStagedLedger.CommitStaged(ZoneId zone)
     {
         // Ground items move before trades in the global-domain phase, so their custody effects commit
         // first; a refusal still aborts before any trade or snapshot is handed to the worker.

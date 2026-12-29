@@ -137,6 +137,8 @@ public sealed class TickCharacterPersistence
 
     private readonly ILogger<TickCharacterPersistence> _logger;
 
+    private readonly IZoneStagedLedger[] _ledgers;
+
     private readonly List<StagedSnapshot> _stagedSnapshots = [];
 
     /// <summary>
@@ -184,6 +186,9 @@ public sealed class TickCharacterPersistence
         Ledger = new ItemLedger(worker, Scheduler, Roster, JointSaves, _timeProvider, metrics, _logger);
         Trades = new TradeLedger(worker, Scheduler, Roster, JointSaves, metrics, _logger, history);
         Banks = new BankLedger(worker, Scheduler, Roster, _timeProvider, _logger, history);
+        // Commit order is intentional: bank moves happen first in a tick, ground items move before trades
+        // in the global-domain phase, and trades commit last so later writes observe earlier inventory changes.
+        _ledgers = [Banks, Ledger, Trades];
         _worker = worker;
     }
 
@@ -589,9 +594,11 @@ public sealed class TickCharacterPersistence
         }
 
         _stagedSnapshots.Clear();
-        Ledger.BeginZone(zone);
-        Trades.BeginZone(zone);
-        Banks.BeginZone(zone);
+        foreach (var ledger in _ledgers)
+        {
+            ledger.BeginZone(zone);
+        }
+
         _stagingZone = zone;
     }
 
@@ -610,16 +617,28 @@ public sealed class TickCharacterPersistence
             );
         }
 
-        if (Trades.StagedCount == 0 && !Ledger.HasStaged && Banks.StagedCount == 0)
+        var hasStaged = false;
+        foreach (var ledger in _ledgers)
+        {
+            if (ledger.HasStaged)
+            {
+                hasStaged = true;
+                break;
+            }
+        }
+
+        if (!hasStaged)
         {
             return;
         }
 
         var zone = _stagingZone;
-        var pairPickups = Ledger.PrepareStaged(zone);
-        Trades.PrepareStaged(zone);
+        var pairs = 0;
+        foreach (var ledger in _ledgers)
+        {
+            pairs += ledger.PrepareStaged(zone);
+        }
 
-        var pairs = Trades.StagedCount + pairPickups + Banks.StagedCount;
         if (pairs > 0 && !_worker.CanEnqueueTrades(pairs))
         {
             throw ItemLedger.CommitRefusal(
@@ -638,19 +657,18 @@ public sealed class TickCharacterPersistence
 
         var zone = _stagingZone;
         _stagingZone = ZoneId.Empty;
-        Ledger.CloseZone();
-        Trades.CloseZone();
-        Banks.CloseZone();
+        foreach (var ledger in _ledgers)
+        {
+            ledger.CloseZone();
+        }
 
         try
         {
             AdoptStagedCustomEquipment();
-            // Bank moves happen first in a tick, so they are stored first: a pair saved later in the same tick
-            // already holds the bag after the move, and its write waits for this one.
-            Banks.CommitStaged(zone);
-            // Ground items move before trades in the global-domain phase, so their effects commit first.
-            Ledger.CommitStaged(zone);
-            Trades.CommitStaged(zone);
+            foreach (var ledger in _ledgers)
+            {
+                ledger.CommitStaged(zone);
+            }
 
             for (var index = 0; index < _stagedSnapshots.Count; index++)
             {
@@ -672,9 +690,10 @@ public sealed class TickCharacterPersistence
         finally
         {
             _stagedSnapshots.Clear();
-            Ledger.DiscardStaged();
-            Trades.DiscardStaged();
-            Banks.DiscardStaged();
+            foreach (var ledger in _ledgers)
+            {
+                ledger.DiscardStaged();
+            }
         }
     }
 
@@ -684,9 +703,10 @@ public sealed class TickCharacterPersistence
         _stagedSnapshots.Clear();
         _stagingZone = ZoneId.Empty;
         JointSaves.DiscardStaged();
-        Ledger.DiscardStaged();
-        Trades.DiscardStaged();
-        Banks.DiscardStaged();
+        foreach (var ledger in _ledgers)
+        {
+            ledger.DiscardStaged();
+        }
     }
 
     /// <summary>
@@ -697,9 +717,10 @@ public sealed class TickCharacterPersistence
     private void AdoptStagedCustomEquipment()
     {
         var saved = new HashSet<EntityKey>();
-        Ledger.AddStagedKeys(saved);
-        Trades.AddStagedKeys(saved);
-        Banks.AddStagedKeys(saved);
+        foreach (var ledger in _ledgers)
+        {
+            ledger.AddStagedKeys(saved);
+        }
 
         lock (Roster.Gate)
         {

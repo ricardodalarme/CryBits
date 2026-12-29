@@ -12,7 +12,7 @@ namespace CryBits.Server.Saving.Ledgers;
 /// <summary>
 /// Stores a trade as one transaction with both characters, staged until its zone tick commits.
 /// </summary>
-public sealed class TradeLedger : ITradeJournal
+public sealed class TradeLedger : ITradeJournal, IZoneStagedLedger
 {
     private readonly ICharacterPersistenceWorker _worker;
 
@@ -206,23 +206,23 @@ public sealed class TradeLedger : ITradeJournal
         return true;
     }
 
-    internal int StagedCount => _stagedTrades.Count;
+    bool IZoneStagedLedger.HasStaged => _stagedTrades.Count > 0;
 
-    internal void BeginZone(ZoneId zone)
+    void IZoneStagedLedger.BeginZone(ZoneId zone)
     {
         _stagedTrades.Clear();
         _stagingZone = zone;
     }
 
-    internal void CloseZone() => _stagingZone = ZoneId.Empty;
+    void IZoneStagedLedger.CloseZone() => _stagingZone = ZoneId.Empty;
 
-    internal void DiscardStaged()
+    void IZoneStagedLedger.DiscardStaged()
     {
         _stagedTrades.Clear();
         _stagingZone = ZoneId.Empty;
     }
 
-    internal void AddStagedKeys(HashSet<EntityKey> saved)
+    void IZoneStagedLedger.AddStagedKeys(HashSet<EntityKey> saved)
     {
         foreach (var trade in _stagedTrades)
         {
@@ -232,7 +232,7 @@ public sealed class TradeLedger : ITradeJournal
     }
 
     /// <summary>Checks that every staged trade can commit.</summary>
-    internal void PrepareStaged(ZoneId zone)
+    int IZoneStagedLedger.PrepareStaged(ZoneId zone)
     {
         lock (_roster.Gate)
         {
@@ -256,9 +256,11 @@ public sealed class TradeLedger : ITradeJournal
                 }
             }
         }
+
+        return _stagedTrades.Count;
     }
 
-    internal void CommitStaged(ZoneId zone)
+    void IZoneStagedLedger.CommitStaged(ZoneId zone)
     {
         // Trades are recorded in the global-domain phase and snapshots in the persistence phase, so this
         // is the same order the effects would have been applied in without staging.

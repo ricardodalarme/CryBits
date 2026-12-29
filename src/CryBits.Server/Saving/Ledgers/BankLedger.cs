@@ -26,7 +26,7 @@ namespace CryBits.Server.Saving.Ledgers;
 /// </para>
 /// <para>Guarded by the gate of <see cref="CharacterRoster"/>.</para>
 /// </remarks>
-public sealed class BankLedger : IBankVaults
+public sealed class BankLedger : IBankVaults, IZoneStagedLedger
 {
     private const ulong BankChangeDomain = 0x62616E6B2E6D7600UL;
 
@@ -255,17 +255,21 @@ public sealed class BankLedger : IBankVaults
         return _loaded.Contains(owner);
     }
 
-    internal int StagedCount => _staged.Count;
+    bool IZoneStagedLedger.HasStaged => _staged.Count > 0;
 
-    internal void BeginZone(ZoneId zone)
+    void IZoneStagedLedger.BeginZone(ZoneId zone)
     {
-        _staged.Clear();
+        lock (_roster.Gate)
+        {
+            _staged.Clear();
+        }
+
         _stagingZone = zone;
     }
 
-    internal void CloseZone() => _stagingZone = ZoneId.Empty;
+    void IZoneStagedLedger.CloseZone() => _stagingZone = ZoneId.Empty;
 
-    internal void DiscardStaged()
+    void IZoneStagedLedger.DiscardStaged()
     {
         lock (_roster.Gate)
         {
@@ -275,7 +279,7 @@ public sealed class BankLedger : IBankVaults
         _stagingZone = ZoneId.Empty;
     }
 
-    internal void AddStagedKeys(HashSet<EntityKey> saved)
+    void IZoneStagedLedger.AddStagedKeys(HashSet<EntityKey> saved)
     {
         foreach (var staged in _staged)
         {
@@ -283,7 +287,9 @@ public sealed class BankLedger : IBankVaults
         }
     }
 
-    internal void CommitStaged(ZoneId zone)
+    int IZoneStagedLedger.PrepareStaged(ZoneId zone) => _staged.Count;
+
+    void IZoneStagedLedger.CommitStaged(ZoneId zone)
     {
         for (var index = 0; index < _staged.Count; index++)
         {
