@@ -20,7 +20,7 @@ public sealed class ScreenContext
     private readonly Action<ScreenPart> _added;
 
     internal ScreenContext(
-        LiveClientSession session,
+        ServerConnection session,
         ReplicaWorld world,
         ClientUiLocalPlayer player,
         Func<ContentSnapshot> content,
@@ -120,7 +120,7 @@ public sealed class ScreenContext
     }
 
     /// <summary>The session requests are sent with.</summary>
-    public LiveClientSession Session { get; }
+    public ServerConnection Session { get; }
 
     /// <summary>The replicated world.</summary>
     public ReplicaWorld World { get; }

@@ -1,4 +1,4 @@
-using CryBits.Persistence.EntityFrameworkCore.Schema;
+using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.Models;
 using CryBits.Persistence.Outbox;
 #pragma warning disable xUnit1051 // These tests use explicit worker lifetimes and bounded waits, not the test token.

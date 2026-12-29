@@ -29,7 +29,7 @@ public sealed class ScreenList
     private readonly ClientEventReader _events;
     private readonly ClientModel _model;
     private readonly HudWatch _hud;
-    private readonly LiveClientSession _session;
+    private readonly ServerConnection _session;
     private readonly ICommandSink _commands;
 
     /// <summary>Creates the windows.</summary>
@@ -41,7 +41,7 @@ public sealed class ScreenList
     /// <param name="options">The user options file store, or <see langword="null"/> for in-memory defaults.</param>
     /// <param name="modules">The game's client modules, or <see langword="null"/> for the built-in windows alone.</param>
     public ScreenList(
-        LiveClientSession session,
+        ServerConnection session,
         ClientRuntime runtime,
         ReplicaWorld world,
         ClientUiLocalPlayer player,

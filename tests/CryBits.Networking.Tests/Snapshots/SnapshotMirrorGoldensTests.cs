@@ -1,4 +1,3 @@
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Equipment;

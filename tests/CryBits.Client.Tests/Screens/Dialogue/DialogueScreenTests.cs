@@ -6,7 +6,6 @@ using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Modules.Wire;
 using CryBits.Core.Hashing;
@@ -233,10 +232,10 @@ public sealed class DialogueScreenTests
 
     private sealed class DialogueScreenFixture : IAsyncDisposable
     {
-        private readonly LiveClientSession _session;
+        private readonly ServerConnection _session;
         private uint _sequence = 1;
 
-        private DialogueScreenFixture(FakeClientConnection connection, LiveClientSession session, ScreenList screens)
+        private DialogueScreenFixture(FakeClientConnection connection, ServerConnection session, ScreenList screens)
         {
             Connection = connection;
             _session = session;
@@ -300,7 +299,7 @@ public sealed class DialogueScreenTests
                 active.Snapshot ?? content
             );
             var player = new ClientUiLocalPlayer();
-            var session = new LiveClientSession(
+            var session = new ServerConnection(
                 factory,
                 loader,
                 runtime,

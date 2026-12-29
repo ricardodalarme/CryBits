@@ -2,7 +2,6 @@ using CryBits.Content.Catalogs;
 using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Server.Registration;
 using CryBits.Gameplay.Shared.Registration;
-using CryBits.Server.Content;
 using CryBits.Server.Zones;
 using CryBits.Simulation.Modules;
 

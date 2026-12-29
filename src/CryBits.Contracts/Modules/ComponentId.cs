@@ -1,4 +1,4 @@
-namespace CryBits.Contracts.Components;
+namespace CryBits.Contracts.Modules;
 
 /// <summary>
 /// The numbers of the components that travel in their own layout, because the client gets something other

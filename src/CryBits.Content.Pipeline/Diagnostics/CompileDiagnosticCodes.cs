@@ -10,7 +10,7 @@ namespace CryBits.Content.Pipeline.Diagnostics;
 /// only the human-readable message may be reworded.
 /// </para>
 /// <para>
-/// Validation diagnostics reuse the <see cref="Content.Validation.ValidationCodes"/> values;
+/// Validation diagnostics reuse the <see cref="Validation.ValidationCodes"/> values;
 /// the compiler only adds codes for the work that happens outside the immutable snapshot, such as
 /// reading files, decoding assets, packing atlases, and writing the bundle.
 /// </para>

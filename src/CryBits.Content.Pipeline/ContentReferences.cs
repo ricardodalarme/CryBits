@@ -3,7 +3,7 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 
-namespace CryBits.Content.Pipeline.References;
+namespace CryBits.Content.Pipeline;
 
 /// <summary>One place in the content that references a definition, map, asset, or text key.</summary>
 /// <param name="Source">The referencing document and field path, such as <c>class/{id}.startingItems[0].item</c>.</param>

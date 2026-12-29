@@ -32,10 +32,10 @@ internal static class HostTestKit
     internal static ClientModuleHost DefaultModules() =>
         new(new GameBuilder().Add<RpgShared>().AddClient(new BuiltInWindows()).Build());
 
-    internal static LiveClientSession Session(ClientCompositionOptions options, ClientModuleHost? modules = null)
+    internal static ServerConnection Session(ClientCompositionOptions options, ClientModuleHost? modules = null)
     {
         var runtime = new ClientRuntime(new ReplicaSynchronizer(new ReplicaWorld(), ZoneId.Empty));
-        return new LiveClientSession(
+        return new ServerConnection(
             new ThrowingConnectionFactory(),
             new EmptyContentLoader(),
             runtime,
@@ -45,7 +45,7 @@ internal static class HostTestKit
         );
     }
 
-    internal static LiveClientSession Session(
+    internal static ServerConnection Session(
         ClientCompositionOptions options,
         IClientConnectionFactory factory,
         IContentSnapshotLoader? loader = null,
@@ -55,7 +55,7 @@ internal static class HostTestKit
     )
     {
         var runtime = new ClientRuntime(new ReplicaSynchronizer(new ReplicaWorld(), ZoneId.Empty));
-        return new LiveClientSession(
+        return new ServerConnection(
             factory,
             loader ?? new EmptyContentLoader(),
             runtime,

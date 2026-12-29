@@ -75,7 +75,7 @@ public sealed class MapCopySet
     private static bool TryFindWayOut(
         ContentSnapshot content,
         MapId map,
-        ContentId<CryBits.Content.Definitions.ClassDefinition> characterClass,
+        ContentId<Content.Definitions.ClassDefinition> characterClass,
         out MapId target,
         out TilePosition tile
     )

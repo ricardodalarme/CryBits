@@ -6,7 +6,6 @@ using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Persistence.EntityFrameworkCore;
-using CryBits.Persistence.EntityFrameworkCore.Schema;
 using CryBits.Persistence.Models;
 
 namespace CryBits.Cli.Tests;

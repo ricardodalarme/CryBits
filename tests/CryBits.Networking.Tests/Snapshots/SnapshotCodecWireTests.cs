@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using System.Globalization;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Networking.Snapshots;

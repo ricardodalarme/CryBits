@@ -9,7 +9,7 @@ using CryBits.Gameplay.Shared.Registration;
 using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.EntityFrameworkCore.History;
 using CryBits.Persistence.Models;
-using CryBits.Server.Content;
+using CryBits.Server.Zones;
 using Spectre.Console;
 using Spectre.Console.Cli;
 

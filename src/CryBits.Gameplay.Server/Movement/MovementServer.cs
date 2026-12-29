@@ -1,4 +1,4 @@
-using CryBits.Gameplay.Server.Formulas;
+using CryBits.Gameplay.Server.Events;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Services;
 using CryBits.Gameplay.Server.Variables;

@@ -50,7 +50,7 @@ public sealed class ClientGraph : IAsyncDisposable
     public ClientRuntime Runtime { get; private set; } = null!;
 
     /// <summary>The live session.</summary>
-    public LiveClientSession Session { get; private set; } = null!;
+    public ServerConnection Session { get; private set; } = null!;
 
     /// <summary>
     /// Reads the game folder and prepares a session. Nothing connects yet. The game window and the tools
@@ -102,7 +102,7 @@ public sealed class ClientGraph : IAsyncDisposable
             events,
             content: () => Content.Snapshot ?? Game.Snapshot
         );
-        Session = new LiveClientSession(
+        Session = new ServerConnection(
             _connections,
             Game,
             Runtime,

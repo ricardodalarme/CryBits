@@ -9,7 +9,7 @@ using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Crafting;
 using CryBits.Gameplay.Shared.Professions;
 using CryBits.Gameplay.Shared.Registration;
-using CryBits.Server.Content;
+using CryBits.Server.Zones;
 
 namespace CryBits.EndToEnd.Tests;
 
@@ -65,7 +65,7 @@ public sealed partial class OnlineTwoPlayerTests
             await WaitUntilAsync(() => Sees(last, last) && Count(last, gold) > 0, last.Pump, ct);
             AssertPaidFor(last);
 
-            void AssertPaidFor(LiveClientSession client)
+            void AssertPaidFor(ServerConnection client)
             {
                 var made = Count(client, antidote);
                 Assert.InRange(made, 2, 9);

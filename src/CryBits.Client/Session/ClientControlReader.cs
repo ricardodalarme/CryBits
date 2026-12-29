@@ -41,7 +41,7 @@ public sealed class ClientControlReader
 
     /// <summary>
     /// The last error the server reported in the live session, such as why it is about to close it. It is
-    /// read before <see cref="LiveClientSession.DisconnectAsync"/>, which clears it.
+    /// read before <see cref="ServerConnection.DisconnectAsync"/>, which clears it.
     /// </summary>
     public ProtocolErrorCode? ServerError { get; private set; }
 

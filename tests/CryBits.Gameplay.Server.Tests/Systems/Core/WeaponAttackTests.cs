@@ -8,7 +8,7 @@ using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Combat;
-using CryBits.Gameplay.Server.Movement;
+using CryBits.Gameplay.Server.Maps;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Effects;
 using CryBits.Gameplay.Shared.Equipment;

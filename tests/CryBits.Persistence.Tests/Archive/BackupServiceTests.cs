@@ -3,7 +3,6 @@ using CryBits.Core.Ids;
 using CryBits.Core.Results;
 using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.EntityFrameworkCore.Archive;
-using CryBits.Persistence.EntityFrameworkCore.Schema;
 using CryBits.Persistence.Models;
 using CryBits.Persistence.Tests.EfCore;
 using CryBits.Persistence.Tests.Models;

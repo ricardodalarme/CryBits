@@ -27,7 +27,7 @@ public sealed partial class OnlineTwoPlayerTests
         var village = first.Runtime.Synchronizer.World.CurrentMap;
 
         MapMarksRaised latest = new();
-        int Hear(LiveClientSession client, ClientEventReader heard)
+        int Hear(ServerConnection client, ClientEventReader heard)
         {
             var read = client.Pump();
             while (heard.TryRead(out var raised))
@@ -272,7 +272,7 @@ public sealed partial class OnlineTwoPlayerTests
         }
     }
 
-    private sealed class FogListener(LiveClientSession client)
+    private sealed class FogListener(ServerConnection client)
     {
         private readonly ClientEventReader _heard = client.Runtime.Events.Subscribe();
 
@@ -300,7 +300,7 @@ public sealed partial class OnlineTwoPlayerTests
         }
     }
 
-    private sealed class MarkListener(LiveClientSession client)
+    private sealed class MarkListener(ServerConnection client)
     {
         private readonly ClientEventReader _heard = client.Runtime.Events.Subscribe();
 

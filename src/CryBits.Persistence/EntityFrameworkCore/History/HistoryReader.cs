@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using System.Globalization;
 using CryBits.Core.History;
 using CryBits.Core.Results;
-using CryBits.Persistence.EntityFrameworkCore.Mapping;
 using CryBits.Persistence.Models;
 using Microsoft.EntityFrameworkCore;
 

@@ -4,7 +4,6 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Tests.Compiler;
 using CryBits.Content.Reading;
 using CryBits.Content.Validation;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;

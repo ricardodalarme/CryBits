@@ -1,6 +1,5 @@
 using CryBits.Core.Results;
 using CryBits.Persistence.EntityFrameworkCore;
-using CryBits.Persistence.EntityFrameworkCore.Schema;
 using CryBits.Server.Options;
 using Microsoft.EntityFrameworkCore;
 

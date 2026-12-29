@@ -3,8 +3,9 @@ using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Conditions;
-using CryBits.Gameplay.Server.Formulas;
+using CryBits.Gameplay.Server.Movement;
 using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Services;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Maps;
@@ -12,7 +13,7 @@ using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
 
-namespace CryBits.Gameplay.Server.Movement;
+namespace CryBits.Gameplay.Server.Maps;
 
 /// <summary>
 /// Applies rectangular warp, event and safe areas when an entity enters them.

@@ -1,5 +1,5 @@
 using CryBits.Client.Replication;
-using CryBits.Contracts.Components;
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Inventory;

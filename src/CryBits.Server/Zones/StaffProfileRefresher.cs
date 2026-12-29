@@ -86,7 +86,7 @@ internal sealed class StaffProfileRefresher
         }
     }
 
-    private static StaffRoleDefinition? FindRole(CryBits.Content.Catalogs.ContentSnapshot content, Guid roleId)
+    private static StaffRoleDefinition? FindRole(Content.Catalogs.ContentSnapshot content, Guid roleId)
     {
         foreach (var definition in content.Definitions.StaffRoles.All)
         {

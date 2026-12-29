@@ -2,11 +2,10 @@ using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;
 using CryBits.Persistence.EntityFrameworkCore.Infrastructure;
-using CryBits.Persistence.EntityFrameworkCore.Model;
 using CryBits.Persistence.Models;
 using Microsoft.EntityFrameworkCore;
 
-namespace CryBits.Persistence.EntityFrameworkCore.Schema;
+namespace CryBits.Persistence.EntityFrameworkCore;
 
 /// <summary>
 /// Applies and verifies the durable schema.

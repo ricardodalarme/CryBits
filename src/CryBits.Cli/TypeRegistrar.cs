@@ -1,6 +1,6 @@
 using Spectre.Console.Cli;
 
-namespace CryBits.Cli.Infrastructure;
+namespace CryBits.Cli;
 
 /// <summary>
 /// A small constructor-injection registrar for the command app.

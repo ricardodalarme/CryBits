@@ -1,5 +1,4 @@
 using System.Buffers;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Snapshots;

@@ -5,6 +5,7 @@ using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Services;
 using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;

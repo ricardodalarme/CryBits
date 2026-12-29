@@ -1,9 +1,7 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Collections.Immutable;
-using CryBits.Content.Hashing;
 using CryBits.Content.Serialization;
-using CryBits.Content.Versioning;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 

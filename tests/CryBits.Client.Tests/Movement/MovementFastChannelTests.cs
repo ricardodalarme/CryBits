@@ -46,7 +46,7 @@ public sealed class MovementFastChannelTests
         var runtime = new ClientRuntime(new ReplicaSynchronizer(new ReplicaWorld(), ZoneId.Empty), content: () =>
             active.Snapshot ?? ClientContentFixture.Snapshot()
         );
-        LiveClientSession session = new(
+        ServerConnection session = new(
             factory,
             new FixtureLoader(cache),
             runtime,
@@ -258,7 +258,7 @@ public sealed class MovementFastChannelTests
         return moves;
     }
 
-    private static async Task WaitUntilAsync(Func<bool> condition, LiveClientSession session)
+    private static async Task WaitUntilAsync(Func<bool> condition, ServerConnection session)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         deadline.CancelAfter(TimeSpan.FromSeconds(5));

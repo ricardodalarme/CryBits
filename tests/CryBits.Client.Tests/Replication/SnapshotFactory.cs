@@ -1,7 +1,6 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;

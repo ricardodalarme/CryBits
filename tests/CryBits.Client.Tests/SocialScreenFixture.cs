@@ -6,7 +6,6 @@ using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Contracts.Common;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Modules.Wire;
 using CryBits.Core.Hashing;
@@ -33,7 +32,7 @@ internal sealed class SocialScreenFixture : IAsyncDisposable
     private readonly DirectoryInfo _directory;
 
     private SocialScreenFixture(
-        LiveClientSession session,
+        ServerConnection session,
         ScriptedConnectionFactory factory,
         FakeClientConnection connection,
         ReplicaWorld world,
@@ -55,7 +54,7 @@ internal sealed class SocialScreenFixture : IAsyncDisposable
         _directory = directory;
     }
 
-    public LiveClientSession Session { get; }
+    public ServerConnection Session { get; }
 
     public ScriptedConnectionFactory Factory { get; }
 
@@ -138,7 +137,7 @@ internal sealed class SocialScreenFixture : IAsyncDisposable
             active.Snapshot ?? content
         );
         var player = new ClientUiLocalPlayer();
-        var session = new LiveClientSession(
+        var session = new ServerConnection(
             factory,
             loader,
             runtime,

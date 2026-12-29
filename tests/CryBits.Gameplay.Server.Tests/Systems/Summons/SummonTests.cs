@@ -13,6 +13,7 @@ using CryBits.Gameplay.Server.Combat;
 using CryBits.Gameplay.Server.Death;
 using CryBits.Gameplay.Server.Effects;
 using CryBits.Gameplay.Server.GroundItems;
+using CryBits.Gameplay.Server.Maps;
 using CryBits.Gameplay.Server.Movement;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Progression;

@@ -1,4 +1,4 @@
-namespace CryBits.Gameplay.Server.Formulas;
+namespace CryBits.Gameplay.Server.Services;
 
 /// <summary>
 /// Says which day it is, so that daily quests can come back. The host answers it; the simulation never reads a

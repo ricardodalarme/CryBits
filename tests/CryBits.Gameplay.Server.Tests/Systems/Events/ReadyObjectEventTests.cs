@@ -6,7 +6,7 @@ using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Gameplay.Server.Formulas;
+using CryBits.Gameplay.Server.Services;
 using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Gameplay.Server.Tests.Systems.Dialogues;
 using CryBits.Gameplay.Shared.Events;

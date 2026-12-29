@@ -1,6 +1,6 @@
 using CryBits.Core.Hashing;
 
-namespace CryBits.Content.Hashing;
+namespace CryBits.Content.Bundles;
 
 /// <summary>
 /// Computes the Merkle root that seals a bundle's section table.

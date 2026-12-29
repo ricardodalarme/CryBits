@@ -1,9 +1,8 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
-using CryBits.Content.Pipeline.References;
 using CryBits.Core.Ids;
-using static CryBits.Content.Pipeline.References.ContentReferences;
+using static CryBits.Content.Pipeline.ContentReferences;
 
 namespace CryBits.Content.Pipeline.Tools;
 

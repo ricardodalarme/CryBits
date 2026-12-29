@@ -1,6 +1,5 @@
 using System.Buffers;
 using System.Buffers.Binary;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Registration;

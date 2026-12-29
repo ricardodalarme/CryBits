@@ -352,7 +352,7 @@ public sealed class LiveSessionTests
     }
 
     private static async Task EnterActiveAsync(
-        LiveClientSession session,
+        ServerConnection session,
         FakeClientConnection connection,
         StubContentLoader loader
     )
@@ -376,7 +376,7 @@ public sealed class LiveSessionTests
     }
 
     /// <summary>Starts a live session; frames a test enqueues afterwards reach the receive loop.</summary>
-    private static async Task<LiveClientSession> ActiveSessionAsync(
+    private static async Task<ServerConnection> ActiveSessionAsync(
         ScriptedConnectionFactory factory,
         FakeClientConnection connection
     )

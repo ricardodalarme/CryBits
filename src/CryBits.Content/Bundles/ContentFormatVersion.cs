@@ -1,6 +1,6 @@
 using CryBits.Content.Serialization;
 
-namespace CryBits.Content.Versioning;
+namespace CryBits.Content.Bundles;
 
 /// <summary>
 /// The bundle format version as read from or written to a bundle header.

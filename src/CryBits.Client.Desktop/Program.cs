@@ -1,5 +1,4 @@
 using CryBits.Client.Desktop;
-using CryBits.Client.Desktop.Window;
 using CryBits.Client.Startup;
 
 try

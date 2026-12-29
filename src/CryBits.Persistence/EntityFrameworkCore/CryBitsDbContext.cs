@@ -1,5 +1,4 @@
 using CryBits.Persistence.EntityFrameworkCore.Entities;
-using CryBits.Persistence.EntityFrameworkCore.Model;
 using Microsoft.EntityFrameworkCore;
 
 namespace CryBits.Persistence.EntityFrameworkCore;

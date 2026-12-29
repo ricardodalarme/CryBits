@@ -4,7 +4,7 @@ using CryBits.Content.Reading;
 using CryBits.Content.Validation;
 using CryBits.Core.Diagnostics;
 
-namespace CryBits.Server.Content;
+namespace CryBits.Server.Zones;
 
 /// <summary>Loads the game a server runs from the output folder of the content build.</summary>
 public static class GameContent

@@ -7,7 +7,7 @@ using CryBits.Content.Pipeline;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Registration;
-using CryBits.Server.Content;
+using CryBits.Server.Zones;
 
 namespace CryBits.EndToEnd.Tests;
 
@@ -129,7 +129,7 @@ public sealed partial class OnlineTwoPlayerTests
         }
     }
 
-    private static async Task ReturnAsync(LiveClientSession client, string account, CancellationToken ct)
+    private static async Task ReturnAsync(ServerConnection client, string account, CancellationToken ct)
     {
         // The old session may still be closing, so the first tries can find the character in use.
         AssertOk(await client.Accounts.LoginAsync(account, "password-1", ct));
@@ -137,7 +137,7 @@ public sealed partial class OnlineTwoPlayerTests
         AssertOk(await client.Characters.SelectCharacterAsync(character.Id, ct));
     }
 
-    private static async Task WalkIntoCaveAsync(LiveClientSession client, Func<int> pump, CancellationToken ct)
+    private static async Task WalkIntoCaveAsync(ServerConnection client, Func<int> pump, CancellationToken ct)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(30));

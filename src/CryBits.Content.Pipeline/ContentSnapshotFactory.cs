@@ -7,7 +7,7 @@ using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Content.Pipeline.Maps;
 using CryBits.Core.Ids;
 
-namespace CryBits.Content.Pipeline.Validation;
+namespace CryBits.Content.Pipeline;
 
 /// <summary>
 /// Builds the immutable <see cref="ContentSnapshot"/> the validator and the bundle writers consume.

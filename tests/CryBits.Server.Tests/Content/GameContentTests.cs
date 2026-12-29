@@ -1,5 +1,5 @@
-using CryBits.Server.Content;
 using CryBits.Server.Tests.Setup;
+using CryBits.Server.Zones;
 
 namespace CryBits.Server.Tests.Content;
 

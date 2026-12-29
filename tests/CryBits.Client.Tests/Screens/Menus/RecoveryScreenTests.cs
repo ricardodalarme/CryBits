@@ -206,7 +206,7 @@ public sealed class RecoveryScreenTests
         Assert.Equal("secret-password", delete.Password);
     }
 
-    private static ScreenList Screens(LiveClientSession session)
+    private static ScreenList Screens(ServerConnection session)
     {
         var world = new ReplicaWorld();
         return new ScreenList(

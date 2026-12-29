@@ -230,7 +230,7 @@ public sealed class PredictionWiringTests
 
     private sealed class SessionFixture : IAsyncDisposable
     {
-        private SessionFixture(FakeClientConnection connection, LiveClientSession session)
+        private SessionFixture(FakeClientConnection connection, ServerConnection session)
         {
             Connection = connection;
             Session = session;
@@ -238,7 +238,7 @@ public sealed class PredictionWiringTests
 
         public FakeClientConnection Connection { get; }
 
-        public LiveClientSession Session { get; }
+        public ServerConnection Session { get; }
 
         public ClientRuntime Runtime => Session.Runtime;
 
@@ -296,7 +296,7 @@ public sealed class PredictionWiringTests
             var runtime = new ClientRuntime(new ReplicaSynchronizer(world, ZoneId.Empty), content: () =>
                 active.Snapshot ?? Content
             );
-            var session = new LiveClientSession(
+            var session = new ServerConnection(
                 factory,
                 loader,
                 runtime,

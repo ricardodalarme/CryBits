@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using CryBits.Content.Maps;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Server.Maps;
 using CryBits.Gameplay.Server.Movement;
 using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Gameplay.Shared.Ai;

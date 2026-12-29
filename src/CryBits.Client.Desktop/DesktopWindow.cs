@@ -2,7 +2,7 @@ using CryBits.Client.Game;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 
-namespace CryBits.Client.Desktop.Window;
+namespace CryBits.Client.Desktop;
 
 /// <summary>A resizable desktop window that covers the screen with F11 or Alt+Enter.</summary>
 /// <param name="width">The width of the window at start.</param>

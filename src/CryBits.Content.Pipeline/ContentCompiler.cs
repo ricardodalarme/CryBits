@@ -6,7 +6,6 @@ using CryBits.Content.Pipeline.Assets;
 using CryBits.Content.Pipeline.Authoring;
 using CryBits.Content.Pipeline.Bundles;
 using CryBits.Content.Pipeline.Diagnostics;
-using CryBits.Content.Pipeline.Validation;
 using CryBits.Content.Validation;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;

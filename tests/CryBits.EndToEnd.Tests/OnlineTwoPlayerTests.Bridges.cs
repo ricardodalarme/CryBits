@@ -84,7 +84,7 @@ public sealed partial class OnlineTwoPlayerTests
             File.WriteAllText(path, node.ToJsonString());
         }
 
-        static ReplicaEntity Other(LiveClientSession seen, LiveClientSession who) =>
+        static ReplicaEntity Other(ServerConnection seen, ServerConnection who) =>
             seen.Runtime.Synchronizer.World.TryGet(who.LocalPlayer.Key, out var entity)
                 ? entity!
                 : throw new InvalidOperationException("The other player is not in view.");

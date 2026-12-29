@@ -3,7 +3,7 @@ using CryBits.Persistence.Models;
 using CryBits.Persistence.Outbox;
 using Microsoft.EntityFrameworkCore;
 
-namespace CryBits.Persistence.EntityFrameworkCore.Model;
+namespace CryBits.Persistence.EntityFrameworkCore;
 
 /// <summary>
 /// Builds the shared durable relational model for both providers.

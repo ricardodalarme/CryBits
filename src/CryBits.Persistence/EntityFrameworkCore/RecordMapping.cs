@@ -6,7 +6,7 @@ using CryBits.Persistence.EntityFrameworkCore.Entities;
 using CryBits.Persistence.EntityFrameworkCore.Json;
 using CryBits.Persistence.Models;
 
-namespace CryBits.Persistence.EntityFrameworkCore.Mapping;
+namespace CryBits.Persistence.EntityFrameworkCore;
 
 /// <summary>
 /// Maps between the stored entities and the immutable durable records.

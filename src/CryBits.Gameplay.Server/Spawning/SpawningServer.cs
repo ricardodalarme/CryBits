@@ -1,4 +1,4 @@
-using CryBits.Gameplay.Server.Movement;
+using CryBits.Gameplay.Server.Events;
 using CryBits.Gameplay.Server.Services;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;

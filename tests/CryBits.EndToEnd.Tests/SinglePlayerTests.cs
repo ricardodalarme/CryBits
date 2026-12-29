@@ -14,8 +14,8 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Rendering.Views;
-using CryBits.Server.Content;
 using CryBits.Server.Setup;
+using CryBits.Server.Zones;
 using CryBits.Simulation.Game;
 
 namespace CryBits.EndToEnd.Tests;
@@ -264,7 +264,7 @@ public sealed class SinglePlayerTests
         }
     }
 
-    private static LiveClientSession Connect(LocalServer server, string game)
+    private static ServerConnection Connect(LocalServer server, string game)
     {
         var defaults = HostTestKit.OnlineOptions();
         var clientOptions = defaults with { Connection = server.Connect(new ClientConnectionOptions()) };
@@ -294,13 +294,13 @@ public sealed class SinglePlayerTests
         Assert.Equal([typeof(ProductionServerZoneLayout)], layouts);
     }
 
-    private static ReplicaEntity Self(LiveClientSession client)
+    private static ReplicaEntity Self(ServerConnection client)
     {
         Assert.True(client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out var self));
         return self;
     }
 
-    private static ReplicaEntity? Nearest(LiveClientSession client, EntityKind kind)
+    private static ReplicaEntity? Nearest(ServerConnection client, EntityKind kind)
     {
         var self = Self(client);
         return client

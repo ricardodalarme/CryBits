@@ -1,4 +1,4 @@
-using CryBits.Contracts.Components;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Networking.Snapshots;
 using CryBits.Server.Replication.Interest;
@@ -216,12 +216,7 @@ public sealed class SnapshotBandwidthTests
             [Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>()],
             ReplicationTestKit.EntryIds(update.Components.Span)
         );
-        Assert.True(
-            Contracts.Modules.ComponentBytes.TryRead(
-                update.Components.Span[4..],
-                out Gameplay.Shared.Vitals.VitalPools vitals
-            )
-        );
+        Assert.True(ComponentBytes.TryRead(update.Components.Span[4..], out Gameplay.Shared.Vitals.VitalPools vitals));
         Assert.Equal(3, vitals.Hp);
     }
 

@@ -64,7 +64,7 @@ public sealed class StaffLoginWireTests
         var runtime = new ClientRuntime(new ReplicaSynchronizer(new ReplicaWorld(), ZoneId.Empty), content: () =>
             active.Snapshot ?? ClientContentFixture.Snapshot()
         );
-        var session = new LiveClientSession(
+        var session = new ServerConnection(
             factory,
             new FixtureLoader(cache),
             runtime,

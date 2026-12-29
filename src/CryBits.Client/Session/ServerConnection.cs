@@ -37,7 +37,7 @@ public sealed class ClientProtocolException : Exception
 /// event stream stays single-threaded (ADR-044).
 /// </para>
 /// </remarks>
-public sealed class LiveClientSession : IAsyncDisposable
+public sealed class ServerConnection : IAsyncDisposable
 {
     private readonly MoveInputHistory _moves = new();
 
@@ -52,7 +52,7 @@ public sealed class LiveClientSession : IAsyncDisposable
     /// <param name="activeContent">The active content catalog the UI reads, or <see langword="null"/> for one.</param>
     /// <param name="modules">The game's loaded modules.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
-    public LiveClientSession(
+    public ServerConnection(
         IClientConnectionFactory connections,
         IContentSnapshotLoader content,
         ClientRuntime runtime,

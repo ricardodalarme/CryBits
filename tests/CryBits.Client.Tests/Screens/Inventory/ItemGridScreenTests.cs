@@ -13,7 +13,6 @@ using CryBits.Client.Tests.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Modules.Wire;
 using CryBits.Core.Hashing;
@@ -620,14 +619,14 @@ public sealed class ItemGridScreenTests
 
     private sealed class ScreenFixture : IAsyncDisposable
     {
-        private readonly LiveClientSession _session;
+        private readonly ServerConnection _session;
         private readonly ScriptedConnectionFactory _factory;
         private uint _sequence = 1;
 
         private ScreenFixture(
             ScriptedConnectionFactory factory,
             FakeClientConnection connection,
-            LiveClientSession session,
+            ServerConnection session,
             ReplicaWorld world,
             ClientRuntime runtime,
             ClientUiLocalPlayer player,
@@ -713,7 +712,7 @@ public sealed class ItemGridScreenTests
                 active.Snapshot ?? content
             );
             var player = new ClientUiLocalPlayer();
-            var session = new LiveClientSession(
+            var session = new ServerConnection(
                 factory,
                 loader,
                 runtime,

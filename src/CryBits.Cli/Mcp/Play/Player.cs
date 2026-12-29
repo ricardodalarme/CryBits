@@ -36,7 +36,7 @@ public sealed class Player : IAsyncDisposable
     public string Account { get; private init; } = string.Empty;
 
     /// <summary>The live session.</summary>
-    public LiveClientSession Session { get; private set; } = null!;
+    public ServerConnection Session { get; private set; } = null!;
 
     /// <summary>The headless client screen model: the dialogue, shop and quest views of this player.</summary>
     public ScreenList Screens { get; private set; } = null!;
