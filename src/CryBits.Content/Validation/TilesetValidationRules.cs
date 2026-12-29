@@ -1,4 +1,4 @@
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Tilesets;
 
 namespace CryBits.Content.Validation;
 

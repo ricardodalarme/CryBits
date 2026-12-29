@@ -2,6 +2,8 @@ using System.Collections.Immutable;
 using System.Globalization;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Events;
+using CryBits.Content.Definitions.Npcs;
 using CryBits.Content.Maps;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Modules;

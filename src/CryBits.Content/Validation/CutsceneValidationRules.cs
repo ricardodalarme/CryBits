@@ -1,5 +1,5 @@
 using CryBits.Content.Assets;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Cutscenes;
 
 namespace CryBits.Content.Validation;
 

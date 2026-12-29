@@ -12,6 +12,7 @@ using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Modules.Wire;

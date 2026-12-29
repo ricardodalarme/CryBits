@@ -1,4 +1,5 @@
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Dialogues;
+using CryBits.Content.Definitions.Npcs;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;

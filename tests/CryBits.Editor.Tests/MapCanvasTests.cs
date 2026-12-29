@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless;
 using CryBits.Content.Maps;
+using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Core.Math;
 using CryBits.Editor.Panels.Maps;

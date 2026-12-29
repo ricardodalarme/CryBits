@@ -2,6 +2,8 @@ using Avalonia;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Spells;
+using CryBits.Content.Definitions.Statuses;
 using CryBits.Content.Pipeline;
 using CryBits.Content.Pipeline.Tools;
 using CryBits.Core.Math;

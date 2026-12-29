@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using Mining.Shared;

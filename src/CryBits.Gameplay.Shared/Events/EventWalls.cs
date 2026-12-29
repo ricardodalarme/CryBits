@@ -1,5 +1,6 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
+using CryBits.Content.Maps.Tiles;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Math;
 

@@ -1,6 +1,6 @@
 using CryBits.Client.Events;
 using CryBits.Client.Screens;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Combat;
 using CryBits.Core.Ids;
 
 namespace CryBits.Client.Combat;

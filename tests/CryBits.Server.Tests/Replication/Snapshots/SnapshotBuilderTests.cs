@@ -1,5 +1,9 @@
 using System.Buffers.Binary;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Npcs;
+using CryBits.Content.Definitions.Quests;
+using CryBits.Content.Definitions.Spells;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;

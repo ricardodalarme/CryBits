@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using CryBits.Client.Replication;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;

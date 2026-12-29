@@ -5,6 +5,7 @@ using CryBits.Client.Interface;
 using CryBits.Client.Items;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Spells;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Spells;
 using Microsoft.Xna.Framework.Input;

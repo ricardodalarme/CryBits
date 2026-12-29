@@ -1,6 +1,6 @@
 using Avalonia.Headless;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Maps;
+using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;

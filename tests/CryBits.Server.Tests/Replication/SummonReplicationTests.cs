@@ -1,5 +1,5 @@
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Npcs;
 using CryBits.Content.Localization;
 using CryBits.Contracts.Modules.Wire;
 using CryBits.Contracts.Movement;

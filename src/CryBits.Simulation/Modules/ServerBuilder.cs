@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Reflection;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Events;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Modules.Wire;
 using CryBits.Simulation.Scheduling;

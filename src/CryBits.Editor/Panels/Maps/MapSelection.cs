@@ -1,6 +1,8 @@
 using CryBits.Content.Assets;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Maps;
+using CryBits.Content.Maps.Areas;
+using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Pipeline.Maps;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Ids;

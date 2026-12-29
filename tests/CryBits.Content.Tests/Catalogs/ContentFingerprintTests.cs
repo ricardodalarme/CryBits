@@ -1,7 +1,11 @@
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Events;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Quests;
 using CryBits.Content.Maps;
+using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Rules;
 
 namespace CryBits.Content.Tests.Catalogs;

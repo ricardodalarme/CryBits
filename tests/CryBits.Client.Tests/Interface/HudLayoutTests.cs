@@ -1,7 +1,7 @@
 using System.Text.Json;
 using CryBits.Client.Interface;
 using CryBits.Client.Settings;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Gameplay.Shared.Hotbar;
 using Gum.Managers;
 using Gum.Wireframe;

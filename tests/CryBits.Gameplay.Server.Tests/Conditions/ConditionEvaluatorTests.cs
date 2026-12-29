@@ -1,5 +1,6 @@
 using System.Text.Json;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Content.Serialization;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;

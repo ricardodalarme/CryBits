@@ -1,5 +1,6 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Statuses;
 using CryBits.Contracts.Commands;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;

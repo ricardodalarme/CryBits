@@ -1,6 +1,7 @@
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.DrawLists;

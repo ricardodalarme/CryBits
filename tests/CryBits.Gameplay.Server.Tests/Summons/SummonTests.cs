@@ -1,7 +1,12 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Npcs;
+using CryBits.Content.Definitions.Quests;
+using CryBits.Content.Definitions.Spells;
+using CryBits.Content.Definitions.Stats;
 using CryBits.Content.Localization;
-using CryBits.Content.Maps;
+using CryBits.Content.Maps.Areas;
 using CryBits.Content.Rules;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Modules;
@@ -600,7 +605,7 @@ public sealed class SummonTests
                     Faction = hostileFactions ? "beasts" : string.Empty,
                     Enemies = hostileFactions ? ["spirits"] : [],
                     Stats = new StatBlock(0, 0, 0, 0, 0),
-                    Vitals = new Content.Definitions.Vitals(100, 0, 100, 0),
+                    Vitals = new Content.Definitions.Stats.Vitals(100, 0, 100, 0),
                     AggroRangeTiles = hostileFactions ? 6 : 0,
                     MovementSpeed = 0,
                     ExperienceReward = 40,
@@ -693,7 +698,7 @@ public sealed class SummonTests
             Faction = hostileFactions ? "spirits" : string.Empty,
             Enemies = hostileFactions ? ["beasts"] : [],
             Stats = new StatBlock(1, 1, 1, 1, 1),
-            Vitals = new Content.Definitions.Vitals(80, 0, 80, 0),
+            Vitals = new Content.Definitions.Stats.Vitals(80, 0, 80, 0),
             AggroRangeTiles = hostileFactions ? 5 : 0,
             MovementSpeed = order == SummonOrder.Stay ? 0 : 128,
             ExperienceReward = 40,

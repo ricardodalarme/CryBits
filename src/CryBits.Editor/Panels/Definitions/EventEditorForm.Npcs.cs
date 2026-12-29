@@ -1,4 +1,5 @@
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Events;
+using CryBits.Content.Definitions.Npcs;
 using CryBits.Core.Ids;
 
 namespace CryBits.Editor.Panels.Definitions;

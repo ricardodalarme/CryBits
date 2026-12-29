@@ -1,4 +1,4 @@
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Spells;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Spells;

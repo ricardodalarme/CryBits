@@ -1,5 +1,6 @@
 using CryBits.Content.Assets;
 using CryBits.Content.Maps;
+using CryBits.Content.Maps.Tiles;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;

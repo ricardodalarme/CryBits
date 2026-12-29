@@ -1,5 +1,5 @@
 using System.Collections.Immutable;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Events;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;

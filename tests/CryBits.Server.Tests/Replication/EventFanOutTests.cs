@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Buffers.Binary;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Dialogues;
+using CryBits.Content.Definitions.Npcs;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Combat;
 using CryBits.Gameplay.Server.Movement;

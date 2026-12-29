@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Shared.Bank;

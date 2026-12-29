@@ -1,4 +1,6 @@
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Crafting;
+using CryBits.Content.Definitions.Npcs;
 
 namespace CryBits.Content.Validation;
 

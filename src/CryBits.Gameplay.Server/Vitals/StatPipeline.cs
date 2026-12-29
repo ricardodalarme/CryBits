@@ -1,5 +1,6 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Stats;
 using CryBits.Gameplay.Shared.Equipment;
 
 namespace CryBits.Gameplay.Server.Vitals;

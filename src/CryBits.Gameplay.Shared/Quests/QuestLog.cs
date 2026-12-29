@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json.Serialization;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Quests;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Saving;

@@ -1,4 +1,5 @@
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Combat;
+using CryBits.Content.Definitions.Items;
 
 namespace CryBits.Content.Validation;
 

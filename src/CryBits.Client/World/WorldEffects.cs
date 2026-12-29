@@ -5,6 +5,8 @@ using CryBits.Client.Progression;
 using CryBits.Client.Spells;
 using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Combat;
+using CryBits.Content.Definitions.Spells;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Spells;

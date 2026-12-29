@@ -1,4 +1,6 @@
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Npcs;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Equipment;

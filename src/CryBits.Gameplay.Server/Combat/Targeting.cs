@@ -1,5 +1,8 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Combat;
+using CryBits.Content.Definitions.Spells;
+using CryBits.Content.Definitions.Statuses;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Collision;

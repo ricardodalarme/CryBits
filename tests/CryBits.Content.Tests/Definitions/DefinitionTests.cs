@@ -4,8 +4,15 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Dialogues;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Npcs;
+using CryBits.Content.Definitions.Quests;
+using CryBits.Content.Definitions.Shops;
+using CryBits.Content.Definitions.Stats;
+using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Localization;
-using CryBits.Content.Maps;
+using CryBits.Content.Maps.Tiles;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 

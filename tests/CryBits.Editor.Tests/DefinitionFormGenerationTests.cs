@@ -1,4 +1,7 @@
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Npcs;
+using CryBits.Content.Definitions.Spells;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;

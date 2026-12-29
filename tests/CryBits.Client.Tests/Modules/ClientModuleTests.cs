@@ -4,6 +4,7 @@ using CryBits.Client.Input;
 using CryBits.Client.Modules;
 using CryBits.Client.Startup;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Npcs;
 using CryBits.Content.Localization;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;

@@ -1,6 +1,14 @@
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Cutscenes;
+using CryBits.Content.Definitions.Dialogues;
+using CryBits.Content.Definitions.Events;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Npcs;
+using CryBits.Content.Definitions.Quests;
+using CryBits.Content.Definitions.Shops;
+using CryBits.Content.Definitions.Spells;
 using CryBits.Core.Ids;
 
 namespace CryBits.Content.Validation;

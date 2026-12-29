@@ -1,4 +1,4 @@
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Shops;
 
 namespace CryBits.Content.Validation;
 

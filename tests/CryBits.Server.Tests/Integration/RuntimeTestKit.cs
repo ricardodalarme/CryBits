@@ -1,6 +1,7 @@
 using System.Buffers;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Dialogues;
+using CryBits.Content.Definitions.Npcs;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;

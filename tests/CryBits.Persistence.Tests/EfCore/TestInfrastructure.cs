@@ -1,4 +1,4 @@
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Persistence.EntityFrameworkCore;

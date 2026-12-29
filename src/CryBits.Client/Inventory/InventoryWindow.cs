@@ -5,6 +5,8 @@ using CryBits.Client.Interface;
 using CryBits.Client.Items;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Shops;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 

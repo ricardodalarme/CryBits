@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
+using CryBits.Content.Maps.Tiles;
 using CryBits.Core.Math;
 
 namespace CryBits.Content.Maps;

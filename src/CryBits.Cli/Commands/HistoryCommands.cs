@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Contracts.Modules;
 using CryBits.Core.History;
 using CryBits.Core.Ids;

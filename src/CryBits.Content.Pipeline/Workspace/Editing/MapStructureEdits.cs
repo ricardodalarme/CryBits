@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
 using CryBits.Content.Maps;
+using CryBits.Content.Maps.Areas;
+using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;

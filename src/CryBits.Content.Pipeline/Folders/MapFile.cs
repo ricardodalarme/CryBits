@@ -4,6 +4,8 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using CryBits.Content.Maps;
+using CryBits.Content.Maps.Areas;
+using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Pipeline.Authoring;
 using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Content.Serialization;

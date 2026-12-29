@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using CryBits.Content.Maps;
+using CryBits.Content.Maps.Tiles;
 using CryBits.Core.Hashing;
 using CryBits.Core.Math;
 

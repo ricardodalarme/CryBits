@@ -7,6 +7,9 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Cutscenes;
+using CryBits.Content.Definitions.Dialogues;
+using CryBits.Content.Definitions.Events;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 

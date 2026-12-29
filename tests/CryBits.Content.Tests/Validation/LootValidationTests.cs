@@ -1,4 +1,4 @@
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Content.Validation;
 using CryBits.Core.Ids;
 

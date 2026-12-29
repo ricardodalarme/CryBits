@@ -1,5 +1,6 @@
 using System.Globalization;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Events;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Collections;

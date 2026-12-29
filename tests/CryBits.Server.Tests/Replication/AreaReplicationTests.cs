@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using CryBits.Client.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Spells;
 using CryBits.Content.Localization;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;

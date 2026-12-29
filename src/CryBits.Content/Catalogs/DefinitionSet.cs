@@ -1,5 +1,17 @@
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Combat;
+using CryBits.Content.Definitions.Crafting;
+using CryBits.Content.Definitions.Dialogues;
+using CryBits.Content.Definitions.Events;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Npcs;
+using CryBits.Content.Definitions.Quests;
+using CryBits.Content.Definitions.Shops;
+using CryBits.Content.Definitions.Spells;
+using CryBits.Content.Definitions.Stats;
+using CryBits.Content.Definitions.Statuses;
+using CryBits.Content.Definitions.Tilesets;
 
 namespace CryBits.Content.Catalogs;
 

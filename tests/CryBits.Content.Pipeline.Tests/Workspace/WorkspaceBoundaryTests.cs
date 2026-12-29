@@ -36,7 +36,7 @@ public sealed class WorkspaceBoundaryTests
     {
         var shared = ValidationTestData.ItemId.Value;
         var classPath = DocumentPath.Definition(new ContentId<Definitions.ClassDefinition>(shared));
-        var itemPath = DocumentPath.Definition(new ContentId<Definitions.ItemDefinition>(shared));
+        var itemPath = DocumentPath.Definition(new ContentId<Definitions.Items.ItemDefinition>(shared));
         var firstChunk = DocumentPath.Chunk(ValidationTestData.FirstMapId, new ChunkCoord(0, 0));
         var secondChunk = DocumentPath.Chunk(ValidationTestData.FirstMapId, new ChunkCoord(0, 1));
 
@@ -57,7 +57,7 @@ public sealed class WorkspaceBoundaryTests
         var item = baseSnapshot.Definitions.Items.Get(ValidationTestData.ItemId);
 
         workspace.Apply(
-            new Pipeline.Workspace.Editing.UpdateDefinitionEdit<Definitions.ItemDefinition>(
+            new Pipeline.Workspace.Editing.UpdateDefinitionEdit<Definitions.Items.ItemDefinition>(
                 ValidationTestData.ItemId,
                 item with
                 {

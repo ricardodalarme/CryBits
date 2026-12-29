@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Cutscenes;
+using CryBits.Content.Definitions.Npcs;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Workspace.Editing;

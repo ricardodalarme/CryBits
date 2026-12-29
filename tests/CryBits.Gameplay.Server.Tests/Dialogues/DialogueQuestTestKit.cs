@@ -2,6 +2,14 @@ using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Crafting;
+using CryBits.Content.Definitions.Dialogues;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Npcs;
+using CryBits.Content.Definitions.Quests;
+using CryBits.Content.Definitions.Shops;
+using CryBits.Content.Definitions.Stats;
+using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Localization;
 using CryBits.Content.Rules;
 using CryBits.Contracts.Movement;
@@ -191,7 +199,7 @@ internal static class DialogueQuestTestKit
                 Sprite = CoreSystemTestKit.Asset,
                 AllowedGenders = Gender.Unisex,
                 BaseStats = new StatBlock(2, 4, 3, 1, 1),
-                BaseVitals = new Content.Definitions.Vitals(100, 50, 100, 50),
+                BaseVitals = new Content.Definitions.Stats.Vitals(100, 50, 100, 50),
                 StartMap = CoreSystemTestKit.Map,
                 StartPosition = new TilePosition(1, 1),
                 StartDirection = Direction.Down,
@@ -476,7 +484,7 @@ internal static class DialogueQuestTestKit
             Sprite = CoreSystemTestKit.Asset,
             Behavior = NpcBehavior.Idle,
             Stats = new StatBlock(1, 1, 1, 1, 1),
-            Vitals = new Content.Definitions.Vitals(10, 0, 10, 0),
+            Vitals = new Content.Definitions.Stats.Vitals(10, 0, 10, 0),
             AggroRangeTiles = 0,
             MovementSpeed = 0,
             ExperienceReward = 0,

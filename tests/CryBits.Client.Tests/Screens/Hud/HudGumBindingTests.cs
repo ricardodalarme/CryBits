@@ -8,7 +8,7 @@ using CryBits.Client.Settings;
 using CryBits.Client.Startup;
 using CryBits.Client.Trade;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Stats;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;

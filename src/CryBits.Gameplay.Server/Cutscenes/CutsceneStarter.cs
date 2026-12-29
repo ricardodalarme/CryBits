@@ -1,5 +1,5 @@
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Cutscenes;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;

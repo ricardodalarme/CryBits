@@ -1,5 +1,5 @@
 using System.Collections.Immutable;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Core.Ids;
 
 namespace CryBits.Rendering.Views;

@@ -118,7 +118,7 @@ public sealed class MovementSystem : ISystem
                     context.Content,
                     world,
                     handle,
-                    Content.Definitions.StatusRestriction.CannotMove
+                    Content.Definitions.Statuses.StatusRestriction.CannotMove
                 )
             )
             {
@@ -264,7 +264,7 @@ public sealed class MovementSystem : ISystem
                 world,
                 context.Tick.Tick,
                 handle,
-                Content.Definitions.StatusEndTrigger.Move,
+                Content.Definitions.Statuses.StatusEndTrigger.Move,
                 commands is not null ? req => commands.Add(req) : null,
                 context.Events
             );

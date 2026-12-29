@@ -1,4 +1,4 @@
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Stats;
 using CryBits.Contracts.Movement;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Maps;

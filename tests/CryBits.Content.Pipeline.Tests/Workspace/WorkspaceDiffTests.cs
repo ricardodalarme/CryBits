@@ -1,4 +1,4 @@
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Workspace.Diffs;
 using CryBits.Content.Pipeline.Workspace.Documents;

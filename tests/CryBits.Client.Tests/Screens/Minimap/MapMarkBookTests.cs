@@ -5,7 +5,7 @@ using CryBits.Client.Session;
 using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Npcs;
 using CryBits.Content.Rules;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;

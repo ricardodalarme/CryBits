@@ -4,6 +4,7 @@ using CryBits.Client.Combat;
 using CryBits.Client.Interface;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Statuses;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Rendering.Views;

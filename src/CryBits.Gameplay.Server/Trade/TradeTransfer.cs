@@ -1,5 +1,5 @@
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Shared.Inventory;

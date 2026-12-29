@@ -1,4 +1,4 @@
-using CryBits.Content.Maps;
+using CryBits.Content.Maps.Areas;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Math;
 using CryBits.Editor.Panels.Shell;

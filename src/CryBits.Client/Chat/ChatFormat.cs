@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Chat;
 

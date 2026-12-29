@@ -1,5 +1,5 @@
 using System.Collections.Immutable;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Events;
 using CryBits.Content.Pipeline.Workspace.Editing;
 
 namespace CryBits.Editor.Panels.Definitions;

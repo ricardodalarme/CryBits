@@ -3,6 +3,8 @@ using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using CryBits.Content.Definitions.Cutscenes;
+using CryBits.Content.Definitions.Events;
 using CryBits.Core.Collections;
 
 namespace CryBits.Content.Definitions;

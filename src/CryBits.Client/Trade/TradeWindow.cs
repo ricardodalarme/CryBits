@@ -4,7 +4,7 @@ using CryBits.Client.Interface;
 using CryBits.Client.Items;
 using CryBits.Client.Screens;
 using CryBits.Client.Social;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Core.Ids;
 using Microsoft.Xna.Framework.Input;
 using Keys = Microsoft.Xna.Framework.Input.Keys;

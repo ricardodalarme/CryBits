@@ -1,5 +1,5 @@
 using System.Globalization;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.GroundItems;
 using CryBits.Persistence.Records;

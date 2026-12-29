@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Events;
 
 namespace CryBits.Gameplay.Server.Events;
 

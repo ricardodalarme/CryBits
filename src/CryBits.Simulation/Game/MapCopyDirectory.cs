@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
+using CryBits.Content.Maps.Areas;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Simulation.Zones;

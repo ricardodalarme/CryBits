@@ -1,7 +1,7 @@
 using CryBits.Client.Combat;
 using CryBits.Client.Events;
 using CryBits.Client.Spells;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Combat;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Spells;
 using CryBits.Rendering.Animation;

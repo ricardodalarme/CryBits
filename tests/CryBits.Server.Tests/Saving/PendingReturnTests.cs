@@ -229,7 +229,7 @@ public sealed class PendingReturnTests
     {
         Drop();
         var saved = Save(_owner);
-        var filler = new ContentId<CryBits.Content.Definitions.ItemDefinition>(Guid.CreateVersion7());
+        var filler = new ContentId<CryBits.Content.Definitions.Items.ItemDefinition>(Guid.CreateVersion7());
         var full = saved with
         {
             State = saved.State with

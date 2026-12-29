@@ -1,4 +1,4 @@
-using CryBits.Content.Maps;
+using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Rules;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Modules;

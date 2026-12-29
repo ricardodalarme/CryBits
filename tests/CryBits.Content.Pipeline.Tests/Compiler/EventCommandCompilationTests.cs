@@ -1,5 +1,5 @@
 using System.Text.Json.Nodes;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Events;
 using CryBits.Content.Reading;
 
 namespace CryBits.Content.Pipeline.Tests.Compiler;

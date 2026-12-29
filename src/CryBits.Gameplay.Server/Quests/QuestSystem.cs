@@ -1,4 +1,5 @@
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Npcs;
+using CryBits.Content.Definitions.Quests;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Conditions;

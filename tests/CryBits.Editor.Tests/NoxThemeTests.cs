@@ -5,7 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Logging;
 using Avalonia.VisualTree;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Shell;

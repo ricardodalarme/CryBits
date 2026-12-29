@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using CryBits.Content.Maps;
+using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Core.Hashing;

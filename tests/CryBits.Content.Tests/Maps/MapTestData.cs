@@ -1,6 +1,8 @@
 using System.Collections.Immutable;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
+using CryBits.Content.Maps.Areas;
+using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Tests.Definitions;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;

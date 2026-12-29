@@ -23,7 +23,7 @@ namespace CryBits.Gameplay.Server.Ai;
 /// <para>
 /// The system runs in <see cref="SystemPhase.Simulation"/> before the NPC brain. An aggressive or fleeing
 /// NPC selects the closest living player of its map inside the definition's
-/// <see cref="Content.Definitions.NpcDefinition.AggroRangeTiles"/>. Distance is the Chebyshev tile
+/// <see cref="Content.Definitions.Npcs.NpcDefinition.AggroRangeTiles"/>. Distance is the Chebyshev tile
 /// distance; an exact tie is broken by the ascending handle index, then the lower
 /// handle, so the choice is independent of query order. The system draws no randomness.
 /// </para>
@@ -123,8 +123,8 @@ public sealed class AggroSystem : ISystem
             // Only the temperaments that react on sight look for someone who did nothing.
             var seesPlayers =
                 definition.Behavior
-                is Content.Definitions.NpcBehavior.Aggressive
-                    or Content.Definitions.NpcBehavior.Flee;
+                is Content.Definitions.Npcs.NpcBehavior.Aggressive
+                    or Content.Definitions.Npcs.NpcBehavior.Flee;
             if ((!seesPlayers && definition.Enemies.IsDefaultOrEmpty) || definition.AggroRangeTiles <= 0)
             {
                 Clear(world, handle, aggro);
@@ -234,7 +234,7 @@ public sealed class AggroSystem : ISystem
         World world,
         EntityHandle handle,
         in Position position,
-        Content.Definitions.NpcDefinition definition,
+        Content.Definitions.Npcs.NpcDefinition definition,
         in Aggro aggro
     )
     {
@@ -332,7 +332,7 @@ public sealed class AggroSystem : ISystem
         World world,
         EntityHandle handle,
         in Position position,
-        Content.Definitions.NpcDefinition definition,
+        Content.Definitions.Npcs.NpcDefinition definition,
         EntityHandle current
     )
     {

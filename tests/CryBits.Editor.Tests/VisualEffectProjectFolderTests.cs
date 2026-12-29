@@ -1,4 +1,7 @@
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Spells;
+using CryBits.Content.Definitions.Statuses;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;

@@ -1,4 +1,5 @@
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Combat;
 using CryBits.Content.Formulas;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Editing;

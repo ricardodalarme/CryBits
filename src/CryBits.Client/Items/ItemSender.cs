@@ -1,5 +1,5 @@
 using CryBits.Client.Commands;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Gameplay.Shared.Equipment;
 
 namespace CryBits.Client.Items;

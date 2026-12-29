@@ -1,4 +1,4 @@
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Stats;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Modules;
 

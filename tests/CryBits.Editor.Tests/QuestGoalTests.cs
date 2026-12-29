@@ -1,5 +1,5 @@
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Quests;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Properties;

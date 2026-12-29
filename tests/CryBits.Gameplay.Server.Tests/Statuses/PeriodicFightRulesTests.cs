@@ -1,7 +1,8 @@
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Combat;
+using CryBits.Content.Definitions.Statuses;
 using CryBits.Content.Localization;
-using CryBits.Content.Maps;
+using CryBits.Content.Maps.Areas;
 using CryBits.Content.Rules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;

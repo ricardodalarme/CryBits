@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Content.Rules;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Modules;

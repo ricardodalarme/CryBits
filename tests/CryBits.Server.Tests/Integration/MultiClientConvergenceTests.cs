@@ -1,5 +1,5 @@
 using System.Buffers;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Stats;
 using CryBits.Contracts.Commands;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Saving;

@@ -3,7 +3,10 @@ using CryBits.Client.Chat;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Client.Screens;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Dialogues;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Npcs;
+using CryBits.Content.Definitions.Quests;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Quests;
 

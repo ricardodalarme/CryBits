@@ -6,6 +6,7 @@ using Avalonia.PropertyGrid.Controls;
 using Avalonia.VisualTree;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Core.Ids;

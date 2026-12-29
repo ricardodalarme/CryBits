@@ -2,7 +2,7 @@ using System.Globalization;
 using CryBits.Client.Interface;
 using CryBits.Client.Items;
 using CryBits.Client.Screens;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 
 namespace CryBits.Client.Progression;
 

@@ -1,4 +1,4 @@
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Cutscenes;
 using CryBits.Core.Math;
 using CryBits.Rendering.Cutscenes;
 using CryBits.Rendering.DrawLists;

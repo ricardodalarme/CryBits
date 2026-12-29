@@ -3,6 +3,10 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Reflection;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Npcs;
+using CryBits.Content.Definitions.Stats;
+using CryBits.Content.Definitions.Statuses;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 

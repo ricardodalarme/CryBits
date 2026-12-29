@@ -5,7 +5,7 @@ using CryBits.Client.Progression;
 using CryBits.Client.Tests;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;

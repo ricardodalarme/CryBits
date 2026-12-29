@@ -1,5 +1,5 @@
 using CryBits.Client.Commands;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Stats;
 using CryBits.Gameplay.Shared.Progression;
 
 namespace CryBits.Client.Progression;

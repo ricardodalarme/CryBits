@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;

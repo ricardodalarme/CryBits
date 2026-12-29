@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Stats;
 using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Content.Reading;
 using CryBits.Content.Validation;

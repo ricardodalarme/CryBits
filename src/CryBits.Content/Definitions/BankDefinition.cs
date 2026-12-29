@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
+using CryBits.Content.Definitions.Items;
 using CryBits.Core.Ids;
 
 namespace CryBits.Content.Definitions;

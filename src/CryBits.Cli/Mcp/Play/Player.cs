@@ -10,7 +10,7 @@ using CryBits.Client.Login;
 using CryBits.Client.Session;
 using CryBits.Client.Shops;
 using CryBits.Client.Startup;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Dialogues;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 

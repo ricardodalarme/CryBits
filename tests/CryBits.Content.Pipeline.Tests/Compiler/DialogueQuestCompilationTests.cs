@@ -1,5 +1,8 @@
 using System.Text.Json.Nodes;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Dialogues;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Npcs;
+using CryBits.Content.Definitions.Quests;
 using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Content.Reading;
 using CryBits.Core.Diagnostics;

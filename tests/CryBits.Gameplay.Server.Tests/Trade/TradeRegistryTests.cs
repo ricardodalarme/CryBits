@@ -929,7 +929,7 @@ public sealed class TradeRegistryTests
     }
 
     /// <summary>Counts one item across every slot of an inventory.</summary>
-    private static int Count(in InventoryState inventory, ContentId<Content.Definitions.ItemDefinition> item)
+    private static int Count(in InventoryState inventory, ContentId<Content.Definitions.Items.ItemDefinition> item)
     {
         var total = 0;
         var slots = inventory.Slots;

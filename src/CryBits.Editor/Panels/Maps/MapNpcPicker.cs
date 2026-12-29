@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Npcs;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Shell;
 

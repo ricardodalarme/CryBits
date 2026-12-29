@@ -1,6 +1,7 @@
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Events;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Validation;
 using CryBits.Core.Math;

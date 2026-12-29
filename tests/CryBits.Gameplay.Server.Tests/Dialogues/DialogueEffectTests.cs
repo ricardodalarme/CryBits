@@ -1,5 +1,8 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Crafting;
+using CryBits.Content.Definitions.Dialogues;
+using CryBits.Content.Definitions.Spells;
 using CryBits.Content.Localization;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Modules;

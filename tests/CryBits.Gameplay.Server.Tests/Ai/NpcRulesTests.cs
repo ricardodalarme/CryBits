@@ -1,5 +1,9 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Combat;
+using CryBits.Content.Definitions.Npcs;
+using CryBits.Content.Definitions.Spells;
+using CryBits.Content.Definitions.Statuses;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Contracts.Commands;
@@ -93,7 +97,7 @@ public sealed class NpcRulesTests
                     {
                         Id = Rare,
                         Faction = "beasts",
-                        Vitals = new Content.Definitions.Vitals(90, 0, 90, 0),
+                        Vitals = new Content.Definitions.Stats.Vitals(90, 0, 90, 0),
                     },
                 ]),
                 content.Definitions.Shops,

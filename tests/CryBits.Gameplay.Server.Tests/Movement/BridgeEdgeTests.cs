@@ -1,4 +1,4 @@
-using CryBits.Content.Maps;
+using CryBits.Content.Maps.Tiles;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;

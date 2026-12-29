@@ -1,5 +1,8 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Crafting;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Shops;
 using CryBits.Content.Localization;
 using CryBits.Content.Rules;
 using CryBits.Content.Validation;

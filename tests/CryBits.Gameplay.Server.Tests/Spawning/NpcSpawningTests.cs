@@ -1,5 +1,7 @@
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Npcs;
+using CryBits.Content.Definitions.Stats;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Contracts.Movement;
@@ -260,7 +262,7 @@ public sealed class NpcSpawningTests
                     wolf with
                     {
                         Faction = "beasts",
-                        Vitals = new Content.Definitions.Vitals(9000, 0, 9000, 0),
+                        Vitals = new Content.Definitions.Stats.Vitals(9000, 0, 9000, 0),
                     },
                 ]),
                 content.Definitions.Shops,

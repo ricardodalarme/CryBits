@@ -2,8 +2,14 @@ using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Npcs;
+using CryBits.Content.Definitions.Shops;
+using CryBits.Content.Definitions.Stats;
+using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
+using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Rules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
@@ -112,7 +118,7 @@ internal static class AiTestKit
                 Sprite = CoreSystemTestKit.Asset,
                 AllowedGenders = Gender.Unisex,
                 BaseStats = new StatBlock(2, 4, 3, 1, 1),
-                BaseVitals = new Content.Definitions.Vitals(100, 50, 100, 50),
+                BaseVitals = new Content.Definitions.Stats.Vitals(100, 50, 100, 50),
                 StartMap = Map,
                 StartPosition = new TilePosition(1, 1),
                 StartDirection = Direction.Down,
@@ -180,7 +186,7 @@ internal static class AiTestKit
             Sprite = CoreSystemTestKit.Asset,
             Behavior = behavior,
             Stats = new StatBlock(1, 1, 1, 1, 1),
-            Vitals = new Content.Definitions.Vitals(20, 0, 20, 0),
+            Vitals = new Content.Definitions.Stats.Vitals(20, 0, 20, 0),
             AggroRangeTiles = aggroRangeTiles,
             MovementSpeed = speed,
             ExperienceReward = 10,

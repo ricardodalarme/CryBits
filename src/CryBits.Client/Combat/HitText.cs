@@ -1,6 +1,6 @@
 using System.Globalization;
 using CryBits.Client.Screens;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Combat;
 
 namespace CryBits.Client.Combat;
 

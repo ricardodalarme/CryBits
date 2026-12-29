@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
+using CryBits.Content.Maps.Areas;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;

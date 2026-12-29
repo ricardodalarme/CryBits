@@ -1,4 +1,8 @@
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Dialogues;
+using CryBits.Content.Definitions.Npcs;
+using CryBits.Content.Definitions.Spells;
+using CryBits.Content.Definitions.Statuses;
 using CryBits.Content.Validation;
 using CryBits.Core.Ids;
 

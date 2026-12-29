@@ -1,5 +1,8 @@
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Cutscenes;
+using CryBits.Content.Definitions.Events;
+using CryBits.Content.Definitions.Npcs;
+using CryBits.Content.Definitions.Statuses;
 using CryBits.Content.Maps;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;

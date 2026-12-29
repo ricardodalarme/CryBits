@@ -1,6 +1,10 @@
 using Avalonia.Headless;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Npcs;
+using CryBits.Content.Definitions.Shops;
+using CryBits.Content.Definitions.Stats;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Core.Math;
 using CryBits.Editor.Dialogs;

@@ -1,5 +1,5 @@
 using System.Runtime.CompilerServices;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.GroundItems;
 

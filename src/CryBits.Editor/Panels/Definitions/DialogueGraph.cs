@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 using Avalonia;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Dialogues;
 using CryBits.Editor.Panels.Graph;
 using CryBits.Editor.Panels.Shell;
 

@@ -1,7 +1,7 @@
 using CryBits.Client.Events;
 using CryBits.Client.Party;
 using CryBits.Client.Session;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Npcs;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Maps;

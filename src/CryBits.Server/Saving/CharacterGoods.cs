@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Persistence.Records;

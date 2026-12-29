@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json.Serialization;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Crafting;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 

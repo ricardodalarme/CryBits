@@ -1,4 +1,4 @@
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Npcs;
 using CryBits.Content.Maps;
 using CryBits.Content.Tests.Definitions;
 using CryBits.Core.Ids;

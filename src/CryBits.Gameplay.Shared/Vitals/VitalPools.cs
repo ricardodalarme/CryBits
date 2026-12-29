@@ -11,7 +11,7 @@ namespace CryBits.Gameplay.Shared.Vitals;
 /// and both maximums are zero, which no system can misinterpret as a live entity.
 /// </para>
 /// <para>
-/// This type name deliberately mirrors <see cref="Content.Definitions.Vitals"/>, which carries
+/// This type name deliberately mirrors <see cref="Content.Definitions.Stats.Vitals"/>, which carries
 /// the definition-time vital pool of a class or NPC. They are different types on purpose: the content
 /// definition is immutable authored data, while this component is the mutable runtime pool. Files that
 /// need both use an XML documentation alias (<c>using VitalPools = CryBits.Gameplay.Shared.Vitals.VitalPools;</c>)

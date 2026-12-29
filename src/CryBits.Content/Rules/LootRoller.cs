@@ -1,6 +1,8 @@
 using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Npcs;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 

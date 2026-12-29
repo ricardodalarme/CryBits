@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Npcs;
 using CryBits.Contracts.Movement.Paths;
 using CryBits.Core.Ids;
 

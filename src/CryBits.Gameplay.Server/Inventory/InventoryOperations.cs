@@ -1,5 +1,5 @@
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Inventory;
 
@@ -322,7 +322,7 @@ internal static class InventoryOperations
     /// <see langword="true"/> when exactly one <see cref="ItemKind.Currency"/> definition exists.
     /// </returns>
     /// <remarks>
-    /// <see cref="ShopDefinition"/> has no currency field. Until content adds one, the documented rule is that the
+    /// <see cref="Content.Definitions.Shops.ShopDefinition"/> has no currency field. Until content adds one, the documented rule is that the
     /// catalog holds exactly one <see cref="ItemKind.Currency"/> item and that item is the medium of
     /// exchange. Zero or several currency items is a content gap: a purchase or sale is rejected instead of
     /// guessing a currency, and no new content type is invented here.

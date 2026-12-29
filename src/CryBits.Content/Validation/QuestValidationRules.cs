@@ -1,4 +1,5 @@
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Quests;
 using CryBits.Core.Ids;
 
 namespace CryBits.Content.Validation;

@@ -1,5 +1,7 @@
 using System.Runtime.CompilerServices;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Stats;
 using CryBits.Content.Formulas;
 using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.Statuses;

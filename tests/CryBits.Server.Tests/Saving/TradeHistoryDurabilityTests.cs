@@ -39,7 +39,7 @@ public sealed class TradeHistoryDurabilityTests
         persistence.Roster.BindCharacter(new EntityKey(bruna.Id), bruna);
         persistence.BeginTick(new Tick(10));
 
-        var item = new ContentId<CryBits.Content.Definitions.ItemDefinition>(aria.State.Inventory[0].Item.Value);
+        var item = new ContentId<CryBits.Content.Definitions.Items.ItemDefinition>(aria.State.Inventory[0].Item.Value);
         var held = aria.State.Inventory[0].Amount;
         var other = bruna.State.Inventory.Sum(slot => slot.Amount);
         var trade = new TradeId(1);
@@ -145,7 +145,7 @@ public sealed class TradeHistoryDurabilityTests
     private static ItemHistoryFact Moved(
         Guid character,
         Guid other,
-        ContentId<CryBits.Content.Definitions.ItemDefinition> item,
+        ContentId<CryBits.Content.Definitions.Items.ItemDefinition> item,
         int before,
         int after,
         TradeId trade

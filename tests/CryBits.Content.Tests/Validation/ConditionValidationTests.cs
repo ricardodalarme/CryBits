@@ -1,5 +1,7 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Events;
+using CryBits.Content.Definitions.Items;
 using CryBits.Content.Localization;
 using CryBits.Content.Validation;
 using CryBits.Core.Diagnostics;

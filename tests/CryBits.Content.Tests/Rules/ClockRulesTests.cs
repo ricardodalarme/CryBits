@@ -1,4 +1,4 @@
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Shops;
 using CryBits.Content.Localization;
 using CryBits.Content.Rules;
 using CryBits.Core.Ids;

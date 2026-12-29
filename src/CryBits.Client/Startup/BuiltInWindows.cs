@@ -23,7 +23,7 @@ using CryBits.Client.Spells;
 using CryBits.Client.Statuses;
 using CryBits.Client.Trade;
 using CryBits.Client.World;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Combat;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;

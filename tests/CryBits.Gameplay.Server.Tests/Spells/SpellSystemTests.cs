@@ -1,8 +1,12 @@
 using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Events;
+using CryBits.Content.Definitions.Spells;
+using CryBits.Content.Definitions.Statuses;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
+using CryBits.Content.Maps.Areas;
 using CryBits.Content.Rules;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;

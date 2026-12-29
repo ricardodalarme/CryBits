@@ -3,6 +3,12 @@ using System.Collections.Immutable;
 using System.Reflection;
 using System.Text.Json;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Cutscenes;
+using CryBits.Content.Definitions.Events;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Npcs;
+using CryBits.Content.Definitions.Shops;
+using CryBits.Content.Definitions.Stats;
 using CryBits.Content.Localization;
 using CryBits.Content.Serialization;
 

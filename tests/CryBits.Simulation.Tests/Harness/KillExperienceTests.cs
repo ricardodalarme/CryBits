@@ -1,4 +1,4 @@
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Stats;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Testing.Scenarios;

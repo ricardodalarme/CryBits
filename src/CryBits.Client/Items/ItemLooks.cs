@@ -1,6 +1,7 @@
 using CryBits.Client.Interface;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 
 namespace CryBits.Client.Items;
 

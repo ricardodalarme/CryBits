@@ -1,3 +1,9 @@
+using CryBits.Content.Definitions.Combat;
+using CryBits.Content.Definitions.Crafting;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Npcs;
+using CryBits.Content.Definitions.Stats;
+using CryBits.Content.Definitions.Statuses;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 

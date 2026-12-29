@@ -2,6 +2,7 @@ using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Npcs;
 using CryBits.Content.Localization;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;

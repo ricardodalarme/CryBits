@@ -1,4 +1,4 @@
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Combat;
 using CryBits.Content.Rules;
 
 namespace CryBits.Content.Tests.Rules;

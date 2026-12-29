@@ -1,5 +1,5 @@
 using CryBits.Content.Catalogs;
-using CryBits.Content.Maps;
+using CryBits.Content.Maps.Areas;
 using CryBits.Content.Reading;
 using CryBits.Core.Ids;
 

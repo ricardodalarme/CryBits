@@ -1,4 +1,5 @@
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Stats;
 
 namespace CryBits.Content.Validation;
 

@@ -9,11 +9,11 @@ namespace CryBits.Client.Tests.Replication;
 
 public sealed class ComponentBodyTests
 {
-    private static readonly Core.Ids.ContentId<CryBits.Content.Definitions.ItemDefinition> ItemA = new(
+    private static readonly Core.Ids.ContentId<CryBits.Content.Definitions.Items.ItemDefinition> ItemA = new(
         Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
     );
 
-    private static readonly Core.Ids.ContentId<CryBits.Content.Definitions.ItemDefinition> ItemB = new(
+    private static readonly Core.Ids.ContentId<CryBits.Content.Definitions.Items.ItemDefinition> ItemB = new(
         Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
     );
 

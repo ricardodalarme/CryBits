@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using CryBits.Content.Definitions.Dialogues;
+using CryBits.Content.Definitions.Events;
 using CryBits.Content.Localization;
 
 namespace CryBits.Content.Definitions;

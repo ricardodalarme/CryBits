@@ -1,6 +1,6 @@
 using CryBits.Client.Inventory;
 using CryBits.Client.Screens;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Shops;
 using CryBits.Core.Ids;
 
 namespace CryBits.Client.Shops;

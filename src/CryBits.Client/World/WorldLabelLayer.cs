@@ -1,7 +1,8 @@
 using CryBits.Client.Combat;
 using CryBits.Client.Events;
 using CryBits.Client.Settings;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Events;
+using CryBits.Content.Definitions.Npcs;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;

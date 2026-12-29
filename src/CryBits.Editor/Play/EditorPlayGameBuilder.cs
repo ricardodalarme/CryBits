@@ -1,6 +1,7 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
+using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Pipeline;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Session;

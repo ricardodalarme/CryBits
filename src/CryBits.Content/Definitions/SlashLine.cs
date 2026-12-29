@@ -1,4 +1,5 @@
 using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions.Events;
 
 namespace CryBits.Content.Definitions;
 

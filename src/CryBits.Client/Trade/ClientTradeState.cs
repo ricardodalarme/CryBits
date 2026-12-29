@@ -2,7 +2,7 @@ using CryBits.Client.Chat;
 using CryBits.Client.Commands;
 using CryBits.Client.Screens;
 using CryBits.Client.Social;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Trade;
 

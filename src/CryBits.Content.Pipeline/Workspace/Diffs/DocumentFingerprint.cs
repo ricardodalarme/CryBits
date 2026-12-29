@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json.Serialization;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
+using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Hashing;
 

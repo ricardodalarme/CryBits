@@ -1,5 +1,8 @@
 using CryBits.Client.Modules;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Shops;
+using CryBits.Content.Definitions.Stats;
+using CryBits.Content.Definitions.Statuses;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;

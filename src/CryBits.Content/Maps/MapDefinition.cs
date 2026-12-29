@@ -2,6 +2,8 @@ using System.Collections.Immutable;
 using System.Text.Json.Serialization;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
+using CryBits.Content.Maps.Areas;
+using CryBits.Content.Maps.Tiles;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 

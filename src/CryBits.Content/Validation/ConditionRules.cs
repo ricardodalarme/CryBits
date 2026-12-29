@@ -1,6 +1,8 @@
 using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Quests;
+using CryBits.Content.Definitions.Statuses;
 using CryBits.Content.Formulas;
 
 namespace CryBits.Content.Validation;

@@ -3,6 +3,8 @@ using CryBits.Client.Interface;
 using CryBits.Client.Items;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Crafting;
+using CryBits.Content.Definitions.Items;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Crafting;
 using CryBits.Gameplay.Shared.Equipment;

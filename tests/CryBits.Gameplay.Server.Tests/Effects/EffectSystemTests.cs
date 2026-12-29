@@ -1,5 +1,7 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Stats;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
 using CryBits.Contracts.Commands;

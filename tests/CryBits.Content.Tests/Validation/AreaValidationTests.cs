@@ -1,4 +1,5 @@
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Spells;
 using CryBits.Content.Validation;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;

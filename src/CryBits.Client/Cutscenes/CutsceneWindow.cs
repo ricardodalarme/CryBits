@@ -1,7 +1,7 @@
 using CryBits.Client.Chat;
 using CryBits.Client.Interface;
 using CryBits.Client.Screens;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Cutscenes;
 using CryBits.Gameplay.Shared.Cutscenes;
 using Microsoft.Xna.Framework.Input;
 using Keys = Microsoft.Xna.Framework.Input.Keys;

@@ -1,6 +1,8 @@
 using CryBits.Client.Screens;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Npcs;
 using CryBits.Content.Reading;
 using CryBits.Contracts.Commands;
 using CryBits.Core.Ids;

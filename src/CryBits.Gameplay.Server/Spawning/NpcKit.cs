@@ -1,4 +1,5 @@
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Combat;
+using CryBits.Content.Definitions.Npcs;
 using CryBits.Content.Maps;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Collision;

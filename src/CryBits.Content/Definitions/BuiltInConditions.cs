@@ -1,6 +1,11 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions.Dialogues;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Quests;
+using CryBits.Content.Definitions.Stats;
+using CryBits.Content.Definitions.Statuses;
 using CryBits.Core.Ids;
 
 namespace CryBits.Content.Definitions;

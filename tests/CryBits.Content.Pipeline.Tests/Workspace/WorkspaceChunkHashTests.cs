@@ -1,5 +1,5 @@
-using CryBits.Content.Definitions;
-using CryBits.Content.Maps;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
@@ -113,7 +113,7 @@ public sealed class WorkspaceChunkHashTests
 
         var change = Assert.Single(workspace.Diff().Changes);
 
-        Assert.Equal("beaf0e0b70de7b066b616216fa0f3679e95d79c6008b0c7661e5b9870504b691", change.After!.Value.ToHex());
+        Assert.Equal("d004859274a61037bd38dad48bc098b4c8a580b465a7fb9698439103970fd47f", change.After!.Value.ToHex());
     }
 
     /// <summary>An equal-content definition instance produces no diff.</summary>

@@ -1,5 +1,5 @@
-using CryBits.Content.Definitions;
-using CryBits.Content.Maps;
+using CryBits.Content.Definitions.Tilesets;
+using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Core.Math;
 using CryBits.Editor.Panels.Maps;

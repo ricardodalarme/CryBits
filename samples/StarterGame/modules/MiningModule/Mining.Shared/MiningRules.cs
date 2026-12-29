@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Events;
 
 namespace Mining.Shared;
 

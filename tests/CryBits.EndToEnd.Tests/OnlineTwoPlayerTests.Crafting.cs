@@ -4,6 +4,8 @@ using CryBits.Client.Inventory;
 using CryBits.Client.Session;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Crafting;
+using CryBits.Content.Definitions.Items;
 using CryBits.Content.Pipeline;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Crafting;

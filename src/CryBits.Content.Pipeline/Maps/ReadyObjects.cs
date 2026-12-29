@@ -1,8 +1,12 @@
 using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Crafting;
+using CryBits.Content.Definitions.Events;
+using CryBits.Content.Definitions.Npcs;
+using CryBits.Content.Definitions.Stats;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
+using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;

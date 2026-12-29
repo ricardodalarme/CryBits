@@ -1,6 +1,10 @@
 using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Dialogues;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Npcs;
+using CryBits.Content.Definitions.Quests;
 using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Validation;

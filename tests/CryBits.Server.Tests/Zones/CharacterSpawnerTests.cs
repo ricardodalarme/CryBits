@@ -1,5 +1,7 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Quests;
+using CryBits.Content.Definitions.Spells;
 using CryBits.Content.Maps;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;

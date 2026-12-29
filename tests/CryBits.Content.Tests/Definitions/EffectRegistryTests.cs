@@ -1,4 +1,7 @@
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Npcs;
+using CryBits.Content.Definitions.Stats;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 

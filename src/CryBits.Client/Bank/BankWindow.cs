@@ -3,6 +3,7 @@ using CryBits.Client.Interface;
 using CryBits.Client.Items;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Gameplay.Shared.Bank;
 using Gum.Forms.Controls;
 using Microsoft.Xna.Framework.Input;

@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Events;
 using CryBits.Content.Maps;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;

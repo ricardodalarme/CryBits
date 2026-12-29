@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Npcs;
 using CryBits.Content.Maps;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Hashing;

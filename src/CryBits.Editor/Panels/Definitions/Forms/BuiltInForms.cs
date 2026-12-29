@@ -1,4 +1,8 @@
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Combat;
+using CryBits.Content.Definitions.Cutscenes;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Npcs;
 
 namespace CryBits.Editor.Panels.Definitions.Forms;
 

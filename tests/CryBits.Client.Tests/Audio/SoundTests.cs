@@ -4,7 +4,7 @@ using CryBits.Client.Events;
 using CryBits.Client.Modules;
 using CryBits.Client.Progression;
 using CryBits.Client.Startup;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Combat;
 using CryBits.Core.Ids;
 
 namespace CryBits.Client.Tests.Audio;

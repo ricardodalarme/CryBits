@@ -2,8 +2,15 @@ using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Npcs;
+using CryBits.Content.Definitions.Shops;
+using CryBits.Content.Definitions.Stats;
+using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
+using CryBits.Content.Maps.Areas;
+using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Rules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
@@ -105,7 +112,7 @@ internal static class CoreSystemTestKit
                 Sprite = Asset,
                 AllowedGenders = Gender.Unisex,
                 BaseStats = new StatBlock(2, 4, 3, 1, 1),
-                BaseVitals = new Content.Definitions.Vitals(100, 50, 100, 50),
+                BaseVitals = new Content.Definitions.Stats.Vitals(100, 50, 100, 50),
                 StartMap = classStartMap ?? Map,
                 StartPosition = start,
                 StartDirection = Direction.Down,
@@ -120,7 +127,7 @@ internal static class CoreSystemTestKit
                 Sprite = Asset,
                 Behavior = NpcBehavior.Aggressive,
                 Stats = new StatBlock(1, 2, 0, 1, 0),
-                Vitals = new Content.Definitions.Vitals(20, 0, 20, 0),
+                Vitals = new Content.Definitions.Stats.Vitals(20, 0, 20, 0),
                 AggroRangeTiles = 4,
                 MovementSpeed = 64,
                 ExperienceReward = 40,

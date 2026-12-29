@@ -2,6 +2,7 @@ using CryBits.Client.Chat;
 using CryBits.Client.Progression;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Crafting;
 using CryBits.Content.Rules;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Crafting;

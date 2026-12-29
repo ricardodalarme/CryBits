@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Npcs;
+using CryBits.Content.Definitions.Spells;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 

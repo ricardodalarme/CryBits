@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Events;
 using CryBits.Content.Maps;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;

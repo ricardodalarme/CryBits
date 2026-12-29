@@ -1,5 +1,7 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Stats;
 using CryBits.Content.Localization;
 using CryBits.Contracts.Commands;
 using CryBits.Core.Ids;
@@ -255,7 +257,7 @@ public sealed class ClassGrowthTests
             Id = Paladin,
             Name = new LocalizationKey("class.paladin.name"),
             BaseStats = new StatBlock(3, 10, 3, 1, 1),
-            BaseVitals = new Content.Definitions.Vitals(300, 50, 300, 50),
+            BaseVitals = new Content.Definitions.Stats.Vitals(300, 50, 300, 50),
             ExperienceTable = [],
             LevelRewards = [],
             KeepLevelOnChange = true,

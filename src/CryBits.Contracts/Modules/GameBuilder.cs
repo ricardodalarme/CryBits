@@ -1,5 +1,6 @@
 using System.Reflection;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Events;
 using CryBits.Contracts.Modules.Wire;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;

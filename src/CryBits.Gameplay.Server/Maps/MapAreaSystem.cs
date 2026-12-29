@@ -1,4 +1,5 @@
 using CryBits.Content.Maps;
+using CryBits.Content.Maps.Areas;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;

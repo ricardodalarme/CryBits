@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
+using CryBits.Content.Maps.Areas;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;

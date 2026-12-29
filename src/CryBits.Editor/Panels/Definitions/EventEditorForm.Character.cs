@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Events;
+using CryBits.Content.Definitions.Quests;
 using CryBits.Core.Ids;
 
 namespace CryBits.Editor.Panels.Definitions;

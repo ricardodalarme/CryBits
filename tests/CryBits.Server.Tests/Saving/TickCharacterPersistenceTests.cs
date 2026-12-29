@@ -406,7 +406,10 @@ public sealed class TickCharacterPersistenceTests
         var older = PersistenceTestKit.Snapshot(hp: 17);
         Assert.True(persistence.TryEnqueue(in older));
 
-        var item = new ItemStack(new ContentId<CryBits.Content.Definitions.ItemDefinition>(Guid.CreateVersion7()), 3);
+        var item = new ItemStack(
+            new ContentId<CryBits.Content.Definitions.Items.ItemDefinition>(Guid.CreateVersion7()),
+            3
+        );
         var entry = new Gameplay.Server.Trade.TradeJournalEntry(
             default,
             new Tick(10),
@@ -742,7 +745,7 @@ public sealed class TickCharacterPersistenceTests
         Assert.Equal(bought, saved.Single(slot => slot.Slot == 0).Item);
     }
 
-    private static ContentId<CryBits.Content.Definitions.ItemDefinition> NewItem() => new(Guid.CreateVersion7());
+    private static ContentId<CryBits.Content.Definitions.Items.ItemDefinition> NewItem() => new(Guid.CreateVersion7());
 
     /// <summary>A full bag of single items with slot 0 dropped on the ground.</summary>
     private static (InventoryState AfterDrop, ItemDropCustody Drop) DropFromFullBag(CharacterRecord owner)
@@ -1690,7 +1693,7 @@ public sealed class TickCharacterPersistenceTests
             InventoryState.Empty,
             InventoryState.Empty
         );
-        var item = new ContentId<CryBits.Content.Definitions.ItemDefinition>(Guid.CreateVersion7());
+        var item = new ContentId<CryBits.Content.Definitions.Items.ItemDefinition>(Guid.CreateVersion7());
         var afterDrop = InventoryState.Empty.WithSlot(1, new ItemStack(item, 1));
         var groundKey = new EntityKey(Guid.CreateVersion7());
         var drop = new ItemDropCustody(zone, groundKey, ownerKey, 1, item, 1, new Tick(10), afterDrop);

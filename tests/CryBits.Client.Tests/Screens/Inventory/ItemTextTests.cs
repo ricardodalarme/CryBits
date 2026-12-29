@@ -1,5 +1,6 @@
 using CryBits.Client.Items;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 

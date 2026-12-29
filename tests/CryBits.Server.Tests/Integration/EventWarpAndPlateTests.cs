@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Events;
 using CryBits.Content.Maps;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;

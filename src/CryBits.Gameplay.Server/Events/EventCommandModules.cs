@@ -1,4 +1,4 @@
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Events;
 using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Events;
 using CryBits.Simulation.Modules;

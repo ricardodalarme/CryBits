@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;

@@ -3,6 +3,8 @@ using CryBits.Client.Chat;
 using CryBits.Client.Commands;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Dialogues;
+using CryBits.Content.Definitions.Events;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Dialogues;

@@ -1,6 +1,12 @@
 using System.Reflection;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Dialogues;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Npcs;
+using CryBits.Content.Definitions.Quests;
+using CryBits.Content.Definitions.Shops;
+using CryBits.Content.Definitions.Tilesets;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Properties;
 

@@ -1,6 +1,7 @@
 using CryBits.Client.World;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 using CryBits.Rendering.DrawLists;

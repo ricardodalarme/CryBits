@@ -1,5 +1,5 @@
 using CryBits.Client.Commands;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Statuses;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Statuses;
 

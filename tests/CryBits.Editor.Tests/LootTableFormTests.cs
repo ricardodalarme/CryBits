@@ -1,4 +1,4 @@
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions.Forms;

@@ -1,6 +1,7 @@
 using CryBits.Client.Dialogues;
 using CryBits.Client.Events;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Dialogues;
+using CryBits.Content.Definitions.Npcs;
 using CryBits.Core.Ids;
 
 namespace CryBits.Client.Tests.Events;

@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Events;
 using CryBits.Core.Ids;
 
 namespace CryBits.Gameplay.Server.Events;

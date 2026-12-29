@@ -1,6 +1,7 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
+using CryBits.Content.Maps.Areas;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;

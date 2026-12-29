@@ -18,6 +18,8 @@ using CryBits.Client.Tests;
 using CryBits.Client.Trade;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Npcs;
 using CryBits.Content.Pipeline;
 using CryBits.Content.Reading;
 using CryBits.Contracts.Commands;

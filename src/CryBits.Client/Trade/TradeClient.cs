@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 using CryBits.Client.Events;
 using CryBits.Client.Modules;
 using CryBits.Client.Social;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Trade;
 

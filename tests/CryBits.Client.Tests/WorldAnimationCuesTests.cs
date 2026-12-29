@@ -3,7 +3,7 @@ using CryBits.Client.Events;
 using CryBits.Client.Spells;
 using CryBits.Client.Startup;
 using CryBits.Client.World;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Combat;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Spells;
 using CryBits.Rendering.Animation;

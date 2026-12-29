@@ -1,6 +1,8 @@
 using System.Collections.Immutable;
 using CryBits.Content.Assets;
-using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Events;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Quests;
 using CryBits.Content.Pipeline.Maps;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;

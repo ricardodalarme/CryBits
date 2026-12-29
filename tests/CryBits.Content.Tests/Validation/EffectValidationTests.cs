@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Stats;
 using CryBits.Content.Validation;
 using CryBits.Core.Diagnostics;
 
@@ -200,7 +201,7 @@ public sealed class EffectValidationTests
         var copiedMap = new Content.Maps.MapContent(
             map.Definition with
             {
-                Copy = new Content.Maps.MapCopyRule { Kind = Content.Maps.MapCopies.Party },
+                Copy = new Content.Maps.Areas.MapCopyRule { Kind = Content.Maps.Areas.MapCopies.Party },
             },
             map.Chunks
         );

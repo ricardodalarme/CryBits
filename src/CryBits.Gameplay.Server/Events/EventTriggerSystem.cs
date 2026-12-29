@@ -1,6 +1,7 @@
 using System.Globalization;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Events;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Ai;

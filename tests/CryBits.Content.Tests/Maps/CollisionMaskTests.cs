@@ -1,4 +1,4 @@
-using CryBits.Content.Maps;
+using CryBits.Content.Maps.Tiles;
 
 namespace CryBits.Content.Tests.Maps;
 

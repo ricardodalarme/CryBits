@@ -2,6 +2,10 @@ using System.Globalization;
 using System.Text;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Spells;
+using CryBits.Content.Definitions.Stats;
+using CryBits.Content.Definitions.Statuses;
 using CryBits.Content.Rules;
 using CryBits.Core.Ids;
 

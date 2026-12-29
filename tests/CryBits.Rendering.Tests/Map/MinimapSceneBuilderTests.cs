@@ -1,4 +1,5 @@
 using CryBits.Content.Maps;
+using CryBits.Content.Maps.Areas;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.DrawLists;
