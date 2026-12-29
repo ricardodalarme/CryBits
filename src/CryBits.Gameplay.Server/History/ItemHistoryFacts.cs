@@ -1,6 +1,5 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions.Items;
-using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Shared.Inventory;
@@ -57,7 +56,7 @@ public static class ItemHistoryFacts
         in SystemContext context,
         IItemHistoryJournal? journal,
         EntityKey character,
-        ItemHistoryKind kind,
+        ItemChangeKind kind,
         string reason,
         ContentId<ItemDefinition> item,
         int amount,
@@ -102,7 +101,7 @@ public static class ItemHistoryFacts
         Tick tick,
         IItemHistoryJournal? journal,
         EntityKey character,
-        ItemHistoryKind kind,
+        ItemChangeKind kind,
         string reason,
         ContentId<ItemDefinition> item,
         int amount,
@@ -209,7 +208,7 @@ public static class ItemHistoryFacts
                 continue;
             }
 
-            var kind = difference > 0 ? ItemHistoryKind.Created : ItemHistoryKind.Destroyed;
+            var kind = difference > 0 ? ItemChangeKind.Created : ItemChangeKind.Destroyed;
             var amount = Math.Abs(difference);
             Record(
                 content,

@@ -1,5 +1,4 @@
 using CryBits.Content.Definitions.Items;
-using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 
@@ -26,7 +25,7 @@ namespace CryBits.Gameplay.Server.History;
 /// <param name="Reference">The trade identity for a trade, or zero.</param>
 /// <param name="GroundKey">The ground stack identity for a drop or pickup, or <see cref="EntityKey.Empty"/>.</param>
 public readonly record struct ItemHistoryFact(
-    ItemHistoryKind Kind,
+    ItemChangeKind Kind,
     string Reason,
     EntityKey Character,
     EntityKey Other,

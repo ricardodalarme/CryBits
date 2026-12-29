@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Globalization;
-using CryBits.Core.History;
 using CryBits.Core.Results;
 using CryBits.Persistence.Records;
 using Microsoft.EntityFrameworkCore;
@@ -12,6 +11,9 @@ namespace CryBits.Persistence.EntityFrameworkCore.History;
 /// </summary>
 internal static class HistoryReader
 {
+    private const string AdminReason = "admin";
+    private const string TradeReason = "trade";
+
     public static async Task<Result<HistoryTimeline>> FollowAsync(
         string connectionString,
         PersistenceProvider provider,
@@ -217,7 +219,7 @@ internal static class HistoryReader
                 }
             }
 
-            if (row.Kind == ItemHistoryKind.Created && row.Reason != ItemHistoryReasons.Admin)
+            if (row.Kind == ItemHistoryKind.Created && row.Reason != AdminReason)
             {
                 var count = createdTraces.GetValueOrDefault(row.TraceId) + 1;
                 createdTraces[row.TraceId] = count;
@@ -236,7 +238,7 @@ internal static class HistoryReader
 
             if (
                 row.IsMoney
-                && row.Reason == ItemHistoryReasons.Trade
+                && row.Reason == TradeReason
                 && row.Kind == ItemHistoryKind.Moved
                 && row.OtherCharacterId is { } other
                 && row.Before > row.After

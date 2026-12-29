@@ -1,9 +1,9 @@
 using CryBits.Content.Definitions.Dialogues;
 using CryBits.Content.Definitions.Quests;
 using CryBits.Contracts.Commands;
-using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Conditions;
+using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Services;

@@ -1,7 +1,7 @@
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Commands;
-using CryBits.Core.History;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Requests;
 using CryBits.Gameplay.Server.Vitals;

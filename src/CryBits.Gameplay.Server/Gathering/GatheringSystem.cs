@@ -3,7 +3,6 @@ using CryBits.Content.Definitions.Crafting;
 using CryBits.Content.Rules;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Movement;
-using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Conditions;
 using CryBits.Gameplay.Server.History;

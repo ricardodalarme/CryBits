@@ -1,5 +1,5 @@
-using CryBits.Core.History;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Tests.History;
 using CryBits.Gameplay.Shared.Inventory;
@@ -49,13 +49,13 @@ public sealed class ItemChangesTests
         );
         Assert.Contains(journal.Facts, fact =>
             fact.Reason == "custom_reason"
-            && fact.Kind == ItemHistoryKind.Destroyed
+            && fact.Kind == ItemChangeKind.Destroyed
             && fact.Item == InventoryTestKit.Rock
             && fact.Amount == 2
         );
         Assert.Contains(journal.Facts, fact =>
             fact.Reason == "custom_reason"
-            && fact.Kind == ItemHistoryKind.Created
+            && fact.Kind == ItemChangeKind.Created
             && fact.Item == InventoryTestKit.Plate
             && fact.Amount == 1
         );

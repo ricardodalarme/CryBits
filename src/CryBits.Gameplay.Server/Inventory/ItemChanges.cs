@@ -1,5 +1,4 @@
 using CryBits.Content.Definitions.Items;
-using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Shared.Inventory;
@@ -199,7 +198,7 @@ public sealed class ItemChanges
         ItemChangeContext context,
         in ItemChange change,
         string reason,
-        ItemHistoryKind kind,
+        ItemChangeKind kind,
         ContentId<ItemDefinition> item,
         int amount,
         EntityKey other = default,

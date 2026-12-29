@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using CryBits.Content.Definitions.Items;
-using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;
 using CryBits.Persistence.Records;
@@ -14,6 +13,9 @@ namespace CryBits.Persistence.EntityFrameworkCore.History;
 internal static class HistoryWriter
 {
     private const byte HostRole = 3;
+    private const string AdminReason = "admin";
+    private const string RepairReason = "repair";
+    private const string TradeReason = "trade";
     private const string ServerIsRunning = "The server is using this database. Stop it, then run the repair again.";
 
     public static Task<Result<ItemRepairResult>> GiveAsync(
@@ -97,7 +99,7 @@ internal static class HistoryWriter
             return Result<UndoTradeResult>.Fail(HistoryErrors.PersistenceFailedError(entries.Error.Message));
         }
 
-        if (entries.Value.Any(row => row.Reason == ItemHistoryReasons.Repair))
+        if (entries.Value.Any(row => row.Reason == RepairReason))
         {
             return Result<UndoTradeResult>.Fail(AlreadyUndone(reference));
         }
@@ -106,7 +108,7 @@ internal static class HistoryWriter
         foreach (var row in entries.Value)
         {
             if (
-                row.Reason != ItemHistoryReasons.Trade
+                row.Reason != TradeReason
                 || row.Kind != ItemHistoryKind.Moved
                 || row.OtherCharacterId is not { } giver
                 || row.After <= row.Before
@@ -224,7 +226,7 @@ internal static class HistoryWriter
                     now,
                     nextTick,
                     ItemHistoryKind.Moved,
-                    ItemHistoryReasons.Repair,
+                    RepairReason,
                     move.IsMoney,
                     move.FromCharacterId,
                     move.ToCharacterId,
@@ -243,7 +245,7 @@ internal static class HistoryWriter
                     now,
                     nextTick,
                     ItemHistoryKind.Moved,
-                    ItemHistoryReasons.Repair,
+                    RepairReason,
                     move.IsMoney,
                     move.ToCharacterId,
                     move.FromCharacterId,
@@ -272,7 +274,7 @@ internal static class HistoryWriter
             return Result<UndoTradeResult>.Fail(HistoryErrors.PersistenceFailedError(current.Error.Message));
         }
 
-        if (current.Value.Any(row => row.Reason == ItemHistoryReasons.Repair))
+        if (current.Value.Any(row => row.Reason == RepairReason))
         {
             return Result<UndoTradeResult>.Fail(AlreadyUndone(reference));
         }
@@ -416,7 +418,7 @@ internal static class HistoryWriter
             now,
             nextTick,
             give ? ItemHistoryKind.Created : ItemHistoryKind.Destroyed,
-            ItemHistoryReasons.Admin,
+            AdminReason,
             isMoney,
             record.Id,
             null,

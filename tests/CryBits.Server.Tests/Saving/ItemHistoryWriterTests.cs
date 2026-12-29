@@ -1,9 +1,9 @@
 using CryBits.Content.Definitions.Items;
-using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.History;
 using CryBits.Persistence.EntityFrameworkCore;
+using CryBits.Persistence.Records;
 using CryBits.Server.Options;
 using CryBits.Server.Saving;
 using CryBits.Server.Setup;
@@ -38,13 +38,13 @@ public sealed class ItemHistoryWriterTests
 
         Assert.True(
             journal.TryRecord(
-                Fact(ItemHistoryKind.Created, ItemHistoryReasons.Shop, false, CharacterA, default, Item, 1, 0, 1, 10)
+                Fact(ItemChangeKind.Created, ItemHistoryReasons.Shop, false, CharacterA, default, Item, 1, 0, 1, 10)
             )
         );
         Assert.True(
             journal.TryRecord(
                 Fact(
-                    ItemHistoryKind.Moved,
+                    ItemChangeKind.Moved,
                     ItemHistoryReasons.Trade,
                     false,
                     CharacterA,
@@ -61,7 +61,7 @@ public sealed class ItemHistoryWriterTests
         Assert.True(
             journal.TryRecord(
                 Fact(
-                    ItemHistoryKind.Moved,
+                    ItemChangeKind.Moved,
                     ItemHistoryReasons.Trade,
                     false,
                     CharacterB,
@@ -77,17 +77,17 @@ public sealed class ItemHistoryWriterTests
         );
         Assert.True(
             journal.TryRecord(
-                Fact(ItemHistoryKind.Created, ItemHistoryReasons.Shop, true, CharacterA, default, Money, 5, 0, 5, 20)
+                Fact(ItemChangeKind.Created, ItemHistoryReasons.Shop, true, CharacterA, default, Money, 5, 0, 5, 20)
             )
         );
         Assert.True(
             journal.TryRecord(
-                Fact(ItemHistoryKind.Destroyed, ItemHistoryReasons.Use, true, CharacterA, default, Money, 2, 5, 3, 21)
+                Fact(ItemChangeKind.Destroyed, ItemHistoryReasons.Use, true, CharacterA, default, Money, 2, 5, 3, 21)
             )
         );
         Assert.True(
             journal.TryRecord(
-                Fact(ItemHistoryKind.Destroyed, ItemHistoryReasons.Use, true, CharacterA, default, Money, 1, 3, 2, 23)
+                Fact(ItemChangeKind.Destroyed, ItemHistoryReasons.Use, true, CharacterA, default, Money, 1, 3, 2, 23)
             )
         );
 
@@ -143,18 +143,18 @@ public sealed class ItemHistoryWriterTests
 
         Assert.True(
             journal.TryRecord(
-                Fact(ItemHistoryKind.Created, ItemHistoryReasons.Shop, false, CharacterA, default, Item, 1, 0, 1, 10)
+                Fact(ItemChangeKind.Created, ItemHistoryReasons.Shop, false, CharacterA, default, Item, 1, 0, 1, 10)
             )
         );
         Assert.True(
             journal.TryRecord(
-                Fact(ItemHistoryKind.Created, ItemHistoryReasons.Shop, false, CharacterB, default, Item, 1, 0, 1, 10)
+                Fact(ItemChangeKind.Created, ItemHistoryReasons.Shop, false, CharacterB, default, Item, 1, 0, 1, 10)
             )
         );
         Assert.True(
             journal.TryRecord(
                 Fact(
-                    ItemHistoryKind.Moved,
+                    ItemChangeKind.Moved,
                     ItemHistoryReasons.Trade,
                     false,
                     CharacterA,
@@ -171,7 +171,7 @@ public sealed class ItemHistoryWriterTests
         Assert.True(
             journal.TryRecord(
                 Fact(
-                    ItemHistoryKind.Moved,
+                    ItemChangeKind.Moved,
                     ItemHistoryReasons.Trade,
                     false,
                     CharacterB,
@@ -188,7 +188,7 @@ public sealed class ItemHistoryWriterTests
         Assert.True(
             journal.TryRecord(
                 Fact(
-                    ItemHistoryKind.Moved,
+                    ItemChangeKind.Moved,
                     ItemHistoryReasons.Trade,
                     false,
                     CharacterB,
@@ -205,7 +205,7 @@ public sealed class ItemHistoryWriterTests
         Assert.True(
             journal.TryRecord(
                 Fact(
-                    ItemHistoryKind.Moved,
+                    ItemChangeKind.Moved,
                     ItemHistoryReasons.Trade,
                     false,
                     CharacterA,
@@ -270,7 +270,7 @@ public sealed class ItemHistoryWriterTests
         await writer.StartAsync(TestContext.Current.CancellationToken);
         Assert.True(
             journal.TryRecord(
-                Fact(ItemHistoryKind.Created, ItemHistoryReasons.Quest, false, CharacterA, default, Item, 2, 0, 2, 30)
+                Fact(ItemChangeKind.Created, ItemHistoryReasons.Quest, false, CharacterA, default, Item, 2, 0, 2, 30)
             )
         );
         await writer.StopAsync(TestContext.Current.CancellationToken);
@@ -299,7 +299,7 @@ public sealed class ItemHistoryWriterTests
             Assert.True(
                 journal.TryRecord(
                     Fact(
-                        ItemHistoryKind.Created,
+                        ItemChangeKind.Created,
                         ItemHistoryReasons.Quest,
                         false,
                         CharacterA,
@@ -332,7 +332,7 @@ public sealed class ItemHistoryWriterTests
         await writer.SeedAsync(TestContext.Current.CancellationToken);
         Assert.True(
             journal.TryRecord(
-                Fact(ItemHistoryKind.Created, ItemHistoryReasons.Quest, false, CharacterA, default, Item, 2, 0, 2, 30)
+                Fact(ItemChangeKind.Created, ItemHistoryReasons.Quest, false, CharacterA, default, Item, 2, 0, 2, 30)
             )
         );
 
@@ -359,7 +359,7 @@ public sealed class ItemHistoryWriterTests
     }
 
     private static ItemHistoryFact Fact(
-        ItemHistoryKind kind,
+        ItemChangeKind kind,
         string reason,
         bool isMoney,
         EntityKey character,

@@ -3,7 +3,6 @@ using CryBits.Content.Definitions.Items;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
-using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.History;
@@ -521,7 +520,7 @@ public sealed class TradeSystem : ISystem
             in context,
             journal,
             giver,
-            ItemHistoryKind.Moved,
+            ItemChangeKind.Moved,
             ItemHistoryReasons.Trade,
             offer.Item,
             offer.Amount,
@@ -534,7 +533,7 @@ public sealed class TradeSystem : ISystem
             in context,
             journal,
             receiver,
-            ItemHistoryKind.Moved,
+            ItemChangeKind.Moved,
             ItemHistoryReasons.Trade,
             offer.Item,
             offer.Amount,

@@ -2,7 +2,6 @@ using System.Buffers.Binary;
 using System.Collections.Immutable;
 using System.Security.Cryptography;
 using CryBits.Content.Definitions.Items;
-using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.History;
@@ -214,7 +213,7 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
 
     private static ItemHistoryFact Fact(
         in BankChange change,
-        ItemHistoryKind kind,
+        ItemChangeKind kind,
         ContentId<ItemDefinition> item,
         long quantity,
         long before,
@@ -265,12 +264,12 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
             var moved = Math.Abs(now - was) - spent;
             if (moved > 0)
             {
-                facts.Add(Fact(change, ItemHistoryKind.Moved, stack.Item, moved, was, now + spent, isMoney));
+                facts.Add(Fact(change, ItemChangeKind.Moved, stack.Item, moved, was, now + spent, isMoney));
             }
 
             if (spent > 0)
             {
-                facts.Add(Fact(change, ItemHistoryKind.Destroyed, stack.Item, spent, now + spent, now, isMoney));
+                facts.Add(Fact(change, ItemChangeKind.Destroyed, stack.Item, spent, now + spent, now, isMoney));
             }
         }
 
@@ -340,7 +339,7 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
         {
             var fact = facts[index];
             if (
-                fact.Kind is ItemHistoryKind.Created or ItemHistoryKind.Destroyed
+                fact.Kind is ItemChangeKind.Created or ItemChangeKind.Destroyed
                 || fact.Character.IsEmpty
                 || fact.Item.IsEmpty
                 || fact.Amount <= 0
@@ -369,7 +368,7 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
             var fact = facts[index];
             if (
                 outgoingKeys is not null
-                && fact.Kind is not (ItemHistoryKind.Created or ItemHistoryKind.Destroyed)
+                && fact.Kind is not (ItemChangeKind.Created or ItemChangeKind.Destroyed)
                 && !fact.Character.IsEmpty
                 && !fact.Item.IsEmpty
                 && fact.Amount > 0
@@ -413,11 +412,11 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
         var keptPrior = false;
         switch (fact.Kind)
         {
-            case ItemHistoryKind.Created:
+            case ItemChangeKind.Created:
                 trace = Guid.CreateVersion7();
                 break;
 
-            case ItemHistoryKind.Destroyed:
+            case ItemChangeKind.Destroyed:
                 trace = _latestTrace.TryGetValue((character, item), out var known) ? known : Guid.CreateVersion7();
                 break;
 
@@ -445,7 +444,7 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
             trace,
             now,
             fact.Tick.Value,
-            fact.Kind,
+            ToLedgerKind(fact.Kind),
             fact.Reason,
             fact.IsMoney,
             character,
@@ -596,6 +595,15 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
             }
         }
     }
+
+    private static ItemHistoryKind ToLedgerKind(ItemChangeKind kind) =>
+        kind switch
+        {
+            ItemChangeKind.Created => ItemHistoryKind.Created,
+            ItemChangeKind.Moved => ItemHistoryKind.Moved,
+            ItemChangeKind.Destroyed => ItemHistoryKind.Destroyed,
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+        };
 
     private readonly record struct TransferKey(long Reference, Guid GroundKey, Guid ItemId, Guid Source);
 }

@@ -1,5 +1,5 @@
-using CryBits.Core.History;
 using CryBits.Core.Results;
+using CryBits.Persistence.Records;
 
 namespace CryBits.Persistence.EntityFrameworkCore.History;
 

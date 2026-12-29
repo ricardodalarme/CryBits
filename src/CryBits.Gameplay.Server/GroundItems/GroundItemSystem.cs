@@ -8,7 +8,6 @@ using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
 using CryBits.Core.Determinism;
-using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
@@ -288,7 +287,7 @@ public sealed class GroundItemSystem : ISystem
             changeContext,
             in change,
             ItemHistoryReasons.Drop,
-            ItemHistoryKind.Moved,
+            ItemChangeKind.Moved,
             stack.Item,
             command.Command.Amount,
             groundKey: groundKey
@@ -431,7 +430,7 @@ public sealed class GroundItemSystem : ISystem
                 changeContext,
                 in change,
                 ItemHistoryReasons.Pickup,
-                ItemHistoryKind.Moved,
+                ItemChangeKind.Moved,
                 ground.Item,
                 ground.Amount,
                 other: dropOwner.Key,
@@ -444,7 +443,7 @@ public sealed class GroundItemSystem : ISystem
                 changeContext,
                 in change,
                 fromLoot ? ItemHistoryReasons.Kill : ItemHistoryReasons.Pickup,
-                ItemHistoryKind.Created,
+                ItemChangeKind.Created,
                 ground.Item,
                 ground.Amount,
                 groundKey: groundKey

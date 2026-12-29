@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using CryBits.Core.History;
 using CryBits.Core.Results;
 using CryBits.Persistence.Records;
 

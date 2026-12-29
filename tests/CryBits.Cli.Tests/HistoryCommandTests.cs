@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Text.Json;
 using CryBits.Content.Definitions;
 using CryBits.Content.Definitions.Items;
-using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Persistence.EntityFrameworkCore;
@@ -254,7 +253,7 @@ public sealed class HistoryCommandTests
                 now,
                 10,
                 ItemHistoryKind.Destroyed,
-                ItemHistoryReasons.Shop,
+                "shop",
                 true,
                 CharacterId,
                 null,
@@ -271,7 +270,7 @@ public sealed class HistoryCommandTests
                 now,
                 10,
                 ItemHistoryKind.Created,
-                ItemHistoryReasons.Shop,
+                "shop",
                 false,
                 CharacterId,
                 null,

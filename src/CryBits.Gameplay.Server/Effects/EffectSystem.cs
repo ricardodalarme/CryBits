@@ -5,7 +5,6 @@ using CryBits.Contracts.Commands;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
 using CryBits.Core.Determinism;
-using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Conditions;
 using CryBits.Gameplay.Server.Formulas;
@@ -528,7 +527,7 @@ public sealed class EffectSystem : IDescribedSystem
             return;
         }
 
-        _ = _items.Commit(changeContext, in change, ItemHistoryReasons.Use, ItemHistoryKind.Created, consumed.Item, 1);
+        _ = _items.Commit(changeContext, in change, ItemHistoryReasons.Use, ItemChangeKind.Created, consumed.Item, 1);
 
         context.Events?.Emit(
             new CommandRejectedEvent(

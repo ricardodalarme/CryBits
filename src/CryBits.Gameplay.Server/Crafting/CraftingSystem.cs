@@ -4,7 +4,6 @@ using CryBits.Content.Definitions.Items;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
-using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Conditions;
 using CryBits.Gameplay.Server.History;

@@ -1,5 +1,4 @@
 using CryBits.Contracts.Modules;
-using CryBits.Core.History;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Server.Tests.Inventory;
@@ -35,7 +34,7 @@ public sealed class ItemHistoryTests
         Assert.Contains(history.Facts, fact =>
             fact.Character.Equals(key)
             && fact.Reason == ItemHistoryReasons.Shop
-            && fact.Kind == ItemHistoryKind.Destroyed
+            && fact.Kind == ItemChangeKind.Destroyed
             && fact.Item.Equals(InventoryTestKit.Gold)
             && fact.IsMoney
             && fact.Amount == 20
@@ -45,7 +44,7 @@ public sealed class ItemHistoryTests
         Assert.Contains(history.Facts, fact =>
             fact.Character.Equals(key)
             && fact.Reason == ItemHistoryReasons.Shop
-            && fact.Kind == ItemHistoryKind.Created
+            && fact.Kind == ItemChangeKind.Created
             && fact.Item.Equals(InventoryTestKit.Elixir)
             && !fact.IsMoney
             && fact.Amount == 2
@@ -81,7 +80,7 @@ public sealed class ItemHistoryTests
             fact.Character.Equals(keyA)
             && fact.Other.Equals(keyB)
             && fact.Item.Equals(InventoryTestKit.Gold)
-            && fact.Kind == ItemHistoryKind.Moved
+            && fact.Kind == ItemChangeKind.Moved
             && fact.IsMoney
             && fact.Before == 10
             && fact.After == 0
@@ -91,7 +90,7 @@ public sealed class ItemHistoryTests
             fact.Character.Equals(keyB)
             && fact.Other.Equals(keyA)
             && fact.Item.Equals(InventoryTestKit.Sword)
-            && fact.Kind == ItemHistoryKind.Moved
+            && fact.Kind == ItemChangeKind.Moved
             && !fact.IsMoney
             && fact.Before == 1
             && fact.After == 0
@@ -125,7 +124,7 @@ public sealed class ItemHistoryTests
         Assert.Contains(zone.History.Facts, fact =>
             fact.Character.Equals(dropperKey)
             && fact.Reason == ItemHistoryReasons.Drop
-            && fact.Kind == ItemHistoryKind.Moved
+            && fact.Kind == ItemChangeKind.Moved
             && fact.GroundKey.Equals(groundKey)
             && fact.Before == 1
             && fact.After == 0
@@ -133,7 +132,7 @@ public sealed class ItemHistoryTests
         Assert.Contains(zone.History.Facts, fact =>
             fact.Character.Equals(pickerKey)
             && fact.Reason == ItemHistoryReasons.Pickup
-            && fact.Kind == ItemHistoryKind.Moved
+            && fact.Kind == ItemChangeKind.Moved
             && fact.Other.Equals(dropperKey)
             && fact.GroundKey.Equals(groundKey)
             && fact.Before == 0

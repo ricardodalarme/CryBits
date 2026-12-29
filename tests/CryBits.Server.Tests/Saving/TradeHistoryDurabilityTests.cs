@@ -1,4 +1,3 @@
-using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.History;
@@ -151,7 +150,7 @@ public sealed class TradeHistoryDurabilityTests
         TradeId trade
     ) =>
         new(
-            ItemHistoryKind.Moved,
+            ItemChangeKind.Moved,
             ItemHistoryReasons.Trade,
             new EntityKey(character),
             new EntityKey(other),

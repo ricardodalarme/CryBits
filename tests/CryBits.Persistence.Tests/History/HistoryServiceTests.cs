@@ -1,5 +1,4 @@
 using CryBits.Content.Definitions.Items;
-using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.EntityFrameworkCore.History;
@@ -38,24 +37,12 @@ public sealed class HistoryServiceTests
         );
         await SeedAsync(connection, aria, bruna);
 
-        var created = Row(
-            Trace,
-            10,
-            ItemHistoryKind.Created,
-            ItemHistoryReasons.Shop,
-            false,
-            aria.Id,
-            null,
-            Sword,
-            1,
-            0,
-            1
-        );
+        var created = Row(Trace, 10, ItemHistoryKind.Created, "shop", false, aria.Id, null, Sword, 1, 0, 1);
         var outRow = Row(
             Trace,
             11,
             ItemHistoryKind.Moved,
-            ItemHistoryReasons.Trade,
+            "trade",
             false,
             aria.Id,
             bruna.Id,
@@ -69,7 +56,7 @@ public sealed class HistoryServiceTests
             Trace,
             11,
             ItemHistoryKind.Moved,
-            ItemHistoryReasons.Trade,
+            "trade",
             false,
             bruna.Id,
             aria.Id,
@@ -121,24 +108,12 @@ public sealed class HistoryServiceTests
 
         var rows = new List<ItemHistoryRecord>
         {
-            Row(
-                Guid.CreateVersion7(),
-                1,
-                ItemHistoryKind.Created,
-                ItemHistoryReasons.Shop,
-                true,
-                aria.Id,
-                null,
-                Gold,
-                2000,
-                0,
-                2000
-            ),
+            Row(Guid.CreateVersion7(), 1, ItemHistoryKind.Created, "shop", true, aria.Id, null, Gold, 2000, 0, 2000),
             Row(
                 Guid.CreateVersion7(),
                 2,
                 ItemHistoryKind.Destroyed,
-                ItemHistoryReasons.Shop,
+                "shop",
                 true,
                 aria.Id,
                 null,
@@ -151,7 +126,7 @@ public sealed class HistoryServiceTests
                 Guid.CreateVersion7(),
                 3,
                 ItemHistoryKind.Moved,
-                ItemHistoryReasons.Trade,
+                "trade",
                 true,
                 aria.Id,
                 bruna.Id,
@@ -165,7 +140,7 @@ public sealed class HistoryServiceTests
                 Guid.CreateVersion7(),
                 3,
                 ItemHistoryKind.Moved,
-                ItemHistoryReasons.Trade,
+                "trade",
                 true,
                 bruna.Id,
                 aria.Id,
@@ -175,28 +150,12 @@ public sealed class HistoryServiceTests
                 300,
                 reference: 7
             ),
-            Row(
-                Guid.CreateVersion7(),
-                4,
-                ItemHistoryKind.Created,
-                ItemHistoryReasons.Quest,
-                false,
-                aria.Id,
-                null,
-                Sword,
-                2,
-                0,
-                2
-            ),
+            Row(Guid.CreateVersion7(), 4, ItemHistoryKind.Created, "quest", false, aria.Id, null, Sword, 2, 0, 2),
         };
         // Two rows claiming the same unique trace at creation look like a duplicated item.
         var duplicate = Guid.CreateVersion7();
-        rows.Add(
-            Row(duplicate, 5, ItemHistoryKind.Created, ItemHistoryReasons.Kill, false, aria.Id, null, Sword, 1, 2, 3)
-        );
-        rows.Add(
-            Row(duplicate, 6, ItemHistoryKind.Created, ItemHistoryReasons.Kill, false, bruna.Id, null, Sword, 1, 0, 1)
-        );
+        rows.Add(Row(duplicate, 5, ItemHistoryKind.Created, "kill", false, aria.Id, null, Sword, 1, 2, 3));
+        rows.Add(Row(duplicate, 6, ItemHistoryKind.Created, "kill", false, bruna.Id, null, Sword, 1, 0, 1));
         await AppendAsync(connection, [.. rows]);
 
         var service = new HistoryService(new FakeTimeProvider(Day));
@@ -213,7 +172,7 @@ public sealed class HistoryServiceTests
             }
         );
         Assert.True(report.IsSuccess, report.IsFailure ? report.Error.Message : null);
-        var money = report.Value.MoneyByReason.Single(entry => entry.Reason == ItemHistoryReasons.Shop);
+        var money = report.Value.MoneyByReason.Single(entry => entry.Reason == "shop");
         Assert.Equal(2000, money.Made);
         Assert.Equal(1500, money.Spent);
         Assert.Equal(200, report.Value.Richest.Single(entry => entry.CharacterId == aria.Id).Money);
@@ -266,39 +225,13 @@ public sealed class HistoryServiceTests
         // Trade 55: Aria gave the sword to Bruna and Bruna paid 10 gold to Aria; these are the post-trade state.
         var tradeRows = new[]
         {
-            Row(
-                Trace,
-                20,
-                ItemHistoryKind.Moved,
-                ItemHistoryReasons.Trade,
-                false,
-                aria.Id,
-                bruna.Id,
-                Sword,
-                1,
-                1,
-                0,
-                reference: 55
-            ),
-            Row(
-                Trace,
-                20,
-                ItemHistoryKind.Moved,
-                ItemHistoryReasons.Trade,
-                false,
-                bruna.Id,
-                aria.Id,
-                Sword,
-                1,
-                0,
-                1,
-                reference: 55
-            ),
+            Row(Trace, 20, ItemHistoryKind.Moved, "trade", false, aria.Id, bruna.Id, Sword, 1, 1, 0, reference: 55),
+            Row(Trace, 20, ItemHistoryKind.Moved, "trade", false, bruna.Id, aria.Id, Sword, 1, 0, 1, reference: 55),
             Row(
                 Guid.CreateVersion7(),
                 20,
                 ItemHistoryKind.Moved,
-                ItemHistoryReasons.Trade,
+                "trade",
                 true,
                 bruna.Id,
                 aria.Id,
@@ -312,7 +245,7 @@ public sealed class HistoryServiceTests
                 Guid.CreateVersion7(),
                 20,
                 ItemHistoryKind.Moved,
-                ItemHistoryReasons.Trade,
+                "trade",
                 true,
                 aria.Id,
                 bruna.Id,
@@ -355,7 +288,7 @@ public sealed class HistoryServiceTests
         Assert.True(applied.IsSuccess, applied.IsFailure ? applied.Error.Message : null);
         Assert.True(applied.Value.Applied);
         Assert.NotEmpty(applied.Value.Written);
-        Assert.All(applied.Value.Written, row => Assert.Equal(ItemHistoryReasons.Repair, row.Reason));
+        Assert.All(applied.Value.Written, row => Assert.Equal("repair", row.Reason));
 
         await using (var store = EfPersistenceStore.CreateSqlite(connection))
         {
@@ -396,7 +329,7 @@ public sealed class HistoryServiceTests
         Assert.Equal(1, give.Value.Before);
         Assert.Equal(3, give.Value.After);
         Assert.Equal(ItemHistoryKind.Created, give.Value.Written.Kind);
-        Assert.Equal(ItemHistoryReasons.Admin, give.Value.Written.Reason);
+        Assert.Equal("admin", give.Value.Written.Reason);
 
         var take = await service.TakeAsync(
             connection,
@@ -531,7 +464,7 @@ public sealed class HistoryServiceTests
             Guid.CreateVersion7(),
             900,
             ItemHistoryKind.Created,
-            ItemHistoryReasons.Shop,
+            "shop",
             false,
             aria.Id,
             null,
@@ -545,7 +478,7 @@ public sealed class HistoryServiceTests
             Guid.CreateVersion7(),
             5,
             ItemHistoryKind.Destroyed,
-            ItemHistoryReasons.Shop,
+            "shop",
             false,
             aria.Id,
             null,
@@ -576,7 +509,7 @@ public sealed class HistoryServiceTests
             Guid.CreateVersion7(),
             1,
             ItemHistoryKind.Created,
-            ItemHistoryReasons.Shop,
+            "shop",
             false,
             aria.Id,
             null,
@@ -590,7 +523,7 @@ public sealed class HistoryServiceTests
             Guid.CreateVersion7(),
             2,
             ItemHistoryKind.Moved,
-            ItemHistoryReasons.Trade,
+            "trade",
             false,
             aria.Id,
             null,
@@ -604,7 +537,7 @@ public sealed class HistoryServiceTests
             Guid.CreateVersion7(),
             3,
             ItemHistoryKind.Created,
-            ItemHistoryReasons.Shop,
+            "shop",
             false,
             aria.Id,
             null,
