@@ -449,7 +449,7 @@ internal sealed class DefinitionFormFields
 
             case DefinitionFieldKind.Enum:
             {
-                var options = Enum.GetValues(column.ValueType).Cast<object>().ToArray();
+                var options = column.Options ?? Enum.GetValues(column.ValueType).Cast<object>().ToArray();
                 return new PropertyGridListColumn
                 {
                     Name = column.Name,

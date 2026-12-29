@@ -11,15 +11,19 @@ using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Events;
 
+/// <summary>The variable names shared by the commands a maker adds to the chat.</summary>
+internal static class ChatCommands
+{
+    // Whether the running command has done something its player could see, which keeps its cooldown.
+    internal const string Shown = "rpg.cmd.shown";
+
+    internal static string CooldownKey(Guid definition) =>
+        string.Create(CultureInfo.InvariantCulture, $"rpg.cd.{definition:N}");
+}
+
 // The commands a maker adds to the chat.
 public sealed partial class EventSystem
 {
-    // Whether the running command has done something its player could see, which keeps its cooldown.
-    private const string Shown = "rpg.cmd.shown";
-
-    private static string CooldownKey(Guid definition) =>
-        string.Create(CultureInfo.InvariantCulture, $"rpg.cd.{definition:N}");
-
     private void Typed(in SystemContext context, in PlayerCommand<SendChat> command, EntityKey key)
     {
         if (
@@ -62,7 +66,7 @@ public sealed partial class EventSystem
                 }
 
                 var id = definition.Id.Value;
-                if (!PageHolds(context, actor, id, page))
+                if (!Pages.PageHolds(in context, actor, id, page))
                 {
                     refusal = CommandRejectionReason.Unauthorized;
                     continue;
@@ -76,7 +80,7 @@ public sealed partial class EventSystem
 
                 var now = context.Tick.Tick.Value;
                 var wait = (long)page.CooldownSeconds * context.Tick.Rate.Hertz;
-                var ready = _variables.GetCharacterNumber(key, CooldownKey(id));
+                var ready = _variables.GetCharacterNumber(key, ChatCommands.CooldownKey(id));
 
                 // Ticks start again with the server, so a time further off than the wait is from before.
                 if (ready > now && ready - now <= wait)
@@ -87,10 +91,10 @@ public sealed partial class EventSystem
 
                 if (wait > 0)
                 {
-                    _variables.SetNumber(VariableScope.Character, key.Value, CooldownKey(id), now + wait);
+                    _variables.SetNumber(VariableScope.Character, key.Value, ChatCommands.CooldownKey(id), now + wait);
                 }
 
-                _variables.SetSwitch(VariableScope.Character, key.Value, Shown, false);
+                _variables.SetSwitch(VariableScope.Character, key.Value, ChatCommands.Shown, false);
                 Save(key, new EventRun(id, id, index, 0, Applied: false));
                 return;
             }
@@ -119,7 +123,7 @@ public sealed partial class EventSystem
 
                 // Conditions about what is typed cannot be judged before it is typed.
                 var typed = page.Conditions.Any(AsksWhatWasTyped);
-                if (typed ? page.Commands.IsEmpty : !PageHolds(context, actor, definition.Id.Value, page))
+                if (typed ? page.Commands.IsEmpty : !Pages.PageHolds(in context, actor, definition.Id.Value, page))
                 {
                     continue;
                 }
@@ -154,15 +158,6 @@ public sealed partial class EventSystem
             NoneCondition none => none.Conditions.Any(AsksWhatWasTyped),
             _ => false,
         };
-
-    // Waiting and branching show nothing; an effect that was applied is known from the run itself.
-    private void Remember(EntityKey key, EventCommand command)
-    {
-        if (command is not (IfCommand or WaitCommand or BreakCommand or EndCommand or EffectsCommand))
-        {
-            _variables.SetSwitch(VariableScope.Character, key.Value, Shown, true);
-        }
-    }
 
     // The words after the name, one to each value and the rest to the last.
     private bool TryTake(EntityKey key, EventPage page, string rest)

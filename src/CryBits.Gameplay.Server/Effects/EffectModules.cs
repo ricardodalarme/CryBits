@@ -50,7 +50,7 @@ internal sealed class EffectRegistrations : IServerRegistry
 {
     private readonly List<EffectHandlerRegistration> _added = [];
 
-    public EffectHandlerRegistry Handlers { get; private set; } = EffectHandlerRegistry.BuiltIn;
+    public EffectHandlerRegistry Handlers { get; private set; } = new();
 
     public void Add(EffectHandlerRegistration registration) => _added.Add(registration);
 
@@ -58,7 +58,7 @@ internal sealed class EffectRegistrations : IServerRegistry
 
     public void Complete(GameModel game)
     {
-        var handlers = EffectHandlerRegistry.BuiltIn;
+        var handlers = new EffectHandlerRegistry();
         foreach (var registration in _added)
         {
             foreach (var component in (registration.Reads ?? []).Concat(registration.Writes ?? []))

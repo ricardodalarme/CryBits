@@ -1,8 +1,7 @@
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
-using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Events;
 using CryBits.Simulation.Modules;
-using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Events;
 
@@ -11,40 +10,103 @@ namespace CryBits.Gameplay.Server.Events;
 public interface IEventCommandHandler<in TCommand>
     where TCommand : EventCommand
 {
-    /// <summary>Runs the command for the player the event plays for; the event then goes on.</summary>
-    /// <param name="context">The tick the event system is running in.</param>
-    /// <param name="actor">The player.</param>
+    /// <summary>Runs the command for the player the event plays for.</summary>
+    /// <param name="context">The tick and the running event the command belongs to.</param>
     /// <param name="command">The command as the content wrote it.</param>
-    void Run(in SystemContext context, EntityHandle actor, TCommand command);
+    /// <returns>Whether the event goes on, waits here or ends, and the state a waiting command keeps.</returns>
+    EventCommandResult Run(in EventCommandContext context, TCommand command);
+
+    /// <summary>Answers a question or line this command is showing, when it takes an answer.</summary>
+    /// <param name="context">The tick and the running event the command belongs to.</param>
+    /// <param name="command">The command as the content wrote it.</param>
+    /// <param name="answer">The player's answer.</param>
+    /// <param name="nextStep">Where the event goes on when the answer is taken.</param>
+    /// <returns><see langword="true"/> when the answer was taken.</returns>
+    bool TryAnswer(in EventCommandContext context, TCommand command, AnswerEvent answer, out int nextStep) =>
+        NoAnswer(out nextStep);
+
+    private static bool NoAnswer(out int nextStep)
+    {
+        nextStep = 0;
+        return false;
+    }
 }
 
-/// <summary>The handlers of the event commands a game added.</summary>
+/// <summary>A registered event command handler, whatever its command type.</summary>
+internal abstract class EventCommandEntry
+{
+    internal abstract Type CommandType { get; }
+
+    internal abstract EventCommandResult Run(in EventCommandContext context, EventCommand command);
+
+    internal virtual bool TryAnswer(
+        in EventCommandContext context,
+        EventCommand command,
+        AnswerEvent answer,
+        out int nextStep
+    )
+    {
+        nextStep = 0;
+        return false;
+    }
+}
+
+internal sealed class TypedEventCommandEntry<TCommand>(IEventCommandHandler<TCommand> handler) : EventCommandEntry
+    where TCommand : EventCommand
+{
+    internal override Type CommandType => typeof(TCommand);
+
+    internal override EventCommandResult Run(in EventCommandContext context, EventCommand command) =>
+        handler.Run(in context, (TCommand)command);
+
+    internal override bool TryAnswer(
+        in EventCommandContext context,
+        EventCommand command,
+        AnswerEvent answer,
+        out int nextStep
+    ) => handler.TryAnswer(in context, (TCommand)command, answer, out nextStep);
+}
+
+/// <summary>The handlers of the built-in event commands and the event commands a game added.</summary>
 public sealed class EventCommandHandlers
 {
-    internal delegate void Handler(in SystemContext context, EntityHandle actor, EventCommand command);
-
-    private readonly Dictionary<Type, Handler> _handlers = [];
+    private readonly Dictionary<Type, EventCommandEntry> _handlers = [];
     private readonly List<Type> _writes = [];
+
+    /// <summary>The handlers the engine ships and a game without modules runs.</summary>
+    public static EventCommandHandlers BuiltIn => BuiltInEventCommands.Handlers;
 
     internal IReadOnlyList<Type> Writes => _writes;
 
-    internal void Add(Type type, Handler handler, Type[] writes)
+    internal void Add(EventCommandEntry entry, Type[] writes)
     {
-        _handlers.Add(type, handler);
+        _handlers.Add(entry.CommandType, entry);
         _writes.AddRange(writes);
     }
 
     internal bool Contains(Type type) => _handlers.ContainsKey(type);
 
-    internal bool TryRun(in SystemContext context, EntityHandle actor, EventCommand command)
+    internal bool TryRun(in EventCommandContext context, EventCommand command, out EventCommandResult result)
     {
-        if (!_handlers.TryGetValue(command.GetType(), out var handler))
+        if (!_handlers.TryGetValue(command.GetType(), out var entry))
         {
+            result = default;
             return false;
         }
 
-        handler(in context, actor, command);
+        result = entry.Run(in context, command);
         return true;
+    }
+
+    internal bool TryAnswer(in EventCommandContext context, EventCommand command, AnswerEvent answer, out int nextStep)
+    {
+        if (!_handlers.TryGetValue(command.GetType(), out var entry))
+        {
+            nextStep = 0;
+            return false;
+        }
+
+        return entry.TryAnswer(in context, command, answer, out nextStep);
     }
 }
 
@@ -68,8 +130,7 @@ public static class EventCommandModules
                 .Registry<EventCommandRegistrations>()
                 .Add(
                     server.Game.CurrentModule?.Name ?? "(program)",
-                    typeof(TCommand),
-                    (in context, actor, command) => handler.Run(in context, actor, (TCommand)command),
+                    new TypedEventCommandEntry<TCommand>(handler),
                     writes
                 );
             return server;
@@ -78,26 +139,26 @@ public static class EventCommandModules
 
     extension(ServerModel server)
     {
-        /// <summary>The handlers of the game's own event commands, for its event systems.</summary>
+        /// <summary>The handlers of the engine's event commands and the game's own.</summary>
         public EventCommandHandlers EventCommandHandlers => server.Registry<EventCommandRegistrations>().Handlers;
     }
 }
 
 internal sealed class EventCommandRegistrations : IServerRegistry
 {
-    private readonly List<(string Module, Type Type, EventCommandHandlers.Handler Run, Type[] Writes)> _added = [];
+    private readonly List<(string Module, EventCommandEntry Entry, Type[] Writes)> _added = [];
 
     public EventCommandHandlers Handlers { get; } = new();
 
-    public void Add(string module, Type type, EventCommandHandlers.Handler run, Type[] writes) =>
-        _added.Add((module, type, run, writes));
+    public void Add(string module, EventCommandEntry entry, Type[] writes) => _added.Add((module, entry, writes));
 
     public bool Handles(Type type) => Handlers.Contains(type);
 
     public void Complete(GameModel game)
     {
-        foreach (var (module, type, run, writes) in _added)
+        foreach (var (module, entry, writes) in _added)
         {
+            var type = entry.CommandType;
             foreach (var component in writes)
             {
                 if (!game.Components.Contains(component))
@@ -113,7 +174,7 @@ internal sealed class EventCommandRegistrations : IServerRegistry
                 throw new ModuleException($"{module}: the event command {type.Name} already has a handler.");
             }
 
-            Handlers.Add(type, run, writes);
+            Handlers.Add(entry, writes);
         }
     }
 }

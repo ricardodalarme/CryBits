@@ -33,8 +33,9 @@ public sealed class DialogueEditorForm : ViewModelBase
 
     // Converts rule rows to grid values the same way the generated forms do.
     private readonly DefinitionForm _rules = new(typeof(ItemDefinition));
-    private static readonly DefinitionListColumn ConditionList = RuleLists.Conditions("Conditions", "Only when");
-    private static readonly DefinitionListColumn EffectList = RuleLists.Effects("Effects", "Then");
+    private DefinitionListColumn ConditionList => RuleLists.Conditions("Conditions", "Only when", _vocabulary);
+    private DefinitionListColumn EffectList => RuleLists.Effects("Effects", "Then", _vocabulary);
+    private ContentVocabulary _vocabulary = ContentVocabulary.BuiltIn;
 
     /// <summary>The columns of a condition list.</summary>
     public IReadOnlyList<PropertyGridListColumn> ConditionColumns { get; private set; } = [];
@@ -93,6 +94,7 @@ public sealed class DialogueEditorForm : ViewModelBase
         _session?.StateChanged -= OnSessionStateChanged;
 
         _session = session;
+        _vocabulary = session?.Vocabulary ?? ContentVocabulary.BuiltIn;
         if (_session is not null)
         {
             _session.StateChanged += OnSessionStateChanged;
@@ -671,10 +673,17 @@ public sealed class DialogueEditorForm : ViewModelBase
 
     private PropertyGridListValue ConditionValue(ImmutableArray<Condition> conditions) =>
         (PropertyGridListValue)
-            _rules.GridValue(ConditionList with { Getter = _ => ConditionRow.From(conditions) }, conditions)!;
+            _rules.GridValue(
+                ConditionList with
+                {
+                    Getter = _ => ConditionRow.From(conditions, _vocabulary),
+                },
+                conditions
+            )!;
 
     private PropertyGridListValue EffectValue(ImmutableArray<Effect> effects) =>
-        (PropertyGridListValue)_rules.GridValue(EffectList with { Getter = _ => EffectRow.From(effects) }, effects)!;
+        (PropertyGridListValue)
+            _rules.GridValue(EffectList with { Getter = _ => EffectRow.From(effects, _vocabulary) }, effects)!;
 
     private ImmutableArray<Condition> ConditionsOf(PropertyGridListValue value) =>
         ConditionRow.Build(

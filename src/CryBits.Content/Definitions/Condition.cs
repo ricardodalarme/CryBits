@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace CryBits.Content.Definitions;
 
 /// <summary>Comparison operators used by numeric and variable conditions.</summary>
@@ -107,6 +109,18 @@ public abstract record Condition
 
     /// <summary>Returns a plain-language summary of this condition for editor display and default refusals.</summary>
     public abstract string Describe();
+
+    /// <summary>Returns the summary with the names of what it checks, when the condition can read them.</summary>
+    /// <param name="content">The content that holds the names.</param>
+    public virtual string Describe(Catalogs.ContentSnapshot content) => Describe();
+
+    /// <summary>
+    /// Whether the answer can change when another action in the same tick changes a variable. Such a
+    /// condition is checked again when its effects apply. A game's condition defaults to
+    /// <see langword="true"/>, so its variables are never missed.
+    /// </summary>
+    [JsonIgnore]
+    public virtual bool ReadsVariables => true;
 
     /// <summary>Evaluates a comparison between two signed 64-bit integers.</summary>
     public static bool Compare(long left, ComparisonOperator op, long right) =>

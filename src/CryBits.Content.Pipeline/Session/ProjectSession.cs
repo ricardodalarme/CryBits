@@ -27,7 +27,6 @@ public sealed class ProjectSession : IProjectSession, IWorkspaceEditContext
 {
     private readonly Lock _gate = new();
     private readonly IContentStore? _store;
-    private readonly ContentVocabulary _effects;
     private readonly Dictionary<DocumentPath, object?> _overlay = [];
     private readonly List<Change> _done = [];
     private readonly List<Change> _undone = [];
@@ -51,7 +50,7 @@ public sealed class ProjectSession : IProjectSession, IWorkspaceEditContext
         ArgumentNullException.ThrowIfNull(content);
         BaseSnapshot = content;
         _store = store;
-        _effects = effects ?? ContentVocabulary.BuiltIn;
+        Vocabulary = effects ?? ContentVocabulary.BuiltIn;
         DraftRevision = content.Revision.IsEmpty ? ContentRevision.New() : content.Revision;
     }
 
@@ -86,6 +85,9 @@ public sealed class ProjectSession : IProjectSession, IWorkspaceEditContext
             }
         }
     }
+
+    /// <inheritdoc />
+    public ContentVocabulary Vocabulary { get; }
 
     /// <inheritdoc />
     public ContentRevision BaseRevision => BaseSnapshot.Revision;
@@ -538,7 +540,7 @@ public sealed class ProjectSession : IProjectSession, IWorkspaceEditContext
     {
         ct.ThrowIfCancellationRequested();
         var result = WorkspaceValidationResult.FromReport(
-            ContentValidator.Validate(Materialize(input.Base, input.Overlay, input.Revision), _effects)
+            ContentValidator.Validate(Materialize(input.Base, input.Overlay, input.Revision), Vocabulary)
         );
         ct.ThrowIfCancellationRequested();
         return result;

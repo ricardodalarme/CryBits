@@ -15,6 +15,19 @@ public sealed record DamageEffect(int Amount = 0) : Effect
 
     /// <inheritdoc />
     public override string Type => EffectTypes.Damage;
+
+    /// <inheritdoc />
+    public override bool EventCreditsUser => false;
+
+    /// <inheritdoc />
+    public override long ReportAmount => Amount;
+
+    /// <inheritdoc />
+    public override Effect WithAmount(long value) =>
+        this with
+        {
+            Amount = (int)Math.Clamp(value, int.MinValue, int.MaxValue),
+        };
 }
 
 /// <summary>Restores a target's hit points by <see cref="Amount"/> up to its maximum.</summary>
@@ -23,6 +36,16 @@ public sealed record HealEffect(int Amount = 0) : Effect
 {
     /// <inheritdoc />
     public override string Type => EffectTypes.Heal;
+
+    /// <inheritdoc />
+    public override long ReportAmount => Amount;
+
+    /// <inheritdoc />
+    public override Effect WithAmount(long value) =>
+        this with
+        {
+            Amount = (int)Math.Clamp(value, int.MinValue, int.MaxValue),
+        };
 }
 
 /// <summary>Changes one vital pool of a target by a signed amount and clamps it into its bounds.</summary>
@@ -32,6 +55,16 @@ public sealed record ChangeVitalEffect(VitalKind Vital, int Amount = 0) : Effect
 {
     /// <inheritdoc />
     public override string Type => EffectTypes.ChangeVital;
+
+    /// <inheritdoc />
+    public override long ReportAmount => Amount;
+
+    /// <inheritdoc />
+    public override Effect WithAmount(long value) =>
+        this with
+        {
+            Amount = (int)Math.Clamp(value, int.MinValue, int.MaxValue),
+        };
 }
 
 /// <summary>Adds a stackable amount of one item to a target's inventory.</summary>
@@ -41,6 +74,16 @@ public sealed record GiveItemEffect(ContentId<ItemDefinition> Item, int Amount) 
 {
     /// <inheritdoc />
     public override string Type => EffectTypes.GiveItem;
+
+    /// <inheritdoc />
+    public override long ReportAmount => Amount;
+
+    /// <inheritdoc />
+    public override Effect WithAmount(long value) =>
+        this with
+        {
+            Amount = (int)Math.Clamp(value, int.MinValue, int.MaxValue),
+        };
 }
 
 /// <summary>Removes a stackable amount of one item from a target's inventory.</summary>
@@ -50,6 +93,16 @@ public sealed record TakeItemEffect(ContentId<ItemDefinition> Item, int Amount) 
 {
     /// <inheritdoc />
     public override string Type => EffectTypes.TakeItem;
+
+    /// <inheritdoc />
+    public override long ReportAmount => Amount;
+
+    /// <inheritdoc />
+    public override Effect WithAmount(long value) =>
+        this with
+        {
+            Amount = (int)Math.Clamp(value, int.MinValue, int.MaxValue),
+        };
 }
 
 /// <summary>Awards experience points to a target through the experience fact of the tick.</summary>
@@ -58,6 +111,16 @@ public sealed record GiveExperienceEffect(long Amount) : Effect
 {
     /// <inheritdoc />
     public override string Type => EffectTypes.GiveExperience;
+
+    /// <inheritdoc />
+    public override long ReportAmount => Amount;
+
+    /// <inheritdoc />
+    public override Effect WithAmount(long value) =>
+        this with
+        {
+            Amount = (int)Math.Clamp(value, int.MinValue, int.MaxValue),
+        };
 }
 
 /// <summary>Moves a target instantly to a tile on a map.</summary>
@@ -85,6 +148,9 @@ public sealed record ApplyStatusEffect(string Status, int DurationTicks) : Effec
 {
     /// <inheritdoc />
     public override string Type => EffectTypes.ApplyStatus;
+
+    /// <inheritdoc />
+    public override long ReportAmount => DurationTicks;
 }
 
 /// <summary>Removes a named status (or all statuses of a <see cref="Category"/>) from a target.</summary>
@@ -136,6 +202,9 @@ public sealed record SetVariableEffect(
 {
     /// <inheritdoc />
     public override string Type => EffectTypes.SetVariable;
+
+    /// <inheritdoc />
+    public override Effect WithAmount(long value) => this with { Value = value };
 }
 
 /// <summary>Restores a target's hit points and magic points to their maximums.</summary>
@@ -152,6 +221,19 @@ public sealed record DrainEffect(int Amount = 0, int HealPercent = 100) : Effect
 {
     /// <inheritdoc />
     public override string Type => EffectTypes.Drain;
+
+    /// <inheritdoc />
+    public override bool EventCreditsUser => false;
+
+    /// <inheritdoc />
+    public override long ReportAmount => Amount;
+
+    /// <inheritdoc />
+    public override Effect WithAmount(long value) =>
+        this with
+        {
+            Amount = (int)Math.Clamp(value, int.MinValue, int.MaxValue),
+        };
 }
 
 /// <summary>Revives a dead target with <see cref="HpPercent"/>% of its maximum hit points.</summary>
@@ -168,6 +250,16 @@ public sealed record GiveStatPointsEffect(int Amount) : Effect
 {
     /// <inheritdoc />
     public override string Type => EffectTypes.GiveStatPoints;
+
+    /// <inheritdoc />
+    public override long ReportAmount => Amount;
+
+    /// <inheritdoc />
+    public override Effect WithAmount(long value) =>
+        this with
+        {
+            Amount = (int)Math.Clamp(value, int.MinValue, int.MaxValue),
+        };
 }
 
 /// <summary>Changes the target character's class to <see cref="ClassId"/>.</summary>

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
@@ -8,14 +9,17 @@ using CryBits.Core.Math;
 namespace CryBits.Editor.Panels.Definitions.Forms;
 
 /// <summary>
-/// The condition and effect lists every editor form shares. A column shows only for the kinds that use it.
+/// The condition and effect lists every editor form shares. A column shows only for the kinds that use it,
+/// and the fields of each kind come from its record.
 /// </summary>
 internal static class RuleLists
 {
-    private static readonly IReadOnlyList<DefinitionListColumn> ConditionColumns = BuildConditionColumns();
-
     /// <summary>A column holding a list of conditions.</summary>
-    internal static DefinitionListColumn Conditions(string name, string displayName) =>
+    internal static DefinitionListColumn Conditions(
+        string name,
+        string displayName,
+        ContentVocabulary? vocabulary = null
+    ) =>
         new()
         {
             Name = name,
@@ -23,7 +27,7 @@ internal static class RuleLists
             Kind = DefinitionFieldKind.List,
             ValueType = typeof(ImmutableArray<ConditionRow>),
             ListRowType = typeof(ConditionRow),
-            NestedColumns = ConditionColumns,
+            NestedColumns = BuildConditionColumns(vocabulary ?? ContentVocabulary.BuiltIn),
         };
 
     /// <summary>A condition column of list rows that hold real conditions rather than editor rows.</summary>
@@ -31,17 +35,22 @@ internal static class RuleLists
         string name,
         string displayName,
         Func<TRow, ImmutableArray<Condition>> get,
-        Func<TRow, ImmutableArray<Condition>, TRow> set
+        Func<TRow, ImmutableArray<Condition>, TRow> set,
+        ContentVocabulary? vocabulary = null
     )
         where TRow : class =>
-        Conditions(name, displayName) with
+        Conditions(name, displayName, vocabulary) with
         {
-            Getter = row => ConditionRow.From(get((TRow)row)),
+            Getter = row => ConditionRow.From(get((TRow)row), vocabulary),
             Setter = (row, value) => set((TRow)row, ConditionRow.Build(Rows<ConditionRow>(value))),
         };
 
     /// <summary>A column holding a list of effects.</summary>
-    internal static DefinitionListColumn Effects(string name, string displayName) =>
+    internal static DefinitionListColumn Effects(
+        string name,
+        string displayName,
+        ContentVocabulary? vocabulary = null
+    ) =>
         new()
         {
             Name = name,
@@ -49,7 +58,7 @@ internal static class RuleLists
             Kind = DefinitionFieldKind.List,
             ValueType = typeof(ImmutableArray<EffectRow>),
             ListRowType = typeof(EffectRow),
-            NestedColumns = BuildEffectColumns(),
+            NestedColumns = BuildEffectColumns(vocabulary ?? ContentVocabulary.BuiltIn),
         };
 
     /// <summary>The generated form field that edits a definition's conditions.</summary>
@@ -59,7 +68,8 @@ internal static class RuleLists
         string category,
         string description,
         Func<T, ImmutableArray<Condition>> get,
-        Func<T, ImmutableArray<Condition>, T> set
+        Func<T, ImmutableArray<Condition>, T> set,
+        ContentVocabulary? vocabulary = null
     )
         where T : class =>
         new()
@@ -71,8 +81,8 @@ internal static class RuleLists
             ValueType = typeof(ImmutableArray<ConditionRow>),
             Kind = DefinitionFieldKind.List,
             ListRowType = typeof(ConditionRow),
-            ListColumns = ConditionColumns,
-            Getter = record => ConditionRow.From(get((T)record)),
+            ListColumns = BuildConditionColumns(vocabulary ?? ContentVocabulary.BuiltIn),
+            Getter = record => ConditionRow.From(get((T)record), vocabulary),
             Setter = (record, value) => set((T)record, ConditionRow.Build(Rows<ConditionRow>(value))),
         };
 
@@ -83,7 +93,8 @@ internal static class RuleLists
         string category,
         string description,
         Func<T, ImmutableArray<Effect>> get,
-        Func<T, ImmutableArray<Effect>, T> set
+        Func<T, ImmutableArray<Effect>, T> set,
+        ContentVocabulary? vocabulary = null
     )
         where T : class =>
         new()
@@ -95,212 +106,307 @@ internal static class RuleLists
             ValueType = typeof(ImmutableArray<EffectRow>),
             Kind = DefinitionFieldKind.List,
             ListRowType = typeof(EffectRow),
-            ListColumns = BuildEffectColumns(),
-            Getter = record => EffectRow.From(get((T)record)),
+            ListColumns = BuildEffectColumns(vocabulary ?? ContentVocabulary.BuiltIn),
+            Getter = record => EffectRow.From(get((T)record), vocabulary),
             Setter = (record, value) => set((T)record, EffectRow.Build(Rows<EffectRow>(value))),
         };
 
     private static IEnumerable<TRow> Rows<TRow>(object? value) =>
         value is System.Collections.IEnumerable rows ? rows.OfType<TRow>() : [];
 
-    private static DefinitionListColumn[] BuildConditionColumns()
-    {
-        static Func<object?, bool> When(params ConditionKind[] kinds) =>
-            kind => kind is ConditionKind k && kinds.Contains(k);
+    private static List<DefinitionListColumn> BuildConditionColumns(ContentVocabulary vocabulary) =>
+        BuildRuleColumns<Condition>(
+            vocabulary,
+            "Check",
+            typeof(LevelCondition),
+            nestedConditions: null,
+            includeConditions: false
+        );
 
-        return
-        [
-            Enum<ConditionKind>("Kind", "Check", null),
-            Enum<VitalKind>("Vital", "Pool", When(ConditionKind.HealthOrMana)),
-            Reference(
-                "Item",
-                "Item",
-                DefinitionReferenceKind.Item,
-                typeof(ContentId<ItemDefinition>?),
-                When(ConditionKind.HasItem, ConditionKind.Wears)
-            ),
-            Reference(
-                "Class",
-                "Class",
-                DefinitionReferenceKind.Class,
-                typeof(ContentId<ClassDefinition>?),
-                When(ConditionKind.Class)
-            ),
-            Reference(
-                "Quest",
-                "Quest",
-                DefinitionReferenceKind.Quest,
-                typeof(ContentId<QuestDefinition>?),
-                When(ConditionKind.Quest)
-            ),
-            Enum<QuestState>("State", "Is", When(ConditionKind.Quest)),
-            Reference("Map", "Map", DefinitionReferenceKind.Map, typeof(MapId?), When(ConditionKind.OnMap)),
-            Text(
-                "Text",
-                "Name or formula",
-                When(ConditionKind.Stat, ConditionKind.Variable, ConditionKind.Formula, ConditionKind.HasStatus)
-            ),
-            Enum<StatusCategory>("StatusCategory", "Status category", When(ConditionKind.HasStatus)),
-            Enum<VariableScope>("Scope", "Belongs to", When(ConditionKind.Variable)),
-            Enum<ComparisonOperator>(
-                "Compare",
-                "Compare",
-                When(
-                    ConditionKind.Level,
-                    ConditionKind.Stat,
-                    ConditionKind.HealthOrMana,
-                    ConditionKind.Variable,
-                    ConditionKind.PartySize
-                )
-            ) with
+    private static List<DefinitionListColumn> BuildEffectColumns(ContentVocabulary vocabulary) =>
+        BuildRuleColumns<Effect>(
+            vocabulary,
+            "Effect",
+            typeof(ChangeVitalEffect),
+            BuildConditionColumns(vocabulary),
+            includeConditions: true
+        );
+
+    private static List<DefinitionListColumn> BuildRuleColumns<T>(
+        ContentVocabulary vocabulary,
+        string kindLabel,
+        Type defaultKind,
+        IReadOnlyList<DefinitionListColumn>? nestedConditions,
+        bool includeConditions
+    )
+    {
+        var kinds = new List<RuleKindChoice>(
+            vocabulary.Of<T>().Select(static entry => new RuleKindChoice(entry.Name, entry.Type))
+        );
+        if (kinds.Count == 0)
+        {
+            kinds.Add(RuleKindChoice.Unknown);
+        }
+
+        var options = kinds.Cast<object>().ToList();
+        if (!options.Contains(RuleKindChoice.Unknown))
+        {
+            options.Add(RuleKindChoice.Unknown);
+        }
+
+        var defaultChoice = kinds.FirstOrDefault(choice => choice.Type == defaultKind) ?? kinds[0];
+        var types = kinds.Where(static kind => kind.Type is not null).Select(static kind => kind.Type!).ToArray();
+        var fields = RuleFields.DescribeMany(types);
+        var columns = new List<DefinitionListColumn>
+        {
+            new()
             {
-                DefaultValue = ComparisonOperator.GreaterOrEqual,
+                Name = "Kind",
+                DisplayName = kindLabel,
+                Kind = DefinitionFieldKind.Enum,
+                ValueType = typeof(RuleKindChoice),
+                Options = options,
+                DefaultValue = defaultChoice,
+                Getter = row => row is RuleRow rule ? rule.Kind : RuleKindChoice.Unknown,
+                Setter = (row, value) =>
+                    row is RuleRow rule ? rule.WithKind(value as RuleKindChoice ?? RuleKindChoice.Unknown) : row,
             },
-            Number(
-                "Value",
-                "Value",
-                typeof(long),
-                When(
-                    ConditionKind.Level,
-                    ConditionKind.Stat,
-                    ConditionKind.HealthOrMana,
-                    ConditionKind.HasItem,
-                    ConditionKind.FreeBagSlots,
-                    ConditionKind.Variable,
-                    ConditionKind.PartySize,
-                    ConditionKind.Chance,
-                    ConditionKind.HasStatus
-                )
-            ) with
+        };
+
+        foreach (var field in Order(fields))
+        {
+            if (field.IsConditions)
             {
-                DefaultValue = 1L,
-            },
-            Flag("Not", "Reverse (not)", kind => kind is not ConditionKind.Other),
-            Text("Message", "Refusal text", kind => kind is not ConditionKind.Other),
-            Flag("Hidden", "Hide the requirement", kind => kind is not ConditionKind.Other),
-            Carried("Original", typeof(Condition)),
-        ];
+                if (!includeConditions || nestedConditions is null)
+                {
+                    continue;
+                }
+
+                var conditions = Conditions("Conditions", "Only when", vocabulary) with
+                {
+                    Getter = row =>
+                        row is RuleRow rule && rule.Get(field.Path) is { } value
+                            ? value
+                            : ImmutableArray<ConditionRow>.Empty,
+                    Setter = (row, value) =>
+                        row is RuleRow rule
+                            ? rule.WithValue(field.Path, value ?? ImmutableArray<ConditionRow>.Empty)
+                            : row,
+                    VisibleFor = Visible(field),
+                };
+                columns.Add(conditions);
+                continue;
+            }
+
+            columns.Add(BuildRuleColumn(field));
+        }
+
+        columns.Add(Carried("Original", typeof(T)));
+        return columns;
     }
 
-    private static DefinitionListColumn[] BuildEffectColumns()
+    private static IEnumerable<RuleField> Order(IEnumerable<RuleField> fields)
     {
-        static Func<object?, bool> When(params EffectKind[] kinds) => kind => kind is EffectKind k && kinds.Contains(k);
-        static bool Authored(object? kind) => kind is not EffectKind.Other;
-
-        return
+        string[] preferred =
         [
-            Enum<EffectKind>("Kind", "Effect", null),
-            Enum<VitalKind>("Vital", "Pool", When(EffectKind.ChangeVital)),
-            Reference(
-                "Item",
-                "Item",
-                DefinitionReferenceKind.Item,
-                typeof(ContentId<ItemDefinition>?),
-                When(EffectKind.GiveItem, EffectKind.TakeItem)
-            ),
-            Reference(
-                "Class",
-                "Class",
-                DefinitionReferenceKind.Class,
-                typeof(ContentId<ClassDefinition>?),
-                When(EffectKind.ChangeClass)
-            ),
-            Reference(
-                "DamageType",
-                "Damage type",
-                DefinitionReferenceKind.Definition,
-                typeof(ContentId<DamageTypeDefinition>?),
-                When(EffectKind.Damage)
-            ) with
-            {
-                ReferenceType = typeof(DamageTypeDefinition),
-            },
-            Reference(
-                "Visual",
-                "Visual effect",
-                DefinitionReferenceKind.Definition,
-                typeof(ContentId<VisualEffectDefinition>?),
-                When(EffectKind.ShowEffect)
-            ) with
-            {
-                ReferenceType = typeof(VisualEffectDefinition),
-            },
-            Reference(
-                "Map",
-                "Map",
-                DefinitionReferenceKind.Map,
-                typeof(MapId?),
-                When(EffectKind.Warp, EffectKind.SetRespawn)
-            ),
-            Number("X", "Tile X", typeof(int), When(EffectKind.Warp, EffectKind.SetRespawn)),
-            Number("Y", "Tile Y", typeof(int), When(EffectKind.Warp, EffectKind.SetRespawn)),
-            Text(
-                "Name",
-                "Name",
-                When(EffectKind.SetVariable, EffectKind.ApplyStatus, EffectKind.RemoveStatus, EffectKind.LearnSpell)
-            ),
-            Enum<StatusCategory>("StatusCategory", "Status category", When(EffectKind.RemoveStatus)),
-            Enum<VariableScope>("Scope", "Belongs to", When(EffectKind.SetVariable)),
-            Enum<VariableOperation>("Operation", "Change", When(EffectKind.SetVariable)),
-            Number(
-                "Amount",
-                "Amount",
-                typeof(long),
-                When(
-                    EffectKind.ChangeVital,
-                    EffectKind.Heal,
-                    EffectKind.Damage,
-                    EffectKind.Drain,
-                    EffectKind.GiveItem,
-                    EffectKind.TakeItem,
-                    EffectKind.GiveExperience,
-                    EffectKind.GiveStatPoints,
-                    EffectKind.SetVariable,
-                    EffectKind.ApplyStatus,
-                    EffectKind.Dash
-                )
-            ) with
-            {
-                DefaultValue = 1L,
-            },
-            Number("Max", "Highest (random)", typeof(long), When(EffectKind.SetVariable)),
-            Text(
-                "Formula",
-                "Amount formula",
-                When(
-                    EffectKind.ChangeVital,
-                    EffectKind.Heal,
-                    EffectKind.Damage,
-                    EffectKind.Drain,
-                    EffectKind.GiveItem,
-                    EffectKind.TakeItem,
-                    EffectKind.GiveExperience,
-                    EffectKind.GiveStatPoints,
-                    EffectKind.SetVariable
-                )
-            ),
-            Number("Percent", "Percent", typeof(int), When(EffectKind.Drain, EffectKind.Revive)) with
-            {
-                DefaultValue = 100,
-            },
-            Enum<EffectTarget>("Target", "Applies to", Authored),
-            Number("Radius", "Area radius (tiles)", typeof(int), Authored) with
-            {
-                Minimum = 0,
-                DefaultValue = 1,
-            },
-            Number("Chance", "Chance %", typeof(int), Authored) with
-            {
-                Minimum = 0,
-                Maximum = 100,
-                DefaultValue = 100,
-            },
-            Conditions("Conditions", "Only when") with
-            {
-                VisibleFor = Authored,
-            },
-            Carried("Original", typeof(Effect)),
+            "Vital",
+            "Item",
+            "ClassId",
+            "DamageType",
+            "Visual",
+            "Map",
+            "Position.X",
+            "Position.Y",
+            "Status",
+            "Category",
+            "Spell",
+            "Recipe",
+            "Key",
+            "Scope",
+            "Operation",
+            "Value",
+            "MaxValue",
+            "Amount",
+            "Tiles",
+            "HpPercent",
+            "HealPercent",
+            "DurationTicks",
+            "Conditions",
+            "Target",
+            "AreaRadiusTiles",
+            "ChancePercent",
+            "AmountFormula",
+            "DelayTicks",
+            "RepeatCount",
+            "RepeatIntervalTicks",
+            "Level",
+            "ClassId",
+            "Operator",
+            "Stats",
+            "Percent",
+            "Slots",
+            "Quest",
+            "State",
+            "Map",
+            "StatKey",
+            "Expression",
+            "Status",
+            "MinStacks",
+            "Size",
+            "OtherKey",
+            "OtherScope",
         ];
+        return fields
+            .OrderBy(field => Array.IndexOf(preferred, field.Path) is var at && at < 0 ? preferred.Length : at)
+            .ThenBy(static field => field.Path, StringComparer.Ordinal);
+    }
+
+    private static Func<object?, bool> Visible(RuleField field) =>
+        kind => kind is RuleKindChoice { Type: { } type } && field.Owners.Contains(type);
+
+    private static DefinitionListColumn BuildRuleColumn(RuleField field)
+    {
+        var declared = field.ValueType;
+        var effective = Nullable.GetUnderlyingType(declared) ?? declared;
+        var nullable = Nullable.GetUnderlyingType(declared) is not null;
+        var column = new DefinitionListColumn
+        {
+            Name = field.Path,
+            DisplayName = field.Label,
+            VisibleFor = Visible(field),
+            Getter = row => row is RuleRow rule ? rule.Get(field.Path) : null,
+            Setter = (row, value) => row is RuleRow rule ? rule.WithValue(field.Path, value) : row,
+        };
+        if (effective == typeof(LocalizationKey))
+        {
+            return column with { Kind = DefinitionFieldKind.LocalizationText, ValueType = typeof(LocalizationKey) };
+        }
+
+        if (effective == typeof(string))
+        {
+            return column with { Kind = DefinitionFieldKind.Text, ValueType = typeof(string), Optional = true };
+        }
+
+        if (effective == typeof(bool))
+        {
+            return column with { Kind = DefinitionFieldKind.Boolean, ValueType = typeof(bool) };
+        }
+
+        if (effective == typeof(int) || effective == typeof(long))
+        {
+            return column with
+            {
+                Kind = effective == typeof(int) ? DefinitionFieldKind.Integer : DefinitionFieldKind.LongInteger,
+                ValueType = effective,
+                Minimum = field.Form is { Min: > int.MinValue } form
+                    ? (int)Math.Clamp(form.Min, int.MinValue, int.MaxValue)
+                    : null,
+                Maximum = field.Form is { Max: < int.MaxValue } max
+                    ? (int)Math.Clamp(max.Max, int.MinValue, int.MaxValue)
+                    : null,
+                DefaultValue = DefaultNumber(field, effective),
+            };
+        }
+
+        if (effective.IsEnum)
+        {
+            return column with
+            {
+                Kind = nullable ? DefinitionFieldKind.Choice : DefinitionFieldKind.Enum,
+                ValueType = declared,
+                DefaultValue = DefaultEnum(field, effective),
+            };
+        }
+
+        if (ReferenceTarget(effective) is { } reference)
+        {
+            var nullableType = typeof(Nullable<>).MakeGenericType(effective);
+            return column with
+            {
+                Kind = DefinitionFieldKind.Reference,
+                ValueType = nullableType,
+                ReferenceKind = reference.Kind,
+                ReferenceType = reference.Type,
+                Optional = true,
+            };
+        }
+
+        return column with
+        {
+            Kind = DefinitionFieldKind.Text,
+            ValueType = typeof(string),
+            Optional = true,
+        };
+    }
+
+    private static object DefaultNumber(RuleField field, Type type)
+    {
+        if (field.Form?.Start is { } start)
+        {
+            return type == typeof(long)
+                ? Convert.ToInt64(start, CultureInfo.InvariantCulture)
+                : Convert.ToInt32(start, CultureInfo.InvariantCulture);
+        }
+
+        long value = field.Path switch
+        {
+            "Amount" => 1,
+            "Value" => 1,
+            "ChancePercent" => 100,
+            "Percent" => 100,
+            "HealPercent" => 100,
+            "HpPercent" => 100,
+            "DurationTicks" => 1,
+            "Tiles" => 1,
+            "Slots" => 1,
+            "MinStacks" => 1,
+            "Level" => 1,
+            "Size" => 2,
+            _ => 0,
+        };
+        return type == typeof(long) ? value : (int)value;
+    }
+
+    private static object DefaultEnum(RuleField field, Type type)
+    {
+        if (field.Form?.Start is { } start && start.GetType() == type)
+        {
+            return start;
+        }
+
+        if (field.Path == "Operator")
+        {
+            return ComparisonOperator.GreaterOrEqual;
+        }
+
+        return Activator.CreateInstance(type)!;
+    }
+
+    private static (DefinitionReferenceKind Kind, Type? Type)? ReferenceTarget(Type type)
+    {
+        if (type == typeof(AssetId))
+        {
+            return (DefinitionReferenceKind.Asset, null);
+        }
+
+        if (type == typeof(MapId))
+        {
+            return (DefinitionReferenceKind.Map, null);
+        }
+
+        if (!type.IsGenericType || type.GetGenericTypeDefinition() != typeof(ContentId<>))
+        {
+            return null;
+        }
+
+        var target = type.GetGenericArguments()[0];
+        var kind = System.Enum.TryParse(
+            target.Name.Replace("Definition", string.Empty, StringComparison.Ordinal),
+            out DefinitionReferenceKind found
+        )
+            ? found
+            : DefinitionReferenceKind.Definition;
+        return (kind, target);
     }
 
     /// <summary>The generated form field that edits the steps of a cutscene.</summary>

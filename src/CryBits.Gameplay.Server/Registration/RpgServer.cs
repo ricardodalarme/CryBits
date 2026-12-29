@@ -406,6 +406,11 @@ public sealed class RpgServer : IServerModule
         server.AddVisibilityRule(new TrapVisibility());
         server.AddVisibilityRule(new HiddenNpcVisibility());
 
+        // The engine's own handlers go through the same public registration route a game uses.
+        Effects.BuiltInEffectHandlers.Configure(server);
+        Conditions.BuiltInConditionHandlers.Configure(server);
+        Events.BuiltInEventCommands.Configure(server);
+
         // What each feature receives and tells.
         server.Game.AddServer<ChatServer>();
         server.Game.AddServer<CombatServer>();

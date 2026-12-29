@@ -43,23 +43,7 @@ internal static class EffectResolution
     }
 
     /// <summary>Returns the effect with its amount replaced by the value of its formula.</summary>
-    internal static Effect WithAmount(Effect effect, long value)
-    {
-        var amount = (int)Math.Clamp(value, int.MinValue, int.MaxValue);
-        return effect switch
-        {
-            DamageEffect damage => damage with { Amount = amount },
-            HealEffect heal => heal with { Amount = amount },
-            ChangeVitalEffect change => change with { Amount = amount },
-            DrainEffect drain => drain with { Amount = amount },
-            GiveItemEffect give => give with { Amount = amount },
-            TakeItemEffect take => take with { Amount = amount },
-            GiveExperienceEffect experience => experience with { Amount = amount },
-            GiveStatPointsEffect points => points with { Amount = amount },
-            SetVariableEffect variable => variable with { Value = value },
-            _ => effect,
-        };
-    }
+    internal static Effect WithAmount(Effect effect, long value) => effect.WithAmount(value);
 
     private static void Add(World world, EntityHandle entity, List<EntityHandle> recipients)
     {

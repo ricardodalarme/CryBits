@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Workspace.Diffs;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
@@ -42,6 +43,9 @@ public sealed record SaveResult(SaveOutcome Outcome, ImmutableArray<Diagnostic> 
 /// <summary>One open game being edited: edit, undo, check and save.</summary>
 public interface IProjectSession : IDisposable
 {
+    /// <summary>The effect, condition and event command kinds this project's content may name.</summary>
+    ContentVocabulary Vocabulary { get; }
+
     /// <summary>The revision of what was opened or last saved.</summary>
     ContentRevision BaseRevision { get; }
 

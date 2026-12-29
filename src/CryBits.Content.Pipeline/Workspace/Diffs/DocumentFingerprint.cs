@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Globalization;
 using System.Text;
+using System.Text.Json.Serialization;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Workspace.Documents;
@@ -173,6 +174,10 @@ internal static class DocumentFingerprint
                 && property.GetMethod is { IsStatic: false }
                 && !property.PropertyType.IsByRefLike
                 && !property.PropertyType.IsByRef
+                && !(
+                    property.SetMethod is null
+                    && Attribute.IsDefined(property, typeof(JsonIgnoreAttribute), inherit: true)
+                )
             )
             .OrderBy(static property => property.Name, StringComparer.Ordinal)
             .ToArray();

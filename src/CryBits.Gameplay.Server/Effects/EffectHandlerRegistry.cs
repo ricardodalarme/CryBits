@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Common;
 
 namespace CryBits.Gameplay.Server.Effects;
 
@@ -10,7 +11,11 @@ internal abstract class EffectHandler
 {
     internal abstract Type EffectType { get; }
 
+    internal abstract bool ReachesDead { get; }
+
     internal abstract bool Apply(EffectContext context, Effect effect);
+
+    internal abstract CommandRejectionReason? Check(in EffectCheckContext context, Effect effect);
 }
 
 /// <summary>
@@ -44,8 +49,12 @@ public sealed class EffectHandlerRegistry
         _writes = writes;
     }
 
+    /// <summary>Creates an empty registry.</summary>
+    internal EffectHandlerRegistry()
+        : this([], [], []) { }
+
     /// <summary>The registry with every built-in effect handler.</summary>
-    public static EffectHandlerRegistry BuiltIn { get; } = CreateBuiltIn();
+    public static EffectHandlerRegistry BuiltIn => BuiltInEffectHandlers.Handlers;
 
     /// <summary>The number of registered handlers.</summary>
     public int Count => _handlers.Count;
@@ -139,46 +148,16 @@ public sealed class EffectHandlerRegistry
         [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out EffectHandler handler
     ) => _handlers.TryGetValue(effectType, out handler);
 
-    private static EffectHandlerRegistry CreateBuiltIn() =>
-        new(
-            new Dictionary<Type, EffectHandler>
-            {
-                [typeof(LearnSpellEffect)] = new TypedHandler<LearnSpellEffect>(new LearnSpellEffectHandler()),
-                [typeof(LearnRecipeEffect)] = new TypedHandler<LearnRecipeEffect>(new LearnRecipeEffectHandler()),
-                [typeof(DashEffect)] = new TypedHandler<DashEffect>(new DashEffectHandler()),
-                [typeof(DamageEffect)] = new TypedHandler<DamageEffect>(new DamageEffectHandler()),
-                [typeof(HealEffect)] = new TypedHandler<HealEffect>(new HealEffectHandler()),
-                [typeof(ChangeVitalEffect)] = new TypedHandler<ChangeVitalEffect>(new ChangeVitalEffectHandler()),
-                [typeof(GiveItemEffect)] = new TypedHandler<GiveItemEffect>(new GiveItemEffectHandler()),
-                [typeof(TakeItemEffect)] = new TypedHandler<TakeItemEffect>(new TakeItemEffectHandler()),
-                [typeof(GiveExperienceEffect)] = new TypedHandler<GiveExperienceEffect>(
-                    new GiveExperienceEffectHandler()
-                ),
-                [typeof(WarpEffect)] = new TypedHandler<WarpEffect>(new WarpEffectHandler()),
-                [typeof(SetRespawnEffect)] = new TypedHandler<SetRespawnEffect>(new SetRespawnEffectHandler()),
-                [typeof(ApplyStatusEffect)] = new TypedHandler<ApplyStatusEffect>(new ApplyStatusEffectHandler()),
-                [typeof(RemoveStatusEffect)] = new TypedHandler<RemoveStatusEffect>(new RemoveStatusEffectHandler()),
-                [typeof(SetVariableEffect)] = new TypedHandler<SetVariableEffect>(new SetVariableEffectHandler()),
-                [typeof(FullRestoreEffect)] = new TypedHandler<FullRestoreEffect>(new FullRestoreEffectHandler()),
-                [typeof(DrainEffect)] = new TypedHandler<DrainEffect>(new DrainEffectHandler()),
-                [typeof(ReviveEffect)] = new TypedHandler<ReviveEffect>(new ReviveEffectHandler()),
-                [typeof(GiveStatPointsEffect)] = new TypedHandler<GiveStatPointsEffect>(
-                    new GiveStatPointsEffectHandler()
-                ),
-                [typeof(ChangeClassEffect)] = new TypedHandler<ChangeClassEffect>(new ChangeClassEffectHandler()),
-                [typeof(PlayVisualEffect)] = new TypedHandler<PlayVisualEffect>(new PlayVisualEffectHandler()),
-                [typeof(ResetStatsEffect)] = new TypedHandler<ResetStatsEffect>(new ResetStatsEffectHandler()),
-                [typeof(SummonEffect)] = new TypedHandler<SummonEffect>(new SummonEffectHandler()),
-            },
-            [],
-            []
-        );
-
     private sealed class TypedHandler<TEffect>(IEffectHandler<TEffect> inner) : EffectHandler
         where TEffect : Effect
     {
         internal override Type EffectType => typeof(TEffect);
 
+        internal override bool ReachesDead => inner.ReachesDead;
+
         internal override bool Apply(EffectContext context, Effect effect) => inner.Apply(context, (TEffect)effect);
+
+        internal override CommandRejectionReason? Check(in EffectCheckContext context, Effect effect) =>
+            inner.Check(in context, (TEffect)effect);
     }
 }

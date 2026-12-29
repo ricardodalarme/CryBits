@@ -40,7 +40,7 @@ internal sealed class ConditionRegistrations : IServerRegistry
         Type Type,
         Func<ConditionHandlerRegistry, ConditionHandlerRegistry> Register
     )> _added = [];
-    public ConditionHandlerRegistry Handlers { get; private set; } = ConditionHandlerRegistry.BuiltIn;
+    public ConditionHandlerRegistry Handlers { get; private set; } = new();
 
     public void Add(string module, Type type, Func<ConditionHandlerRegistry, ConditionHandlerRegistry> register) =>
         _added.Add((module, type, register));

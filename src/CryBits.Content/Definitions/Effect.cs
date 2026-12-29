@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 
 namespace CryBits.Content.Definitions;
 
@@ -72,4 +73,16 @@ public abstract record Effect
 
     /// <summary>Simulation ticks between repeats when <see cref="RepeatCount"/> is positive.</summary>
     public int RepeatIntervalTicks { get; init; }
+
+    /// <summary>Whether an event credits its player as the source of this effect.</summary>
+    [JsonIgnore]
+    public virtual bool EventCreditsUser => true;
+
+    /// <summary>The amount shown with the applied effect fact, when the effect carries one.</summary>
+    [JsonIgnore]
+    public virtual long ReportAmount => 0;
+
+    /// <summary>Returns this effect with <see cref="AmountFormula"/> resolved to <paramref name="value"/>.</summary>
+    /// <param name="value">The formula result.</param>
+    public virtual Effect WithAmount(long value) => this;
 }

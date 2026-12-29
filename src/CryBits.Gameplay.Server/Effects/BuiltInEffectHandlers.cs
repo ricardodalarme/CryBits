@@ -1,4 +1,5 @@
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Collision;
@@ -29,8 +30,51 @@ using CryBits.Gameplay.Shared.Spells;
 using CryBits.Gameplay.Shared.Summons;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs.Spatial;
+using CryBits.Simulation.Modules;
 
 namespace CryBits.Gameplay.Server.Effects;
+
+/// <summary>The engine's effect handlers, added through the same public route a game's effect uses.</summary>
+internal static class BuiltInEffectHandlers
+{
+    private static readonly Lazy<EffectHandlerRegistry> Built = new(Create);
+
+    internal static EffectHandlerRegistry Handlers => Built.Value;
+
+    internal static void Configure(ServerBuilder server)
+    {
+        server
+            .AddEffectHandler(new LearnSpellEffectHandler())
+            .AddEffectHandler(new LearnRecipeEffectHandler())
+            .AddEffectHandler(new DashEffectHandler())
+            .AddEffectHandler(new DamageEffectHandler())
+            .AddEffectHandler(new HealEffectHandler())
+            .AddEffectHandler(new ChangeVitalEffectHandler())
+            .AddEffectHandler(new GiveItemEffectHandler())
+            .AddEffectHandler(new TakeItemEffectHandler())
+            .AddEffectHandler(new GiveExperienceEffectHandler())
+            .AddEffectHandler(new WarpEffectHandler())
+            .AddEffectHandler(new SetRespawnEffectHandler())
+            .AddEffectHandler(new ApplyStatusEffectHandler())
+            .AddEffectHandler(new RemoveStatusEffectHandler())
+            .AddEffectHandler(new SetVariableEffectHandler())
+            .AddEffectHandler(new FullRestoreEffectHandler())
+            .AddEffectHandler(new DrainEffectHandler())
+            .AddEffectHandler(new ReviveEffectHandler())
+            .AddEffectHandler(new GiveStatPointsEffectHandler())
+            .AddEffectHandler(new ChangeClassEffectHandler())
+            .AddEffectHandler(new PlayVisualEffectHandler())
+            .AddEffectHandler(new ResetStatsEffectHandler())
+            .AddEffectHandler(new SummonEffectHandler());
+    }
+
+    private static EffectHandlerRegistry Create()
+    {
+        var game = new GameBuilder();
+        Configure(game.Part<ServerBuilder>());
+        return game.Build().Part<ServerModel>().EffectHandlers;
+    }
+}
 
 /// <summary>Reports that a visual effect should be shown on the target.</summary>
 internal sealed class PlayVisualEffectHandler : IEffectHandler<PlayVisualEffect>
@@ -249,6 +293,39 @@ internal sealed class ChangeVitalEffectHandler : IEffectHandler<ChangeVitalEffec
 internal sealed class GiveItemEffectHandler : IEffectHandler<GiveItemEffect>
 {
     /// <inheritdoc />
+    public CommandRejectionReason? Check(in EffectCheckContext context, GiveItemEffect effect)
+    {
+        if (
+            effect.Amount <= 0
+            || !context.World.Has<InventoryState>(context.Target)
+            || !context.Content.Definitions.Items.TryGet(effect.Item, out _)
+        )
+        {
+            return null;
+        }
+
+        var owner = context.World.Entities.Key(context.Target);
+        return
+            InventoryOperations.TryAdd(
+                context.Content,
+                context.Bag,
+                effect.Item,
+                effect.Amount,
+                context.Reservations,
+                owner,
+                out var next
+            ) == InventoryFailure.None
+            ? Keep(context, next)
+            : CommandRejectionReason.InventoryFull;
+    }
+
+    private static CommandRejectionReason? Keep(in EffectCheckContext context, InventoryState next)
+    {
+        context.Keep(next);
+        return null;
+    }
+
+    /// <inheritdoc />
     public bool Apply(EffectContext context, GiveItemEffect effect)
     {
         var world = context.World;
@@ -274,6 +351,38 @@ internal sealed class GiveItemEffectHandler : IEffectHandler<GiveItemEffect>
 /// <summary>Removes an item stack from the target's inventory, all-or-nothing.</summary>
 internal sealed class TakeItemEffectHandler : IEffectHandler<TakeItemEffect>
 {
+    /// <inheritdoc />
+    public CommandRejectionReason? Check(in EffectCheckContext context, TakeItemEffect effect)
+    {
+        if (
+            effect.Amount <= 0
+            || !context.World.Has<InventoryState>(context.Target)
+            || !context.Content.Definitions.Items.TryGet(effect.Item, out _)
+        )
+        {
+            return null;
+        }
+
+        var owner = context.World.Entities.Key(context.Target);
+        if (
+            InventoryOperations.TryRemove(
+                context.Content,
+                context.Bag,
+                effect.Item,
+                effect.Amount,
+                context.Reservations,
+                owner,
+                out var next
+            ) != InventoryFailure.None
+        )
+        {
+            return CommandRejectionReason.InvalidState;
+        }
+
+        context.Keep(next);
+        return null;
+    }
+
     /// <inheritdoc />
     public bool Apply(EffectContext context, TakeItemEffect effect)
     {
@@ -317,6 +426,12 @@ internal sealed class GiveExperienceEffectHandler : IEffectHandler<GiveExperienc
 internal sealed class ChangeClassEffectHandler : IEffectHandler<ChangeClassEffect>
 {
     /// <inheritdoc />
+    public CommandRejectionReason? Check(in EffectCheckContext context, ChangeClassEffect effect) =>
+        ClassChange.Allows(context.World, context.Content, context.Target, effect.ClassId)
+            ? null
+            : CommandRejectionReason.RequirementNotMet;
+
+    /// <inheritdoc />
     public bool Apply(EffectContext context, ChangeClassEffect effect) =>
         ClassChange.TryApply(context.World, context.Content, context.Target, effect.ClassId);
 }
@@ -324,6 +439,21 @@ internal sealed class ChangeClassEffectHandler : IEffectHandler<ChangeClassEffec
 /// <summary>Takes every allocated stat point back; does nothing when none were allocated.</summary>
 internal sealed class ResetStatsEffectHandler : IEffectHandler<ResetStatsEffect>
 {
+    /// <inheritdoc />
+    public CommandRejectionReason? Check(in EffectCheckContext context, ResetStatsEffect effect)
+    {
+        var world = context.World;
+        if (!world.Has<ProgressionState>(context.Target))
+        {
+            return null;
+        }
+
+        var progression = world.Read<ProgressionState>(context.Target);
+        return ClassChange.Refund(progression).StatPoints == progression.StatPoints
+            ? CommandRejectionReason.InvalidState
+            : null;
+    }
+
     /// <inheritdoc />
     public bool Apply(EffectContext context, ResetStatsEffect effect)
     {
@@ -650,6 +780,9 @@ internal sealed class DrainEffectHandler : IEffectHandler<DrainEffect>
 internal sealed class ReviveEffectHandler : IEffectHandler<ReviveEffect>
 {
     /// <inheritdoc />
+    public bool ReachesDead => true;
+
+    /// <inheritdoc />
     public bool Apply(EffectContext context, ReviveEffect effect)
     {
         var world = context.World;
@@ -697,6 +830,30 @@ internal sealed class GiveStatPointsEffectHandler : IEffectHandler<GiveStatPoint
 internal sealed class LearnSpellEffectHandler : IEffectHandler<LearnSpellEffect>
 {
     /// <inheritdoc />
+    public CommandRejectionReason? Check(in EffectCheckContext context, LearnSpellEffect effect)
+    {
+        var world = context.World;
+        if (!world.Has<Spellbook>(context.Target))
+        {
+            return null;
+        }
+
+        if (
+            SpellRules.ByKey(context.Content, effect.Spell) is { } spell
+            && SpellRules.CanTeach(world, context.Target, spell)
+        )
+        {
+            return null;
+        }
+
+        return
+            SpellRules.ByKey(context.Content, effect.Spell) is { } known
+            && world.Read<Spellbook>(context.Target).IndexOf(known.Id) >= 0
+            ? CommandRejectionReason.AlreadyKnown
+            : CommandRejectionReason.RequirementNotMet;
+    }
+
+    /// <inheritdoc />
     public bool Apply(EffectContext context, LearnSpellEffect effect)
     {
         if (
@@ -719,6 +876,23 @@ internal sealed class LearnSpellEffectHandler : IEffectHandler<LearnSpellEffect>
 /// <summary>Teaches a player a recipe; refused when it teaches nothing, so a scroll is not spent.</summary>
 internal sealed class LearnRecipeEffectHandler : IEffectHandler<LearnRecipeEffect>
 {
+    /// <inheritdoc />
+    public CommandRejectionReason? Check(in EffectCheckContext context, LearnRecipeEffect effect)
+    {
+        var world = context.World;
+        if (
+            !world.Has<RecipeBook>(context.Target)
+            || RecipeRules.CanTeach(world, context.Content, context.Target, effect.Recipe)
+        )
+        {
+            return null;
+        }
+
+        return world.Read<RecipeBook>(context.Target).Knows(effect.Recipe)
+            ? CommandRejectionReason.AlreadyKnown
+            : CommandRejectionReason.RequirementNotMet;
+    }
+
     /// <inheritdoc />
     public bool Apply(EffectContext context, LearnRecipeEffect effect)
     {

@@ -322,6 +322,8 @@ internal sealed class FakeEditorDialogs : IEditorDialogs
 /// <summary>A session whose validation calls are sequenced for supersede tests.</summary>
 internal sealed class SequencedValidationSession : IProjectSession
 {
+    public ContentVocabulary Vocabulary => ContentVocabulary.BuiltIn;
+
     private readonly ProjectSession _inner;
     private readonly WorkspaceValidationResult _invalid;
     private readonly WorkspaceValidationResult _valid;
@@ -437,6 +439,8 @@ internal sealed class SequencedValidationSession : IProjectSession
 /// </remarks>
 internal sealed class GatedValidationSession : IProjectSession
 {
+    public ContentVocabulary Vocabulary => ContentVocabulary.BuiltIn;
+
     private readonly ProjectSession _inner;
     private readonly WorkspaceValidationResult _stale;
     private readonly WorkspaceValidationResult _current;

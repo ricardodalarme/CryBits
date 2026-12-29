@@ -326,11 +326,12 @@ public sealed class MiningLevelHandler : IConditionHandler<MiningLevelCondition>
 public sealed class TrainMiningHandler(MiningOptions options) : IEventCommandHandler<TrainMiningCommand>
 {
     /// <inheritdoc />
-    public void Run(in SystemContext context, EntityHandle actor, TrainMiningCommand command)
+    public EventCommandResult Run(in EventCommandContext context, TrainMiningCommand command)
     {
+        var actor = context.Actor;
         if (!context.World.Has<MiningSkill>(actor))
         {
-            return;
+            return EventCommandResult.Next;
         }
 
         using var skill = context.World.Write<MiningSkill>(actor);
@@ -340,6 +341,7 @@ public sealed class TrainMiningHandler(MiningOptions options) : IEventCommandHan
             Level = skill.Value.Level + (experience / options.ExperiencePerLevel),
             Experience = experience % options.ExperiencePerLevel,
         };
+        return EventCommandResult.Next;
     }
 }
 

@@ -114,6 +114,9 @@ public sealed record DefinitionListColumn
     /// <summary>The value a new row starts with.</summary>
     public object? DefaultValue { get; init; }
 
+    /// <summary>The choices of a list column that is not an enum, or <see langword="null"/>.</summary>
+    public IReadOnlyList<object>? Options { get; init; }
+
     /// <summary>Whether the column shows for a row, judged by the value of the row's first column.</summary>
     public Func<object?, bool>? VisibleFor { get; init; }
 

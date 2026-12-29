@@ -1,378 +1,445 @@
 using System.Collections.Immutable;
+using System.ComponentModel;
+using System.Reflection;
 using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 
 namespace CryBits.Editor.Panels.Definitions.Forms;
 
-/// <summary>The kinds of condition a row of the condition list can hold.</summary>
-internal enum ConditionKind
+/// <summary>One condition or effect kind a rule row can hold.</summary>
+/// <param name="Name">The name content files write.</param>
+/// <param name="Type">The record type, or <see langword="null"/> for a kind the editor does not know.</param>
+internal sealed record RuleKindChoice(string Name, Type? Type)
 {
-    Level,
-    Class,
-    Stat,
-    HealthOrMana,
-    HasItem,
-    Wears,
-    FreeBagSlots,
-    Quest,
-    Variable,
-    OnMap,
-    PartySize,
-    Chance,
-    Formula,
-    HasStatus,
+    /// <summary>The choice shown for a kind the editor does not know; its value is kept as written.</summary>
+    public static readonly RuleKindChoice Unknown = new("Unknown (kept as written)", null);
 
-    /// <summary>A nested group or a module condition; kept exactly as authored.</summary>
-    Other,
+    /// <inheritdoc />
+    public override string ToString() => Name;
 }
 
-/// <summary>The kinds of effect a row of the effect list can hold.</summary>
-internal enum EffectKind
+/// <summary>One field a condition or effect record can have, read and written through a rule row.</summary>
+/// <param name="Path">The dotted property path on the record.</param>
+/// <param name="ValueType">The declared property type.</param>
+/// <param name="Label">The words a game maker reads.</param>
+/// <param name="Help">What the value does.</param>
+/// <param name="Form">The record's own form metadata, when it has any.</param>
+/// <param name="Owners">The record types that have this field.</param>
+internal sealed record RuleField(
+    string Path,
+    Type ValueType,
+    string Label,
+    string Help,
+    FormAttribute? Form,
+    ImmutableHashSet<Type> Owners
+)
 {
-    ChangeVital,
-    Heal,
-    Damage,
-    Drain,
-    FullRestore,
-    Revive,
-    GiveItem,
-    TakeItem,
-    GiveExperience,
-    GiveStatPoints,
-    Warp,
-    SetRespawn,
-    SetVariable,
-    ApplyStatus,
-    RemoveStatus,
-    ChangeClass,
-    ResetStats,
-    LearnSpell,
-    LearnRecipe,
-    Dash,
-    ShowEffect,
+    /// <summary>Whether the field holds the nested conditions of the record.</summary>
+    internal bool IsConditions => ValueType == typeof(ImmutableArray<Condition>);
+}
 
-    /// <summary>A module effect; kept exactly as authored.</summary>
-    Other,
+/// <summary>The fields of one condition or effect record type, and how to read and write them.</summary>
+internal static class RuleFields
+{
+    internal static ImmutableArray<RuleField> Describe(Type root)
+    {
+        var fields = ImmutableArray.CreateBuilder<RuleField>();
+        Flatten(root, string.Empty, null, fields);
+        return fields.ToImmutable();
+    }
+
+    internal static ImmutableArray<RuleField> DescribeMany(IEnumerable<Type> roots)
+    {
+        var byPath = new Dictionary<string, (RuleField Field, HashSet<Type> Owners)>(StringComparer.Ordinal);
+        foreach (var root in roots)
+        {
+            foreach (var field in Describe(root))
+            {
+                if (!byPath.TryGetValue(field.Path, out var existing))
+                {
+                    byPath[field.Path] = (field with { Owners = [] }, [root]);
+                }
+                else
+                {
+                    existing.Owners.Add(root);
+                    var type = Broaden(existing.Field.ValueType, field.ValueType);
+                    byPath[field.Path] = (
+                        existing.Field with
+                        {
+                            ValueType = type,
+                            Owners = [.. existing.Owners],
+                        },
+                        existing.Owners
+                    );
+                }
+            }
+        }
+
+        return [.. byPath.Values.Select(static entry => entry.Field with { Owners = [.. entry.Owners] })];
+    }
+
+    private static Type Broaden(Type left, Type right)
+    {
+        if (left == right)
+        {
+            return left;
+        }
+
+        var leftUnderlying = Nullable.GetUnderlyingType(left) ?? left;
+        var rightUnderlying = Nullable.GetUnderlyingType(right) ?? right;
+        var nullable = Nullable.GetUnderlyingType(left) is not null || Nullable.GetUnderlyingType(right) is not null;
+        Type chosen;
+        if (leftUnderlying == rightUnderlying)
+        {
+            chosen = leftUnderlying;
+        }
+        else if (leftUnderlying == typeof(int) && rightUnderlying == typeof(long))
+        {
+            chosen = typeof(long);
+        }
+        else if (rightUnderlying == typeof(int) && leftUnderlying == typeof(long))
+        {
+            chosen = typeof(long);
+        }
+        else
+        {
+            chosen = leftUnderlying;
+        }
+
+        return nullable && chosen.IsValueType ? typeof(Nullable<>).MakeGenericType(chosen) : chosen;
+    }
+
+    internal static void Flatten(
+        Type type,
+        string prefix,
+        string? parentLabel,
+        ImmutableArray<RuleField>.Builder fields
+    )
+    {
+        foreach (var property in Editable(type))
+        {
+            var form = property.GetCustomAttribute<FormAttribute>();
+            if (form?.Hidden == true || property.Name == "Type")
+            {
+                continue;
+            }
+
+            var path = prefix.Length == 0 ? property.Name : $"{prefix}.{property.Name}";
+            var label = form is { Label.Length: > 0 }
+                ? form.Label
+                : property.GetCustomAttribute<DisplayNameAttribute>()?.DisplayName
+                    ?? (
+                        parentLabel is null
+                            ? DefinitionFormSchema.Humanize(property.Name)
+                            : $"{parentLabel} {DefinitionFormSchema.Humanize(property.Name)}"
+                    );
+            var help = form is { Help.Length: > 0 }
+                ? form.Help
+                : property.GetCustomAttribute<DescriptionAttribute>()?.Description ?? string.Empty;
+            var declared = property.PropertyType;
+            var effective = Nullable.GetUnderlyingType(declared) ?? declared;
+            if (effective.IsValueType && IsNested(effective))
+            {
+                Flatten(effective, path, label, fields);
+                continue;
+            }
+
+            fields.Add(new RuleField(path, declared, label, help, form, [type]));
+        }
+    }
+
+    internal static bool IsNested(Type type) =>
+        !type.IsEnum
+        && type != typeof(ContentId<>)
+        && !type.IsGenericType
+        && type != typeof(AssetId)
+        && type != typeof(MapId)
+        && type != typeof(LocalizationKey)
+        && type != typeof(LookTint)
+        && !type.Namespace?.StartsWith("System", StringComparison.Ordinal) == true
+        && Editable(type).Any();
+
+    internal static IEnumerable<PropertyInfo> Editable(Type type) =>
+        type.GetProperties(BindingFlags.Instance | BindingFlags.Public)
+            .Where(static property =>
+                property.GetIndexParameters().Length == 0 && property.SetMethod is { IsPublic: true }
+            )
+            .OrderBy(static property => Depth(property.DeclaringType!))
+            .ThenBy(static property => property.MetadataToken);
+
+    private static int Depth(Type type) => type.BaseType is { } parent ? Depth(parent) + 1 : 0;
+}
+
+/// <summary>One editable condition or effect row, backed by the value it came from.</summary>
+internal abstract record RuleRow
+{
+    /// <summary>The kind the row holds.</summary>
+    public RuleKindChoice Kind { get; init; } = RuleKindChoice.Unknown;
+
+    /// <summary>The field values shown for the row.</summary>
+    public ImmutableDictionary<string, object?> Values
+    {
+        get;
+        init => field = value ?? [];
+    } = [];
+
+    /// <summary>
+    /// The authored value, so a kind the editor does not know or a field it does not show survives an edit.
+    /// </summary>
+    public object? Original { get; init; }
+
+    internal object? Get(string path) => Values.TryGetValue(path, out var value) ? value : null;
+
+    internal abstract RuleRow WithValue(string path, object? value);
+
+    internal abstract RuleRow WithKind(RuleKindChoice kind);
 }
 
 /// <summary>One editable condition.</summary>
-internal sealed record ConditionRow
+internal sealed record ConditionRow : RuleRow
 {
-    public ConditionKind Kind { get; init; }
-
-    public bool Not { get; init; }
-
-    public ComparisonOperator Compare { get; init; } = ComparisonOperator.GreaterOrEqual;
-
-    public long Value { get; init; } = 1;
-
-    public string Text { get; init; } = string.Empty;
-
-    public VariableScope Scope { get; init; }
-
-    public VitalKind Vital { get; init; }
-
-    public ContentId<ItemDefinition>? Item { get; init; }
-
-    public ContentId<ClassDefinition>? Class { get; init; }
-
-    public ContentId<QuestDefinition>? Quest { get; init; }
-
-    public QuestState State { get; init; }
-
-    public MapId? Map { get; init; }
-
-    public StatusCategory StatusCategory { get; init; }
-
-    public string Message { get; init; } = string.Empty;
-
-    public bool Hidden { get; init; }
-
-    /// <summary>The authored condition, so data the grid does not show survives an edit.</summary>
-    public Condition? Original { get; init; }
-
-    public static ImmutableArray<ConditionRow> From(ImmutableArray<Condition> conditions) =>
-        conditions.IsDefaultOrEmpty ? [] : [.. conditions.Select(From)];
+    public static ImmutableArray<ConditionRow> From(
+        ImmutableArray<Condition> conditions,
+        ContentVocabulary? vocabulary = null
+    ) => conditions.IsDefaultOrEmpty ? [] : [.. conditions.Select(condition => From(condition, vocabulary))];
 
     public static ImmutableArray<Condition> Build(IEnumerable<ConditionRow> rows)
     {
-        var built = rows.Select(Build).ToImmutableArray();
-        // Records compare arrays by reference, so an empty list must be the shared empty array.
+        var built = rows.Select(static row => row.ToCondition()).ToImmutableArray();
         return built.IsEmpty ? [] : built;
     }
 
-    private static ConditionRow From(Condition condition)
+    internal static ConditionRow From(Condition condition, ContentVocabulary? vocabulary = null)
     {
-        var not = condition is NoneCondition { Conditions.Length: 1 };
-        var inner = not ? ((NoneCondition)condition).Conditions[0] : condition;
-        var row = new ConditionRow
+        var row = RuleRows.From(condition, vocabulary);
+        return new ConditionRow
         {
-            Original = condition,
-            Not = not,
-            Message = condition.FailureMessage ?? string.Empty,
-            Hidden = condition.Hidden,
-        };
-        return inner switch
-        {
-            LevelCondition c => row with { Kind = ConditionKind.Level, Compare = c.Operator, Value = c.Value },
-            ClassCondition c => row with { Kind = ConditionKind.Class, Class = c.ClassId },
-            StatCondition c => row with
-            {
-                Kind = ConditionKind.Stat,
-                Text = c.StatKey,
-                Compare = c.Operator,
-                Value = c.Value,
-            },
-            VitalPercentCondition c => row with
-            {
-                Kind = ConditionKind.HealthOrMana,
-                Vital = c.Vital,
-                Compare = c.Operator,
-                Value = c.Percent,
-            },
-            HasItemCondition c => row with { Kind = ConditionKind.HasItem, Item = c.Item, Value = c.Amount },
-            ItemEquippedCondition c => row with { Kind = ConditionKind.Wears, Item = c.Item },
-            FreeBagSlotsCondition c => row with { Kind = ConditionKind.FreeBagSlots, Value = c.Slots },
-            QuestStateCondition c => row with { Kind = ConditionKind.Quest, Quest = c.Quest, State = c.State },
-            VariableCondition c => row with
-            {
-                Kind = ConditionKind.Variable,
-                Text = c.Key,
-                Scope = c.Scope,
-                Compare = c.Operator,
-                Value = c.Value,
-            },
-            MapCondition c => row with { Kind = ConditionKind.OnMap, Map = c.Map },
-            PartySizeCondition c => row with { Kind = ConditionKind.PartySize, Compare = c.Operator, Value = c.Size },
-            ChanceCondition c => row with { Kind = ConditionKind.Chance, Value = c.Percent },
-            FormulaCondition c => row with { Kind = ConditionKind.Formula, Text = c.Expression },
-            HasStatusCondition c => row with
-            {
-                Kind = ConditionKind.HasStatus,
-                Text = c.Status,
-                Value = c.MinStacks,
-                StatusCategory = c.Category,
-            },
-            _ => new ConditionRow { Original = condition, Kind = ConditionKind.Other },
+            Kind = row.Kind,
+            Values = row.Values,
+            Original = row.Original,
         };
     }
 
-    private static Condition Build(ConditionRow row)
-    {
-        if (row is { Kind: ConditionKind.Other, Original: { } kept })
-        {
-            return kept;
-        }
+    internal Condition ToCondition() =>
+        Kind.Type is { } type ? (Condition)RuleRows.Build(type, Values) : Original as Condition ?? new LevelCondition();
 
-        var number = (int)Math.Clamp(row.Value, int.MinValue, int.MaxValue);
-        var original = row.Original is NoneCondition { Conditions.Length: 1 } wrapped
-            ? wrapped.Conditions[0]
-            : row.Original;
-        Condition condition = row.Kind switch
+    internal override RuleRow WithValue(string path, object? value) =>
+        this with
         {
-            ConditionKind.Class => new ClassCondition(row.Class ?? default),
-            ConditionKind.Stat => new StatCondition(row.Text.Trim(), number, row.Compare),
-            ConditionKind.HealthOrMana => new VitalPercentCondition(row.Vital, number, row.Compare),
-            ConditionKind.HasItem => new HasItemCondition(row.Item ?? default, number),
-            ConditionKind.Wears => new ItemEquippedCondition(row.Item ?? default),
-            ConditionKind.FreeBagSlots => new FreeBagSlotsCondition(number),
-            ConditionKind.Quest => new QuestStateCondition(row.Quest ?? default, row.State),
-            ConditionKind.Variable => new VariableCondition(
-                row.Text.Trim(),
-                row.Scope,
-                row.Compare,
-                row.Value,
-                (original as VariableCondition)?.OtherKey,
-                (original as VariableCondition)?.OtherScope
-            ),
-            ConditionKind.OnMap => new MapCondition(row.Map ?? default),
-            ConditionKind.PartySize => new PartySizeCondition(number, row.Compare),
-            ConditionKind.Chance => new ChanceCondition(number),
-            ConditionKind.Formula => new FormulaCondition(row.Text.Trim()),
-            ConditionKind.HasStatus => new HasStatusCondition(row.Text.Trim(), Math.Max(1, number), row.StatusCategory),
-            _ => new LevelCondition(number, row.Compare),
+            Values = Values.SetItem(path, value),
         };
-        var message = string.IsNullOrWhiteSpace(row.Message) ? null : row.Message;
-        return row.Not
-            ? new NoneCondition([condition]) { FailureMessage = message, Hidden = row.Hidden }
-            : condition with
-            {
-                FailureMessage = message,
-                Hidden = row.Hidden,
-            };
-    }
+
+    internal override RuleRow WithKind(RuleKindChoice kind) => this with { Kind = kind };
 }
 
 /// <summary>One editable effect.</summary>
-internal sealed record EffectRow
+internal sealed record EffectRow : RuleRow
 {
-    public EffectKind Kind { get; init; }
-
-    public VitalKind Vital { get; init; }
-
-    public long Amount { get; init; }
-
-    public string Formula { get; init; } = string.Empty;
-
-    public ContentId<ClassDefinition>? Class { get; init; }
-
-    public ContentId<ItemDefinition>? Item { get; init; }
-
-    public ContentId<DamageTypeDefinition>? DamageType { get; init; }
-
-    public MapId? Map { get; init; }
-
-    public ContentId<VisualEffectDefinition>? Visual { get; init; }
-
-    public ContentId<RecipeDefinition>? Recipe { get; init; }
-
-    public int X { get; init; }
-
-    public int Y { get; init; }
-
-    public string Name { get; init; } = string.Empty;
-
-    public StatusCategory StatusCategory { get; init; }
-
-    public VariableScope Scope { get; init; }
-
-    public VariableOperation Operation { get; init; }
-
-    public long Max { get; init; }
-
-    public int Percent { get; init; } = 100;
-
-    public EffectTarget Target { get; init; }
-
-    public int Radius { get; init; }
-
-    public int Chance { get; init; } = 100;
-
-    public ImmutableArray<ConditionRow> Conditions { get; init; } = [];
-
-    /// <summary>The authored effect, so data the grid does not show survives an edit.</summary>
-    public Effect? Original { get; init; }
-
-    public static ImmutableArray<EffectRow> From(ImmutableArray<Effect> effects) =>
-        effects.IsDefaultOrEmpty ? [] : [.. effects.Select(From)];
+    public static ImmutableArray<EffectRow> From(
+        ImmutableArray<Effect> effects,
+        ContentVocabulary? vocabulary = null
+    ) => effects.IsDefaultOrEmpty ? [] : [.. effects.Select(effect => From(effect, vocabulary))];
 
     public static ImmutableArray<Effect> Build(IEnumerable<EffectRow> rows)
     {
-        var built = rows.Select(Build).ToImmutableArray();
-        // Records compare arrays by reference, so an empty list must be the shared empty array.
+        var built = rows.Select(static row => row.ToEffect()).ToImmutableArray();
         return built.IsEmpty ? [] : built;
     }
 
-    private static EffectRow From(Effect effect)
+    internal static EffectRow From(Effect effect, ContentVocabulary? vocabulary = null)
     {
-        var row = new EffectRow
+        var row = RuleRows.From(effect, vocabulary);
+        return new EffectRow
         {
-            Original = effect,
-            Formula = effect.AmountFormula ?? string.Empty,
-            Target = effect.Target,
-            Radius = effect.AreaRadiusTiles,
-            Chance = effect.ChancePercent,
-            Conditions = ConditionRow.From(effect.Conditions),
-        };
-        return effect switch
-        {
-            ChangeVitalEffect e => row with { Kind = EffectKind.ChangeVital, Vital = e.Vital, Amount = e.Amount },
-            HealEffect e => row with { Kind = EffectKind.Heal, Amount = e.Amount },
-            DamageEffect e => row with { Kind = EffectKind.Damage, Amount = e.Amount, DamageType = e.DamageType },
-            DrainEffect e => row with { Kind = EffectKind.Drain, Amount = e.Amount, Percent = e.HealPercent },
-            FullRestoreEffect => row with { Kind = EffectKind.FullRestore },
-            ReviveEffect e => row with { Kind = EffectKind.Revive, Percent = e.HpPercent },
-            GiveItemEffect e => row with { Kind = EffectKind.GiveItem, Item = e.Item, Amount = e.Amount },
-            TakeItemEffect e => row with { Kind = EffectKind.TakeItem, Item = e.Item, Amount = e.Amount },
-            GiveExperienceEffect e => row with { Kind = EffectKind.GiveExperience, Amount = e.Amount },
-            GiveStatPointsEffect e => row with { Kind = EffectKind.GiveStatPoints, Amount = e.Amount },
-            ChangeClassEffect e => row with { Kind = EffectKind.ChangeClass, Class = e.ClassId },
-            ResetStatsEffect => row with { Kind = EffectKind.ResetStats },
-            WarpEffect e => row with { Kind = EffectKind.Warp, Map = e.Map, X = e.Position.X, Y = e.Position.Y },
-            SetRespawnEffect e => row with
-            {
-                Kind = EffectKind.SetRespawn,
-                Map = e.Map,
-                X = e.Position.X,
-                Y = e.Position.Y,
-            },
-            SetVariableEffect e => row with
-            {
-                Kind = EffectKind.SetVariable,
-                Name = e.Key,
-                Scope = e.Scope,
-                Operation = e.Operation,
-                Amount = e.Value,
-                Max = e.MaxValue,
-            },
-            ApplyStatusEffect e => row with
-            {
-                Kind = EffectKind.ApplyStatus,
-                Name = e.Status,
-                Amount = e.DurationTicks,
-            },
-            RemoveStatusEffect e => row with
-            {
-                Kind = EffectKind.RemoveStatus,
-                Name = e.Status,
-                StatusCategory = e.Category,
-            },
-            LearnSpellEffect e => row with { Kind = EffectKind.LearnSpell, Name = e.Spell },
-            LearnRecipeEffect e => row with { Kind = EffectKind.LearnRecipe, Recipe = e.Recipe },
-            DashEffect e => row with { Kind = EffectKind.Dash, Amount = e.Tiles },
-            PlayVisualEffect e => row with { Kind = EffectKind.ShowEffect, Visual = e.Visual },
-            _ => new EffectRow { Original = effect, Kind = EffectKind.Other },
+            Kind = row.Kind,
+            Values = row.Values,
+            Original = row.Original,
         };
     }
 
-    private static Effect Build(EffectRow row)
-    {
-        if (row is { Kind: EffectKind.Other, Original: { } kept })
+    internal Effect ToEffect() =>
+        Kind.Type is { } type
+            ? (Effect)RuleRows.Build(type, Values)
+            : Original as Effect ?? new ChangeVitalEffect(VitalKind.Hp, 1);
+
+    internal override RuleRow WithValue(string path, object? value) =>
+        this with
         {
-            return kept;
+            Values = Values.SetItem(path, value),
+        };
+
+    internal override RuleRow WithKind(RuleKindChoice kind) => this with { Kind = kind };
+}
+
+/// <summary>Reads and builds condition and effect records from rule rows.</summary>
+internal static class RuleRows
+{
+    internal static RuleRow From(Effect record, ContentVocabulary? vocabulary = null) => FromCore(record, vocabulary);
+
+    internal static RuleRow From(Condition record, ContentVocabulary? vocabulary = null) =>
+        FromCore(record, vocabulary);
+
+    private static RuleRowPlaceholder FromCore(object record, ContentVocabulary? vocabulary)
+    {
+        var type = record.GetType();
+        var known = (vocabulary ?? ContentVocabulary.BuiltIn).TryGetName(type, out var registered);
+        if (!known)
+        {
+            var keep = new RuleRowPlaceholder { Kind = RuleKindChoice.Unknown, Original = record };
+            return keep;
         }
 
-        var amount = (int)Math.Clamp(row.Amount, int.MinValue, int.MaxValue);
-        Effect effect = row.Kind switch
+        var values = ReadValues(record, vocabulary);
+        return new RuleRowPlaceholder { Kind = new RuleKindChoice(registered!, type), Values = values };
+    }
+
+    private static ImmutableDictionary<string, object?> ReadValues(object record, ContentVocabulary? vocabulary)
+    {
+        var builder = ImmutableDictionary.CreateBuilder<string, object?>(StringComparer.Ordinal);
+        foreach (var field in RuleFields.Describe(record.GetType()))
         {
-            EffectKind.Heal => new HealEffect(amount),
-            EffectKind.Damage => new DamageEffect(amount) { DamageType = row.DamageType },
-            EffectKind.Drain => new DrainEffect(amount, row.Percent),
-            EffectKind.FullRestore => new FullRestoreEffect(),
-            EffectKind.Revive => new ReviveEffect(row.Percent),
-            EffectKind.GiveItem => new GiveItemEffect(row.Item ?? default, amount),
-            EffectKind.TakeItem => new TakeItemEffect(row.Item ?? default, amount),
-            EffectKind.GiveExperience => new GiveExperienceEffect(amount),
-            EffectKind.GiveStatPoints => new GiveStatPointsEffect(amount),
-            EffectKind.ChangeClass => new ChangeClassEffect(row.Class ?? default),
-            EffectKind.ResetStats => new ResetStatsEffect(),
-            EffectKind.Warp => new WarpEffect(row.Map ?? default, new(row.X, row.Y)),
-            EffectKind.SetRespawn => new SetRespawnEffect(row.Map ?? default, new(row.X, row.Y)),
-            EffectKind.SetVariable => new SetVariableEffect(
-                row.Name.Trim(),
-                row.Scope,
-                row.Operation,
-                row.Amount,
-                row.Max
-            ),
-            EffectKind.ApplyStatus => new ApplyStatusEffect(row.Name.Trim(), amount),
-            EffectKind.RemoveStatus => new RemoveStatusEffect(row.Name.Trim(), row.StatusCategory),
-            EffectKind.LearnSpell => new LearnSpellEffect(row.Name.Trim()),
-            EffectKind.LearnRecipe => new LearnRecipeEffect(row.Recipe ?? default),
-            EffectKind.Dash => new DashEffect(amount),
-            EffectKind.ShowEffect => new PlayVisualEffect(row.Visual ?? default),
-            _ => new ChangeVitalEffect(row.Vital, amount),
-        };
-        return effect with
+            var value = RecordAccess.GetPath(record, field.Path);
+            if (field.IsConditions && value is ImmutableArray<Condition> conditions)
+            {
+                builder[field.Path] = ConditionRow.From(conditions, vocabulary);
+            }
+            else if (field.IsConditions)
+            {
+                builder[field.Path] = ImmutableArray<ConditionRow>.Empty;
+            }
+            else
+            {
+                builder[field.Path] = value;
+            }
+        }
+
+        return builder.ToImmutable();
+    }
+
+    internal static object Build(Type type, ImmutableDictionary<string, object?> values)
+    {
+        var instance = Create(type, values);
+        foreach (var field in RuleFields.Describe(type))
         {
-            Target = row.Target,
-            // The radius means something only for an area; a new row carries one so picking an area just works.
-            AreaRadiusTiles = row.Target is EffectTarget.AreaEnemies or EffectTarget.AreaAllies or EffectTarget.AreaAll
-                ? row.Radius
-                : 0,
-            ChancePercent = row.Chance,
-            AmountFormula = string.IsNullOrWhiteSpace(row.Formula) ? null : row.Formula.Trim(),
-            Conditions = ConditionRow.Build(row.Conditions),
-        };
+            if (!values.TryGetValue(field.Path, out var raw))
+            {
+                continue;
+            }
+
+            object? converted;
+            if (field.IsConditions)
+            {
+                converted =
+                    raw is IEnumerable<ConditionRow> rows ? ConditionRow.Build(rows)
+                    : raw is ImmutableArray<Condition> conditions ? conditions
+                    : [];
+            }
+            else if (raw is null)
+            {
+                if (!field.ValueType.IsValueType || Nullable.GetUnderlyingType(field.ValueType) is not null)
+                {
+                    converted = null;
+                }
+                else
+                {
+                    continue;
+                }
+            }
+            else if (raw is string { Length: 0 } && IsNullableString(type, field.Path))
+            {
+                converted = null;
+            }
+            else
+            {
+                converted = raw;
+            }
+
+            try
+            {
+                instance = field.Path.Contains('.', StringComparison.Ordinal)
+                    ? RecordAccess.SetPath(instance, field.Path, converted)
+                    : RecordAccess.SetMember(instance, field.Path, converted);
+            }
+            catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
+            {
+                // A value from another kind that this record does not take keeps its default.
+            }
+        }
+
+        return instance;
+    }
+
+    private static object Create(Type type, ImmutableDictionary<string, object?> values)
+    {
+        var constructor = type.GetConstructors(BindingFlags.Instance | BindingFlags.Public)
+            .OrderBy(static candidate => candidate.GetParameters().Length)
+            .FirstOrDefault()
+            ?? throw new InvalidOperationException(
+                FormattableString.Invariant($"The record '{type.Name}' has no public constructor.")
+            );
+        var arguments = constructor
+            .GetParameters()
+            .Select(parameter =>
+            {
+                var key = values.Keys.FirstOrDefault(candidate =>
+                    string.Equals(candidate, parameter.Name, StringComparison.OrdinalIgnoreCase)
+                );
+                if (key is not null && values.TryGetValue(key, out var raw) && raw is not null)
+                {
+                    if (parameter.ParameterType == typeof(ImmutableArray<Condition>))
+                    {
+                        return raw is IEnumerable<ConditionRow> rows ? ConditionRow.Build(rows) : [];
+                    }
+
+                    try
+                    {
+                        return RecordAccess.Coerce(raw, parameter.ParameterType);
+                    }
+                    catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidCastException)
+                    {
+                        // A different record may reuse a field name with an incompatible type.
+                    }
+                }
+
+                if (parameter.HasDefaultValue)
+                {
+                    return parameter.DefaultValue;
+                }
+
+                var parameterType = parameter.ParameterType;
+                return parameterType == typeof(string) ? string.Empty
+                    : parameterType.IsValueType ? Activator.CreateInstance(parameterType)
+                    : null;
+            })
+            .ToArray();
+        return constructor.Invoke(arguments);
+    }
+
+    private static bool IsNullableString(Type root, string path)
+    {
+        var current = root;
+        PropertyInfo? property = null;
+        foreach (var part in path.Split('.'))
+        {
+            property = current.GetProperty(part, BindingFlags.Instance | BindingFlags.Public);
+            if (property is null)
+            {
+                return false;
+            }
+
+            current = property.PropertyType;
+        }
+
+        return property is not null
+            && property.PropertyType == typeof(string)
+            && new NullabilityInfoContext().Create(property).ReadState == NullabilityState.Nullable;
+    }
+
+    private sealed record RuleRowPlaceholder : RuleRow
+    {
+        internal override RuleRow WithValue(string path, object? value) => this;
+
+        internal override RuleRow WithKind(RuleKindChoice kind) => this with { Kind = kind };
     }
 }

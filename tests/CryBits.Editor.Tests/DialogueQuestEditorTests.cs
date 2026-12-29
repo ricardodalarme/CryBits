@@ -187,13 +187,13 @@ public sealed class DialogueQuestEditorTests : IDisposable
             .ConditionColumns.Single(column => column.Name == "Item")
             .Choices!.Single(entry => entry.Id == itemId.Value.ToString("D"));
 
-        choice.Conditions = Row(choice.ConditionColumns, ("Kind", "HasItem"), ("Item", item), ("Value", 2L));
+        choice.Conditions = Row(choice.ConditionColumns, ("Kind", "has_item"), ("Item", item), ("Amount", 2));
         choice.Effects = Row(
             choice.EffectColumns,
-            ("Kind", "SetVariable"),
-            ("Name", "gate_open"),
-            ("Amount", 1L),
-            ("Chance", 100)
+            ("Kind", "set_variable"),
+            ("Key", "gate_open"),
+            ("Value", 1L),
+            ("ChancePercent", 100)
         );
         choice.Text = "A friend.";
         form.Commit();

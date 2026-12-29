@@ -7,8 +7,8 @@ namespace CryBits.Gameplay.Server.Conditions;
 internal static class ConditionGate
 {
     /// <summary>
-    /// The conditions that read variables. Another player's action in the same tick can change those between
-    /// the request and its effects, so a one-time reward has to ask again.
+    /// The conditions that can change when a variable changes. Another player's action in the same tick
+    /// can change those between the request and its effects, so a one-time reward has to ask again.
     /// </summary>
     internal static ImmutableArray<Condition> Volatile(ImmutableArray<Condition> conditions)
     {
@@ -17,21 +17,6 @@ internal static class ConditionGate
             return [];
         }
 
-        return [.. conditions.Where(ReadsVariables)];
+        return [.. conditions.Where(static condition => condition.ReadsVariables)];
     }
-
-    private static bool ReadsVariables(Condition condition) =>
-        condition switch
-        {
-            VariableCondition => true,
-            FormulaCondition formula => Mentions(formula.Expression),
-            StatCondition stat => Mentions(stat.StatKey),
-            AllCondition all => all.Conditions.Any(ReadsVariables),
-            AnyCondition any => any.Conditions.Any(ReadsVariables),
-            NoneCondition none => none.Conditions.Any(ReadsVariables),
-            _ => false,
-        };
-
-    private static bool Mentions(string formula) =>
-        formula.Contains("var.", StringComparison.Ordinal) || formula.Contains("world.", StringComparison.Ordinal);
 }

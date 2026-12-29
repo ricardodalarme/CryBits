@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
+using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 
 namespace CryBits.Content.Definitions;
@@ -10,6 +11,9 @@ public sealed record LevelCondition(int Value = 1, ComparisonOperator Operator =
 {
     /// <inheritdoc />
     public override string Type => ConditionTypes.Level;
+
+    /// <inheritdoc />
+    public override bool ReadsVariables => false;
 
     /// <inheritdoc />
     public override string Describe() =>
@@ -23,7 +27,16 @@ public sealed record ClassCondition(ContentId<ClassDefinition> ClassId) : Condit
     public override string Type => ConditionTypes.Class;
 
     /// <inheritdoc />
+    public override bool ReadsVariables => false;
+
+    /// <inheritdoc />
     public override string Describe() => $"Class is {ClassId.Value}";
+
+    /// <inheritdoc />
+    public override string Describe(ContentSnapshot content) =>
+        content.Definitions.Classes.TryGet(ClassId, out var character)
+            ? $"Class is {content.Localization.Get(character.Name)}"
+            : Describe();
 }
 
 /// <summary>Checks one of the character's stats or attributes.</summary>
@@ -52,6 +65,9 @@ public sealed record VitalPercentCondition(
     public override string Type => ConditionTypes.VitalPercent;
 
     /// <inheritdoc />
+    public override bool ReadsVariables => false;
+
+    /// <inheritdoc />
     public override string Describe() =>
         $"{Vital} {DescribeOperator(Operator)} {Percent.ToString(CultureInfo.InvariantCulture)}%";
 }
@@ -61,6 +77,15 @@ public sealed record HasItemCondition(ContentId<ItemDefinition> Item, int Amount
 {
     /// <inheritdoc />
     public override string Type => ConditionTypes.HasItem;
+
+    /// <inheritdoc />
+    public override bool ReadsVariables => false;
+
+    /// <inheritdoc />
+    public override string Describe(ContentSnapshot content) =>
+        content.Definitions.Items.TryGet(Item, out var item)
+            ? $"Has {Amount.ToString(CultureInfo.InvariantCulture)}x {content.Localization.Get(item.Name)}"
+            : Describe();
 
     /// <inheritdoc />
     public override string Describe() => $"Has {Amount.ToString(CultureInfo.InvariantCulture)}x item {Item.Value}";
@@ -73,6 +98,15 @@ public sealed record ItemEquippedCondition(ContentId<ItemDefinition> Item) : Con
     public override string Type => ConditionTypes.ItemEquipped;
 
     /// <inheritdoc />
+    public override bool ReadsVariables => false;
+
+    /// <inheritdoc />
+    public override string Describe(ContentSnapshot content) =>
+        content.Definitions.Items.TryGet(Item, out var item)
+            ? $"{content.Localization.Get(item.Name)} is equipped"
+            : Describe();
+
+    /// <inheritdoc />
     public override string Describe() => $"Item {Item.Value} is equipped";
 }
 
@@ -81,6 +115,9 @@ public sealed record FreeBagSlotsCondition(int Slots = 1) : Condition
 {
     /// <inheritdoc />
     public override string Type => ConditionTypes.FreeBagSlots;
+
+    /// <inheritdoc />
+    public override bool ReadsVariables => false;
 
     /// <inheritdoc />
     public override string Describe() =>
@@ -93,6 +130,15 @@ public sealed record QuestStateCondition(ContentId<QuestDefinition> Quest, Quest
 {
     /// <inheritdoc />
     public override string Type => ConditionTypes.QuestState;
+
+    /// <inheritdoc />
+    public override bool ReadsVariables => false;
+
+    /// <inheritdoc />
+    public override string Describe(ContentSnapshot content) =>
+        content.Definitions.Get<QuestDefinition>().TryGet(Quest, out var quest)
+            ? $"Quest {content.Localization.Get(quest.Name)} is {State}"
+            : Describe();
 
     /// <inheritdoc />
     public override string Describe() => $"Quest {Quest.Value} is {State}";
@@ -132,6 +178,13 @@ public sealed record MapCondition(MapId Map) : Condition
     public override string Type => ConditionTypes.Map;
 
     /// <inheritdoc />
+    public override bool ReadsVariables => false;
+
+    /// <inheritdoc />
+    public override string Describe(ContentSnapshot content) =>
+        content.Maps.TryGet(Map, out var map) ? $"On map {content.Localization.Get(map.Definition.Name)}" : Describe();
+
+    /// <inheritdoc />
     public override string Describe() => $"On map {Map.Value}";
 }
 
@@ -143,6 +196,9 @@ public sealed record PartySizeCondition(int Size = 2, ComparisonOperator Operato
     public override string Type => ConditionTypes.PartySize;
 
     /// <inheritdoc />
+    public override bool ReadsVariables => false;
+
+    /// <inheritdoc />
     public override string Describe() =>
         $"Party size {DescribeOperator(Operator)} {Size.ToString(CultureInfo.InvariantCulture)}";
 }
@@ -152,6 +208,9 @@ public sealed record ChanceCondition(int Percent = 50) : Condition
 {
     /// <inheritdoc />
     public override string Type => ConditionTypes.Chance;
+
+    /// <inheritdoc />
+    public override bool ReadsVariables => false;
 
     /// <inheritdoc />
     public override string Describe() => $"{Percent.ToString(CultureInfo.InvariantCulture)}% chance";
@@ -181,6 +240,9 @@ public sealed record HasStatusCondition(
     public override string Type => ConditionTypes.HasStatus;
 
     /// <inheritdoc />
+    public override bool ReadsVariables => false;
+
+    /// <inheritdoc />
     public override string Describe()
     {
         var label = !string.IsNullOrWhiteSpace(Status) ? $"status '{Status}'" : $"any {Category} status";
@@ -202,6 +264,9 @@ public sealed record AllCondition(ImmutableArray<Condition> Conditions) : Condit
     public override string Type => ConditionTypes.All;
 
     /// <inheritdoc />
+    public override bool ReadsVariables => Conditions.Any(static condition => condition.ReadsVariables);
+
+    /// <inheritdoc />
     public override string Describe() =>
         Conditions.IsDefaultOrEmpty ? "Always" : string.Join(" and ", Conditions.Select(static c => c.Describe()));
 }
@@ -220,6 +285,9 @@ public sealed record AnyCondition(ImmutableArray<Condition> Conditions) : Condit
     public override string Type => ConditionTypes.Any;
 
     /// <inheritdoc />
+    public override bool ReadsVariables => Conditions.Any(static condition => condition.ReadsVariables);
+
+    /// <inheritdoc />
     public override string Describe() =>
         Conditions.IsDefaultOrEmpty ? "Never" : string.Join(" or ", Conditions.Select(static c => c.Describe()));
 }
@@ -236,6 +304,9 @@ public sealed record NoneCondition(ImmutableArray<Condition> Conditions) : Condi
 
     /// <inheritdoc />
     public override string Type => ConditionTypes.None;
+
+    /// <inheritdoc />
+    public override bool ReadsVariables => Conditions.Any(static condition => condition.ReadsVariables);
 
     /// <inheritdoc />
     public override string Describe() =>

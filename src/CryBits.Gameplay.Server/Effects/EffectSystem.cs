@@ -8,13 +8,11 @@ using CryBits.Core.Determinism;
 using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Conditions;
-using CryBits.Gameplay.Server.Crafting;
 using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Requests;
-using CryBits.Gameplay.Server.Spells;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
@@ -301,7 +299,7 @@ public sealed class EffectSystem : IDescribedSystem
             used |= Plan(context, _dispatch[index], index);
         }
 
-        if (request.Action is not null && (ItemsDoNotMove(context) ?? NothingIsLearned(context)) is { } reason)
+        if (request.Action is not null && CheckEffects(context) is { } reason)
         {
             Refuse(context, request, reason);
             return;
@@ -478,111 +476,24 @@ public sealed class EffectSystem : IDescribedSystem
         return ConditionEvaluator.EvaluateAll(in conditions, action.Gate).Passed;
     }
 
-    // Why the planned item moves cannot all happen, or null when they can.
-    private CommandRejectionReason? ItemsDoNotMove(in SystemContext context)
+    // Why the planned effects cannot all happen, or null when they can.
+    private CommandRejectionReason? CheckEffects(in SystemContext context)
     {
-        var world = context.World;
         _bags.Clear();
         foreach (var planned in _planned)
         {
-            var recipient = planned.Recipient;
-            // A refused class change must keep the items the same action would take.
-            if (
-                planned.Effect is ChangeClassEffect change
-                && !Progression.ClassChange.Allows(world, context.Content, recipient, change.ClassId)
-            )
+            var check = new EffectCheckContext(
+                in context,
+                _reservations,
+                _items,
+                _bags,
+                planned.Request,
+                planned.Recipient,
+                planned.Effect
+            );
+            if (planned.Handler.Check(in check, planned.Effect) is { } reason)
             {
-                return CommandRejectionReason.RequirementNotMet;
-            }
-
-            // Nor may a paid reset take the price when there is nothing to give back.
-            if (
-                planned.Effect is ResetStatsEffect
-                && world.Has<ProgressionState>(recipient)
-                && Progression.ClassChange.Refund(world.Read<ProgressionState>(recipient)).StatPoints
-                    == world.Read<ProgressionState>(recipient).StatPoints
-            )
-            {
-                return CommandRejectionReason.InvalidState;
-            }
-
-            var (item, amount) = planned.Effect switch
-            {
-                GiveItemEffect give => (give.Item, give.Amount),
-                TakeItemEffect take => (take.Item, take.Amount),
-                _ => (default, 0),
-            };
-            if (
-                amount <= 0
-                || !world.Has<InventoryState>(recipient)
-                || !context.Content.Definitions.Items.TryGet(item, out _)
-            )
-            {
-                continue;
-            }
-
-            if (!_bags.TryGetValue(recipient, out var bag))
-            {
-                bag = world.Read<InventoryState>(recipient);
-            }
-
-            var owner = world.Entities.Key(recipient);
-            InventoryState next;
-            if (planned.Effect is GiveItemEffect)
-            {
-                if (
-                    InventoryOperations.TryAdd(context.Content, bag, item, amount, _reservations, owner, out next)
-                    != InventoryFailure.None
-                )
-                {
-                    return CommandRejectionReason.InventoryFull;
-                }
-            }
-            else if (
-                InventoryOperations.TryRemove(context.Content, bag, item, amount, _reservations, owner, out next)
-                != InventoryFailure.None
-            )
-            {
-                return CommandRejectionReason.InvalidState;
-            }
-
-            _bags[recipient] = next;
-        }
-
-        return null;
-    }
-
-    // A lesson that teaches nothing is not paid for: the whole action is refused.
-    private CommandRejectionReason? NothingIsLearned(in SystemContext context)
-    {
-        var world = context.World;
-        foreach (var planned in _planned)
-        {
-            if (
-                planned.Effect is LearnRecipeEffect taught
-                && world.Has<RecipeBook>(planned.Recipient)
-                && !RecipeRules.CanTeach(world, context.Content, planned.Recipient, taught.Recipe)
-            )
-            {
-                return world.Read<RecipeBook>(planned.Recipient).Knows(taught.Recipe)
-                    ? CommandRejectionReason.AlreadyKnown
-                    : CommandRejectionReason.RequirementNotMet;
-            }
-
-            if (
-                planned.Effect is LearnSpellEffect learn
-                && world.Has<Spellbook>(planned.Recipient)
-                && (
-                    SpellRules.ByKey(context.Content, learn.Spell) is not { } spell
-                    || !SpellRules.CanTeach(world, planned.Recipient, spell)
-                )
-            )
-            {
-                return
-                    SpellRules.ByKey(context.Content, learn.Spell) is { } known
-                    && world.Read<Spellbook>(planned.Recipient).IndexOf(known.Id) >= 0
-                    ? CommandRejectionReason.AlreadyKnown
-                    : CommandRejectionReason.RequirementNotMet;
+                return reason;
             }
         }
 
@@ -632,17 +543,14 @@ public sealed class EffectSystem : IDescribedSystem
 
         if (
             request.Effect is null
-            || (
-                !request.Source.IsNone
-                && (
-                    !world.Entities.IsAlive(request.Source)
-                    || (request.Effect is not ReviveEffect && IsDead(world, request.Source))
-                )
-            )
             || !_handlers.TryGet(request.Effect.GetType(), out var handler)
             // EffectAppliedEvent stores the discriminator inline in FixedString64. The registry refuses a
             // longer registered name; an oversized custom discriminator is rejected, not truncated.
             || Encoding.UTF8.GetByteCount(request.Effect.Type) > FixedString64.Capacity
+            || (
+                !request.Source.IsNone
+                && (!world.Entities.IsAlive(request.Source) || (!handler.ReachesDead && IsDead(world, request.Source)))
+            )
         )
         {
             return false;
@@ -652,8 +560,8 @@ public sealed class EffectSystem : IDescribedSystem
         var missed = false;
         foreach (var recipient in _recipients)
         {
-            // Only a revive reaches the dead.
-            if (IsDead(world, recipient) != request.Effect is ReviveEffect)
+            // Only an effect that says so reaches the dead.
+            if (IsDead(world, recipient) != handler.ReachesDead)
             {
                 continue;
             }
@@ -680,10 +588,7 @@ public sealed class EffectSystem : IDescribedSystem
     {
         var (request, handler, effect, recipient, seed, _) = planned;
         // An earlier effect of the same action may have killed the recipient.
-        if (
-            _applications >= _dispatch.MaxApplications
-            || IsDead(context.World, recipient) != request.Effect is ReviveEffect
-        )
+        if (_applications >= _dispatch.MaxApplications || IsDead(context.World, recipient) != handler.ReachesDead)
         {
             return false;
         }
@@ -718,7 +623,7 @@ public sealed class EffectSystem : IDescribedSystem
                 request.Source,
                 recipient,
                 FixedString64.From(effect.Type),
-                AmountOf(effect),
+                effect.ReportAmount,
                 request.Depth,
                 context.Tick.Tick
             )
@@ -788,21 +693,6 @@ public sealed class EffectSystem : IDescribedSystem
             .Value;
         return EffectResolution.WithAmount(request.Effect, value);
     }
-
-    private static long AmountOf(Effect effect) =>
-        effect switch
-        {
-            DamageEffect damage => damage.Amount,
-            HealEffect heal => heal.Amount,
-            ChangeVitalEffect change => change.Amount,
-            GiveItemEffect give => give.Amount,
-            TakeItemEffect take => take.Amount,
-            GiveExperienceEffect experience => experience.Amount,
-            DrainEffect drain => drain.Amount,
-            GiveStatPointsEffect points => points.Amount,
-            ApplyStatusEffect apply => apply.DurationTicks,
-            _ => 0,
-        };
 
     private readonly record struct Planned(
         EffectRequest Request,
