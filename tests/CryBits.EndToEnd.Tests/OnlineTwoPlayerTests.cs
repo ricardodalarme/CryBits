@@ -330,24 +330,28 @@ public sealed partial class OnlineTwoPlayerTests
             ct
         );
 
-        Assert.True(alice.State<TradeState>().Invite(second.LocalPlayer.Key));
-        await WaitUntilAsync(() => bruno.State<TradeState>().IsOpen && !alice.State<TradeState>().Waiting, Frame, ct);
-        Assert.True(alice.State<TradeState>().Offer(SlotOf(first, gold), 20));
+        Assert.True(alice.State<ClientTradeState>().Invite(second.LocalPlayer.Key));
         await WaitUntilAsync(
-            () => bruno.State<TradeState>().PartnerOffers.Count == 1 && !alice.State<TradeState>().Waiting,
+            () => bruno.State<ClientTradeState>().IsOpen && !alice.State<ClientTradeState>().Waiting,
             Frame,
             ct
         );
-        Assert.True(bruno.State<TradeState>().Offer(SlotOf(second, potion), 2));
+        Assert.True(alice.State<ClientTradeState>().Offer(SlotOf(first, gold), 20));
         await WaitUntilAsync(
-            () => alice.State<TradeState>().PartnerOffers.Count == 1 && !bruno.State<TradeState>().Waiting,
+            () => bruno.State<ClientTradeState>().PartnerOffers.Count == 1 && !alice.State<ClientTradeState>().Waiting,
+            Frame,
+            ct
+        );
+        Assert.True(bruno.State<ClientTradeState>().Offer(SlotOf(second, potion), 2));
+        await WaitUntilAsync(
+            () => alice.State<ClientTradeState>().PartnerOffers.Count == 1 && !bruno.State<ClientTradeState>().Waiting,
             Frame,
             ct
         );
 
-        Assert.True(alice.State<TradeState>().Confirm());
-        await WaitUntilAsync(() => bruno.State<TradeState>().PartnerConfirmed, Frame, ct);
-        Assert.True(bruno.State<TradeState>().Confirm());
+        Assert.True(alice.State<ClientTradeState>().Confirm());
+        await WaitUntilAsync(() => bruno.State<ClientTradeState>().PartnerConfirmed, Frame, ct);
+        Assert.True(bruno.State<ClientTradeState>().Confirm());
 
         await WaitUntilAsync(
             () =>
@@ -359,12 +363,12 @@ public sealed partial class OnlineTwoPlayerTests
             ct
         );
         await WaitUntilAsync(
-            () => alice.State<TradeState>().Partner.IsEmpty && bruno.State<TradeState>().Partner.IsEmpty,
+            () => alice.State<ClientTradeState>().Partner.IsEmpty && bruno.State<ClientTradeState>().Partner.IsEmpty,
             Frame,
             ct
         );
-        Assert.False(alice.State<TradeState>().IsOpen);
-        Assert.False(bruno.State<TradeState>().IsOpen);
+        Assert.False(alice.State<ClientTradeState>().IsOpen);
+        Assert.False(bruno.State<ClientTradeState>().IsOpen);
     }
 
     [Fact]

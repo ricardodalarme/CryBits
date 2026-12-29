@@ -21,7 +21,7 @@ namespace CryBits.Rendering.Text;
 /// </remarks>
 public sealed class FontAtlas
 {
-    private readonly Dictionary<int, FontGlyph> _byCodepoint;
+    private readonly Dictionary<int, RenderFontGlyph> _byCodepoint;
     private readonly Dictionary<long, int> _kerning;
 
     /// <summary>Creates a font atlas.</summary>
@@ -43,8 +43,8 @@ public sealed class FontAtlas
         int lineHeight,
         int ascent,
         int descent,
-        IEnumerable<FontGlyph> glyphs,
-        IEnumerable<FontKerning>? kerning = null
+        IEnumerable<RenderFontGlyph> glyphs,
+        IEnumerable<RenderFontKerning>? kerning = null
     )
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(lineHeight);
@@ -55,7 +55,7 @@ public sealed class FontAtlas
         Ascent = ascent;
         Descent = descent;
 
-        var buffer = new List<FontGlyph>(glyphs);
+        var buffer = new List<RenderFontGlyph>(glyphs);
         buffer.Sort(static (left, right) => left.Codepoint.CompareTo(right.Codepoint));
 
         _byCodepoint = [with(buffer.Count)];
@@ -100,7 +100,7 @@ public sealed class FontAtlas
     public int Descent { get; }
 
     /// <summary>The glyphs in ascending codepoint order.</summary>
-    public ImmutableArray<FontGlyph> Glyphs { get; }
+    public ImmutableArray<RenderFontGlyph> Glyphs { get; }
 
     /// <summary>An atlas with no glyphs, used when text cannot be resolved.</summary>
     public static FontAtlas Empty { get; } = new(AssetId.Empty, 1, 0, 0, []);
@@ -109,7 +109,7 @@ public sealed class FontAtlas
     /// <param name="codepoint">The Unicode codepoint.</param>
     /// <param name="glyph">The glyph, when the atlas can draw the codepoint.</param>
     /// <returns><see langword="true"/> when a glyph was found.</returns>
-    public bool TryGetGlyph(int codepoint, [MaybeNullWhen(false)] out FontGlyph glyph)
+    public bool TryGetGlyph(int codepoint, [MaybeNullWhen(false)] out RenderFontGlyph glyph)
     {
         if (_byCodepoint.TryGetValue(codepoint, out glyph))
         {

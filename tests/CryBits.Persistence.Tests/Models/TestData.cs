@@ -107,7 +107,7 @@ internal static class TestData
         ImmutableArray<InventorySlotState> inventory = default,
         ImmutableArray<EquipmentSlotState> equipment = default,
         string displayName = "Aria",
-        ImmutableArray<ModuleSaveSection> sections = default
+        ImmutableArray<StoredModuleSection> sections = default
     ) =>
         new(
             Zone,

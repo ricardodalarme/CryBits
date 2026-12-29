@@ -18,7 +18,7 @@ namespace CryBits.Rendering.Text;
 /// <param name="OffsetX">The horizontal offset from the pen to the glyph's left edge, in pixels.</param>
 /// <param name="OffsetY">The vertical offset from the line top to the glyph's top edge, in pixels.</param>
 /// <param name="Advance">The horizontal advance in pixels.</param>
-public readonly record struct FontGlyph(
+public readonly record struct RenderFontGlyph(
     int Codepoint,
     AssetId Page,
     RectF Source,
@@ -33,4 +33,4 @@ public readonly record struct FontGlyph(
 /// <param name="Left">The left codepoint.</param>
 /// <param name="Right">The right codepoint.</param>
 /// <param name="Adjustment">The signed advance adjustment in pixels.</param>
-public readonly record struct FontKerning(int Left, int Right, int Adjustment);
+public readonly record struct RenderFontKerning(int Left, int Right, int Adjustment);

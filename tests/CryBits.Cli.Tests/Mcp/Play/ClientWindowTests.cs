@@ -13,7 +13,7 @@ public sealed class ClientWindowTests
     public async Task A_step_that_writes_files_quits_or_holds_two_lines_is_never_sent(string step)
     {
         using var sent = new StringWriter();
-        using var window = new ClientWindow(sent, "picture.png");
+        using var window = new PlayClientWindow(sent, "picture.png");
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             window.UseAsync(["key I", step], picture: false, TestContext.Current.CancellationToken)
@@ -26,7 +26,7 @@ public sealed class ClientWindowTests
     public async Task A_window_that_never_answers_reports_the_timeout_instead_of_a_disposal_error()
     {
         using var sent = new StringWriter();
-        using var window = new ClientWindow(sent, "picture.png", TimeSpan.FromMilliseconds(50));
+        using var window = new PlayClientWindow(sent, "picture.png", TimeSpan.FromMilliseconds(50));
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             window.UseAsync(["look"], picture: false, TestContext.Current.CancellationToken)
@@ -39,7 +39,7 @@ public sealed class ClientWindowTests
     public async Task Calls_on_one_window_wait_for_each_other()
     {
         using var sent = new StringWriter();
-        using var window = new ClientWindow(sent, "picture.png");
+        using var window = new PlayClientWindow(sent, "picture.png");
 
         var first = window.UseAsync(["key I", "key G"], picture: false, TestContext.Current.CancellationToken);
         var second = window.UseAsync(["key C"], picture: false, TestContext.Current.CancellationToken);

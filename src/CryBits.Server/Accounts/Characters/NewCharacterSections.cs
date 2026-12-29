@@ -9,14 +9,18 @@ using CryBits.Core.Time;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Vitals;
-using ModuleSaveSection = CryBits.Persistence.Models.ModuleSaveSection;
+using CryBits.Persistence.Models;
 
 namespace CryBits.Server.Accounts.Characters;
 
 /// <summary>The sections a character that was never in a world is created with.</summary>
 internal static class NewCharacterSections
 {
-    public static ImmutableArray<ModuleSaveSection> Create(int level, VitalPools vitals, ContentId<LookDefinition> look)
+    public static ImmutableArray<StoredModuleSection> Create(
+        int level,
+        VitalPools vitals,
+        ContentId<LookDefinition> look
+    )
     {
         // A new character has spent nothing on content-defined stats, so no content is needed to write it.
         var scope = new SaveScope(ContentSnapshot.Empty, Tick.Zero);
@@ -30,9 +34,9 @@ internal static class NewCharacterSections
         ];
     }
 
-    private static ModuleSaveSection Section<T>(string data)
+    private static StoredModuleSection Section<T>(string data)
     {
         var declared = typeof(T).GetCustomAttribute<ComponentAttribute>()!;
-        return new ModuleSaveSection(declared.Name, declared.Version, data);
+        return new StoredModuleSection(declared.Name, declared.Version, data);
     }
 }

@@ -19,7 +19,6 @@ using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Persistence.Models;
 using CryBits.Server.Saving;
 using CryBits.Simulation.State;
-using ModuleSaveSection = CryBits.Contracts.Modules.ModuleSaveSection;
 
 namespace CryBits.Server.Tests.Saving;
 

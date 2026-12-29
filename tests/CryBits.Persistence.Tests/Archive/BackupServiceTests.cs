@@ -35,7 +35,7 @@ public sealed class BackupServiceTests
                 inventory: [new InventorySlotState(0, TestData.ItemId, 42), new InventorySlotState(4, SecondItem, 1)],
                 sections:
                 [
-                    new ModuleSaveSection(
+                    new StoredModuleSection(
                         "mygame.mining",
                         2, /*lang=json,strict*/
                         """{"ore":3}"""

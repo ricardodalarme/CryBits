@@ -318,7 +318,7 @@ public sealed class CharacterSpawner : ICharacterSpawner
         );
         foreach (var section in spawn.State.Sections)
         {
-            var saved = new Contracts.Modules.ModuleSaveSection(section.Name, section.Version, section.Data);
+            var saved = new ModuleSaveSection(section.Name, section.Version, section.Data);
             if (
                 !zone.World.Components.TryRestoreSaved(zone.World, handle, in scope, saved)
                 && zone.World.Components.HasSaved(section.Name)

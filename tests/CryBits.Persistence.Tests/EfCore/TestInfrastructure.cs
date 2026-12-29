@@ -277,12 +277,12 @@ internal static class ProviderTestData
             ],
             sections:
             [
-                new ModuleSaveSection(
+                new StoredModuleSection(
                     "mygame.mining",
                     1, /*lang=json,strict*/
                     "{\"level\":3,\"experience\":25}"
                 ),
-                new ModuleSaveSection(
+                new StoredModuleSection(
                     "mygame.removed",
                     2, /*lang=json,strict*/
                     "{\"kept\":true}"

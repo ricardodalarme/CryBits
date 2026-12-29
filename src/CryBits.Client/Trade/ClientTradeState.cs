@@ -15,7 +15,7 @@ namespace CryBits.Client.Trade;
 public sealed record TradeOfferLine(int InventorySlot, ContentId<ItemDefinition> Item, int Amount);
 
 /// <summary>The trade the local player is in: who with, both offers and both confirmations.</summary>
-public sealed class TradeState(ScreenContext context, PlayerNames names) : ScreenPart(context)
+public sealed class ClientTradeState(ScreenContext context, PlayerNames names) : ScreenPart(context)
 {
     private readonly PlayerNames _names = names;
 

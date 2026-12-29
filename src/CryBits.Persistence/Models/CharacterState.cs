@@ -48,7 +48,7 @@ public sealed record CharacterState(
     ImmutableArray<EquipmentSlotState> Equipment,
     long PlayedTicks,
     DateTimeOffset LastSeenAt,
-    ImmutableArray<ModuleSaveSection> Sections = default,
+    ImmutableArray<StoredModuleSection> Sections = default,
     ImmutableArray<CustomEquipmentSlotState> CustomEquipment = default,
     ImmutableArray<OwedItemState> Owed = default,
     int Floor = 0
@@ -124,7 +124,7 @@ public sealed record CharacterState(
     /// <exception cref="ArgumentException">
     /// A section has a blank name, an unsupported version, or a duplicate name.
     /// </exception>
-    public ImmutableArray<ModuleSaveSection> Sections
+    public ImmutableArray<StoredModuleSection> Sections
     {
         get;
         init => field = NormalizeSections(value);
@@ -264,7 +264,7 @@ public sealed record CharacterState(
         return slots;
     }
 
-    private static ImmutableArray<ModuleSaveSection> NormalizeSections(ImmutableArray<ModuleSaveSection> value)
+    private static ImmutableArray<StoredModuleSection> NormalizeSections(ImmutableArray<StoredModuleSection> value)
     {
         var sections = value.IsDefault ? [] : value;
         if (sections.IsEmpty)

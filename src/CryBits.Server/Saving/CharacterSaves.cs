@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Server.Chat;
 using CryBits.Gameplay.Server.Conditions;
 using CryBits.Gameplay.Server.Cutscenes;
@@ -116,9 +117,9 @@ public static class CharacterSaves
 
     // A stored section nothing captured stays, so removing a module keeps its data. So does a property of a
     // stored object that the component no longer writes, such as a stat the content no longer defines.
-    private static ImmutableArray<ModuleSaveSection> Sections(
-        ImmutableArray<ModuleSaveSection> stored,
-        ImmutableArray<Contracts.Modules.ModuleSaveSection> captured
+    private static ImmutableArray<StoredModuleSection> Sections(
+        ImmutableArray<StoredModuleSection> stored,
+        ImmutableArray<ModuleSaveSection> captured
     )
     {
         var merged = stored.ToDictionary(section => section.Name, StringComparer.Ordinal);
@@ -135,7 +136,7 @@ public static class CharacterSaves
                 data = Keep(old.Data, data);
             }
 
-            merged[section.Name] = new ModuleSaveSection(section.Name, section.Version, data);
+            merged[section.Name] = new StoredModuleSection(section.Name, section.Version, data);
         }
 
         return [.. merged.Values];

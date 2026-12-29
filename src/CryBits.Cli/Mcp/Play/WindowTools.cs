@@ -51,7 +51,7 @@ public sealed class WindowTools(PlaySession game)
                 await Task.Delay(500, cancellationToken).ConfigureAwait(false);
             }
 
-            var window = game.OpenWindow(player, ClientWindow.Start(program, game.Server.Folder, arguments, name));
+            var window = game.OpenWindow(player, PlayClientWindow.Start(program, game.Server.Folder, arguments, name));
             return await UseAsync(window, [name.Length > 0 ? "screen Hud" : "screen Login"], true, cancellationToken)
                 .ConfigureAwait(false);
         });
@@ -86,7 +86,7 @@ public sealed class WindowTools(PlaySession game)
         });
 
     private static async Task<IEnumerable<ContentBlock>> UseAsync(
-        ClientWindow window,
+        PlayClientWindow window,
         string[] steps,
         bool picture,
         CancellationToken cancellationToken

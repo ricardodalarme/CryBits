@@ -1,5 +1,6 @@
 using System.Text.Json;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
@@ -9,7 +10,6 @@ using CryBits.Server.Saving;
 using CryBits.Server.Tests.Integration;
 using CryBits.Server.Tests.Replication;
 using CryBits.Server.Zones;
-using Captured = CryBits.Contracts.Modules.ModuleSaveSection;
 
 namespace CryBits.Server.Tests.Saving;
 
@@ -71,7 +71,9 @@ public sealed class CharacterSavesTests
         Assert.False(PersistenceTestKit.Snapshot(experience: 4322).SameExceptPosition(in first));
         Assert.False(PersistenceTestKit.Snapshot(inventorySlot: 4).SameExceptPosition(in first));
         Assert.False(
-            PersistenceTestKit.Snapshot(sections: [new Captured("test.kept", 1, "1")]).SameExceptPosition(in first)
+            PersistenceTestKit
+                .Snapshot(sections: [new ModuleSaveSection("test.kept", 1, "1")])
+                .SameExceptPosition(in first)
         );
     }
 
@@ -81,14 +83,14 @@ public sealed class CharacterSavesTests
         var baseline = With(PersistenceTestKit.Record(), state =>
             state
                 .With(
-                    new ModuleSaveSection(
+                    new StoredModuleSection(
                         "mygame.mining",
                         1, /*lang=json,strict*/
                         """{"level":1,"ores":{"gold":4,"tin":1}}"""
                     )
                 )
                 .With(
-                    new ModuleSaveSection(
+                    new StoredModuleSection(
                         "mygame.removed",
                         1, /*lang=json,strict*/
                         """{"kept":true}"""
@@ -98,7 +100,7 @@ public sealed class CharacterSavesTests
         var save = PersistenceTestKit.Snapshot(
             sections:
             [
-                new Captured(
+                new ModuleSaveSection(
                     "mygame.mining",
                     1, /*lang=json,strict*/
                     """{"level":5,"ores":{"tin":2}}"""
@@ -142,7 +144,7 @@ public sealed class CharacterSavesTests
     {
         var content = OnlineServerHarness.BuildContent();
         var zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
-        var record = With(TestData.Character(), state => state.With(new ModuleSaveSection(name, version, data)));
+        var record = With(TestData.Character(), state => state.With(new StoredModuleSection(name, version, data)));
 
         var result = new CharacterSpawner().Spawn(zone, content, TestSpawns.Spawn(record), new Tick(1));
 

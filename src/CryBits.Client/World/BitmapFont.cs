@@ -17,7 +17,7 @@ public static class BitmapFont
     {
         ArgumentNullException.ThrowIfNull(text);
 
-        var glyphs = new List<FontGlyph>();
+        var glyphs = new List<RenderFontGlyph>();
         var lineHeight = 0;
         var ascent = 0;
         string? file = null;
@@ -37,7 +37,7 @@ public static class BitmapFont
             else if (fields[0] == "char")
             {
                 glyphs.Add(
-                    new FontGlyph(
+                    new RenderFontGlyph(
                         Number(fields, "id"),
                         page,
                         new RectF(

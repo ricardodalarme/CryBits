@@ -34,8 +34,8 @@ public sealed class CharacterStateTests
         var state = TestData.State(
             sections:
             [
-                new ModuleSaveSection("mygame.zeta", 2, "{}"),
-                new ModuleSaveSection(
+                new StoredModuleSection("mygame.zeta", 2, "{}"),
+                new StoredModuleSection(
                     "mygame.alpha",
                     1, /*lang=json,strict*/
                     "{\"level\":1}"
@@ -52,14 +52,14 @@ public sealed class CharacterStateTests
             TestData.State(
                 sections:
                 [
-                    new ModuleSaveSection("mygame.alpha", 1, "{}"),
-                    new ModuleSaveSection("mygame.alpha", 1, "{}"),
+                    new StoredModuleSection("mygame.alpha", 1, "{}"),
+                    new StoredModuleSection("mygame.alpha", 1, "{}"),
                 ]
             )
         );
-        Assert.Throws<ArgumentException>(() => new ModuleSaveSection(" ", 1, "{}"));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new ModuleSaveSection("mygame.alpha", 0, "{}"));
-        Assert.Throws<ArgumentNullException>(() => new ModuleSaveSection("mygame.alpha", 1, null!));
+        Assert.Throws<ArgumentException>(() => new StoredModuleSection(" ", 1, "{}"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new StoredModuleSection("mygame.alpha", 0, "{}"));
+        Assert.Throws<ArgumentNullException>(() => new StoredModuleSection("mygame.alpha", 1, null!));
     }
 
     /// <summary>Inventory slots must be inside the capacity, consistent, and unique.</summary>
@@ -148,7 +148,9 @@ public sealed class CharacterStateTests
         Assert.False(first.ContentEquals(changed));
         Assert.False(first.ContentEquals(null));
 
-        Assert.False(first.ContentEquals(second with { Sections = [new ModuleSaveSection("mygame.mining", 1, "{}")] }));
+        Assert.False(
+            first.ContentEquals(second with { Sections = [new StoredModuleSection("mygame.mining", 1, "{}")] })
+        );
         Assert.False(first.ContentEquals(second with { Owed = [new OwedItemState(TestData.ItemId, 1, 1)] }));
     }
 }

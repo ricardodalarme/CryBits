@@ -15,7 +15,6 @@ using CryBits.Core.Time;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Persistence.Models;
-using ModuleSaveSection = CryBits.Persistence.Models.ModuleSaveSection;
 
 namespace CryBits.Benchmarks;
 
@@ -180,12 +179,12 @@ internal static class BenchmarkContent
             0,
             Timestamp,
             [
-                new ModuleSaveSection(
+                new StoredModuleSection(
                     "rpg.vitals",
                     1,
                     Encoding.UTF8.GetString(new ModuleData().Write(in vitals, Tick.Zero))
                 ),
-                new ModuleSaveSection("rpg.progression", 1, ProgressionState.Save(in progression, in scope)),
+                new StoredModuleSection("rpg.progression", 1, ProgressionState.Save(in progression, in scope)),
             ]
         );
 

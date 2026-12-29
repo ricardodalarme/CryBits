@@ -45,7 +45,7 @@ public sealed class ClientStateTests
 
         // Whatever a module registers with AddState is guarded without a line here.
         var registered = RegisteredStates();
-        Assert.Contains(Client + ".Trade.TradeState", registered);
+        Assert.Contains(Client + ".Trade.ClientTradeState", registered);
         Assert.Contains(Client + ".Dialogues.DialogueState", registered);
 
         string[] broken =

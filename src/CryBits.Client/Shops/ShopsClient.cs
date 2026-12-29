@@ -10,7 +10,7 @@ public sealed class ShopsClient : IClientModule
     /// <inheritdoc />
     public void Configure(ClientBuilder client) =>
         client
-            .AddState(context => new ShopSession(context))
+            .AddState(context => new ClientShopSession(context))
             .HandleEvent<ShopOpenedEvent>(
                 static (opened, events) =>
                     events.Publish(
@@ -50,12 +50,12 @@ public sealed class ShopsClient : IClientModule
             .HandleClientEvent<ShopOpenedRaised>(
                 (opened, context) =>
                 {
-                    context.State<ShopSession>().Read(opened);
+                    context.State<ClientShopSession>().Read(opened);
                     if (opened.Subject == context.Player.Key)
                     {
                         context.Window<InventoryWindow>().OpenBeside();
                     }
                 }
             )
-            .HandleClientEvent<ShopClosedRaised>((closed, context) => context.State<ShopSession>().Read(closed));
+            .HandleClientEvent<ShopClosedRaised>((closed, context) => context.State<ClientShopSession>().Read(closed));
 }

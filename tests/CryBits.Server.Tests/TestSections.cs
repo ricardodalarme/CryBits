@@ -8,7 +8,6 @@ using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Persistence.Models;
 using CryBits.Server.Saving;
-using ModuleSaveSection = CryBits.Persistence.Models.ModuleSaveSection;
 
 namespace CryBits.Server.Tests;
 
@@ -22,10 +21,10 @@ internal static class TestSpawns
 /// <summary>Reads and writes the saved sections a test cares about.</summary>
 internal static class TestSections
 {
-    public static ModuleSaveSection VitalsSection(VitalPools vitals) =>
+    public static StoredModuleSection VitalsSection(VitalPools vitals) =>
         new("rpg.vitals", 1, Encoding.UTF8.GetString(new ModuleData().Write(in vitals, Tick.Zero)));
 
-    public static ModuleSaveSection ProgressionSection(ProgressionState progression)
+    public static StoredModuleSection ProgressionSection(ProgressionState progression)
     {
         var scope = new SaveScope(ContentSnapshot.Empty, Tick.Zero);
         return new("rpg.progression", 1, ProgressionState.Save(in progression, in scope));
@@ -55,13 +54,13 @@ internal static class TestSections
         public string Data(string name) => state.Sections.Single(section => section.Name == name).Data;
 
         /// <summary>The state with one section added or replaced.</summary>
-        public CharacterState With(ModuleSaveSection section) =>
+        public CharacterState With(StoredModuleSection section) =>
             state with
             {
                 Sections = [.. state.Sections.Where(old => old.Name != section.Name), section],
             };
 
         public CharacterState WithLook(Guid look) =>
-            state.With(new ModuleSaveSection("rpg.appearance", 1, $$"""{"look":"{{look}}"}"""));
+            state.With(new StoredModuleSection("rpg.appearance", 1, $$"""{"look":"{{look}}"}"""));
     }
 }

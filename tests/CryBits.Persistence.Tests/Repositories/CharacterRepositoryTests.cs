@@ -33,7 +33,7 @@ public sealed class CharacterRepositoryTests
         Assert.Equal(state.PlayedTicks, stored.State.PlayedTicks);
         Assert.Equal<InventorySlotState>(state.Inventory, stored.State.Inventory);
         Assert.Equal<EquipmentSlotState>(state.Equipment, stored.State.Equipment);
-        Assert.Equal<ModuleSaveSection>(state.Sections, stored.State.Sections);
+        Assert.Equal<StoredModuleSection>(state.Sections, stored.State.Sections);
         Assert.Equal(TestData.Revision, stored.ContentRevision);
     }
 

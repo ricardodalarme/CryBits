@@ -23,7 +23,7 @@ public sealed class AnimationsViewModel : EditorModuleViewModel
         Images = images;
         Cutter = new AnimationSheetCutter(this, images);
         ClipEditor = new AnimationClipEditor(this);
-        MarkSet = new AnimationMarks(this);
+        MarkSet = new AnimationMarkEditor(this);
         Outfit = new AnimationWardrobe(this);
         Preview = new AnimationPreview(this, images);
         Cutter.PropertyChanged += OnHelperChanged;
@@ -53,7 +53,7 @@ public sealed class AnimationsViewModel : EditorModuleViewModel
 
     internal AnimationClipEditor ClipEditor { get; }
 
-    internal AnimationMarks MarkSet { get; }
+    internal AnimationMarkEditor MarkSet { get; }
 
     internal AnimationWardrobe Outfit { get; }
 

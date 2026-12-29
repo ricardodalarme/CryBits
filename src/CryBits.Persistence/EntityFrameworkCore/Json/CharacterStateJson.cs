@@ -76,7 +76,7 @@ public static class CharacterStateJson
             ],
             saved.PlayedTicks,
             saved.LastSeenAt,
-            [.. saved.Sections.Select(section => new ModuleSaveSection(section.Name, section.Version, section.Data))],
+            [.. saved.Sections.Select(section => new StoredModuleSection(section.Name, section.Version, section.Data))],
             [
                 .. saved.Goods.CustomWorn.Select(slot => new CustomEquipmentSlotState(
                     slot.SlotKey,

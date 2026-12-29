@@ -11,7 +11,7 @@ namespace CryBits.Persistence.Models;
 /// <param name="Name">The component name the section belongs to, such as <c>mygame.mining</c>.</param>
 /// <param name="Version">The section format version; at least one.</param>
 /// <param name="Data">The serialized section payload.</param>
-public sealed record ModuleSaveSection(string Name, int Version, string Data)
+public sealed record StoredModuleSection(string Name, int Version, string Data)
 {
     /// <summary>The first section format version.</summary>
     public const int FirstVersion = 1;

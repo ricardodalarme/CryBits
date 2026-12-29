@@ -164,7 +164,7 @@ public sealed class SqliteCharacterRepositoryTests
                     loaded.Value.State with
                     {
                         Level = 12,
-                        Sections = [new ModuleSaveSection("rpg.progression", 1, "{}")],
+                        Sections = [new StoredModuleSection("rpg.progression", 1, "{}")],
                     },
                     loaded.Value.ContentRevision,
                     TestData.Updated,

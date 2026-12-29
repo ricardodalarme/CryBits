@@ -1046,7 +1046,7 @@ public sealed class PlayTools(PlaySession game)
                 .ConfigureAwait(false);
             await PlaySession
                 .UntilAsync(
-                    () => game.With(() => who.Screens.State<TradeState>().IsOpen || who.Rejections > rejections),
+                    () => game.With(() => who.Screens.State<ClientTradeState>().IsOpen || who.Rejections > rejections),
                     3,
                     cancellationToken
                 )
@@ -1073,14 +1073,14 @@ public sealed class PlayTools(PlaySession game)
         Run(async () =>
         {
             var who = game.Find(player);
-            var partner = game.With(() => who.Screens.State<TradeState>().Partner);
+            var partner = game.With(() => who.Screens.State<ClientTradeState>().Partner);
             if (partner.IsEmpty)
             {
                 throw new InvalidOperationException($"{who.Name} has no open trade. Use trade_invite first.");
             }
 
             var slot = game.With(() => game.Slot(who, item));
-            var before = game.With(() => who.Screens.State<TradeState>().Offers.Count);
+            var before = game.With(() => who.Screens.State<ClientTradeState>().Offers.Count);
             var rejections = game.With(() => who.Rejections);
             await game.SendAsync(() =>
                     new TradeSender(who.Session.Commands).TradeOfferAsync(partner, slot, amount, cancellationToken)
@@ -1090,7 +1090,7 @@ public sealed class PlayTools(PlaySession game)
                 .UntilAsync(
                     () =>
                         game.With(() =>
-                            who.Screens.State<TradeState>().Offers.Count > before || who.Rejections > rejections
+                            who.Screens.State<ClientTradeState>().Offers.Count > before || who.Rejections > rejections
                         ),
                     3,
                     cancellationToken
@@ -1111,15 +1111,15 @@ public sealed class PlayTools(PlaySession game)
         Run(async () =>
         {
             var who = game.Find(player);
-            var partner = game.With(() => who.Screens.State<TradeState>().Partner);
+            var partner = game.With(() => who.Screens.State<ClientTradeState>().Partner);
             if (partner.IsEmpty)
             {
                 throw new InvalidOperationException($"{who.Name} has no open trade. Use trade_invite first.");
             }
 
-            var version = game.With(() => who.Screens.State<TradeState>().Version);
+            var version = game.With(() => who.Screens.State<ClientTradeState>().Version);
             var rejections = game.With(() => who.Rejections);
-            var completes = game.With(() => who.Screens.State<TradeState>().PartnerConfirmed);
+            var completes = game.With(() => who.Screens.State<ClientTradeState>().PartnerConfirmed);
             await game.SendAsync(() =>
                     new TradeSender(who.Session.Commands).TradeConfirmAsync(partner, version, cancellationToken)
                 )
@@ -1131,15 +1131,15 @@ public sealed class PlayTools(PlaySession game)
                     () =>
                         game.With(() =>
                             who.Rejections > rejections
-                            || !who.Screens.State<TradeState>().IsOpen
-                            || (!completes && who.Screens.State<TradeState>().OwnConfirmed)
+                            || !who.Screens.State<ClientTradeState>().IsOpen
+                            || (!completes && who.Screens.State<ClientTradeState>().OwnConfirmed)
                         ),
                     3,
                     cancellationToken
                 )
                 .ConfigureAwait(false);
             return game.With(() =>
-                $"{game.Trade(who)}\n{(who.Screens.State<TradeState>().IsOpen ? string.Empty : who.Screens.State<TradeState>().Summary + "\n")}{Inventory(who)}\n{PlaySession.News(who)}"
+                $"{game.Trade(who)}\n{(who.Screens.State<ClientTradeState>().IsOpen ? string.Empty : who.Screens.State<ClientTradeState>().Summary + "\n")}{Inventory(who)}\n{PlaySession.News(who)}"
             );
         });
 
@@ -1155,7 +1155,7 @@ public sealed class PlayTools(PlaySession game)
         Run(async () =>
         {
             var who = game.Find(player);
-            var partner = game.With(() => who.Screens.State<TradeState>().Partner);
+            var partner = game.With(() => who.Screens.State<ClientTradeState>().Partner);
             if (partner.IsEmpty)
             {
                 throw new InvalidOperationException($"{who.Name} has no open trade to cancel.");
@@ -1172,8 +1172,8 @@ public sealed class PlayTools(PlaySession game)
                         game.With(() =>
                             who.Rejections > rejections
                             || (
-                                !who.Screens.State<TradeState>().IsOpen
-                                && who.Screens.State<TradeState>().Partner.IsEmpty
+                                !who.Screens.State<ClientTradeState>().IsOpen
+                                && who.Screens.State<ClientTradeState>().Partner.IsEmpty
                             )
                         ),
                     3,

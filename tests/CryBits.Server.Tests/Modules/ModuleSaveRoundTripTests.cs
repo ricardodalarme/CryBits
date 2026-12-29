@@ -95,7 +95,7 @@ public sealed class ModuleSaveRoundTripTests
                 [
                     .. record.State.Sections,
                     // The first save format stored the server's absolute ready tick.
-                    new Persistence.Models.ModuleSaveSection(
+                    new Persistence.Models.StoredModuleSection(
                         "mygame.mining",
                         1,
                         /*lang=json,strict*/

@@ -71,7 +71,7 @@ internal static class PersistenceTestKit
         );
     }
 
-    private static Contracts.Modules.ModuleSaveSection Captured(ModuleSaveSection section) =>
+    private static Contracts.Modules.ModuleSaveSection Captured(StoredModuleSection section) =>
         new(section.Name, section.Version, section.Data);
 
     public static CharacterRecord WithRecordState(CharacterRecord record, CharacterState state) =>

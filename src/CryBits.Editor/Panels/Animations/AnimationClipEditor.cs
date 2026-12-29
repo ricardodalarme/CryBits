@@ -526,7 +526,7 @@ public sealed class AnimationClipEditor : ViewModelBase
                         picture,
                         (int)Math.Round(ticks * 1000d / TicksPerSecond),
                         frame.Mirrored,
-                        AnimationMarks.MarkText(clip, step)
+                        AnimationMarkEditor.MarkText(clip, step)
                     )
                 );
             }

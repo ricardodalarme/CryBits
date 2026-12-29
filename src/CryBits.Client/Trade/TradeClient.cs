@@ -14,7 +14,7 @@ public sealed class TradeClient : IClientModule
     /// <inheritdoc />
     public void Configure(ClientBuilder client) =>
         client
-            .AddState(context => new TradeState(context, context.State<PlayerNames>()))
+            .AddState(context => new ClientTradeState(context, context.State<PlayerNames>()))
             // The server puts the receiver first.
             .HandleEvent<TradeUpdatedEvent>(
                 static (trade, events) =>
@@ -38,9 +38,13 @@ public sealed class TradeClient : IClientModule
                         TradeRaised.Create((ulong)trade.Tick.Value, events.KeyOf(trade.A), events.KeyOf(trade.B))
                     )
             )
-            .HandleClientEvent<TradeRaised>((trade, context) => context.State<TradeState>().Read(trade))
-            .HandleClientEvent<TradeUpdatedRaised>((updated, context) => context.State<TradeState>().Read(updated))
-            .HandleClientEvent<ReplicaResetRaised>((_, context) => context.State<TradeState>().ResetFromReplica());
+            .HandleClientEvent<TradeRaised>((trade, context) => context.State<ClientTradeState>().Read(trade))
+            .HandleClientEvent<TradeUpdatedRaised>(
+                (updated, context) => context.State<ClientTradeState>().Read(updated)
+            )
+            .HandleClientEvent<ReplicaResetRaised>(
+                (_, context) => context.State<ClientTradeState>().ResetFromReplica()
+            );
 
     private static ImmutableArray<ClientTradeOffer> Offers(TradeOfferList offers, int count)
     {

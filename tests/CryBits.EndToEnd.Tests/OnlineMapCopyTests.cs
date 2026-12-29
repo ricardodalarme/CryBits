@@ -78,9 +78,11 @@ public sealed partial class OnlineTwoPlayerTests
                     brunoScreens.Update();
                 }
 
-                Assert.True(aliceScreens.State<TradeState>().Invite(again.LocalPlayer.Key));
+                Assert.True(aliceScreens.State<ClientTradeState>().Invite(again.LocalPlayer.Key));
                 await WaitUntilAsync(
-                    () => brunoScreens.State<TradeState>().IsOpen && !aliceScreens.State<TradeState>().Waiting,
+                    () =>
+                        brunoScreens.State<ClientTradeState>().IsOpen
+                        && !aliceScreens.State<ClientTradeState>().Waiting,
                     () =>
                     {
                         Frame();
@@ -100,7 +102,9 @@ public sealed partial class OnlineTwoPlayerTests
                 );
                 Assert.Equal(CaveMap, carla.Runtime.Synchronizer.World.CurrentMap);
                 await WaitUntilAsync(
-                    () => !aliceScreens.State<TradeState>().IsOpen && !brunoScreens.State<TradeState>().IsOpen,
+                    () =>
+                        !aliceScreens.State<ClientTradeState>().IsOpen
+                        && !brunoScreens.State<ClientTradeState>().IsOpen,
                     () =>
                     {
                         Frame();
@@ -108,8 +112,8 @@ public sealed partial class OnlineTwoPlayerTests
                     },
                     ct
                 );
-                Assert.True(aliceScreens.State<TradeState>().Partner.IsEmpty);
-                Assert.True(brunoScreens.State<TradeState>().Partner.IsEmpty);
+                Assert.True(aliceScreens.State<ClientTradeState>().Partner.IsEmpty);
+                Assert.True(brunoScreens.State<ClientTradeState>().Partner.IsEmpty);
             }
 
             // Carla was inside when the server stopped. Her copy is gone, so she returns outside the door.

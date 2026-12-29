@@ -16,7 +16,7 @@ using CryBits.Gameplay.Shared.Quests;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Gameplay.Shared.Spells;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Persistence.Models;
+using CryBits.Persistence.Records;
 using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Saving;
 using CryBits.Server.Tests.Integration;
@@ -75,7 +75,7 @@ public sealed class CharacterSpawnerTests
         var record = TestData.Character("Alice", characterId: Guid.Parse("d2000000-0000-4000-8000-0000000000ae"));
         record = record.WithState(
             record.State.With(
-                new Persistence.Models.ModuleSaveSection(
+                new StoredModuleSection(
                     "rpg.custom_vitals",
                     1, /*lang=json,strict*/
                     "{\"current\":{\"sanity\":3}}"
@@ -104,14 +104,14 @@ public sealed class CharacterSpawnerTests
         record = record.WithState(
             record
                 .State.With(
-                    new Persistence.Models.ModuleSaveSection(
+                    new StoredModuleSection(
                         "rpg.spellbook",
                         1,
                         $$"""{"slots":[{"spell":{"value":"{{spell}}"},"readyAtTick":45}]}"""
                     )
                 )
                 .With(
-                    new Persistence.Models.ModuleSaveSection(
+                    new StoredModuleSection(
                         "rpg.hotbar",
                         1,
                         $$"""{"slots":[{},{},{},{"item":{"value":"{{spell}}"},"type":"Spell"}]}"""
@@ -141,7 +141,7 @@ public sealed class CharacterSpawnerTests
         var record = TestData.Character(characterId: Guid.Parse("d2000000-0000-4000-8000-0000000000aa"));
         record = record.WithState(
             record.State.With(
-                new Persistence.Models.ModuleSaveSection(
+                new StoredModuleSection(
                     "rpg.quest_log",
                     1,
                     $$"""{"entries":[{},{},{"quest":{"value":"{{quest.Value}}"},"kills0":1,"kills1":2,"done":true}]}"""
@@ -180,13 +180,13 @@ public sealed class CharacterSpawnerTests
                 Sections =
                 [
                     .. record.State.Sections,
-                    new Persistence.Models.ModuleSaveSection(
+                    new StoredModuleSection(
                         "mygame.mining",
                         1,
                         /*lang=json,strict*/
                         "{\"level\":3,\"experience\":25}"
                     ),
-                    new Persistence.Models.ModuleSaveSection(
+                    new StoredModuleSection(
                         "mygame.removed",
                         1, /*lang=json,strict*/
                         "{\"kept\":true}"

@@ -508,7 +508,7 @@ internal static class TestData
             [
                 TestSections.VitalsSection(new VitalPools(80, 20, 100, 30)),
                 TestSections.ProgressionSection(new ProgressionState(1234, 7, 2, 1, 2, 3, 4, 5)),
-                new ModuleSaveSection(
+                new StoredModuleSection(
                     "rpg.hotbar",
                     1,
                     $$"""{"slots":[{"item":{"value":"{{Guid.CreateVersion7()}}"},"type":"Inventory"}]}"""

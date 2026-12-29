@@ -6,7 +6,7 @@ using System.Threading.Channels;
 namespace CryBits.Cli.Mcp.Play;
 
 /// <summary>A real client window that takes one command at a time and says what is on screen.</summary>
-public sealed class ClientWindow : IDisposable
+public sealed class PlayClientWindow : IDisposable
 {
     private const string ReplyMarker = "@agent ";
 
@@ -26,7 +26,7 @@ public sealed class ClientWindow : IDisposable
     /// <param name="commands">The window's standard input.</param>
     /// <param name="picturePath">Where the window is asked to write pictures.</param>
     /// <param name="patience">The longest wait for one answer, or <see langword="null"/> for the default.</param>
-    public ClientWindow(TextWriter commands, string picturePath, TimeSpan? patience = null)
+    public PlayClientWindow(TextWriter commands, string picturePath, TimeSpan? patience = null)
     {
         _commands = commands;
         PicturePath = picturePath;
@@ -45,7 +45,7 @@ public sealed class ClientWindow : IDisposable
     /// <param name="arguments">The client's options besides <c>--game</c> and <c>--agent</c>.</param>
     /// <param name="player">The headless player this window replaces, or empty.</param>
     /// <returns>The window.</returns>
-    public static ClientWindow Start(string program, string folder, IEnumerable<string> arguments, string player)
+    public static PlayClientWindow Start(string program, string folder, IEnumerable<string> arguments, string player)
     {
         var start = new ProcessStartInfo("dotnet")
         {
@@ -60,7 +60,7 @@ public sealed class ClientWindow : IDisposable
         }
 
         var process = Process.Start(start) ?? throw new InvalidOperationException("The client did not start.");
-        var window = new ClientWindow(process.StandardInput, Path.Combine(folder, $"window-{process.Id}.png"))
+        var window = new PlayClientWindow(process.StandardInput, Path.Combine(folder, $"window-{process.Id}.png"))
         {
             Player = player,
             _process = process,

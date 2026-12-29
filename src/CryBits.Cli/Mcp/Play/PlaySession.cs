@@ -36,7 +36,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
     private readonly Dictionary<string, Player> _players = [with(StringComparer.OrdinalIgnoreCase)];
     private readonly Dictionary<EntityKey, string> _names = [];
-    private readonly Dictionary<string, ClientWindow> _windows = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, PlayClientWindow> _windows = [with(StringComparer.OrdinalIgnoreCase)];
     private CancellationTokenSource? _pumping;
     private Task _pump = Task.CompletedTask;
 
@@ -186,13 +186,13 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     /// <param name="player">The name it was opened with.</param>
     /// <param name="window">The window.</param>
     /// <returns>The window.</returns>
-    public ClientWindow OpenWindow(string player, ClientWindow window) => _windows[player] = window;
+    public PlayClientWindow OpenWindow(string player, PlayClientWindow window) => _windows[player] = window;
 
     /// <summary>The open window of a name.</summary>
     /// <param name="player">The name it was opened with.</param>
     /// <returns>The window.</returns>
     /// <exception cref="InvalidOperationException">No window is open for the name.</exception>
-    public ClientWindow Window(string player) =>
+    public PlayClientWindow Window(string player) =>
         _windows.TryGetValue(player, out var window)
             ? window
             : throw new InvalidOperationException($"No window is open for '{player}'. Call open_window.");
@@ -488,35 +488,35 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     {
         var screens = player.Screens;
         if (
-            !screens.State<TradeState>().IsOpen
-            && screens.State<TradeState>().Partner.IsEmpty
-            && screens.State<TradeState>().Offers.Count == 0
-            && screens.State<TradeState>().PartnerOffers.Count == 0
+            !screens.State<ClientTradeState>().IsOpen
+            && screens.State<ClientTradeState>().Partner.IsEmpty
+            && screens.State<ClientTradeState>().Offers.Count == 0
+            && screens.State<ClientTradeState>().PartnerOffers.Count == 0
         )
         {
             return "trade: (none)";
         }
 
         var partner =
-            screens.State<TradeState>().Partner.IsEmpty ? "(none)"
-            : player.World.TryGet(screens.State<TradeState>().Partner, out var other) ? Label(other)
-            : screens.State<TradeState>().Partner.ToString();
+            screens.State<ClientTradeState>().Partner.IsEmpty ? "(none)"
+            : player.World.TryGet(screens.State<ClientTradeState>().Partner, out var other) ? Label(other)
+            : screens.State<ClientTradeState>().Partner.ToString();
         var text = new StringBuilder();
         text.AppendLine(
             CultureInfo.InvariantCulture,
-            $"trade: {(screens.State<TradeState>().IsOpen ? "open" : "closed")} with {partner}"
+            $"trade: {(screens.State<ClientTradeState>().IsOpen ? "open" : "closed")} with {partner}"
         );
         text.AppendLine(
             CultureInfo.InvariantCulture,
-            $"  your offers: {TradeOffers(screens.State<TradeState>().Offers)}"
+            $"  your offers: {TradeOffers(screens.State<ClientTradeState>().Offers)}"
         );
         text.AppendLine(
             CultureInfo.InvariantCulture,
-            $"  their offers: {TradeOffers(screens.State<TradeState>().PartnerOffers)}"
+            $"  their offers: {TradeOffers(screens.State<ClientTradeState>().PartnerOffers)}"
         );
         text.Append(
             CultureInfo.InvariantCulture,
-            $"  confirmed: you {screens.State<TradeState>().OwnConfirmed}, them {screens.State<TradeState>().PartnerConfirmed}"
+            $"  confirmed: you {screens.State<ClientTradeState>().OwnConfirmed}, them {screens.State<ClientTradeState>().PartnerConfirmed}"
         );
         return text.ToString();
     }

@@ -223,8 +223,8 @@ public sealed class MonoGameRendererTests
             12,
             4,
             [
-                new FontGlyph('A', SpriteId, new RectF(0, 0, 8, 8), 0, 0, 10),
-                new FontGlyph('B', SpriteId, new RectF(8, 0, 8, 8), 0, 0, 10),
+                new RenderFontGlyph('A', SpriteId, new RectF(0, 0, 8, 8), 0, 0, 10),
+                new RenderFontGlyph('B', SpriteId, new RectF(8, 0, 8, 8), 0, 0, 10),
             ]
         );
         var batch = new RecordingSpriteBatch();

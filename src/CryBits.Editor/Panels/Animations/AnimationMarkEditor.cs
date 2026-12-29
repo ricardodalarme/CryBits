@@ -17,7 +17,7 @@ public sealed record MarkChoice(Guid Id, string Name)
 }
 
 /// <summary>What follows an animation and what happens at its steps.</summary>
-public sealed class AnimationMarks : ViewModelBase
+public sealed class AnimationMarkEditor : ViewModelBase
 {
     private const string Nothing = "Nothing";
 
@@ -27,7 +27,7 @@ public sealed class AnimationMarks : ViewModelBase
     private readonly ObservableCollection<MarkChoice> _effects = [];
     private bool _nextDropped;
 
-    internal AnimationMarks(AnimationsViewModel owner)
+    internal AnimationMarkEditor(AnimationsViewModel owner)
     {
         _owner = owner;
     }

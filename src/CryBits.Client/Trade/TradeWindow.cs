@@ -11,12 +11,12 @@ using Keys = Microsoft.Xna.Framework.Input.Keys;
 
 namespace CryBits.Client.Trade;
 
-/// <summary>The trade window: invite, offers from both sides, confirm and cancel. What it shows is <see cref="TradeState"/>.</summary>
+/// <summary>The trade window: invite, offers from both sides, confirm and cancel. What it shows is <see cref="ClientTradeState"/>.</summary>
 public sealed class TradeWindow(ScreenContext context) : ClientWindow(context)
 {
     private PlayerNames Names => Context.State<PlayerNames>();
 
-    private TradeState Trade => Context.State<TradeState>();
+    private ClientTradeState Trade => Context.State<ClientTradeState>();
 
     /// <inheritdoc />
     public override bool IsOpen

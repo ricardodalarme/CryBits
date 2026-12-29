@@ -46,7 +46,7 @@ public sealed class TextLayoutTests
             ascent: 12,
             descent: 4,
             [Glyph('A', 0, 0, 10), Glyph('B', 0, 0, 10)],
-            [new FontKerning('A', 'B', -2)]
+            [new RenderFontKerning('A', 'B', -2)]
         );
 
         var glyphs = TextLayout.Layout(atlas, "AB", new PointF(0, 0), Rgba.White, 0, 0, TextAlign.Left);
@@ -114,6 +114,6 @@ public sealed class TextLayoutTests
             glyphs.Select(glyph => Glyph(glyph.Codepoint, glyph.OffsetX, glyph.OffsetY, glyph.Advance))
         );
 
-    private static FontGlyph Glyph(char codepoint, int offsetX, int offsetY, int advance) =>
+    private static RenderFontGlyph Glyph(char codepoint, int offsetX, int offsetY, int advance) =>
         new(codepoint, PageId, new RectF(0, 0, 8, 8), offsetX, offsetY, advance);
 }
