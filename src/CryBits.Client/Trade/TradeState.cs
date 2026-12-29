@@ -394,11 +394,11 @@ public sealed class TradeState(ScreenContext context, PlayerNames names) : Scree
     {
         switch (raised)
         {
-            case TradeRaised:
-                RecordTrade(raised);
+            case TradeRaised trade:
+                RecordTrade(trade);
                 break;
-            case TradeUpdatedRaised:
-                RecordTradeUpdate(raised);
+            case TradeUpdatedRaised updated:
+                RecordTradeUpdate(updated);
                 break;
             case ReplicaResetRaised:
                 ResetTradeOnZoneChange();
@@ -406,9 +406,9 @@ public sealed class TradeState(ScreenContext context, PlayerNames names) : Scree
         }
     }
 
-    private void RecordTradeUpdate(in ClientEvent raised)
+    private void RecordTradeUpdate(in TradeUpdatedRaised raised)
     {
-        var change = (TradeChangeKind)raised.Detail;
+        var change = raised.Change;
         var self = Context.Player.Key;
         if (self.IsEmpty)
         {
@@ -429,7 +429,7 @@ public sealed class TradeState(ScreenContext context, PlayerNames names) : Scree
             _names.Remember(partner);
         }
 
-        Version = raised.Amount;
+        Version = raised.Version;
         OwnConfirmed = raised.OwnConfirmed;
         PartnerConfirmed = raised.PartnerConfirmed;
         _tradeOffers.Clear();

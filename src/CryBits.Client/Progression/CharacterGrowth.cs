@@ -44,15 +44,15 @@ public sealed class CharacterGrowth(ScreenContext context) : ScreenPart(context)
     /// <inheritdoc />
     public override void OnEvent(in ClientEvent raised)
     {
-        if (raised is not LevelUpRaised || raised.Subject != Context.Player.Key)
+        if (raised is not LevelUpRaised level || level.Subject != Context.Player.Key)
         {
             return;
         }
 
-        Context.Player.Level = raised.Amount;
-        Context.State<ChatLog>().Add(Context.Texts.Format("ui.chat.level_up", "You reached level {0}!", raised.Amount));
-        var notice = Context.Texts.Format("ui.notice.level_up", "Level {0}!", raised.Amount);
-        var gained = OwnClass is { } own ? Summary.Gained(own, raised.Amount) : string.Empty;
+        Context.Player.Level = level.Amount;
+        Context.State<ChatLog>().Add(Context.Texts.Format("ui.chat.level_up", "You reached level {0}!", level.Amount));
+        var notice = Context.Texts.Format("ui.notice.level_up", "Level {0}!", level.Amount);
+        var gained = OwnClass is { } own ? Summary.Gained(own, level.Amount) : string.Empty;
         if (gained.Length > 0)
         {
             Context.State<ChatLog>().Add(gained);

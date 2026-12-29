@@ -123,7 +123,7 @@ public sealed class BankState(ScreenContext context) : ScreenPart(context), Inve
 
         switch (raised)
         {
-            case BankShownRaised when raised.Bank is { } part:
+            case BankShownRaised shown when shown.Bank is { } part:
                 Receive(part);
                 break;
             case BankClosedRaised:

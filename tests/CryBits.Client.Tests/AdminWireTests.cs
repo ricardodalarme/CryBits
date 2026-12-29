@@ -107,22 +107,22 @@ public sealed class AdminWireTests
             MessageChannel.Control,
             new AdminCommandResult(2, "The requester is not allowed to run 'teleport'.")
         );
-        ClientEvent? observed = null;
+        string? observed = null;
         for (var attempt = 0; attempt < 100 && observed is null; attempt++)
         {
             await Task.Delay(10, ct);
             session.Pump();
             while (reader.TryRead(out var next))
             {
-                if (next is ChatRaised)
+                if (next is ChatRaised chat)
                 {
-                    observed = next;
+                    observed = chat.Message;
                 }
             }
         }
 
         Assert.NotNull(observed);
-        Assert.Contains("not allowed", observed.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("not allowed", observed, StringComparison.OrdinalIgnoreCase);
 
         var moderation = await session.Commands.SendModerationCommandAsync(
             AdminActionKind.Ban,
@@ -150,22 +150,22 @@ public sealed class AdminWireTests
                 "This action needs a second member of staff to run the same command within 5 minutes."
             )
         );
-        ClientEvent? waiting = null;
+        string? waiting = null;
         for (var attempt = 0; attempt < 100 && waiting is null; attempt++)
         {
             await Task.Delay(10, ct);
             session.Pump();
             while (reader.TryRead(out var next))
             {
-                if (next is ChatRaised)
+                if (next is ChatRaised chat)
                 {
-                    waiting = next;
+                    waiting = chat.Message;
                 }
             }
         }
 
         Assert.NotNull(waiting);
-        Assert.Contains("second member", waiting.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("second member", waiting, StringComparison.OrdinalIgnoreCase);
         await session.DisposeAsync();
     }
 

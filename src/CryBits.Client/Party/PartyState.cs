@@ -248,17 +248,17 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
     /// <inheritdoc />
     public override void OnEvent(in ClientEvent raised)
     {
-        if (raised is PartyRaised)
+        if (raised is PartyRaised party)
         {
-            RecordParty(raised);
+            RecordParty(party);
         }
-        else if (raised is PartyRosterRaised)
+        else if (raised is PartyRosterRaised roster)
         {
-            RecordPartyRoster(raised);
+            RecordPartyRoster(roster);
         }
     }
 
-    private void RecordPartyRoster(in ClientEvent raised)
+    private void RecordPartyRoster(in PartyRosterRaised raised)
     {
         _partyMembers.Clear();
         _partyRoster.Clear();
@@ -285,10 +285,10 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
         Waiting = false;
     }
 
-    private void RecordParty(in ClientEvent raised)
+    private void RecordParty(in PartyRaised raised)
     {
         var changed = raised.Subject;
-        var kind = (PartyChangeKind)raised.Detail;
+        var kind = raised.Change;
         var self = !Context.Player.Key.IsEmpty && changed == Context.Player.Key;
         if (self)
         {

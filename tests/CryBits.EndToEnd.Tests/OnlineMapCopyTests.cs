@@ -202,7 +202,8 @@ public sealed partial class OnlineTwoPlayerTests
                 ContentRevision.New(),
                 ContentSchemaVersion.Current,
                 Strict: true,
-                Path.Combine(output.FullName, GameContent.BundleName)
+                Path.Combine(output.FullName, GameContent.BundleName),
+                Effects: CryBits.Gameplay.Shared.Registration.RpgShared.Model.Effects
             )
         );
         source.Delete(recursive: true);

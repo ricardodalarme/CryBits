@@ -89,15 +89,15 @@ public sealed class SoundBoard : IDisposable
         {
             // Its own player heard the swing on the key press.
             SwungRaised when raised.Subject != self => "swing",
-            DamageRaised when raised.Target != self && raised.Subject != self => null,
-            DamageRaised => (HitOutcome)raised.Detail switch
+            DamageRaised damage when damage.Target != self && damage.Subject != self => null,
+            DamageRaised damage => damage.Outcome switch
             {
                 HitOutcome.Miss or HitOutcome.Dodge => "miss",
                 HitOutcome.Block => "block",
                 HitOutcome.Absorbed => "shield",
                 HitOutcome.Immune => "immune",
                 HitOutcome.Heal => "heal",
-                _ => raised.Target == self ? "hurt" : "hit",
+                _ => damage.Target == self ? "hurt" : "hit",
             },
             EntityDiedRaised => raised.Subject == self ? "death" : "kill",
             LevelUpRaised when raised.Subject == self => "levelup",

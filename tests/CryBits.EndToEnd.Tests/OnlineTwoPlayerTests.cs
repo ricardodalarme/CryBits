@@ -258,9 +258,9 @@ public sealed partial class OnlineTwoPlayerTests
             while (marks.TryRead(out var raised))
             {
                 fell |=
-                    raised is MapMarksRaised
-                    && raised.Map != village
-                    && raised.Marks.Any(static mark => mark.Kind == MapMarkKind.Death);
+                    raised is MapMarksRaised marked
+                    && marked.Map != village
+                    && marked.Marks.Any(static mark => mark.Kind == MapMarkKind.Death);
             }
         }
 
@@ -441,9 +441,9 @@ public sealed partial class OnlineTwoPlayerTests
                     await JoinAsync(client, "gift_player", "Alice", ct);
                     var events = client.Runtime.Events.Subscribe();
                     var (keeper, dialogue) = await TalkToShopkeeperAsync(client, events, ct);
-                    Assert.Equal(0b101111, dialogue.Detail);
+                    Assert.Equal(0b101111, dialogue.Choices);
                     var before = Count(client, potion);
-                    await client.Commands.ChooseDialogueAsync(dialogue.Amount, 2, ct);
+                    await client.Commands.ChooseDialogueAsync(dialogue.Node, 2, ct);
                     await WaitUntilAsync(() => Count(client, potion) == before + 2, client.Pump, ct);
                     AssertOk(await client.DisconnectAsync(ct));
                 }
@@ -451,7 +451,7 @@ public sealed partial class OnlineTwoPlayerTests
                 await using var again = server.Client();
                 await LogInAndSelectAsync(again, "gift_player", ct);
                 var reread = again.Runtime.Events.Subscribe();
-                Assert.Equal(0b101011, (await TalkToShopkeeperAsync(again, reread, ct)).Dialogue.Detail);
+                Assert.Equal(0b101011, (await TalkToShopkeeperAsync(again, reread, ct)).Dialogue.Choices);
                 AssertOk(await again.DisconnectAsync(ct));
             }
 
@@ -459,7 +459,7 @@ public sealed partial class OnlineTwoPlayerTests
             await using var last = restarted.Client();
             await LogInAndSelectAsync(last, "gift_player", ct);
             var after = last.Runtime.Events.Subscribe();
-            Assert.Equal(0b101011, (await TalkToShopkeeperAsync(last, after, ct)).Dialogue.Detail);
+            Assert.Equal(0b101011, (await TalkToShopkeeperAsync(last, after, ct)).Dialogue.Choices);
         }
         finally
         {
@@ -617,7 +617,7 @@ public sealed partial class OnlineTwoPlayerTests
         AssertOk(await client.Characters.SelectCharacterAsync(character.Id, ct));
     }
 
-    private static async Task<(ReplicaEntity Keeper, ClientEvent Dialogue)> TalkToShopkeeperAsync(
+    private static async Task<(ReplicaEntity Keeper, DialogueShownRaised Dialogue)> TalkToShopkeeperAsync(
         LiveClientSession client,
         ClientEventReader events,
         CancellationToken ct
@@ -670,11 +670,11 @@ public sealed partial class OnlineTwoPlayerTests
         await FaceAsync(client, keeper.Position.World, ct);
         await client.Commands.InteractAsync(keeper.Key, ct);
         var dialogue = await NextAsync<DialogueShownRaised>(client, events, ct);
-        Assert.Equal(0, dialogue.Amount);
-        Assert.Equal(0b101111, dialogue.Detail);
+        Assert.Equal(0, dialogue.Node);
+        Assert.Equal(0b101111, dialogue.Choices);
 
         // The merchant offers Trade, Ask about the ring, a newcomer gift and Goodbye; Trade opens the shop.
-        await client.Commands.ChooseDialogueAsync(dialogue.Amount, 0, ct);
+        await client.Commands.ChooseDialogueAsync(dialogue.Node, 0, ct);
         var shop = (await NextAsync<ShopOpenedRaised>(client, events, ct)).ShopId;
         var potion = new ContentId<ItemDefinition>(Guid.Parse("3f3fbc82-1cc1-57c1-8981-958a3893510d"));
         var gold = new ContentId<ItemDefinition>(Guid.Parse("eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3"));
@@ -697,7 +697,7 @@ public sealed partial class OnlineTwoPlayerTests
 
         await client.Commands.BuyAsync(shop, potion, 10, ct);
         var refused = await NextAsync<CommandRejectedRaised>(client, events, ct);
-        Assert.Equal((int)CommandRejectionReason.NotEnoughCurrency, refused.Detail);
+        Assert.Equal(CommandRejectionReason.NotEnoughCurrency, refused.Reason);
 
         // Walking away closes the shop.
         var away = keeper.Position.World with { X = keeper.Position.World.X - (8 * 1024) };
@@ -862,8 +862,8 @@ public sealed partial class OnlineTwoPlayerTests
                 while (events.TryRead(out var raised))
                 {
                     if (
-                        raised is ChatRaised
-                        && (raised.Message ?? string.Empty).Contains("TopSecretChatNine", StringComparison.Ordinal)
+                        raised is ChatRaised chat
+                        && (chat.Message ?? string.Empty).Contains("TopSecretChatNine", StringComparison.Ordinal)
                     )
                     {
                         sawChat = true;
@@ -925,22 +925,25 @@ public sealed partial class OnlineTwoPlayerTests
         return -1;
     }
 
-    private static async Task<ClientEvent> NextAsync<TRaised>(
+    private static async Task<TRaised> NextAsync<TRaised>(
         LiveClientSession client,
         ClientEventReader events,
         CancellationToken ct
     )
         where TRaised : ClientEvent
     {
-        ClientEvent found = null!;
+        TRaised found = null!;
         var matched = false;
         await WaitUntilAsync(
             () =>
             {
                 while (!matched && events.TryRead(out var raised))
                 {
-                    matched = raised is TRaised;
-                    found = raised;
+                    if (raised is TRaised match)
+                    {
+                        matched = true;
+                        found = match;
+                    }
                 }
 
                 return matched;
@@ -1260,7 +1263,7 @@ public sealed partial class OnlineTwoPlayerTests
                 await FaceAsync(alice, keeper.Position.World, shopDeadline.Token);
                 await alice.Commands.InteractAsync(keeper.Key, shopDeadline.Token);
                 var dialogue = await NextAsync<DialogueShownRaised>(alice, events, shopDeadline.Token);
-                await alice.Commands.ChooseDialogueAsync(dialogue.Amount, 0, shopDeadline.Token);
+                await alice.Commands.ChooseDialogueAsync(dialogue.Node, 0, shopDeadline.Token);
                 var shop = (await NextAsync<ShopOpenedRaised>(alice, events, shopDeadline.Token)).ShopId;
                 var potionsBefore = Count(alice, potion);
                 var goldBefore = Count(alice, gold);
@@ -1713,7 +1716,8 @@ public sealed partial class OnlineTwoPlayerTests
                 ContentRevision.New(),
                 ContentSchemaVersion.Current,
                 Strict: true,
-                Path.Combine(output, GameContent.BundleName)
+                Path.Combine(output, GameContent.BundleName),
+                Effects: CryBits.Gameplay.Shared.Registration.RpgShared.Model.Effects
             )
         );
         Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics.Select(d => d.Message)));

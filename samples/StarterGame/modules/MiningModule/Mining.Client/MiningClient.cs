@@ -16,6 +16,9 @@ public sealed record OreMined : ClientEvent
 {
     /// <summary>The ore that was mined.</summary>
     public required ContentId<OreDefinition> Ore { get; init; }
+
+    /// <summary>The experience one swing gave.</summary>
+    public int Amount { get; init; }
 }
 
 public sealed class MiningClient : IClientModule

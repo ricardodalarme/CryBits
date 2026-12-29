@@ -130,7 +130,7 @@ public sealed class ProfileWindow(ScreenContext context, ITargetedPlayer target)
             return;
         }
 
-        if (raised is not PlayerInspectedRaised || raised.Seen is not { } seen)
+        if (raised is not PlayerInspectedRaised inspected || inspected.Seen is not { } seen)
         {
             return;
         }

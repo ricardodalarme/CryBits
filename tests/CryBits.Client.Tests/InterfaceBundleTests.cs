@@ -23,7 +23,8 @@ public sealed class InterfaceBundleTests
                     ContentRevision.New(),
                     ContentSchemaVersion.Current,
                     Strict: true,
-                    Path.Combine(output, "content.cbz")
+                    Path.Combine(output, "content.cbz"),
+                    Effects: CryBits.Gameplay.Shared.Registration.RpgShared.Model.Effects
                 )
             );
             Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics.Select(d => d.Message)));
@@ -92,7 +93,8 @@ public sealed class InterfaceBundleTests
                     revision,
                     ContentSchemaVersion.Current,
                     Strict: true,
-                    Path.Combine(output, "content.cbz")
+                    Path.Combine(output, "content.cbz"),
+                    Effects: CryBits.Gameplay.Shared.Registration.RpgShared.Model.Effects
                 )
             );
             Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics.Select(d => d.Message)));

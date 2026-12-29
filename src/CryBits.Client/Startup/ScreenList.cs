@@ -170,9 +170,9 @@ public sealed class ScreenList
         while (_events.TryRead(out var raised))
         {
             eventsRead = true;
-            if (raised is CommandRejectedRaised)
+            if (raised is CommandRejectedRaised rejected)
             {
-                Refused((CommandRejectionReason)raised.Detail, raised.Message);
+                Refused(rejected.Reason, rejected.Message);
                 continue;
             }
 

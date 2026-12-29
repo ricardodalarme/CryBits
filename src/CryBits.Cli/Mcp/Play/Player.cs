@@ -230,9 +230,9 @@ public sealed class Player : IAsyncDisposable
 
         switch (happened)
         {
-            case DialogueShownRaised:
-                DialogueId = happened.DialogueId;
-                DialogueNode = happened.Amount;
+            case DialogueShownRaised shown:
+                DialogueId = shown.DialogueId;
+                DialogueNode = shown.Node;
                 InteractionChanges++;
                 break;
             case DialogueClosedRaised:

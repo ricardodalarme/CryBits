@@ -59,12 +59,12 @@ public sealed class CombatState(ScreenContext context) : ScreenPart(context)
         switch (raised)
         {
             // Healing starts no fight and picks no target.
-            case DamageRaised
-                when (HitOutcome)raised.Detail != HitOutcome.Heal && raised.Subject == self && raised.Target != self:
-                Record(raised.Target);
+            case DamageRaised damage
+                when damage.Outcome != HitOutcome.Heal && damage.Subject == self && damage.Target != self:
+                Record(damage.Target);
                 break;
-            case DamageRaised when (HitOutcome)raised.Detail != HitOutcome.Heal && raised.Target == self:
-                Record(raised.Subject);
+            case DamageRaised damage when damage.Outcome != HitOutcome.Heal && damage.Target == self:
+                Record(damage.Subject);
                 break;
             case ReplicaResetRaised:
             case EntityDiedRaised when raised.Subject == self:

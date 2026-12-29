@@ -42,10 +42,13 @@ internal sealed partial class WorldView
 
     /// <summary>The seconds a damage or what it shows waits: only a blow that reaches its target has a marked step.</summary>
     public double HitDelaySeconds(in ClientEvent raised) =>
-        raised is DamageRaised { Source: DamageSource.Swing } && (HitOutcome)raised.Detail != HitOutcome.Heal
-            ? HitDelaySeconds(raised.Subject)
-        : raised is VisualCueRaised { OnBlow: true } ? HitDelaySeconds(raised.Target)
-        : 0;
+        raised switch
+        {
+            DamageRaised { Source: DamageSource.Swing } damage when damage.Outcome != HitOutcome.Heal =>
+                HitDelaySeconds(damage.Subject),
+            VisualCueRaised { OnBlow: true } cue => HitDelaySeconds(cue.Target),
+            _ => 0,
+        };
 
     private AssetDescriptor? BodyOf(ReplicaEntity entity) =>
         _content.Assets.TryGet(CharacterLookResolver.BodySheet(entity, _content.Definitions), out var asset)
@@ -128,9 +131,9 @@ internal sealed partial class WorldView
             return false;
         }
 
-        if (raised is DamageRaised)
+        if (raised is DamageRaised damage)
         {
-            _animationCues.Swing(raised, _animationTick);
+            _animationCues.Swing(damage, _animationTick);
         }
 
         _landing.Add((wait, raised));
@@ -149,9 +152,9 @@ internal sealed partial class WorldView
             }
 
             _landing.RemoveAt(index--);
-            if (raised is DamageRaised)
+            if (raised is DamageRaised damage)
             {
-                _animationCues.Flinch(raised, _animationTick);
+                _animationCues.Flinch(damage, _animationTick);
             }
 
             StartVisual(raised);

@@ -14,7 +14,7 @@ public sealed class GatheringState(ScreenContext context) : ScreenPart(context)
     /// <inheritdoc />
     public override void OnEvent(in ClientEvent raised)
     {
-        if (raised is not GatheredRaised || raised.Subject != Context.Player.Key)
+        if (raised is not GatheredRaised gathered || gathered.Subject != Context.Player.Key)
         {
             return;
         }
@@ -22,12 +22,12 @@ public sealed class GatheringState(ScreenContext context) : ScreenPart(context)
         Context
             .State<ChatLog>()
             .Add(
-                Context.Content.Definitions.Items.TryGet(raised.ItemId, out var item)
+                Context.Content.Definitions.Items.TryGet(gathered.ItemId, out var item)
                     ? Context.Texts.Format(
                         "ui.gathering.got",
                         "You got {0} x{1}.",
                         Context.Texts.Text(item.Name),
-                        raised.Amount
+                        gathered.Amount
                     )
                     : Context.Texts.Local("ui.gathering.nothing", "You found nothing this time.")
             );

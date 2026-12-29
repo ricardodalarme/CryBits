@@ -95,7 +95,8 @@ internal sealed class CompiledContentFixture : IDisposable
                 Revision,
                 ContentSchemaVersion.Current,
                 Strict: true,
-                output
+                output,
+                Effects: CryBits.Gameplay.Shared.Registration.RpgShared.Model.Effects
             )
         );
 

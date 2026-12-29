@@ -74,13 +74,13 @@ public sealed class CombatLogWindow(ScreenContext context) : ClientWindow(contex
     /// <inheritdoc />
     public override void OnEvent(in ClientEvent raised)
     {
-        if (raised is not DamageRaised)
+        if (raised is not DamageRaised damage)
         {
             return;
         }
 
         var self = Context.Player.Key;
-        _lines.Add((raised.Subject == self, raised.Target == self, HitText.Of(Context, raised)));
+        _lines.Add((damage.Subject == self, damage.Target == self, HitText.Of(Context, damage)));
         if (_lines.Count > Capacity)
         {
             _lines.RemoveAt(0);

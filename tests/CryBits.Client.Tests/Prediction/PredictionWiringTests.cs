@@ -217,8 +217,7 @@ public sealed class PredictionWiringTests
             rejected = next;
         }
 
-        Assert.IsType<CommandRejectedRaised>(rejected);
-        Assert.Equal((int)CommandRejectionReason.InvalidState, rejected.Detail);
+        Assert.Equal(CommandRejectionReason.InvalidState, Assert.IsType<CommandRejectedRaised>(rejected).Reason);
     }
 
     private static byte[] Encode<T>(T message)

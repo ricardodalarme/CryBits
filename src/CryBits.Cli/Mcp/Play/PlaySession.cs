@@ -925,37 +925,37 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     private string Who(EntityKey key) => _names.GetValueOrDefault(key, key.IsEmpty ? "nobody" : "someone");
 
     // Says why the number is what it is, as the combat log does.
-    private static string Hit(in ClientEvent happened, string attacker, string target) =>
-        (HitOutcome)happened.Detail switch
+    private static string Hit(in DamageRaised happened, string attacker, string target) =>
+        happened.Outcome switch
         {
             HitOutcome.Miss => $"{attacker} missed {target}",
             HitOutcome.Dodge => $"{target} dodged {attacker}",
             HitOutcome.Immune => $"{target} is immune to {attacker}",
-            HitOutcome.Absorbed => $"{target}'s shield stopped {attacker} ({happened.Price})",
-            HitOutcome.Heal => $"{attacker} healed {target} for {happened.Amount}",
-            HitOutcome.Critical => $"{attacker} hit {target} for {happened.Amount} (critical)",
-            HitOutcome.Block => $"{attacker} hit {target} for {happened.Amount} (blocked part)",
-            _ => $"{attacker} hit {target} for {happened.Amount}",
+            HitOutcome.Absorbed => $"{target}'s shield stopped {attacker} ({happened.ShieldAbsorbed})",
+            HitOutcome.Heal => $"{attacker} healed {target} for {happened.DamageAmount}",
+            HitOutcome.Critical => $"{attacker} hit {target} for {happened.DamageAmount} (critical)",
+            HitOutcome.Block => $"{attacker} hit {target} for {happened.DamageAmount} (blocked part)",
+            _ => $"{attacker} hit {target} for {happened.DamageAmount}",
         };
 
     private string? Describe(Player player, ClientEvent happened) =>
         happened switch
         {
-            ChatRaised => $"chat {Who(happened.Subject)}: {happened.Message}",
-            EventCueRaised when happened.Detail == EventCueEvent.CommandListed => CommandListed(happened),
-            EventCueRaised => happened.CueCommand(Content) switch
+            ChatRaised chat => $"chat {Who(chat.Subject)}: {chat.Message}",
+            EventCueRaised cue when cue.Page == EventCueEvent.CommandListed => CommandListed(cue),
+            EventCueRaised cue => cue.CueCommand(Content) switch
             {
-                NoticeCommand notice => $"notice: {Filled(player, notice, happened.TextValues)}",
+                NoticeCommand notice => $"notice: {Filled(player, notice, cue.TextValues)}",
                 SoundCommand played => $"sound: {played.Sound.Value:D}",
                 MusicCommand music => music.Music.IsEmpty ? "music: the map's own" : $"music: {music.Music.Value:D}",
                 _ => null,
             },
-            DamageRaised => Hit(happened, Who(happened.Subject), Who(happened.Target)),
-            EntityDiedRaised => $"{Who(happened.Subject)} died (killer: {Who(happened.Target)})",
-            LevelUpRaised => $"{Who(happened.Subject)} reached level {happened.Amount}",
-            ShopRaised =>
-                $"shop: {Who(happened.Subject)} {(happened.Detail != 0 ? "bought" : "sold")} {happened.Amount} {ItemName(happened.Item)} for {happened.Price}",
-            CommandRejectedRaised => $"REJECTED by server: {(CommandRejectionReason)happened.Detail}",
+            DamageRaised damage => Hit(damage, Who(damage.Subject), Who(damage.Target)),
+            EntityDiedRaised died => $"{Who(died.Subject)} died (killer: {Who(died.Target)})",
+            LevelUpRaised level => $"{Who(level.Subject)} reached level {level.Amount}",
+            ShopRaised trade =>
+                $"shop: {Who(trade.Subject)} {(trade.Bought ? "bought" : "sold")} {trade.Amount} {ItemName(trade.Item)} for {trade.Price}",
+            CommandRejectedRaised rejected => $"REJECTED by server: {rejected.Reason}",
             // A keyframe spawns everything again, so only the first sight of an item is news.
             EntitySpawnedRaised
                 when player.World.TryGet(happened.Subject, out var seen)
@@ -964,11 +964,10 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
             _ => null,
         };
 
-    private string? CommandListed(ClientEvent happened) =>
-        Guid.TryParse(happened.Message, out var id)
-        && Content.Definitions.Events.TryGet(new ContentId<EventDefinition>(id), out var definition)
-        && (uint)happened.Amount < (uint)definition.Pages.Length
-            ? $"command: /{definition.Pages[happened.Amount].About}"
+    private string? CommandListed(in EventCueRaised happened) =>
+        Content.Definitions.Events.TryGet(new ContentId<EventDefinition>(happened.EventId), out var definition)
+        && (uint)happened.Page < (uint)definition.Pages.Length
+            ? $"command: /{definition.Pages[happened.Page].About}"
             : null;
 
     /// <summary>Takes over a player joined elsewhere, as a replay does.</summary>

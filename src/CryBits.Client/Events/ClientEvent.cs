@@ -33,45 +33,6 @@ public abstract record ClientEvent
     /// <summary>The second entity involved, or <see cref="EntityKey.Empty"/>.</summary>
     public EntityKey Target { get; init; }
 
-    /// <summary>A count: damage, item amount, or level.</summary>
-    public int Amount { get; init; }
-
-    /// <summary>The total price of a shop transaction, or zero.</summary>
-    public int Price { get; init; }
-
-    /// <summary>A number whose meaning the event type gives.</summary>
-    public int Detail { get; init; }
-
-    /// <summary>The chat channel, for chat events.</summary>
-    public ChatChannel Channel { get; init; }
-
-    /// <summary>The command word of a chat line's channel, or empty.</summary>
-    public string Command { get; init; } = string.Empty;
-
-    /// <summary>The name of a chat line's writer as the server has it.</summary>
-    public string FromName { get; init; } = string.Empty;
-
-    /// <summary>The name of a private line's recipient.</summary>
-    public string ToName { get; init; } = string.Empty;
-
-    /// <summary>The item involved, for shop events.</summary>
-    public ContentId<ItemDefinition> Item { get; init; }
-
-    /// <summary>The chat text, or <see langword="null"/>.</summary>
-    public string? Message { get; init; }
-
-    /// <summary>Gets what did the damage, for <see cref="DamageRaised"/>.</summary>
-    public DamageSource Source { get; init; }
-
-    /// <summary>Gets the shop, for <see cref="ShopOpenedRaised"/>.</summary>
-    public ContentId<ShopDefinition> ShopId { get; init; }
-
-    /// <summary>Gets the crafting place, for <see cref="CraftingOpenedRaised"/>.</summary>
-    public ContentId<CraftingStationDefinition> StationId { get; init; }
-
-    /// <summary>Gets the recipe, for <see cref="CraftedRaised"/> and <see cref="CraftFailedRaised"/>.</summary>
-    public ContentId<RecipeDefinition> RecipeId { get; init; }
-
     /// <summary>Creates a crafting-opened event.</summary>
     public static ClientEvent CraftingOpened(
         ulong serverTick,
@@ -107,9 +68,6 @@ public abstract record ClientEvent
             RecipeId = recipe,
         };
 
-    /// <summary>Gets whether the player meets what the recipe requires, for <see cref="RecipeCheckedRaised"/>.</summary>
-    public bool Allowed { get; init; }
-
     /// <summary>Creates a recipe-checked event.</summary>
     public static ClientEvent RecipeChecked(
         ulong serverTick,
@@ -134,9 +92,6 @@ public abstract record ClientEvent
             RecipeId = recipe,
         };
 
-    /// <summary>Gets the profession, for <see cref="ProfessionLevelRaised"/>.</summary>
-    public ContentId<ProfessionDefinition> ProfessionId { get; init; }
-
     /// <summary>Creates a profession-level event.</summary>
     public static ClientEvent ProfessionLevel(
         ulong serverTick,
@@ -149,11 +104,8 @@ public abstract record ClientEvent
             ServerTick = serverTick,
             Subject = entity,
             ProfessionId = profession,
-            Amount = level,
+            Level = level,
         };
-
-    /// <summary>Gets the item received, for <see cref="GatheredRaised"/>; empty when nothing was found.</summary>
-    public ContentId<ItemDefinition> ItemId { get; init; }
 
     /// <summary>Creates a gathered event.</summary>
     public static ClientEvent Gathered(
@@ -169,12 +121,6 @@ public abstract record ClientEvent
             ItemId = item,
             Amount = amount,
         };
-
-    /// <summary>Gets the bank and what it holds, for <see cref="BankShownRaised"/>.</summary>
-    public BankShownEvent? Bank { get; init; }
-
-    /// <summary>Gets what was seen, for <see cref="PlayerInspectedRaised"/>.</summary>
-    public InspectionNotice? Seen { get; init; }
 
     /// <summary>Creates an event for what another player leaves open.</summary>
     public static ClientEvent PlayerInspected(EntityKey viewer, InspectionNotice seen) =>
@@ -197,38 +143,6 @@ public abstract record ClientEvent
     /// <summary>Creates a bank-closed event.</summary>
     public static ClientEvent BankClosed(ulong serverTick, EntityKey entity) =>
         new BankClosedRaised { ServerTick = serverTick, Subject = entity };
-
-    /// <summary>Gets the speaker NPC, for <see cref="DialogueShownRaised"/>.</summary>
-    public ContentId<NpcDefinition> SpeakerId { get; init; }
-
-    /// <summary>
-    /// Gets the conversation, for <see cref="DialogueShownRaised"/>, or empty for a single line.
-    /// </summary>
-    public ContentId<DialogueDefinition> DialogueId { get; init; }
-
-    /// <summary>Gets the members of the party pushed by a <see cref="PartyRosterRaised"/> event.</summary>
-    public ImmutableArray<ClientPartyMember> PartyMembers { get; init; }
-
-    /// <summary>Gets the marks of a <see cref="MapMarksRaised"/> event.</summary>
-    public ImmutableArray<MapMark> Marks { get; init; }
-
-    /// <summary>Gets the map of a <see cref="MapMarksRaised"/> event.</summary>
-    public MapId Map { get; init; }
-
-    /// <summary>Gets the chunks of a <see cref="MapExploredRaised"/> event.</summary>
-    public ImmutableArray<ExploredChunk> Chunks { get; init; }
-
-    /// <summary>Gets the local player's offers in a <see cref="TradeUpdatedRaised"/> event.</summary>
-    public ImmutableArray<ClientTradeOffer> OwnOffers { get; init; }
-
-    /// <summary>Gets the partner's offers in a <see cref="TradeUpdatedRaised"/> event.</summary>
-    public ImmutableArray<ClientTradeOffer> PartnerOffers { get; init; }
-
-    /// <summary>Gets whether the local player confirmed the trade version in a trade event.</summary>
-    public bool OwnConfirmed { get; init; }
-
-    /// <summary>Gets whether the partner confirmed the trade version in a trade event.</summary>
-    public bool PartnerConfirmed { get; init; }
 
     /// <summary>Creates a report of explored ground.</summary>
     public static ClientEvent Explored(MapId map, ImmutableArray<ExploredChunk> chunks) =>
@@ -287,8 +201,8 @@ public abstract record ClientEvent
         {
             ServerTick = serverTick,
             Subject = entity,
-            Amount = node,
-            Detail = choices,
+            Node = node,
+            Choices = choices,
             SpeakerId = speaker,
             DialogueId = dialogue,
         };
@@ -327,9 +241,9 @@ public abstract record ClientEvent
             ServerTick = serverTick,
             Subject = attacker,
             Target = victim,
-            Amount = amount,
-            Price = shieldAbsorbed,
-            Detail = (int)resolved,
+            DamageAmount = amount,
+            ShieldAbsorbed = shieldAbsorbed,
+            Outcome = resolved,
             Source = source,
         };
     }
@@ -354,46 +268,11 @@ public abstract record ClientEvent
         {
             ServerTick = serverTick,
             Subject = player,
-            Amount = page,
-            Detail = step,
-            Message = eventId.ToString("D"),
+            EventId = eventId,
+            Page = page,
+            Step = step,
             TextValues = values,
         };
-
-    /// <summary>The values of the text codes, for <see cref="EventCueRaised"/>.</summary>
-    public ImmutableArray<string> TextValues { get; init; }
-
-    /// <summary>The command a cue names, or <see langword="null"/> when the content does not have it.</summary>
-    /// <param name="content">The loaded content.</param>
-    /// <returns>The command.</returns>
-    public EventCommand? CueCommand(ContentSnapshot content)
-    {
-        ArgumentNullException.ThrowIfNull(content);
-        if (
-            this is not EventCueRaised
-            || !Guid.TryParse(Message, out var id)
-            || !content.Definitions.Events.TryGet(new ContentId<EventDefinition>(id), out var definition)
-            || (uint)Amount >= (uint)definition.Pages.Length
-        )
-        {
-            return null;
-        }
-
-        var program = EventProgram.Compile(definition.Pages[Amount].Commands, content.Definitions.Events);
-        return (uint)Detail < (uint)program.Length ? program[Detail].Command : null;
-    }
-
-    /// <summary>The visual effect, for <see cref="VisualCueRaised"/>.</summary>
-    public ContentId<VisualEffectDefinition> Visual { get; init; }
-
-    /// <summary>Where the effect happens, for <see cref="VisualCueRaised"/>.</summary>
-    public WorldPosition At { get; init; }
-
-    /// <summary>Whether a visual cue waits for the swing of its source to land.</summary>
-    public bool OnBlow { get; init; }
-
-    /// <summary>Whether a visual cue is the swing of a weapon.</summary>
-    public bool Swing { get; init; }
 
     /// <summary>Creates a pickup event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
@@ -457,8 +336,8 @@ public abstract record ClientEvent
             ServerTick = serverTick,
             Subject = caster,
             Target = target,
-            Detail = (int)kind,
-            Message = spell.ToString("D"),
+            Kind = kind,
+            SpellId = spell,
         };
 
     /// <summary>Creates a chat event.</summary>
@@ -498,7 +377,7 @@ public abstract record ClientEvent
             Subject = entity,
             Amount = amount,
             Price = totalPrice,
-            Detail = bought ? 1 : 0,
+            Bought = bought,
             Item = item,
         };
 
@@ -519,7 +398,7 @@ public abstract record ClientEvent
             ServerTick = serverTick,
             Subject = entity,
             Target = leader,
-            Detail = (int)change,
+            Change = change,
         };
 
     /// <summary>Creates a party-roster event.</summary>
@@ -566,8 +445,8 @@ public abstract record ClientEvent
             ServerTick = serverTick,
             Subject = self,
             Target = partner,
-            Amount = version,
-            Detail = (int)change,
+            Version = version,
+            Change = change,
             OwnConfirmed = ownConfirmed,
             PartnerConfirmed = partnerConfirmed,
             OwnOffers = ownOffers,
@@ -629,7 +508,7 @@ public abstract record ClientEvent
         {
             ServerTick = serverTick,
             Subject = entity,
-            Detail = (int)reason,
+            Reason = reason,
             Message = textKey,
         };
 
@@ -678,25 +557,82 @@ public abstract record ClientEvent
 }
 
 /// <summary>One entity damaged another.</summary>
-public sealed record DamageRaised : ClientEvent;
+public sealed record DamageRaised : ClientEvent
+{
+    /// <summary>The damage taken, or the amount healed.</summary>
+    public int DamageAmount { get; init; }
+
+    /// <summary>How much of the damage a shield absorbed.</summary>
+    public int ShieldAbsorbed { get; init; }
+
+    /// <summary>How the hit landed.</summary>
+    public HitOutcome Outcome { get; init; }
+
+    /// <summary>What did it.</summary>
+    public DamageSource Source { get; init; }
+}
 
 /// <summary>A chat message arrived.</summary>
-public sealed record ChatRaised : ClientEvent;
+public sealed record ChatRaised : ClientEvent
+{
+    /// <summary>The chat channel.</summary>
+    public ChatChannel Channel { get; init; }
+
+    /// <summary>The chat text.</summary>
+    public string? Message { get; init; }
+
+    /// <summary>The command word of a chat line's channel, or empty.</summary>
+    public string Command { get; init; } = string.Empty;
+
+    /// <summary>The name of a chat line's writer as the server has it.</summary>
+    public string FromName { get; init; } = string.Empty;
+
+    /// <summary>The name of a private line's recipient.</summary>
+    public string ToName { get; init; } = string.Empty;
+}
 
 /// <summary>A shop transaction completed.</summary>
-public sealed record ShopRaised : ClientEvent;
+public sealed record ShopRaised : ClientEvent
+{
+    /// <summary>The number of items.</summary>
+    public int Amount { get; init; }
+
+    /// <summary>The total price paid or received.</summary>
+    public int Price { get; init; }
+
+    /// <summary>The item that changed hands.</summary>
+    public ContentId<ItemDefinition> Item { get; init; }
+
+    /// <summary>Whether the local entity bought rather than sold.</summary>
+    public bool Bought { get; init; }
+}
 
 /// <summary>A party membership changed.</summary>
-public sealed record PartyRaised : ClientEvent;
+public sealed record PartyRaised : ClientEvent
+{
+    /// <summary>The kind of change.</summary>
+    public PartyChangeKind Change { get; init; }
+}
 
 /// <summary>A trade completed.</summary>
 public sealed record TradeRaised : ClientEvent;
 
 /// <summary>An entity gained a level.</summary>
-public sealed record LevelUpRaised : ClientEvent;
+public sealed record LevelUpRaised : ClientEvent
+{
+    /// <summary>The new level.</summary>
+    public int Amount { get; init; }
+}
 
 /// <summary>The server rejected a command this client sent.</summary>
-public sealed record CommandRejectedRaised : ClientEvent;
+public sealed record CommandRejectedRaised : ClientEvent
+{
+    /// <summary>The structured rejection reason.</summary>
+    public CommandRejectionReason Reason { get; init; }
+
+    /// <summary>The localization key of a game's own refusal, or <see langword="null"/>.</summary>
+    public string? Message { get; init; }
+}
 
 /// <summary>An entity changed tile.</summary>
 public sealed record EntityMovedRaised : ClientEvent;
@@ -714,79 +650,233 @@ public sealed record EntityDespawnedRaised : ClientEvent;
 public sealed record ReplicaResetRaised : ClientEvent;
 
 /// <summary>An entity was awarded experience.</summary>
-public sealed record ExperienceRaised : ClientEvent;
+public sealed record ExperienceRaised : ClientEvent
+{
+    /// <summary>The experience awarded, negative for a correction.</summary>
+    public int Amount { get; init; }
+}
 
 /// <summary>A shop opened for the local player.</summary>
-public sealed record ShopOpenedRaised : ClientEvent;
+public sealed record ShopOpenedRaised : ClientEvent
+{
+    /// <summary>The shop.</summary>
+    public ContentId<ShopDefinition> ShopId { get; init; }
+}
 
 /// <summary>The server closed the local player's shop.</summary>
 public sealed record ShopClosedRaised : ClientEvent;
 
 /// <summary>What another player leaves open, after the local player looked.</summary>
-public sealed record PlayerInspectedRaised : ClientEvent;
+public sealed record PlayerInspectedRaised : ClientEvent
+{
+    /// <summary>What was seen.</summary>
+    public InspectionNotice? Seen { get; init; }
+}
 
 /// <summary>The local player's open bank, sent on opening and after every change.</summary>
-public sealed record BankShownRaised : ClientEvent;
+public sealed record BankShownRaised : ClientEvent
+{
+    /// <summary>The bank and what it holds.</summary>
+    public BankShownEvent? Bank { get; init; }
+}
 
 /// <summary>The server closed the local player's bank.</summary>
 public sealed record BankClosedRaised : ClientEvent;
 
 /// <summary>A crafting place opened for the local player.</summary>
-public sealed record CraftingOpenedRaised : ClientEvent;
+public sealed record CraftingOpenedRaised : ClientEvent
+{
+    /// <summary>The crafting place.</summary>
+    public ContentId<CraftingStationDefinition> StationId { get; init; }
+}
 
 /// <summary>The server closed the local player's crafting place.</summary>
 public sealed record CraftingClosedRaised : ClientEvent;
 
 /// <summary>The local player learned a recipe.</summary>
-public sealed record RecipeLearnedRaised : ClientEvent;
+public sealed record RecipeLearnedRaised : ClientEvent
+{
+    /// <summary>The recipe.</summary>
+    public ContentId<RecipeDefinition> RecipeId { get; init; }
+}
 
 /// <summary>The server said whether the local player may make a recipe.</summary>
-public sealed record RecipeCheckedRaised : ClientEvent;
+public sealed record RecipeCheckedRaised : ClientEvent
+{
+    /// <summary>The recipe.</summary>
+    public ContentId<RecipeDefinition> RecipeId { get; init; }
+
+    /// <summary>Whether the player meets what the recipe requires.</summary>
+    public bool Allowed { get; init; }
+}
 
 /// <summary>The local player made a recipe.</summary>
-public sealed record CraftedRaised : ClientEvent;
+public sealed record CraftedRaised : ClientEvent
+{
+    /// <summary>The recipe.</summary>
+    public ContentId<RecipeDefinition> RecipeId { get; init; }
+}
 
 /// <summary>The local player's attempt at a recipe did not succeed.</summary>
-public sealed record CraftFailedRaised : ClientEvent;
+public sealed record CraftFailedRaised : ClientEvent
+{
+    /// <summary>The recipe.</summary>
+    public ContentId<RecipeDefinition> RecipeId { get; init; }
+}
 
 /// <summary>The local player reached a new level of a profession.</summary>
-public sealed record ProfessionLevelRaised : ClientEvent;
+public sealed record ProfessionLevelRaised : ClientEvent
+{
+    /// <summary>The profession.</summary>
+    public ContentId<ProfessionDefinition> ProfessionId { get; init; }
+
+    /// <summary>The new level.</summary>
+    public int Level { get; init; }
+}
 
 /// <summary>The local player gathered something.</summary>
-public sealed record GatheredRaised : ClientEvent;
+public sealed record GatheredRaised : ClientEvent
+{
+    /// <summary>The item received, or empty when nothing was found.</summary>
+    public ContentId<ItemDefinition> ItemId { get; init; }
+
+    /// <summary>How many items arrived.</summary>
+    public int Amount { get; init; }
+}
 
 /// <summary>A dialogue node is shown to the local player.</summary>
-public sealed record DialogueShownRaised : ClientEvent;
+public sealed record DialogueShownRaised : ClientEvent
+{
+    /// <summary>The speaker NPC.</summary>
+    public ContentId<NpcDefinition> SpeakerId { get; init; }
+
+    /// <summary>The conversation, or empty for a single line.</summary>
+    public ContentId<DialogueDefinition> DialogueId { get; init; }
+
+    /// <summary>The node index.</summary>
+    public int Node { get; init; }
+
+    /// <summary>The offered-choices bitmask.</summary>
+    public int Choices { get; init; }
+}
 
 /// <summary>The local player's dialogue closed.</summary>
 public sealed record DialogueClosedRaised : ClientEvent;
 
 /// <summary>The party roster, with member names and vitals, was pushed.</summary>
-public sealed record PartyRosterRaised : ClientEvent;
+public sealed record PartyRosterRaised : ClientEvent
+{
+    /// <summary>The members in join order.</summary>
+    public ImmutableArray<ClientPartyMember> PartyMembers { get; init; }
+}
 
 /// <summary>The visible state of an open trade changed.</summary>
-public sealed record TradeUpdatedRaised : ClientEvent;
+public sealed record TradeUpdatedRaised : ClientEvent
+{
+    /// <summary>The offer version.</summary>
+    public int Version { get; init; }
+
+    /// <summary>The kind of visible change.</summary>
+    public TradeChangeKind Change { get; init; }
+
+    /// <summary>Whether the local player confirmed the version.</summary>
+    public bool OwnConfirmed { get; init; }
+
+    /// <summary>Whether the partner confirmed the version.</summary>
+    public bool PartnerConfirmed { get; init; }
+
+    /// <summary>The local player's offers.</summary>
+    public ImmutableArray<ClientTradeOffer> OwnOffers { get; init; }
+
+    /// <summary>The partner's offers.</summary>
+    public ImmutableArray<ClientTradeOffer> PartnerOffers { get; init; }
+}
 
 /// <summary>A weapon was swung or shot with nobody under it.</summary>
 public sealed record SwungRaised : ClientEvent;
 
 /// <summary>A spell was started, cast, interrupted or learned.</summary>
-public sealed record SpellRaised : ClientEvent;
+public sealed record SpellRaised : ClientEvent
+{
+    /// <summary>The spell.</summary>
+    public Guid SpellId { get; init; }
+
+    /// <summary>What happened.</summary>
+    public SpellEventKind Kind { get; init; }
+}
 
 /// <summary>A map event showed or played something.</summary>
-public sealed record EventCueRaised : ClientEvent;
+public sealed record EventCueRaised : ClientEvent
+{
+    /// <summary>The event identity.</summary>
+    public Guid EventId { get; init; }
+
+    /// <summary>The page that runs.</summary>
+    public int Page { get; init; }
+
+    /// <summary>The step of the compiled page.</summary>
+    public int Step { get; init; }
+
+    /// <summary>The values of the text codes in the words of the command.</summary>
+    public ImmutableArray<string> TextValues { get; init; }
+
+    /// <summary>The command a cue names, or <see langword="null"/> when the content does not have it.</summary>
+    /// <param name="content">The loaded content.</param>
+    /// <returns>The command.</returns>
+    public EventCommand? CueCommand(ContentSnapshot content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        if (
+            !content.Definitions.Events.TryGet(new ContentId<EventDefinition>(EventId), out var definition)
+            || (uint)Page >= (uint)definition.Pages.Length
+        )
+        {
+            return null;
+        }
+
+        var program = EventProgram.Compile(definition.Pages[Page].Commands, content.Definitions.Events);
+        return (uint)Step < (uint)program.Length ? program[Step].Command : null;
+    }
+}
 
 /// <summary>A visual effect to show.</summary>
-public sealed record VisualCueRaised : ClientEvent;
+public sealed record VisualCueRaised : ClientEvent
+{
+    /// <summary>The visual effect.</summary>
+    public ContentId<VisualEffectDefinition> Visual { get; init; }
+
+    /// <summary>Where the effect happens.</summary>
+    public WorldPosition At { get; init; }
+
+    /// <summary>Whether the cue waits for the swing of its source to land.</summary>
+    public bool OnBlow { get; init; }
+
+    /// <summary>Whether the cue is the swing of a weapon.</summary>
+    public bool Swing { get; init; }
+}
 
 /// <summary>A character picked something up.</summary>
 public sealed record PickUpRaised : ClientEvent;
 
 /// <summary>The marks of the player's map arrived.</summary>
-public sealed record MapMarksRaised : ClientEvent;
+public sealed record MapMarksRaised : ClientEvent
+{
+    /// <summary>The map.</summary>
+    public MapId Map { get; init; }
+
+    /// <summary>The marks, which replace the earlier ones.</summary>
+    public ImmutableArray<MapMark> Marks { get; init; }
+}
 
 /// <summary>The server told what the character has explored of a map.</summary>
-public sealed record MapExploredRaised : ClientEvent;
+public sealed record MapExploredRaised : ClientEvent
+{
+    /// <summary>The map.</summary>
+    public MapId Map { get; init; }
+
+    /// <summary>The explored chunks.</summary>
+    public ImmutableArray<ExploredChunk> Chunks { get; init; }
+}
 
 /// <summary>A module asks for a sound, because of an event of its own.</summary>
 public sealed record SoundRaised : ClientEvent

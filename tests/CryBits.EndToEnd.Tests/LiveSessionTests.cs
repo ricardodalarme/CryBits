@@ -257,8 +257,7 @@ public sealed class LiveSessionTests
         );
 
         Assert.True(reader.TryRead(out var published));
-        Assert.IsType<DamageRaised>(published);
-        Assert.Equal(17, published.Amount);
+        Assert.Equal(17, Assert.IsType<DamageRaised>(published).DamageAmount);
     }
 
     [Fact]
@@ -315,12 +314,14 @@ public sealed class LiveSessionTests
         var events = new List<ClientEvent>();
         Assert.Equal(2, reader.Drain(events));
 
-        var shown = Assert.Single(events, static item => item is DialogueShownRaised);
+        var shown = Assert.IsType<DialogueShownRaised>(
+            Assert.Single(events, static item => item is DialogueShownRaised)
+        );
         Assert.Equal(key, shown.Subject);
         Assert.Equal(speaker, shown.SpeakerId.Value);
         Assert.Equal(dialogue, shown.DialogueId.Value);
-        Assert.Equal(2, shown.Amount);
-        Assert.Equal(41, shown.Detail);
+        Assert.Equal(2, shown.Node);
+        Assert.Equal(41, shown.Choices);
         Assert.Equal(12ul, shown.ServerTick);
 
         var closed = Assert.Single(events, static item => item is DialogueClosedRaised);

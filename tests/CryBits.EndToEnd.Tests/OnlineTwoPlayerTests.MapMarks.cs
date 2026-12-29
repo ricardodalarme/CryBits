@@ -25,15 +25,15 @@ public sealed partial class OnlineTwoPlayerTests
         await WaitUntilAsync(() => Sees(first, second) && Sees(second, first), () => first.Pump() + second.Pump(), ct);
         var village = first.Runtime.Synchronizer.World.CurrentMap;
 
-        ClientEvent latest = new MapMarksRaised();
+        MapMarksRaised latest = new();
         int Hear(LiveClientSession client, ClientEventReader heard)
         {
             var read = client.Pump();
             while (heard.TryRead(out var raised))
             {
-                if (raised is MapMarksRaised)
+                if (raised is MapMarksRaised marks)
                 {
-                    latest = raised;
+                    latest = marks;
                 }
             }
 
@@ -74,7 +74,7 @@ public sealed partial class OnlineTwoPlayerTests
         );
 
         // And the wilds, with nothing but spiders, list no one: only, if it came to that, the player's own death.
-        ClientEvent wilds = new MapMarksRaised();
+        MapMarksRaised wilds = new();
         await WaitUntilAsync(
             () => wilds.Marks is { IsDefault: false },
             () =>
@@ -82,9 +82,9 @@ public sealed partial class OnlineTwoPlayerTests
                 var read = second.Pump() + first.Pump();
                 while (secondHeard.TryRead(out var raised))
                 {
-                    if (raised is MapMarksRaised && raised.Map != village)
+                    if (raised is MapMarksRaised marks && marks.Map != village)
                     {
-                        wilds = raised;
+                        wilds = marks;
                     }
                 }
 
@@ -106,15 +106,15 @@ public sealed partial class OnlineTwoPlayerTests
             await using var alice = server.Client();
             await using var bruno = server.Client();
             var heard = alice.Runtime.Events.Subscribe();
-            ClientEvent latest = new MapMarksRaised();
+            MapMarksRaised latest = new();
             int Pump()
             {
                 var read = alice.Pump() + bruno.Pump();
                 while (heard.TryRead(out var raised))
                 {
-                    if (raised is MapMarksRaised)
+                    if (raised is MapMarksRaised marks)
                     {
-                        latest = raised;
+                        latest = marks;
                     }
                 }
 
@@ -286,9 +286,9 @@ public sealed partial class OnlineTwoPlayerTests
             var read = client.Pump();
             while (_heard.TryRead(out var raised))
             {
-                if (raised is MapExploredRaised)
+                if (raised is MapExploredRaised explored)
                 {
-                    foreach (var chunk in raised.Chunks)
+                    foreach (var chunk in explored.Chunks)
                     {
                         Cells[(chunk.X, chunk.Y)] = chunk.Cells;
                     }
@@ -303,7 +303,7 @@ public sealed partial class OnlineTwoPlayerTests
     {
         private readonly ClientEventReader _heard = client.Runtime.Events.Subscribe();
 
-        public ClientEvent Latest { get; private set; } = new MapMarksRaised();
+        public MapMarksRaised Latest { get; private set; } = new();
 
         public string? Note =>
             Latest.Marks.IsDefault
@@ -318,9 +318,9 @@ public sealed partial class OnlineTwoPlayerTests
             var read = client.Pump();
             while (_heard.TryRead(out var raised))
             {
-                if (raised is MapMarksRaised)
+                if (raised is MapMarksRaised marks)
                 {
-                    Latest = raised;
+                    Latest = marks;
                 }
             }
 

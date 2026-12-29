@@ -232,16 +232,16 @@ public sealed class PlayerTarget(ScreenContext context, PartyRoster party) : Scr
         switch (raised)
         {
             // Healing starts no fight and picks no target, and a chosen party member stays chosen.
-            case DamageRaised
-                when (HitOutcome)raised.Detail != HitOutcome.Heal
-                    && raised.Subject == self
-                    && raised.Target != self
+            case DamageRaised damage
+                when damage.Outcome != HitOutcome.Heal
+                    && damage.Subject == self
+                    && damage.Target != self
                     && !_party.Contains(_key)
                     && !_asAlly:
-                Select(raised.Target);
+                Select(damage.Target);
                 break;
-            case DamageRaised when (HitOutcome)raised.Detail != HitOutcome.Heal && raised.Target == self && Key.IsEmpty:
-                Select(raised.Subject);
+            case DamageRaised damage when damage.Outcome != HitOutcome.Heal && damage.Target == self && Key.IsEmpty:
+                Select(damage.Subject);
                 break;
             case ReplicaResetRaised:
                 Clear();

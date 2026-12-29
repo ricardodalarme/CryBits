@@ -34,9 +34,9 @@ public sealed class WorldAnimationCues
     {
         switch (raised)
         {
-            case DamageRaised:
-                Swing(raised, tick);
-                Flinch(raised, tick);
+            case DamageRaised damage:
+                Swing(damage, tick);
+                Flinch(damage, tick);
                 break;
             case SwungRaised:
                 _cues[raised.Subject] = new CharacterAnimationCue(CharacterAnimation.Attack, tick);
@@ -54,10 +54,10 @@ public sealed class WorldAnimationCues
                 _dead.Clear();
                 _emotes.Clear();
                 break;
-            case SpellRaised:
-                if ((SpellEventKind)raised.Detail == SpellEventKind.Cast)
+            case SpellRaised spell:
+                if (spell.Kind == SpellEventKind.Cast)
                 {
-                    _cues[raised.Subject] = new CharacterAnimationCue(CharacterAnimation.Cast, tick);
+                    _cues[spell.Subject] = new CharacterAnimationCue(CharacterAnimation.Cast, tick);
                 }
 
                 break;
@@ -67,12 +67,12 @@ public sealed class WorldAnimationCues
     /// <summary>Starts the attacker's part of a hit.</summary>
     /// <param name="raised">The damage.</param>
     /// <param name="tick">The shared animation clock tick.</param>
-    public void Swing(in ClientEvent raised, ulong tick)
+    public void Swing(in DamageRaised raised, ulong tick)
     {
         // A spell's own damage must not replace the cast pose, and a hit does not restart an attack
         // whose wind-up already started it.
         if (
-            (HitOutcome)raised.Detail != HitOutcome.Heal
+            raised.Outcome != HitOutcome.Heal
             && raised.Source != DamageSource.Effect
             && !(_cues.TryGetValue(raised.Subject, out var cue) && cue.Animation == CharacterAnimation.Attack)
         )
@@ -84,10 +84,10 @@ public sealed class WorldAnimationCues
     /// <summary>Starts the victim's part of a hit, when the blow lands.</summary>
     /// <param name="raised">The damage.</param>
     /// <param name="tick">The shared animation clock tick.</param>
-    public void Flinch(in ClientEvent raised, ulong tick)
+    public void Flinch(in DamageRaised raised, ulong tick)
     {
         if (
-            (HitOutcome)raised.Detail
+            raised.Outcome
                 is not (
                     HitOutcome.Miss
                     or HitOutcome.Dodge

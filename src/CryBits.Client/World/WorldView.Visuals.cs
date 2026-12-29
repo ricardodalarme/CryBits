@@ -19,13 +19,13 @@ internal sealed partial class WorldView
 
     private void StartVisual(in ClientEvent raised)
     {
-        if (raised is SpellRaised)
+        if (raised is SpellRaised spell)
         {
-            StartCast(raised);
+            StartCast(spell);
             return;
         }
 
-        if (raised is not VisualCueRaised)
+        if (raised is not VisualCueRaised cue)
         {
             StartMoments(raised);
             return;
@@ -33,22 +33,22 @@ internal sealed partial class WorldView
 
         // Its own player saw the swing on the key press.
         if (
-            (raised.Swing && raised.Subject == _player)
-            || !_content.Definitions.VisualEffects.TryGet(raised.Visual, out var effect)
+            (cue.Swing && cue.Subject == _player)
+            || !_content.Definitions.VisualEffects.TryGet(cue.Visual, out var effect)
         )
         {
             return;
         }
 
         // The place and the tick are the same for every player, so two players see the same scatter.
-        var seed = VisualStage.SeedFor(raised.At, raised.ServerTick);
-        var standing = VisualAnchors.Standing(raised.At, PlainHeight * ArtPixel);
+        var seed = VisualStage.SeedFor(cue.At, cue.ServerTick);
+        var standing = VisualAnchors.Standing(cue.At, PlainHeight * ArtPixel);
         // Someone who warped may not have been drawn at the new place yet.
-        var at = Anchors(raised.Subject) is { } drawn && Near(drawn.Feet, raised.At) ? drawn : standing;
-        var source = raised.Target == raised.Subject ? default : raised.Target;
+        var at = Anchors(cue.Subject) is { } drawn && Near(drawn.Feet, cue.At) ? drawn : standing;
+        var source = cue.Target == cue.Subject ? default : cue.Target;
         var sourceAt = Anchors(source);
-        _visuals.Start(effect, seed, raised.Subject, at, source, sourceAt);
-        Feel(effect, raised.Subject, at, source, sourceAt);
+        _visuals.Start(effect, seed, cue.Subject, at, source, sourceAt);
+        Feel(effect, cue.Subject, at, source, sourceAt);
     }
 
     private static bool Near(WorldPosition drawn, WorldPosition told) =>
@@ -110,8 +110,8 @@ internal sealed partial class WorldView
             LevelUpRaised => (VisualEffectMoment.LevelUp, raised.Subject, default),
             EntityDiedRaised => (VisualEffectMoment.Death, raised.Subject, default),
             PickUpRaised => (VisualEffectMoment.PickUp, raised.Subject, default),
-            DamageRaised => (
-                (HitOutcome)raised.Detail switch
+            DamageRaised damage => (
+                damage.Outcome switch
                 {
                     HitOutcome.Heal => VisualEffectMoment.Heal,
                     HitOutcome.Critical => VisualEffectMoment.Critical,
@@ -119,8 +119,8 @@ internal sealed partial class WorldView
                     HitOutcome.Miss or HitOutcome.Dodge => VisualEffectMoment.Miss,
                     _ => VisualEffectMoment.None,
                 },
-                raised.Target,
-                raised.Subject
+                damage.Target,
+                damage.Subject
             ),
             _ => default,
         };
@@ -153,12 +153,11 @@ internal sealed partial class WorldView
     }
 
     // What a spell shows on its caster as it goes off.
-    private void StartCast(in ClientEvent raised)
+    private void StartCast(in SpellRaised raised)
     {
         if (
-            (SpellEventKind)raised.Detail != SpellEventKind.Cast
-            || !Guid.TryParse(raised.Message, out var id)
-            || !_content.Definitions.Spells.TryGet(new ContentId<SpellDefinition>(id), out var spell)
+            raised.Kind != SpellEventKind.Cast
+            || !_content.Definitions.Spells.TryGet(new ContentId<SpellDefinition>(raised.SpellId), out var spell)
             || spell.CastVisual is not { } visual
             || !_content.Definitions.VisualEffects.TryGet(visual, out var effect)
             || Anchors(raised.Subject) is not { } at

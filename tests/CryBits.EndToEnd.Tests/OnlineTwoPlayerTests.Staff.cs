@@ -43,18 +43,18 @@ public sealed partial class OnlineTwoPlayerTests
             var pumped = helper.Pump() + target.Pump();
             while (helperEvents.TryRead(out var helperEvent))
             {
-                if (helperEvent is ChatRaised)
+                if (helperEvent is ChatRaised helperChat)
                 {
-                    helperLines.Add(helperEvent.Message ?? string.Empty);
+                    helperLines.Add(helperChat.Message ?? string.Empty);
                 }
             }
 
             while (targetEvents.TryRead(out var targetEvent))
             {
                 targetRaised.Add(targetEvent);
-                if (targetEvent is ChatRaised)
+                if (targetEvent is ChatRaised targetChat)
                 {
-                    targetLines.Add(targetEvent.Message ?? string.Empty);
+                    targetLines.Add(targetChat.Message ?? string.Empty);
                 }
             }
 
@@ -78,8 +78,8 @@ public sealed partial class OnlineTwoPlayerTests
         await WaitUntilAsync(
             () =>
                 targetRaised.Any(raised =>
-                    raised is CommandRejectedRaised
-                    && raised.Detail == (int)Contracts.Common.CommandRejectionReason.Muted
+                    raised is CommandRejectedRaised rejected
+                    && rejected.Reason == Contracts.Common.CommandRejectionReason.Muted
                 ),
             PumpBoth,
             ct

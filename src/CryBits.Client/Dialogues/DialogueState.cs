@@ -215,7 +215,7 @@ public sealed class DialogueState(ScreenContext context) : ScreenPart(context)
         SendDialogueChoice(_dialogueNode, ChooseDialogue.Leave);
     }
 
-    private void Show(in ClientEvent raised)
+    private void Show(in DialogueShownRaised raised)
     {
         var content = Context.Content;
         var speakerName = content.Definitions.Npcs.TryGet(raised.SpeakerId, out var npc)
@@ -249,7 +249,7 @@ public sealed class DialogueState(ScreenContext context) : ScreenPart(context)
             return;
         }
 
-        var nodeIndex = raised.Amount;
+        var nodeIndex = raised.Node;
         if ((uint)nodeIndex >= (uint)dialogue.Nodes.Length)
         {
             return;
@@ -262,7 +262,7 @@ public sealed class DialogueState(ScreenContext context) : ScreenPart(context)
         Speaker = speakerName;
         Text = Line(node.Text);
         _dialogueChoices.Clear();
-        var mask = raised.Detail;
+        var mask = raised.Choices;
         for (var index = 0; index < node.Choices.Length && index < 31; index++)
         {
             var choice = node.Choices[index];
@@ -433,17 +433,17 @@ public sealed class DialogueState(ScreenContext context) : ScreenPart(context)
         var self = Context.Player.Key;
         switch (raised)
         {
-            case DialogueShownRaised when raised.Subject == self:
-                Show(raised);
+            case DialogueShownRaised shown when shown.Subject == self:
+                Show(shown);
                 break;
-            case EventCueRaised when raised.Subject == self && raised.Detail == EventCueEvent.CommandListed:
-                ListCommand(raised);
+            case EventCueRaised cue when cue.Subject == self && cue.Page == EventCueEvent.CommandListed:
+                ListCommand(cue);
                 break;
-            case EventCueRaised when raised.Subject == self:
-                if (raised.CueCommand(Context.Content) is NoticeCommand notice)
+            case EventCueRaised cue when cue.Subject == self:
+                if (cue.CueCommand(Context.Content) is NoticeCommand notice)
                 {
                     var codes = TextCodes.Of(Context.Content.Localization, TextCodes.Keys(notice));
-                    Context.State<ChatLog>().Add(Line(notice.Text, codes, raised.TextValues));
+                    Context.State<ChatLog>().Add(Line(notice.Text, codes, cue.TextValues));
                 }
 
                 break;
@@ -455,15 +455,17 @@ public sealed class DialogueState(ScreenContext context) : ScreenPart(context)
     }
 
     // One line of /help: the command, the values it takes and what the maker says about it.
-    private void ListCommand(in ClientEvent raised)
+    private void ListCommand(in EventCueRaised raised)
     {
         if (
-            Guid.TryParse(raised.Message, out var id)
-            && Context.Content.Definitions.Events.TryGet(new ContentId<EventDefinition>(id), out var definition)
-            && (uint)raised.Amount < (uint)definition.Pages.Length
+            Context.Content.Definitions.Events.TryGet(
+                new ContentId<EventDefinition>(raised.EventId),
+                out var definition
+            )
+            && (uint)raised.Page < (uint)definition.Pages.Length
         )
         {
-            var page = definition.Pages[raised.Amount];
+            var page = definition.Pages[raised.Page];
             var values = string.Concat(page.Values.Select(static value => $" <{value}>"));
             Context.State<ChatLog>().Add($"/{page.About}{values} - {Context.Texts.Text(page.Help)}");
         }

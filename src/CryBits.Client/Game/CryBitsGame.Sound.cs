@@ -63,11 +63,11 @@ internal sealed partial class CryBitsGame
 
         while (_heard.TryRead(out var raised))
         {
-            if (raised is EventCueRaised)
+            if (raised is EventCueRaised eventCue)
             {
-                if (raised.Subject == self)
+                if (eventCue.Subject == self)
                 {
-                    switch (raised.CueCommand(_graph.Game.Snapshot))
+                    switch (eventCue.CueCommand(_graph.Game.Snapshot))
                     {
                         case SoundCommand played:
                             _sound.PlayAsset(played.Sound);
@@ -87,20 +87,20 @@ internal sealed partial class CryBitsGame
                 continue;
             }
 
-            if (raised is VisualCueRaised)
+            if (raised is VisualCueRaised visualCue)
             {
-                if (raised.Swing && raised.Subject == self)
+                if (visualCue.Swing && visualCue.Subject == self)
                 {
                     continue;
                 }
 
                 if (
-                    _graph.Game.Snapshot.Definitions.VisualEffects.TryGet(raised.Visual, out var effect)
+                    _graph.Game.Snapshot.Definitions.VisualEffects.TryGet(visualCue.Visual, out var effect)
                     && effect.Sound is { } effectSound
                 )
                 {
-                    var due = (effect.SoundDelayMs / 1000f) + (float)_world.HitDelaySeconds(raised);
-                    _effectSounds.Add((due, effectSound, raised.Subject, raised.At));
+                    var due = (effect.SoundDelayMs / 1000f) + (float)_world.HitDelaySeconds(visualCue);
+                    _effectSounds.Add((due, effectSound, visualCue.Subject, visualCue.At));
                 }
 
                 continue;
@@ -113,9 +113,9 @@ internal sealed partial class CryBitsGame
                 _eventMusic = null;
             }
 
-            if (raised is SpellRaised)
+            if (raised is SpellRaised spell)
             {
-                HearSpell(raised, self, listener);
+                HearSpell(spell, self, listener);
                 continue;
             }
 
@@ -258,12 +258,14 @@ internal sealed partial class CryBitsGame
         _world.MarkSounds.Clear();
     }
 
-    private void HearSpell(in ClientEvent raised, EntityKey self, WorldPosition? listener)
+    private void HearSpell(in SpellRaised raised, EntityKey self, WorldPosition? listener)
     {
         if (
-            (SpellEventKind)raised.Detail != SpellEventKind.Cast
-            || !Guid.TryParse(raised.Message, out var id)
-            || !_graph.Game.Snapshot.Definitions.Spells.TryGet(new ContentId<SpellDefinition>(id), out var spell)
+            raised.Kind != SpellEventKind.Cast
+            || !_graph.Game.Snapshot.Definitions.Spells.TryGet(
+                new ContentId<SpellDefinition>(raised.SpellId),
+                out var spell
+            )
             || spell.CastSound.IsEmpty
         )
         {

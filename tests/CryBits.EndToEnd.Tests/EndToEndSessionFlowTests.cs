@@ -188,7 +188,7 @@ public sealed class EndToEndSessionFlowTests
             "the level-up fact was never published"
         );
 
-        var levelUp = Assert.Single(events, item => item is LevelUpRaised);
+        var levelUp = Assert.IsType<LevelUpRaised>(Assert.Single(events, item => item is LevelUpRaised));
         Assert.Equal(playerKey, levelUp.Subject);
         Assert.Equal(5, levelUp.Amount);
 

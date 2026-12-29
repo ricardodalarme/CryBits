@@ -34,7 +34,8 @@ public sealed class StarterGameContentTests
                     ContentRevision.New(),
                     ContentSchemaVersion.Current,
                     Strict: true,
-                    Path.Combine(output, "content.cbz")
+                    Path.Combine(output, "content.cbz"),
+                    Effects: CryBits.Gameplay.Shared.Registration.RpgShared.Model.Effects
                 )
             );
 
@@ -129,7 +130,8 @@ public sealed class StarterGameContentTests
                     ContentRevision.New(),
                     ContentSchemaVersion.Current,
                     Strict: true,
-                    bundle
+                    bundle,
+                    Effects: CryBits.Gameplay.Shared.Registration.RpgShared.Model.Effects
                 )
             );
             Assert.True(result.Success);

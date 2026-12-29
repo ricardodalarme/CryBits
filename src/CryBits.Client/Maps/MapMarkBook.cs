@@ -185,23 +185,23 @@ public sealed class MapMarkBook(ScreenContext context, FogVersion fog) : ScreenP
     /// <inheritdoc />
     public override void OnEvent(in ClientEvent raised)
     {
-        if (raised is MapMarksRaised)
+        if (raised is MapMarksRaised marks)
         {
             ForgetAnotherCharacter();
-            _toldMap = raised.Map;
-            _told = raised.Marks;
+            _toldMap = marks.Map;
+            _told = marks.Marks;
             Context.Changed();
         }
-        else if (raised is MapExploredRaised)
+        else if (raised is MapExploredRaised explored)
         {
             ForgetAnotherCharacter();
-            if (_exploredMap != raised.Map)
+            if (_exploredMap != explored.Map)
             {
-                _exploredMap = raised.Map;
+                _exploredMap = explored.Map;
                 _explored.Clear();
             }
 
-            foreach (var chunk in raised.Chunks)
+            foreach (var chunk in explored.Chunks)
             {
                 _explored[(chunk.X, chunk.Y)] = chunk.Cells;
             }

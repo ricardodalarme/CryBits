@@ -487,7 +487,7 @@ internal sealed partial class WorldView : IDisposable
     public Func<string, string, string>? Words { get; set; }
 
     private bool IsSmallHit(in ClientEvent raised) =>
-        raised is DamageRaised
-        && _replica.TryGet(raised.Target, out var target)
-        && (long)raised.Amount * 20 < target.Vitals.MaxHp;
+        raised is DamageRaised damage
+        && _replica.TryGet(damage.Target, out var target)
+        && (long)damage.DamageAmount * 20 < target.Vitals.MaxHp;
 }

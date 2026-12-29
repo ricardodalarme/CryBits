@@ -324,7 +324,8 @@ public sealed class SinglePlayerTests
                 ContentRevision.New(),
                 ContentSchemaVersion.Current,
                 Strict: true,
-                Path.Combine(output, GameContent.BundleName)
+                Path.Combine(output, GameContent.BundleName),
+                Effects: CryBits.Gameplay.Shared.Registration.RpgShared.Model.Effects
             )
         );
         Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics.Select(d => d.Message)));

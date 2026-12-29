@@ -128,7 +128,7 @@ public sealed partial class OnlineTwoPlayerTests
                 {
                     while (heard.TryRead(out var raised))
                     {
-                        told |= raised is RecipeLearnedRaised && raised.RecipeId == recipe;
+                        told |= raised is RecipeLearnedRaised learned && learned.RecipeId == recipe;
                     }
 
                     return told && Self(client).Get<RecipeBook>().Knows(recipe);
@@ -174,7 +174,8 @@ public sealed partial class OnlineTwoPlayerTests
                     ContentRevision.New(),
                     ContentSchemaVersion.Current,
                     Strict: true,
-                    Path.Combine(output, GameContent.BundleName)
+                    Path.Combine(output, GameContent.BundleName),
+                    Effects: CryBits.Gameplay.Shared.Registration.RpgShared.Model.Effects
                 )
             );
             Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics.Select(d => d.Message)));

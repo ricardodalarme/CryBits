@@ -4,6 +4,7 @@ using CryBits.Client.Prediction;
 using CryBits.Client.Replication;
 using CryBits.Client.Session;
 using CryBits.Client.Tests.Replication;
+using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Movement;
@@ -142,16 +143,20 @@ public sealed class ClientEventStreamTests
     public void ClientEvent_KeepsKindSpecificPayloads()
     {
         var item = Guid.Parse("12345678-1234-4234-8234-123456789abc");
-        var shop = ClientEvent.Shop(7, Local, new ContentId<CryBits.Content.Definitions.ItemDefinition>(item), 3, 90);
-        var damage = ClientEvent.Damage(8, Local, SnapshotFactory.NewKey(0x02), 12, critical: true);
-        var party = ClientEvent.Party(9, Local, PartyChangeKind.Joined);
+        var shop = Assert.IsType<ShopRaised>(
+            ClientEvent.Shop(7, Local, new ContentId<CryBits.Content.Definitions.ItemDefinition>(item), 3, 90)
+        );
+        var damage = Assert.IsType<DamageRaised>(
+            ClientEvent.Damage(8, Local, SnapshotFactory.NewKey(0x02), 12, critical: true)
+        );
+        var party = Assert.IsType<PartyRaised>(ClientEvent.Party(9, Local, PartyChangeKind.Joined));
 
         Assert.Equal(3, shop.Amount);
         Assert.Equal(90, shop.Price);
         Assert.Equal(item, shop.Item.Value);
-        Assert.True(damage.Detail == 1);
-        Assert.Equal((int)PartyChangeKind.Joined, party.Detail);
-        Assert.IsType<ShopRaised>(shop);
+        Assert.True(shop.Bought);
+        Assert.Equal(HitOutcome.Critical, damage.Outcome);
+        Assert.Equal(PartyChangeKind.Joined, party.Change);
     }
 
     [Fact]
@@ -362,7 +367,7 @@ public sealed class ClientEventStreamTests
         Assert.True(reader.TryRead(out var rejected));
         Assert.IsType<CommandRejectedRaised>(rejected);
         Assert.Equal(42ul, rejected.ServerTick);
-        Assert.Equal((int)CommandRejectionReason.InvalidState, rejected.Detail);
+        Assert.Equal(CommandRejectionReason.InvalidState, Assert.IsType<CommandRejectedRaised>(rejected).Reason);
         Assert.Empty(prediction.Unacked);
 
         runtime.ApplyCommandRejection(
@@ -376,7 +381,7 @@ public sealed class ClientEventStreamTests
         );
 
         Assert.True(reader.TryRead(out var own));
-        Assert.Equal("mining.too_hard", own.Message);
+        Assert.Equal("mining.too_hard", Assert.IsType<CommandRejectedRaised>(own).Message);
     }
 
     [Fact]
@@ -390,9 +395,9 @@ public sealed class ClientEventStreamTests
         runtime.Publish(ClientEvent.Chat(11, Local, ChatChannel.Global, "hello"));
 
         Assert.True(reader.TryRead(out var chat));
-        Assert.IsType<ChatRaised>(chat);
-        Assert.Equal("hello", chat.Message);
-        Assert.Equal(ChatChannel.Global, chat.Channel);
+        var chatRaised = Assert.IsType<ChatRaised>(chat);
+        Assert.Equal("hello", chatRaised.Message);
+        Assert.Equal(ChatChannel.Global, chatRaised.Channel);
     }
 
     [Fact]

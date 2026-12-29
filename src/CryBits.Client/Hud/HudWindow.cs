@@ -72,12 +72,12 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
         var self = Context.Player.Key;
         switch (raised)
         {
-            case ChatRaised:
-                Heard(raised);
+            case ChatRaised chat:
+                Heard(chat);
                 break;
-            case DamageRaised when (HitOutcome)raised.Detail != HitOutcome.Heal:
-                var plain = (HitOutcome)raised.Detail is HitOutcome.Normal or HitOutcome.Critical;
-                if (raised.Subject == self && raised.Target != self)
+            case DamageRaised damage when damage.Outcome != HitOutcome.Heal:
+                var plain = damage.Outcome is HitOutcome.Normal or HitOutcome.Critical;
+                if (damage.Subject == self && damage.Target != self)
                 {
                     Context
                         .State<ChatLog>()
@@ -86,13 +86,13 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
                                 ? Context.Texts.Format(
                                     "ui.chat.hit_dealt",
                                     "You hit {0} for {1}.",
-                                    Context.Names.Of(raised.Target),
-                                    raised.Amount
+                                    Context.Names.Of(damage.Target),
+                                    damage.DamageAmount
                                 )
-                                : HitText.Of(Context, raised)
+                                : HitText.Of(Context, damage)
                         );
                 }
-                else if (raised.Target == self)
+                else if (damage.Target == self)
                 {
                     Context
                         .State<ChatLog>()
@@ -101,18 +101,18 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
                                 ? Context.Texts.Format(
                                     "ui.chat.hit_taken",
                                     "{0} hits you for {1}.",
-                                    Context.Names.Of(raised.Subject),
-                                    raised.Amount
+                                    Context.Names.Of(damage.Subject),
+                                    damage.DamageAmount
                                 )
-                                : HitText.Of(Context, raised)
+                                : HitText.Of(Context, damage)
                         );
                 }
 
                 break;
-            case ExperienceRaised when raised.Subject == self:
+            case ExperienceRaised experience when experience.Subject == self:
                 Context
                     .State<ChatLog>()
-                    .Add(Context.Texts.Format("ui.chat.experience", "You gain {0} experience.", raised.Amount));
+                    .Add(Context.Texts.Format("ui.chat.experience", "You gain {0} experience.", experience.Amount));
                 break;
             case EntityDiedRaised when raised.Subject == self:
                 Context.State<ChatLog>().Add(Context.Texts.Local("ui.chat.defeated", "You were defeated."));
@@ -121,7 +121,7 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
         }
     }
 
-    private void Heard(in ClientEvent raised)
+    private void Heard(in ChatRaised raised)
     {
         var message = ChatFormat.Words(
             Context,

@@ -164,17 +164,16 @@ public sealed class SpellBookWindow(ScreenContext context) : ClientWindow(contex
     public override void OnEvent(in ClientEvent raised)
     {
         if (
-            raised is not SpellRaised
-            || raised.Subject != Context.Player.Key
-            || !Guid.TryParse(raised.Message, out var value)
-            || _spells.Spell(new ContentId<SpellDefinition>(value)) is not { } spell
+            raised is not SpellRaised spellEvent
+            || spellEvent.Subject != Context.Player.Key
+            || _spells.Spell(new ContentId<SpellDefinition>(spellEvent.SpellId)) is not { } spell
         )
         {
             return;
         }
 
         var name = Context.Texts.Text(spell.Name);
-        switch ((SpellEventKind)raised.Detail)
+        switch (spellEvent.Kind)
         {
             case SpellEventKind.Learned:
                 var learned = Context.Texts.Format("ui.spells.learned", "You learned {0}.", name);

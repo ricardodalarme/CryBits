@@ -74,7 +74,7 @@ internal static partial class ChatFormat
         return text;
     }
 
-    public static ChatChannelDefinition? Channel(ScreenContext context, in ClientEvent raised)
+    public static ChatChannelDefinition? Channel(ScreenContext context, in ChatRaised raised)
     {
         var command = raised.Command;
         return command.Length == 0
@@ -84,7 +84,7 @@ internal static partial class ChatFormat
 
     public static string Line(
         ScreenContext context,
-        in ClientEvent raised,
+        in ChatRaised raised,
         ChatChannelDefinition? channel,
         string message,
         bool mine

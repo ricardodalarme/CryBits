@@ -26,13 +26,13 @@ public sealed class DialogueEventTests
             choices: 41
         );
 
-        Assert.IsType<DialogueShownRaised>(shown);
-        Assert.Equal(12ul, shown.ServerTick);
-        Assert.Equal(Local, shown.Subject);
-        Assert.Equal(2, shown.Amount);
-        Assert.Equal(41, shown.Detail);
-        Assert.Equal(Speaker, shown.SpeakerId);
-        Assert.Equal(Dialogue, shown.DialogueId);
+        var raised = Assert.IsType<DialogueShownRaised>(shown);
+        Assert.Equal(12ul, raised.ServerTick);
+        Assert.Equal(Local, raised.Subject);
+        Assert.Equal(2, raised.Node);
+        Assert.Equal(41, raised.Choices);
+        Assert.Equal(Speaker, raised.SpeakerId);
+        Assert.Equal(Dialogue, raised.DialogueId);
     }
 
     /// <summary>A dialogue-closed event names the player and the tick.</summary>

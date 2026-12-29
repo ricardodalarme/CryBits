@@ -28,8 +28,8 @@ public static class Feedback
         string Number(int amount) => amount.ToString(CultureInfo.InvariantCulture);
         switch (raised)
         {
-            case DamageRaised:
-                var outcome = (HitOutcome)raised.Detail;
+            case DamageRaised damage:
+                var outcome = damage.Outcome;
                 if (hideNumber && outcome == HitOutcome.Normal)
                 {
                     break;
@@ -44,27 +44,27 @@ public static class Feedback
                     HitOutcome.Dodge => (Word("ui.float.dodge", "Dodge"), new Rgba(190, 190, 190, 255)),
                     HitOutcome.Immune => (Word("ui.float.immune", "Immune"), new Rgba(190, 190, 190, 255)),
                     HitOutcome.Absorbed => (
-                        Word("ui.float.shield", "Shield") + " " + Number(raised.Price),
+                        Word("ui.float.shield", "Shield") + " " + Number(damage.ShieldAbsorbed),
                         new Rgba(120, 190, 255, 255)
                     ),
-                    HitOutcome.Heal => ("+" + Number(raised.Amount), new Rgba(110, 230, 110, 255)),
+                    HitOutcome.Heal => ("+" + Number(damage.DamageAmount), new Rgba(110, 230, 110, 255)),
                     HitOutcome.Block => (
-                        Word("ui.float.block", "Block") + " " + Number(raised.Amount),
+                        Word("ui.float.block", "Block") + " " + Number(damage.DamageAmount),
                         new Rgba(160, 200, 235, 255)
                     ),
-                    HitOutcome.Critical => (Number(raised.Amount) + "!", new Rgba(255, 200, 60, 255)),
-                    _ => (Number(raised.Amount), new Rgba(255, 255, 255, 255)),
+                    HitOutcome.Critical => (Number(damage.DamageAmount) + "!", new Rgba(255, 200, 60, 255)),
+                    _ => (Number(damage.DamageAmount), new Rgba(255, 255, 255, 255)),
                 };
                 labels.Float(
-                    raised.Target,
+                    damage.Target,
                     text,
-                    raised.Target == self && outcome is HitOutcome.Normal or HitOutcome.Critical
+                    damage.Target == self && outcome is HitOutcome.Normal or HitOutcome.Critical
                         ? new Rgba(255, 90, 90, 255)
                         : color
                 );
                 break;
-            case ExperienceRaised when raised.Subject == self:
-                labels.Float(self, "+" + Number(raised.Amount) + " XP", new Rgba(190, 140, 255, 255));
+            case ExperienceRaised experience when experience.Subject == self:
+                labels.Float(self, "+" + Number(experience.Amount) + " XP", new Rgba(190, 140, 255, 255));
                 break;
             case LevelUpRaised:
                 labels.Float(raised.Subject, "Level up!", new Rgba(255, 220, 90, 255));

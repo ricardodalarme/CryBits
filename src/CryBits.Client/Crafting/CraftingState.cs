@@ -81,8 +81,8 @@ public sealed class CraftingState(ScreenContext context) : ScreenPart(context)
 
         switch (raised)
         {
-            case ProfessionLevelRaised
-                when Context.Content.Definitions.Professions.TryGet(raised.ProfessionId, out var profession):
+            case ProfessionLevelRaised gained
+                when Context.Content.Definitions.Professions.TryGet(gained.ProfessionId, out var profession):
                 Context
                     .State<ChatLog>()
                     .Add(
@@ -90,12 +90,13 @@ public sealed class CraftingState(ScreenContext context) : ScreenPart(context)
                             "ui.profession.up",
                             "{0} is now level {1}.",
                             Context.Texts.Text(profession.Name),
-                            raised.Amount
+                            gained.Level
                         )
                     );
                 Context.Changed();
                 break;
-            case RecipeLearnedRaised when Context.Content.Definitions.Recipes.TryGet(raised.RecipeId, out var taught):
+            case RecipeLearnedRaised learned
+                when Context.Content.Definitions.Recipes.TryGet(learned.RecipeId, out var taught):
                 var lesson = Context.Texts.Format(
                     "ui.crafting.learned",
                     "You learned how to make {0}.",
@@ -105,28 +106,32 @@ public sealed class CraftingState(ScreenContext context) : ScreenPart(context)
                 Context.State<ChatLog>().Announce(lesson);
                 Check();
                 break;
-            case RecipeCheckedRaised:
-                _ = raised.Allowed ? _locked.Remove(raised.RecipeId) : _locked.Add(raised.RecipeId);
+            case RecipeCheckedRaised checkedRecipe:
+                _ = checkedRecipe.Allowed
+                    ? _locked.Remove(checkedRecipe.RecipeId)
+                    : _locked.Add(checkedRecipe.RecipeId);
                 Context.Changed();
                 break;
             // Making something or gaining a level can change what is allowed.
             case LevelUpRaised when Current is not null:
                 Check();
                 break;
-            case CraftingOpenedRaised:
-                Current = raised.StationId;
+            case CraftingOpenedRaised opened:
+                Current = opened.StationId;
                 Check();
                 break;
             case CraftingClosedRaised:
                 Current = null;
                 break;
-            case CraftedRaised when Context.Content.Definitions.Recipes.TryGet(raised.RecipeId, out var recipe):
+            case CraftedRaised crafted
+                when Context.Content.Definitions.Recipes.TryGet(crafted.RecipeId, out var recipe):
                 Context
                     .State<ChatLog>()
                     .Add(Context.Texts.Format("ui.crafting.made", "You made {0}.", Context.Texts.Text(recipe.Name)));
                 Check();
                 break;
-            case CraftFailedRaised when Context.Content.Definitions.Recipes.TryGet(raised.RecipeId, out var recipe):
+            case CraftFailedRaised failed
+                when Context.Content.Definitions.Recipes.TryGet(failed.RecipeId, out var recipe):
                 Context
                     .State<ChatLog>()
                     .Add(

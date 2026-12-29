@@ -29,8 +29,8 @@ public sealed class ShopSession(ScreenContext context) : ScreenPart(context), In
         var self = Context.Player.Key;
         switch (raised)
         {
-            case ShopOpenedRaised when raised.Subject == self:
-                Current = raised.ShopId;
+            case ShopOpenedRaised opened when opened.Subject == self:
+                Current = opened.ShopId;
                 break;
             case ShopClosedRaised when raised.Subject == self:
                 Current = null;

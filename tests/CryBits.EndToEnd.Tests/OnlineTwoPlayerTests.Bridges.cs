@@ -59,7 +59,7 @@ public sealed partial class OnlineTwoPlayerTests
                 var heard = below.Runtime.Events.Subscribe();
                 await below.Commands.AttackAsync(alice.Key, ct);
                 var refused = await NextAsync<CommandRejectedRaised>(below, heard, ct);
-                Assert.Equal((int)CommandRejectionReason.NotVisible, refused.Detail);
+                Assert.Equal(CommandRejectionReason.NotVisible, refused.Reason);
                 Assert.Equal(health, Other(below, above).Vitals.Hp);
                 AssertOk(await above.DisconnectAsync(ct));
                 AssertOk(await below.DisconnectAsync(ct));

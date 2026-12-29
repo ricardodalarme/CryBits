@@ -80,12 +80,37 @@ public sealed partial class ContentVocabulary
     public bool KnowsWindowName(string variable, string name) =>
         variable switch
         {
-            "ValueName" => KnowsWindowKind("values", name) || KnowsWindowKind("percents", name),
-            "VisibleName" => KnowsWindowKind("visible", name),
-            "ActionName" => KnowsWindowKind("actions", name),
+            "ValueName" => KnowsWindowKind("values", name)
+                || KnowsWindowKind("percents", name)
+                || IsDynamicVital(name, "value")
+                || IsDynamicVital(name, "percent"),
+            "VisibleName" => KnowsWindowKind("visible", name) || IsDynamicVital(name, "visible"),
+            "ActionName" => KnowsWindowKind("actions", name) || IsDynamicAction(name),
             "ListName" => KnowsWindowKind("lists", name),
             _ => false,
         };
+
+    private static bool IsDynamicVital(string name, string suffix)
+    {
+        const string Prefix = "vital.";
+        if (
+            !name.StartsWith(Prefix, StringComparison.Ordinal) || !name.EndsWith("." + suffix, StringComparison.Ordinal)
+        )
+        {
+            return false;
+        }
+
+        var key = name[Prefix.Length..^(suffix.Length + 1)];
+        return key.Length is > 0 and <= 32
+            && key.All(static c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '_');
+    }
+
+    private static bool IsDynamicAction(string name) =>
+        name
+            is "rpg.inventory_filter_next"
+                or "rpg.inventory_filter_prev"
+                or "rpg.shop_filter_next"
+                or "rpg.shop_filter_prev";
 
     private bool KnowsWindowKind(string kind, string name) =>
         _windowNames.TryGetValue(kind, out var names) && names.Contains(name);
