@@ -21,7 +21,7 @@
     <ProjectReference Include="../../src/CryBits.Core/CryBits.Core.csproj" />
     <ProjectReference Include="../../src/CryBits.Networking/CryBits.Networking.csproj" />
     <ProjectReference Include="../../src/CryBits.Rendering/CryBits.Rendering.csproj" />
-    <ProjectReference Include="../../src/CryBits.Server/CryBits.Server.csproj" />
+    <ProjectReference Include="../../src/CryBits.Gameplay.Server/CryBits.Gameplay.Server.csproj" />
   </ItemGroup>
 
   <ItemGroup>

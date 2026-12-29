@@ -2,12 +2,6 @@
   "version": 2,
   "dependencies": {
     "net11.0": {
-      "CsCheck": {
-        "type": "Direct",
-        "requested": "[5.0.2, )",
-        "resolved": "5.0.2",
-        "contentHash": "CJoisq+jUWxiApcGww/SPVVvjnfEqY6M3VPeIrQWWHfd8LDPHsW/OiP+XvdVSzkIK1QLxPlSA7o9uhKXXzzGiw=="
-      },
       "Microsoft.NET.Test.Sdk": {
         "type": "Direct",
         "requested": "[18.13.0, )",
@@ -191,14 +185,14 @@
       "crybits.content": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Core": "[1.0.0, )"
+          "CryBits.Core": "[0.8.0, )"
         }
       },
       "crybits.content.pipeline": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )",
+          "CryBits.Content": "[0.8.0, )",
+          "CryBits.Core": "[0.8.0, )",
           "HarfBuzzSharp": "[8.3.1.3, )",
           "HarfBuzzSharp.NativeAssets.Linux": "[8.3.1.3, )",
           "Microsoft.CodeAnalysis.CSharp": "[5.12.0, )",
@@ -209,8 +203,8 @@
       "crybits.contracts": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )"
+          "CryBits.Content": "[0.8.0, )",
+          "CryBits.Core": "[0.8.0, )"
         }
       },
       "crybits.core": {
@@ -219,53 +213,52 @@
       "crybits.gameplay.server": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Contracts": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )",
-          "CryBits.Gameplay.Shared": "[1.0.0, )",
-          "CryBits.Simulation": "[1.0.0, )"
+          "CryBits.Content": "[0.8.0, )",
+          "CryBits.Contracts": "[0.8.0, )",
+          "CryBits.Core": "[0.8.0, )",
+          "CryBits.Gameplay.Shared": "[0.8.0, )",
+          "CryBits.Simulation": "[0.8.0, )"
         }
       },
       "crybits.gameplay.shared": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Contracts": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )"
+          "CryBits.Content": "[0.8.0, )",
+          "CryBits.Contracts": "[0.8.0, )",
+          "CryBits.Core": "[0.8.0, )"
         }
       },
       "crybits.simulation": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Contracts": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )"
+          "CryBits.Content": "[0.8.0, )",
+          "CryBits.Contracts": "[0.8.0, )",
+          "CryBits.Core": "[0.8.0, )"
         }
       },
       "crybits.testing": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Contracts": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )",
-          "CryBits.Gameplay.Server": "[1.0.0, )",
-          "CryBits.Gameplay.Shared": "[1.0.0, )",
-          "CryBits.Simulation": "[1.0.0, )"
+          "CryBits.Content": "[0.8.0, )",
+          "CryBits.Contracts": "[0.8.0, )",
+          "CryBits.Core": "[0.8.0, )",
+          "CryBits.Gameplay.Server": "[0.8.0, )",
+          "CryBits.Gameplay.Shared": "[0.8.0, )",
+          "CryBits.Simulation": "[0.8.0, )"
         }
       },
       "mining.server": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Gameplay.Server": "[1.0.0, )",
-          "CryBits.Simulation": "[1.0.0, )",
-          "Mining.Shared": "[1.0.0, )"
+          "CryBits.Gameplay.Server": "[0.8.0, )",
+          "CryBits.Simulation": "[0.8.0, )",
+          "Mining.Shared": "[0.8.0, )"
         }
       },
       "mining.shared": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Contracts": "[1.0.0, )",
-          "CryBits.Gameplay.Shared": "[1.0.0, )"
+          "CryBits.Contracts": "[0.8.0, )"
         }
       },
       "HarfBuzzSharp": {
