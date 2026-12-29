@@ -31,7 +31,8 @@ public sealed class GameModel
         ImmutableArray<EntityKindRule> entityKinds,
         ImmutableArray<ushort> saved,
         ImmutableArray<ushort> owned,
-        ImmutableArray<ushort> shown
+        ImmutableArray<ushort> shown,
+        RefusalRegistry? refusals = null
     )
     {
         _commandVisitors = Visitors(commands, contracts);
@@ -46,6 +47,7 @@ public sealed class GameModel
         Commands = new NameTable("command", commands);
         Events = new NameTable("event", events);
         Definitions = new NameTable("definition", definitions);
+        Refusals = refusals ?? RefusalRegistry.Empty;
         _visitors = visitors;
         Effects = effects;
         Contract =
@@ -60,6 +62,7 @@ public sealed class GameModel
                 ("definition", definitions)
             ),
             .. effects.Added(),
+            .. Refusals.Entries.Select(entry => $"refusal {entry.Code} {entry.Name}"),
         ];
         ContractHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', Contract))));
     }
@@ -73,6 +76,9 @@ public sealed class GameModel
     /// last, so an entity with a marker of its own takes that kind.
     /// </summary>
     public ImmutableArray<EntityKindRule> EntityKinds { get; }
+
+    /// <summary>The refusal reasons declared by the game's modules.</summary>
+    public RefusalRegistry Refusals { get; }
 
     /// <summary>The components a spawn of <paramref name="kind"/> must carry, or an empty set.</summary>
     /// <param name="kind">The wire kind.</param>

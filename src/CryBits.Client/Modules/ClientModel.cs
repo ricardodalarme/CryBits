@@ -27,7 +27,8 @@ public sealed class ClientModel
         ImmutableArray<ModuleState> states = default,
         ImmutableArray<ModuleAction> actions = default,
         ImmutableArray<ModuleClientEventReader> clientEventReaders = default,
-        ImmutableArray<ModuleEventCue> eventCues = default
+        ImmutableArray<ModuleEventCue> eventCues = default,
+        RefusalRegistry? refusals = null
     )
     {
         Values = values.IsDefault ? [] : values;
@@ -51,6 +52,7 @@ public sealed class ClientModel
             .GroupBy(reader => reader.EventType)
             .ToDictionary(group => group.Key, group => group.ToArray());
         EventCues = eventCues.IsDefault ? [] : eventCues;
+        Refusals = refusals ?? RefusalRegistry.Empty;
         _eventCues = EventCues.GroupBy(cue => cue.EventType).ToDictionary(group => group.Key, group => group.ToArray());
     }
 
@@ -71,6 +73,9 @@ public sealed class ClientModel
 
     /// <summary>Every client event-to-cue mapping, in name order.</summary>
     public ImmutableArray<ModuleEventCue> EventCues { get; }
+
+    /// <summary>The refusal reasons declared by the game's modules.</summary>
+    public RefusalRegistry Refusals { get; }
 
     /// <summary>Every window: the engine's first, then the modules', each in registration order.</summary>
     public ImmutableArray<ModuleWindow> Windows { get; }

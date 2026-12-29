@@ -1,3 +1,4 @@
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 
 namespace CryBits.Gameplay.Shared.Bank;
@@ -17,6 +18,10 @@ public sealed class BankModule : IGameModule
             .AddCommand<BuyBankTab>()
             .AddCommand<CloseBank>()
             .AddEvent<BankShownEvent>()
-            .AddEvent<BankClosedEvent>();
+            .AddEvent<BankClosedEvent>()
+            .AddRefusal(CommandRejectionReason.BankInUse, "Another of your characters is using the bank.")
+            .AddRefusal(CommandRejectionReason.BankRefused, "The bank does not take that item.")
+            .AddRefusal(CommandRejectionReason.BankFull, "The bank has no room for that.")
+            .AddRefusal(CommandRejectionReason.BankBound, "That item stays with this character.");
     }
 }

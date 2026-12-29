@@ -1,3 +1,4 @@
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 
 namespace CryBits.Gameplay.Shared.Social;
@@ -13,6 +14,7 @@ public sealed class SocialModule : IGameModule
             .AddCommand<UseEmote>()
             .AddCommand<InspectPlayer>()
             .AddCommand<SetProfile>()
-            .AddEvent<InspectionNotice>();
+            .AddEvent<InspectionNotice>()
+            .AddRefusal(CommandRejectionReason.GestureLocked, "You have not earned that gesture yet.");
     }
 }

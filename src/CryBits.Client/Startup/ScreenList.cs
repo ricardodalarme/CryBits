@@ -300,7 +300,9 @@ public sealed class ScreenList
     // A reason the player knows is always told; an unknown one only when a window was waiting for an answer.
     private void Refused(CommandRejectionReason reason, string? textKey)
     {
-        var why = textKey is null ? Refusals.Text(Context.Texts, reason) : Context.Texts.Local(textKey, textKey);
+        var why = textKey is null
+            ? Refusals.Text(Context.Texts, reason, _model.Refusals)
+            : Refusals.Text(Context.Texts, textKey, _model.Refusals);
         var told = why ?? Context.Texts.Local("ui.refusal.default", "The server refused that.");
         var waiting = false;
         foreach (var part in _parts)

@@ -1,4 +1,5 @@
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
@@ -25,6 +26,8 @@ public sealed class ProfessionModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game.AddComponent<ProfessionBook>().AddEvent<ProfessionLevelEvent>();
+        game.AddComponent<ProfessionBook>()
+            .AddEvent<ProfessionLevelEvent>()
+            .AddRefusal(CommandRejectionReason.ProfessionTooLow, "Your profession level is too low for that.");
     }
 }

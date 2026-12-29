@@ -1,3 +1,4 @@
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 
 namespace CryBits.Gameplay.Shared.Trade;
@@ -14,6 +15,7 @@ public sealed class TradeModule : IGameModule
             .AddCommand<ConfirmTrade>()
             .AddCommand<CancelTrade>()
             .AddEvent<TradeUpdatedEvent>()
-            .AddEvent<TradeCommittedEvent>();
+            .AddEvent<TradeCommittedEvent>()
+            .AddRefusal(CommandRejectionReason.Trading, "Not while you are trading.");
     }
 }

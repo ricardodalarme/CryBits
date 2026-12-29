@@ -1,3 +1,4 @@
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 
 namespace CryBits.Gameplay.Shared.Chat;
@@ -9,6 +10,9 @@ public sealed class ChatModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game.AddComponent<Emote>().AddCommand<SendChat>().AddEvent<ChatLine>();
+        game.AddComponent<Emote>()
+            .AddCommand<SendChat>()
+            .AddEvent<ChatLine>()
+            .AddRefusal(CommandRejectionReason.Muted, "You are muted and cannot chat.");
     }
 }

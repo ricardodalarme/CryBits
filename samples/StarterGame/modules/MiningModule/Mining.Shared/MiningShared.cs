@@ -79,5 +79,6 @@ public sealed class MiningShared : IGameModule
             .AddEvent<Mined>()
             .AddCondition<MiningLevelCondition>("mygame.mining_level")
             .AddEventCommand<TrainMiningCommand>("mygame.train_mining")
-            .AddEffect<KnockbackEffect>(MiningEffects.KnockbackType);
+            .AddEffect<KnockbackEffect>(MiningEffects.KnockbackType)
+            .AddRefusal("mining.too_hard", "mining.too_hard", "You are not skilled enough to mine that.");
 }

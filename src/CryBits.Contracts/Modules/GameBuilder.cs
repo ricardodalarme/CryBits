@@ -24,6 +24,10 @@ public sealed class GameBuilder
     private readonly Dictionary<Type, Action<DefinitionLoad, string>> _loaders = [];
     private readonly Dictionary<Type, Action<IContractVisitor, string, ushort>> _contracts = [];
     private readonly List<EntityKindRegistration> _entityKinds = [];
+    private readonly Dictionary<string, (string TextKey, string Fallback, ushort? Fixed, string Owner)> _refusals =
+    [
+        with(StringComparer.Ordinal),
+    ];
     private ContentVocabulary _vocabulary = ContentVocabulary.BuiltIn;
     private bool _built;
 
@@ -65,6 +69,53 @@ public sealed class GameBuilder
         finally
         {
             CurrentModule = previous;
+        }
+
+        return this;
+    }
+
+    /// <summary>Adds a refusal reason with its localization key and English fallback text.</summary>
+    /// <param name="name">The lowercase namespaced refusal name (for example <c>mining.too_hard</c>).</param>
+    /// <param name="textKey">The localization key shown to the player.</param>
+    /// <param name="fallbackText">The English fallback text when the key is missing.</param>
+    public GameBuilder AddRefusal(string name, string textKey, string fallbackText)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentException.ThrowIfNullOrWhiteSpace(textKey);
+        ArgumentNullException.ThrowIfNull(fallbackText);
+        ThrowIfBuilt();
+        ModuleNames.Check("refusal", name, CurrentModule);
+        var owner = CurrentModule?.Name ?? "(program)";
+        if (!_refusals.TryAdd(name, (textKey, fallbackText, null, owner)))
+        {
+            throw new ModuleException($"{owner}: refusal '{name}' is already added by {_refusals[name].Owner}.");
+        }
+
+        return this;
+    }
+
+    /// <summary>Registers a refusal with a fixed engine wire code. Only engine assemblies may call this.</summary>
+    /// <param name="name">The lowercase namespaced refusal name.</param>
+    /// <param name="code">The fixed wire code.</param>
+    /// <param name="textKey">The localization key shown to the player.</param>
+    /// <param name="fallbackText">The English fallback text when the key is missing.</param>
+    public GameBuilder AddEngineRefusal(string name, ushort code, string textKey, string fallbackText)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentException.ThrowIfNullOrWhiteSpace(textKey);
+        ArgumentNullException.ThrowIfNull(fallbackText);
+        ThrowIfBuilt();
+        if (!Registry.IsEngine(CurrentModule))
+        {
+            throw new ModuleException(
+                $"{CurrentModule?.Name ?? "(program)"}: refusal '{name}' asks for code {code}, which belongs to the engine."
+            );
+        }
+
+        var owner = CurrentModule?.Name ?? "(program)";
+        if (!_refusals.TryAdd(name, (textKey, fallbackText, code, owner)))
+        {
+            throw new ModuleException($"{owner}: refusal '{name}' is already added by {_refusals[name].Owner}.");
         }
 
         return this;
@@ -300,7 +351,8 @@ public sealed class GameBuilder
                 .. components
                     .Where(c => c.Type.GetCustomAttribute<ComponentAttribute>() is { SeenBy: Audience.Everyone })
                     .Select(c => c.Number),
-            ]
+            ],
+            BuildRefusals()
         );
 
         // Name order, so a failure is the same whatever the registration order was.
@@ -310,6 +362,29 @@ public sealed class GameBuilder
         }
 
         return model;
+    }
+
+    private RefusalRegistry BuildRefusals()
+    {
+        if (_refusals.Count == 0)
+        {
+            return RefusalRegistry.Empty;
+        }
+
+        var next = Math.Max(256, _refusals.Values.Select(v => (int)(v.Fixed ?? 0)).DefaultIfEmpty(0).Max());
+
+        return new RefusalRegistry([
+            .. _refusals
+                .OrderBy(pair => pair.Key.StartsWith("rpg.", StringComparison.Ordinal) ? 0 : 1)
+                .ThenBy(pair => pair.Key, StringComparer.Ordinal)
+                .Select(pair => new RefusalEntry(
+                    pair.Key,
+                    pair.Value.Fixed ?? checked((ushort)++next),
+                    pair.Value.TextKey,
+                    pair.Value.Fallback
+                ))
+                .OrderBy(entry => entry.Code),
+        ]);
     }
 
     private EntityKindRule[] BuildEntityKinds((string Name, Type Type, ushort Number)[] components)

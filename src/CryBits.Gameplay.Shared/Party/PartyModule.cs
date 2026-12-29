@@ -1,3 +1,4 @@
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 
 namespace CryBits.Gameplay.Shared.Party;
@@ -13,6 +14,7 @@ public sealed class PartyModule : IGameModule
             .AddCommand<AcceptParty>()
             .AddCommand<LeaveParty>()
             .AddEvent<PartyChangedEvent>()
-            .AddEvent<PartyRosterNotice>();
+            .AddEvent<PartyRosterNotice>()
+            .AddRefusal(CommandRejectionReason.SameParty, "You cannot hurt your own party.");
     }
 }

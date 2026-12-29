@@ -1,3 +1,4 @@
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 
@@ -14,7 +15,8 @@ public sealed class GroundItemsModule : IGameModule
             .AddCommand<DropItem>()
             .AddCommand<PickUpItem>()
             .AddEvent<ItemDroppedEvent>()
-            .AddEvent<ItemPickedUpEvent>();
+            .AddEvent<ItemPickedUpEvent>()
+            .AddRefusal(CommandRejectionReason.NotYourLoot, "That is not yours yet.");
         game.AddEntityKind<GroundItem>(EntityKind.GroundItem, typeof(Position));
     }
 }

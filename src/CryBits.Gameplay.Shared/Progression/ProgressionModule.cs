@@ -1,3 +1,4 @@
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 
 namespace CryBits.Gameplay.Shared.Progression;
@@ -15,6 +16,7 @@ public sealed class ProgressionModule : IGameModule
             .AddComponent<PendingLevelReward>()
             .AddCommand<AllocateStat>()
             .AddEvent<ExperienceAwardedEvent>()
-            .AddEvent<LevelUpEvent>();
+            .AddEvent<LevelUpEvent>()
+            .AddRefusal(CommandRejectionReason.RewardWaiting, "Make room in your bag to receive your level reward.");
     }
 }

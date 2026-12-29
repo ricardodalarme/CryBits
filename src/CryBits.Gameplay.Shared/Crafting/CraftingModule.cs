@@ -1,3 +1,4 @@
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 
 namespace CryBits.Gameplay.Shared.Crafting;
@@ -21,6 +22,9 @@ public sealed class CraftingModule : IGameModule
             .AddEvent<ItemCraftedEvent>()
             .AddEvent<CraftFailedEvent>()
             .AddEvent<RecipeCheckedEvent>()
-            .AddEvent<RecipeLearnedEvent>();
+            .AddEvent<RecipeLearnedEvent>()
+            .AddRefusal(CommandRejectionReason.MissingIngredients, "You do not have the materials for that.")
+            .AddRefusal(CommandRejectionReason.MissingTool, "You do not have the tool for that.")
+            .AddRefusal(CommandRejectionReason.AlreadyKnown, "You already know that.");
     }
 }

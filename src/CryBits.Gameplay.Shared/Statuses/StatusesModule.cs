@@ -1,3 +1,4 @@
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 
 namespace CryBits.Gameplay.Shared.Statuses;
@@ -9,6 +10,9 @@ public sealed class StatusesModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game.AddComponent<ActiveStatuses>().AddComponent<StatusImmunity>().AddCommand<CancelStatus>();
+        game.AddComponent<ActiveStatuses>()
+            .AddComponent<StatusImmunity>()
+            .AddCommand<CancelStatus>()
+            .AddRefusal(CommandRejectionReason.StatusPrevented, "A status effect prevents that right now.");
     }
 }

@@ -1,3 +1,4 @@
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 
 namespace CryBits.Gameplay.Shared.Combat;
@@ -9,6 +10,14 @@ public sealed class CombatModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game.AddComponent<AttackState>().AddCommand<Attack>().AddEvent<DamageDealtEvent>().AddEvent<SwungEvent>();
+        game.AddComponent<AttackState>()
+            .AddCommand<Attack>()
+            .AddEvent<DamageDealtEvent>()
+            .AddEvent<SwungEvent>()
+            .AddRefusal(CommandRejectionReason.SafeArea, "Players cannot fight here.")
+            .AddRefusal(CommandRejectionReason.TargetProtected, "That player is protected right now.")
+            .AddRefusal(CommandRejectionReason.InCombat, "Not while you are in combat.")
+            .AddRefusal(CommandRejectionReason.Moved, "You moved, so you stopped.")
+            .AddRefusal(CommandRejectionReason.Attacked, "You were hit, so you stopped.");
     }
 }

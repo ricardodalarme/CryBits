@@ -498,7 +498,8 @@ public sealed class ClientBuilder : GamePartBuilder
             [.. _states],
             [.. _actions],
             [.. _clientEventReaders],
-            [.. _eventCues.Values.OrderBy(s => s.Name, StringComparer.Ordinal)]
+            [.. _eventCues.Values.OrderBy(s => s.Name, StringComparer.Ordinal)],
+            model.Refusals
         );
 
         foreach (var value in client.Values)

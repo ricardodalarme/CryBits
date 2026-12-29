@@ -1,3 +1,4 @@
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 
 namespace CryBits.Gameplay.Shared.Gathering;
@@ -9,6 +10,10 @@ public sealed class GatheringModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game.AddComponent<GatheringJob>().AddComponent<GatheringNode>().AddEvent<GatheredEvent>();
+        game.AddComponent<GatheringJob>()
+            .AddComponent<GatheringNode>()
+            .AddEvent<GatheredEvent>()
+            .AddRefusal(CommandRejectionReason.SpotEmpty, "There is nothing left here yet.")
+            .AddRefusal(CommandRejectionReason.SpotInUse, "Someone else is using that.");
     }
 }

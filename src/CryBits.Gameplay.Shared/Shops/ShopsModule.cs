@@ -1,3 +1,4 @@
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 
 namespace CryBits.Gameplay.Shared.Shops;
@@ -15,6 +16,7 @@ public sealed class ShopsModule : IGameModule
             .AddEvent<ShopOpenedEvent>()
             .AddEvent<ShopClosedEvent>()
             .AddEvent<ShopPurchaseEvent>()
-            .AddEvent<ShopSaleEvent>();
+            .AddEvent<ShopSaleEvent>()
+            .AddRefusal(CommandRejectionReason.ShopClosed, "The shop is closed at this hour.");
     }
 }
