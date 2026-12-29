@@ -651,7 +651,45 @@ public sealed partial class OnlineTwoPlayerTests
         );
         await FaceAsync(client, keeper.Position.World, ct);
         await new InteractionSender(client.Commands).InteractAsync(keeper.Key, ct);
-        return (keeper, await NextAsync<DialogueShownRaised>(client, events, ct));
+        return (keeper, await NextDialogueAsync(client, keeper, events, ct));
+    }
+
+    private static async Task<DialogueShownRaised> NextDialogueAsync(
+        ServerConnection client,
+        ReplicaEntity keeper,
+        ClientEventReader events,
+        CancellationToken ct
+    )
+    {
+        DialogueShownRaised found = null!;
+        await WaitUntilAsync(
+            () =>
+            {
+                while (events.TryRead(out var raised))
+                {
+                    if (raised is DialogueShownRaised dialogue)
+                    {
+                        found = dialogue;
+                        return true;
+                    }
+
+                    if (raised is CommandRejectedRaised rejected && rejected.Subject == client.LocalPlayer.Key)
+                    {
+                        var self = Self(client);
+                        throw new InvalidOperationException(
+                            $"Interact rejected: {rejected.Reason} ({rejected.Message ?? "none"}) "
+                                + $"at {self.Position.World} facing {self.Position.Facing}, "
+                                + $"keeper at {keeper.Position.World}."
+                        );
+                    }
+                }
+
+                return false;
+            },
+            client.Pump,
+            ct
+        );
+        return found;
     }
 
     [Fact]
@@ -1016,23 +1054,62 @@ public sealed partial class OnlineTwoPlayerTests
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(20));
-        Heading heading;
 
-        // Moves are unreliable, so a lost one is sent again. Each one also moves a step, so the side to
-        // face is read again every time.
-        do
+        // Moves are unreliable, so a lost one is sent again. Skip the tap when already facing the target
+        // and stationary so an unnecessary step cannot race the next command; after a tap, wait for a
+        // newer server snapshot before reading facing and movement back.
+        while (true)
         {
-            var from = Self(client).Position.World;
+            var self = Self(client);
+            var from = self.Position.World;
             var x = target.X - from.X;
             var y = target.Y - from.Y;
-            heading =
+            var heading =
                 Math.Abs(x) > Math.Abs(y)
                     ? (x < 0 ? Heading.Left : Heading.Right)
                     : (y < 0 ? Heading.Up : Heading.Down);
+            if (self.Position.Facing == heading.Facing)
+            {
+                if (self.Movement is not { Moving: true })
+                {
+                    return;
+                }
+
+                // Already facing the target but still stopping from an earlier step: wait to settle without
+                // starting a new step that could race the next command.
+                var stopTick = client.Runtime.Synchronizer.World.LastServerTick;
+                await new MovementSender(client.Commands).SendMoveAsync(Heading.None, run: false, deadline.Token);
+                await WaitUntilAsync(
+                    () =>
+                    {
+                        var latest = Self(client);
+                        var elapsed = client.Runtime.Synchronizer.World.LastServerTick - stopTick;
+                        return (elapsed > 0 && latest.Movement is not { Moving: true }) || elapsed >= 5;
+                    },
+                    client.Pump,
+                    deadline.Token
+                );
+                continue;
+            }
+
+            var beforeTick = client.Runtime.Synchronizer.World.LastServerTick;
             await TapAsync(client, heading, deadline.Token);
-            await Task.Delay(100, deadline.Token);
-            client.Pump();
-        } while (Self(client).Position.Facing != heading.Facing || Self(client).Movement is { Moving: true });
+            await WaitUntilAsync(
+                () =>
+                {
+                    var latest = Self(client);
+                    var elapsed = client.Runtime.Synchronizer.World.LastServerTick - beforeTick;
+                    return (
+                            elapsed > 0
+                            && latest.Position.Facing == heading.Facing
+                            && latest.Movement is not { Moving: true }
+                        )
+                        || elapsed >= 5;
+                },
+                client.Pump,
+                deadline.Token
+            );
+        }
     }
 
     private static Task<ClientCommandResult> StepAsync(ServerConnection client, WorldPosition to, CancellationToken ct)
