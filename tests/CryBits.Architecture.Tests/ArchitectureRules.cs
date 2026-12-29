@@ -578,41 +578,55 @@ public sealed class ArchitectureRules
         Assert.Empty(Directory.GetFiles(client, "*.cs", SearchOption.TopDirectoryOnly).Select(Path.GetFileName));
     }
 
-    // A window folder is private to its window: what two windows need goes to Screens/Shared. Only the list
-    // of windows names them all.
+    // A client window is independent: windows must not reference each other. What two windows share belongs
+    // in Screens/ or a ScreenPart state class.
     [Fact]
     public void ClientWindows_DoNotUseEachOther()
     {
         var root = FindRepositoryRoot();
-        var screens = Path.Combine(root, "src", "CryBits.Client", "Screens");
-        var declaration = new Regex(@"\b(?:class|record struct|record|struct|enum|interface)\s+([A-Z]\w*)");
-        var windows = Directory
-            .GetDirectories(screens)
-            .Where(folder => Path.GetFileName(folder) != "Shared")
-            .ToDictionary(
-                folder => Path.GetFileName(folder),
-                folder =>
-                    Directory
-                        .GetFiles(folder, "*.cs", SearchOption.AllDirectories)
-                        .ToDictionary(file => file, file => Regex.Replace(File.ReadAllText(file), "//.*", string.Empty))
+        var architecture = FolderCircleTests.Load(CompiledPath(root, Project(root, "CryBits.Client")));
+        var windows = architecture
+            .Classes.Where(cls =>
+                cls.IsAbstract != true
+                && cls.InheritedClasses.Any(baseClass => baseClass.FullName == "CryBits.Client.Screens.ClientWindow")
+            )
+            .ToDictionary(cls => cls.FullName, StringComparer.Ordinal);
+
+        Assert.True(windows.Count > 10, $"Expected more than 10 ClientWindow subclasses, found {windows.Count}.");
+
+        var failures = new List<string>();
+        foreach (var (windowFullName, window) in windows.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+        {
+            var nestedPrefix = windowFullName + "+";
+            var ownedTypes = architecture.Types.Where(type =>
+                type.FullName == windowFullName || type.FullName.StartsWith(nestedPrefix, StringComparison.Ordinal)
             );
-        Assert.NotEmpty(windows);
 
-        var failures = (
-            from window in windows
-            from other in windows
-            where other.Key != window.Key
-            from name in other
-                .Value.Values.SelectMany(text => declaration.Matches(text))
-                .Select(match => match.Groups[1].Value)
-            from file in window.Value
-            where Regex.IsMatch(file.Value, $@"(?<![.\w""])\b{name}\b(?!"")")
-            select $"{Path.GetRelativePath(root, file.Key)} uses {name} of the {other.Key} window."
-        )
-            .Distinct()
-            .ToList();
+            foreach (var type in ownedTypes)
+            {
+                foreach (var dependency in type.Dependencies)
+                {
+                    if (dependency.Target is ArchUnitNET.Domain.GenericParameter)
+                    {
+                        continue;
+                    }
 
-        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+                    var targetFullName = dependency.Target.FullName;
+                    var plus = targetFullName.IndexOf('+', StringComparison.Ordinal);
+                    var targetTopLevel = plus >= 0 ? targetFullName[..plus] : targetFullName;
+
+                    if (targetTopLevel != windowFullName && windows.TryGetValue(targetTopLevel, out var otherWindow))
+                    {
+                        failures.Add(
+                            $"{window.Name} references {otherWindow.Name} ({type.Name} uses {dependency.Target.Name})."
+                        );
+                    }
+                }
+            }
+        }
+
+        var distinct = failures.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        Assert.True(distinct.Length == 0, string.Join(Environment.NewLine, distinct));
     }
 
     /// <summary>
