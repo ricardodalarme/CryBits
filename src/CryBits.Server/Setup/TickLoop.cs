@@ -1,24 +1,17 @@
 using CryBits.Core.Time;
-using CryBits.Gameplay.Server.Maps;
-using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Shared.Characters;
-using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Metrics;
-using CryBits.Server.Moderation;
 using CryBits.Server.Operations;
 using CryBits.Server.Options;
 using CryBits.Server.Replication;
 using CryBits.Server.Replication.Events;
 using CryBits.Server.Replication.Interest;
 using CryBits.Server.Replication.Snapshots;
-using CryBits.Server.Saving;
 using CryBits.Server.Sessions;
-using CryBits.Server.Sessions.Drain;
 using CryBits.Server.Ticking;
 using CryBits.Server.Zones;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Game;
-using CryBits.Simulation.State;
 using Microsoft.Extensions.Logging;
 
 namespace CryBits.Server.Setup;
@@ -78,24 +71,14 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
 {
     private readonly ISessionManager _sessions;
     private readonly ContentHost _content;
-    private readonly IZoneLayout _layout;
-    private readonly TickCharacterPersistence _persistence;
     private readonly ServerMetrics _metrics;
     private readonly ServerOptions _options;
     private readonly ILogger _logger;
-    private readonly TickRecorder? _recorder;
-    private readonly SavedStates _states;
-    private readonly DeletedCharacters? _deletedCharacters;
-    private readonly IGroupMembership? _groups;
-    private readonly OnlinePlayers? _online;
-    private readonly IWorldRuntime _world;
-    private readonly UtcGameDay? _gameDay;
+    private readonly TickZoneHost _zones;
+    private readonly TickReplicationHost _replication;
+    private readonly TickPersistenceHost _persistence;
     private readonly ServerTickPipeline _pipeline;
     private readonly ServerTickDriver _driver;
-    private readonly TickSessions _tickSessions;
-    private readonly PartyNotices _partyNotices;
-    private readonly MapViews _mapViews;
-    private readonly ModerationCache? _moderation;
 
     private int _started;
 
@@ -108,60 +91,27 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
     private Task? _loop;
 
     /// <summary>Takes the finished objects a tick runs. <see cref="TickLoopBuilder"/> builds them.</summary>
-    // The loop receives the objects TickLoopBuilder built; splitting them would hide the tick order.
     internal TickLoop(
         ISessionManager sessions,
-        IWorldRuntime world,
         ContentHost content,
-        IZoneLayout layout,
-        TickCharacterPersistence persistence,
         ServerMetrics metrics,
         ServerOptions options,
         ILogger logger,
-        TickRecorder? recorder,
-        SavedStates states,
-        UtcGameDay? gameDay,
-        DeletedCharacters? deletedCharacters,
-        IGroupMembership? groups,
-        OnlinePlayers? online,
-        ModerationCache? moderation,
-        InterestManager interest,
-        TickSessions tickSessions,
-        ObserverDirectory observers,
-        Replicator replicator,
-        PartyNotices partyNotices,
-        MapViews mapViews,
-        ZoneDirectory directory,
-        MapCopySet copies,
-        PlayerPlacement placement,
+        TickZoneHost zones,
+        TickReplicationHost replication,
+        TickPersistenceHost persistence,
         ServerTickPipeline pipeline,
         Func<ITickStep, ServerTickDriver> createDriver
     )
     {
         _sessions = sessions;
-        _world = world;
         _content = content;
-        _layout = layout;
-        _persistence = persistence;
         _metrics = metrics;
         _options = options;
         _logger = logger;
-        _recorder = recorder;
-        _states = states;
-        _gameDay = gameDay;
-        _deletedCharacters = deletedCharacters;
-        _groups = groups;
-        _online = online;
-        _moderation = moderation;
-        Interest = interest;
-        _tickSessions = tickSessions;
-        Observers = observers;
-        Replicator = replicator;
-        _partyNotices = partyNotices;
-        _mapViews = mapViews;
-        Directory = directory;
-        Copies = copies;
-        Placement = placement;
+        _zones = zones;
+        _replication = replication;
+        _persistence = persistence;
         _pipeline = pipeline;
         // The driver runs this loop, so only the loop can hand itself to it.
         _driver = createDriver(this);
@@ -196,11 +146,11 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
     public int ObserverCount => Observers.Count;
 
     /// <summary>The interest manager the tick and the command decoder share.</summary>
-    public InterestManager Interest { get; }
+    public InterestManager Interest => _replication.Interest;
 
     /// <summary>The hash a recording holds for the current zones and saved states.</summary>
     /// <returns>The hash.</returns>
-    public ulong RecordedStateHash() => ZoneStateHash.Compute(Directory.Zones, _states);
+    public ulong RecordedStateHash() => ZoneStateHash.Compute(Directory.Zones, _persistence.States);
 
     /// <summary>Reads the saved states a recording started with. Call before the server starts.</summary>
     /// <param name="events">The events of the recording.</param>
@@ -210,7 +160,7 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         ArgumentNullException.ThrowIfNull(events);
         foreach (var state in events.OfType<RecordedState>())
         {
-            if (!_states.TryRead(state.Key, state.Data))
+            if (!_persistence.States.TryRead(state.Key, state.Data))
             {
                 throw new InvalidOperationException($"The recorded state {state.Key} cannot be read.");
             }
@@ -218,19 +168,19 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
     }
 
     /// <summary>The zones the server runs.</summary>
-    public ZoneDirectory Directory { get; }
+    public ZoneDirectory Directory => _zones.Directory;
 
     /// <summary>The private map copies that are open.</summary>
-    public MapCopySet Copies { get; }
+    public MapCopySet Copies => _zones.Copies;
 
     /// <summary>The characters in the world.</summary>
-    public PlayerPlacement Placement { get; }
+    public PlayerPlacement Placement => _zones.Placement;
 
     /// <summary>What each player sees.</summary>
-    public Replicator Replicator { get; }
+    public Replicator Replicator => _replication.Replicator;
 
     /// <summary>The replication state of every observed session.</summary>
-    public ObserverDirectory Observers { get; }
+    public ObserverDirectory Observers => _replication.Observers;
 
     /// <summary>Starts the authoritative tick loop.</summary>
     /// <param name="cancellationToken">Cancels startup.</param>
@@ -272,7 +222,7 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         _logger.LogInformation(
             "The authoritative tick started at {Rate} Hz over {ZoneCount} configured zone(s).",
             _options.TickRate,
-            _layout.Zones.Count
+            _zones.Layout.Zones.Count
         );
 
         return Task.CompletedTask;
@@ -343,19 +293,19 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
     {
         // The zone worlds are cleared after the flush, so return every unpicked ground stack to its owner
         // before the boundary seals; a stop then loses and duplicates nothing.
-        _persistence.Ledger.ReturnAllGround();
-        return _persistence.Scheduler.FlushAsync(timeout, cancellationToken);
+        _persistence.Persistence.Ledger.ReturnAllGround();
+        return _persistence.Persistence.Scheduler.FlushAsync(timeout, cancellationToken);
     }
 
     /// <inheritdoc />
     public TickResult Execute(Tick tick)
     {
-        _moderation?.Advance(tick);
-        _recorder?.BeginTick(tick, _states);
+        _persistence.Moderation?.Advance(tick);
+        _persistence.Recorder?.BeginTick(tick, _persistence.States);
         // The one place the clock is read for the simulation, so the recording has every day it saw.
-        if (_gameDay?.Sample() == true)
+        if (_persistence.GameDay?.Sample() == true)
         {
-            _recorder?.Day(_gameDay.Today);
+            _persistence.Recorder?.Day(_persistence.GameDay.Today);
         }
 
         if (_content.ApplyChange())
@@ -365,15 +315,15 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
 
         Directory.EnsureZones();
         Placement.PruneClosedSessions();
-        _tickSessions.Capture();
+        _replication.Sessions.Capture();
         ForgetDeletedCharacters(tick);
 
         NameOnlinePlayers();
 
         var result = _pipeline.Execute(tick);
-        _partyNotices.EmitChanges();
-        _partyNotices.UpdateRosters(tick);
-        _mapViews.Update(tick);
+        _replication.PartyNotices.EmitChanges();
+        _replication.PartyNotices.UpdateRosters(tick);
+        _replication.MapViews.Update(tick);
 
         var faulted = _pipeline.FaultedZones;
         for (var index = 0; index < faulted.Count; index++)
@@ -394,8 +344,8 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         _metrics.CommandsAccepted(result.CommandsAccepted);
         _metrics.CommandsRejected(result.CommandsRejected);
         // Captured here, on the tick thread, for the save loop and the recording.
-        _states.Capture();
-        _recorder?.EndTick(Directory.Zones, _states);
+        _persistence.States.Capture();
+        _persistence.Recorder?.EndTick(Directory.Zones, _persistence.States);
 
         return result;
     }
@@ -403,30 +353,30 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
     // Zones look up a whisper's recipient here, as they cannot look into each other.
     private void NameOnlinePlayers()
     {
-        if (_online is null)
+        if (_zones.Online is null)
         {
             return;
         }
 
-        _online.Clear();
+        _zones.Online.Clear();
         foreach (var entry in Observers.Values)
         {
             if (
-                _world.FindZone(entry.Zone) is { } zone
+                _zones.World.FindZone(entry.Zone) is { } zone
                 && zone.World.Entities.IsAlive(entry.LocalPlayer)
                 && zone.World.Has<PlayerProfile>(entry.LocalPlayer)
             )
             {
-                _online.Add(entry.CharacterKey, zone.World.Read<PlayerProfile>(entry.LocalPlayer).Name);
+                _zones.Online.Add(entry.CharacterKey, zone.World.Read<PlayerProfile>(entry.LocalPlayer).Name);
             }
         }
     }
 
     private void ForgetDeletedCharacters(Tick tick)
     {
-        while (_deletedCharacters?.TryTake(out var character) == true)
+        while (_zones.DeletedCharacters?.TryTake(out var character) == true)
         {
-            _ = _groups?.Remove(character, tick);
+            _ = _zones.Groups?.Remove(character, tick);
         }
     }
 
@@ -451,6 +401,6 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         await _driver.DisposeAsync().ConfigureAwait(false);
         await ReleaseSessionsAsync(CancellationToken.None).ConfigureAwait(false);
         Replicator.Clear();
-        _recorder?.Dispose();
+        _persistence.Recorder?.Dispose();
     }
 }

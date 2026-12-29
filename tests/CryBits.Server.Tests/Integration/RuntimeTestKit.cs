@@ -38,7 +38,6 @@ using CryBits.Server.Zones;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Game;
-using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.State;
 using CryBits.Simulation.Zones;
@@ -393,45 +392,36 @@ internal sealed class RuntimeHarness : IDisposable
 
         var composed = layout ?? new TestServerZoneLayout([.. definitions], (definition, _) => definition);
 
+        var game = RpgServer.CreateDefaultGame();
         Host = TickLoopBuilder.Build(
-            Sessions,
-            World,
-            Readiness,
-            composed,
-            Interest,
-            Queue,
-            Decoder,
-            Persistence,
-            Snapshots,
-            new ManualMonotonicClock(),
-            Metrics,
-            Microsoft.Extensions.Options.Options.Create(
-                new ServerOptions { TickRate = 30, SnapshotRate = snapshotRate }
+            new TickCoreServices(
+                Sessions,
+                World,
+                Readiness,
+                composed,
+                new ManualMonotonicClock(),
+                Metrics,
+                tickMetrics ?? new TickMetrics(),
+                Microsoft.Extensions.Options.Options.Create(
+                    new ServerOptions { TickRate = 30, SnapshotRate = snapshotRate }
+                ),
+                loggerFactory ?? NullLoggerFactory.Instance,
+                new TickTuning
+                {
+                    FlowPolicy = flowPolicy,
+                    AliasCapacity = aliasCapacity ?? InterestManager.DefaultAliasCapacity,
+                    EventBatchCapacity = eventBatchCapacity ?? TickEventAccumulator.DefaultCapacity,
+                }
             ),
-            loggerFactory ?? NullLoggerFactory.Instance,
-            tickMetrics: tickMetrics ?? new TickMetrics(),
-            presence: presence,
-            spawnRequests: new CharacterSpawnQueue(),
-            spawner: new CharacterSpawner(),
-            moduleEvents: new ModuleEventDispatcher(RpgServer.CreateDefaultGame()),
-            parties: parties,
-            adminTeleports: new AdminTeleportQueue(),
-            recorder: null,
-            gameDay: null,
-            claims: null,
-            variables: null,
-            states: new SavedStates([]),
-            game: RpgServer.CreateDefaultGame().Server(),
-            deletedCharacters: null,
-            online: null,
-            staffProfiles: null,
-            moderation: null,
-            tuning: new TickTuning
-            {
-                FlowPolicy = flowPolicy,
-                AliasCapacity = aliasCapacity ?? InterestManager.DefaultAliasCapacity,
-                EventBatchCapacity = eventBatchCapacity ?? TickEventAccumulator.DefaultCapacity,
-            }
+            new TickReplicationServices(Interest, Queue, Decoder, Snapshots, new ModuleEventDispatcher(game), game),
+            new TickPersistenceServices(Persistence, new SavedStates([])),
+            new TickWorldServices(
+                new CharacterSpawnQueue(),
+                new CharacterSpawner(),
+                new AdminTeleportQueue(),
+                Presence: presence,
+                Parties: parties
+            )
         );
 
         Readiness.Publish(Content);

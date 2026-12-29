@@ -17,7 +17,6 @@ using CryBits.Server.Tests.Ticking;
 using CryBits.Server.Ticking;
 using CryBits.Server.Zones;
 using CryBits.Simulation.Game;
-using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.State;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -170,38 +169,35 @@ public sealed class TickLoopLifecycleTests
     {
         var interest = new InterestManager();
         var worker = new LoopbackPersistenceWorker();
+        var game = RpgServer.CreateDefaultGame();
 
         return TickLoopBuilder.Build(
-            new FakeSessionManager(),
-            new RecordingWorldRuntime(),
-            new ContentHost(),
-            layout,
-            interest,
-            new SessionCommandQueue(16),
-            new GameplayCommandMessageDecoder(interest),
-            new TickCharacterPersistence(worker, new TickRate(30)),
-            new SnapshotService(),
-            new StopwatchMonotonicClock(),
-            new ServerMetrics(),
-            Microsoft.Extensions.Options.Options.Create(new ServerOptions { TickRate = 30 }),
-            NullLoggerFactory.Instance,
-            tickMetrics: new TickMetrics(),
-            presence: null,
-            spawnRequests: new CharacterSpawnQueue(),
-            spawner: new CharacterSpawner(),
-            moduleEvents: new ModuleEventDispatcher(RpgServer.CreateDefaultGame()),
-            parties: null,
-            adminTeleports: new AdminTeleportQueue(),
-            recorder: recorder,
-            gameDay: gameDay,
-            claims: null,
-            variables: null,
-            states: new SavedStates([]),
-            game: RpgServer.CreateDefaultGame().Server(),
-            deletedCharacters: null,
-            online: null,
-            staffProfiles: null,
-            moderation: null
+            new TickCoreServices(
+                new FakeSessionManager(),
+                new RecordingWorldRuntime(),
+                new ContentHost(),
+                layout,
+                new StopwatchMonotonicClock(),
+                new ServerMetrics(),
+                new TickMetrics(),
+                Microsoft.Extensions.Options.Options.Create(new ServerOptions { TickRate = 30 }),
+                NullLoggerFactory.Instance
+            ),
+            new TickReplicationServices(
+                interest,
+                new SessionCommandQueue(16),
+                new GameplayCommandMessageDecoder(interest),
+                new SnapshotService(),
+                new ModuleEventDispatcher(game),
+                game
+            ),
+            new TickPersistenceServices(
+                new TickCharacterPersistence(worker, new TickRate(30)),
+                new SavedStates([]),
+                Recorder: recorder,
+                GameDay: gameDay
+            ),
+            new TickWorldServices(new CharacterSpawnQueue(), new CharacterSpawner(), new AdminTeleportQueue())
         );
     }
 }

@@ -27,7 +27,6 @@ using CryBits.Server.Sessions.Commands;
 using CryBits.Server.Setup;
 using CryBits.Server.Ticking;
 using CryBits.Server.Zones;
-using CryBits.Simulation.Modules;
 using CryBits.Simulation.State;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -272,37 +271,22 @@ internal sealed class LoadWorld : IAsyncDisposable
         var decoder = new GameplayCommandMessageDecoder(interest);
         var spawnRequests = new CharacterSpawnQueue(Math.Max(512, scenario.Players * 2));
         var spawner = new CharacterSpawner(CharacterSpawnHooks.Create(parties));
+        var game = RpgServer.CreateDefaultGame();
         Host = TickLoopBuilder.Build(
-            _sessions,
-            world,
-            readiness,
-            layout,
-            interest,
-            _queue,
-            decoder,
-            persistence,
-            snapshots,
-            new ManualMonotonicClock(),
-            _metrics,
-            Options.Create(options),
-            NullLoggerFactory.Instance,
-            tickMetrics: new TickMetrics(),
-            presence: null,
-            spawnRequests: spawnRequests,
-            spawner: spawner,
-            moduleEvents: new ModuleEventDispatcher(RpgServer.CreateDefaultGame()),
-            parties: parties,
-            adminTeleports: new AdminTeleportQueue(),
-            recorder: null,
-            gameDay: null,
-            claims: null,
-            variables: null,
-            states: new SavedStates([]),
-            game: RpgServer.CreateDefaultGame().Server(),
-            deletedCharacters: null,
-            online: null,
-            staffProfiles: null,
-            moderation: null
+            new TickCoreServices(
+                _sessions,
+                world,
+                readiness,
+                layout,
+                new ManualMonotonicClock(),
+                _metrics,
+                new TickMetrics(),
+                Options.Create(options),
+                NullLoggerFactory.Instance
+            ),
+            new TickReplicationServices(interest, _queue, decoder, snapshots, new ModuleEventDispatcher(game), game),
+            new TickPersistenceServices(persistence, new SavedStates([])),
+            new TickWorldServices(spawnRequests, spawner, new AdminTeleportQueue(), Parties: parties)
         );
 
         // The first tick builds the production zone before any session or character exists.

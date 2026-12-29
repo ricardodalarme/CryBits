@@ -452,44 +452,18 @@ public static class ServerCompositionExtensions
 
         // The layout is the seam a host (or a test) replaces to supply its gameplay system set; an empty
         // layout is explicit, so a server that simulates no zone reports zero zones instead of inventing one.
-        services.TryAddSingleton(provider =>
-        {
-            var loggerFactory = provider.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>();
-            var server = provider.GetRequiredService<IOptions<ServerOptions>>().Value;
-            return TickLoopBuilder.Build(
-                provider.GetRequiredService<ISessionManager>(),
-                provider.GetRequiredService<IWorldRuntime>(),
-                provider.GetRequiredService<ContentHost>(),
-                provider.GetRequiredService<IZoneLayout>(),
-                provider.GetRequiredService<InterestManager>(),
-                provider.GetRequiredService<ISessionCommandSource>(),
-                provider.GetRequiredService<ICommandMessageDecoder>(),
-                provider.GetRequiredService<TickCharacterPersistence>(),
-                provider.GetRequiredService<ISnapshotService>(),
-                provider.GetRequiredService<IMonotonicClock>(),
-                provider.GetRequiredService<ServerMetrics>(),
-                provider.GetRequiredService<IOptions<ServerOptions>>(),
-                loggerFactory,
-                tickMetrics: provider.GetRequiredService<TickMetrics>(),
-                presence: provider.GetRequiredService<ISessionPresenceSink>(),
-                spawnRequests: provider.GetRequiredService<CharacterSpawnQueue>(),
-                spawner: provider.GetRequiredService<ICharacterSpawner>(),
-                recorder: server.Development && server.Record.Length > 0 ? new TickRecorder(server.Record) : null,
-                gameDay: provider.GetRequiredService<UtcGameDay>(),
-                moduleEvents: provider.GetRequiredService<ModuleEventDispatcher>(),
-                parties: provider.GetRequiredService<PartyRegistry>(),
-                adminTeleports: provider.GetRequiredService<AdminTeleportQueue>(),
-                claims: provider.GetRequiredService<CharacterClaims>(),
-                variables: provider.GetRequiredService<VariableStore>(),
-                states: provider.GetRequiredService<SavedStates>(),
-                game: provider.GetRequiredService<GameModel>().Server(),
-                deletedCharacters: provider.GetRequiredService<DeletedCharacters>(),
-                online: provider.GetRequiredService<OnlinePlayers>(),
-                staffProfiles: provider.GetRequiredService<StaffProfileRefreshQueue>(),
-                moderation: provider.GetRequiredService<ModerationCache>(),
-                characterStates: [.. provider.GetServices<ICharacterSaveState>()]
-            );
-        });
+        services.TryAddSingleton<TickCoreServices>();
+        services.TryAddSingleton<TickReplicationServices>();
+        services.TryAddSingleton<TickPersistenceServices>();
+        services.TryAddSingleton<TickWorldServices>();
+        services.TryAddSingleton(static provider =>
+            TickLoopBuilder.Build(
+                provider.GetRequiredService<TickCoreServices>(),
+                provider.GetRequiredService<TickReplicationServices>(),
+                provider.GetRequiredService<TickPersistenceServices>(),
+                provider.GetRequiredService<TickWorldServices>()
+            )
+        );
         services.TryAddSingleton<IServerTickHost>(provider => provider.GetRequiredService<TickLoop>());
         services.TryAddSingleton<ITickControl>(provider => provider.GetRequiredService<TickLoop>());
 

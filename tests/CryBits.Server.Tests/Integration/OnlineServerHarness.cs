@@ -45,7 +45,6 @@ using CryBits.Server.Tests.Sessions;
 using CryBits.Server.Ticking;
 using CryBits.Server.Zones;
 using CryBits.Simulation.Game;
-using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.State;
 using CryBits.Simulation.Zones;
@@ -390,37 +389,32 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
                     )
             );
 
+        var game = RpgServer.CreateDefaultGame();
         Host = TickLoopBuilder.Build(
-            Manager,
-            World,
-            Readiness,
-            Layout,
-            Interest,
-            Queue,
-            Decoder,
-            Persistence,
-            Snapshots,
-            new ManualMonotonicClock(),
-            Metrics,
-            Microsoft.Extensions.Options.Options.Create(_options),
-            _loggerFactory,
-            tickMetrics: new TickMetrics(),
-            presence: new PartySessionPresence(Parties),
-            spawnRequests: SpawnRequests,
-            spawner: Spawner,
-            moduleEvents: new ModuleEventDispatcher(RpgServer.CreateDefaultGame()),
-            parties: Parties,
-            adminTeleports: AdminTeleports,
-            recorder: null,
-            gameDay: null,
-            claims: Claims,
-            variables: null,
-            states: new SavedStates([]),
-            game: RpgServer.CreateDefaultGame().Server(),
-            deletedCharacters: Deleted,
-            online: null,
-            staffProfiles: StaffProfiles,
-            moderation: Moderation
+            new TickCoreServices(
+                Manager,
+                World,
+                Readiness,
+                Layout,
+                new ManualMonotonicClock(),
+                Metrics,
+                new TickMetrics(),
+                Microsoft.Extensions.Options.Options.Create(_options),
+                _loggerFactory
+            ),
+            new TickReplicationServices(Interest, Queue, Decoder, Snapshots, new ModuleEventDispatcher(game), game),
+            new TickPersistenceServices(Persistence, new SavedStates([])),
+            new TickWorldServices(
+                SpawnRequests,
+                Spawner,
+                AdminTeleports,
+                Presence: new PartySessionPresence(Parties),
+                Parties: Parties,
+                Claims: Claims,
+                DeletedCharacters: Deleted,
+                StaffProfiles: StaffProfiles,
+                Moderation: Moderation
+            )
         );
 
         if (publishContent)

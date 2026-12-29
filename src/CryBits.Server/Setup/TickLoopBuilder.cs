@@ -1,18 +1,10 @@
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Maps;
 using CryBits.Gameplay.Server.Party;
-using CryBits.Gameplay.Server.Variables;
-using CryBits.Server.Accounts;
-using CryBits.Server.Accounts.Characters;
-using CryBits.Server.Metrics;
-using CryBits.Server.Moderation;
 using CryBits.Server.Operations;
-using CryBits.Server.Options;
 using CryBits.Server.Replication;
 using CryBits.Server.Replication.Events;
-using CryBits.Server.Replication.Interest;
 using CryBits.Server.Replication.Snapshots;
-using CryBits.Server.Saving;
 using CryBits.Server.Sessions;
 using CryBits.Server.Sessions.Commands;
 using CryBits.Server.Sessions.Drain;
@@ -22,7 +14,6 @@ using CryBits.Simulation.Game;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.State;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace CryBits.Server.Setup;
 
@@ -30,125 +21,89 @@ namespace CryBits.Server.Setup;
 public static class TickLoopBuilder
 {
     /// <summary>Builds every object of a tick, connects them, and returns the loop that runs them.</summary>
-    /// <param name="sessions">The live session registry.</param>
-    /// <param name="world">The zone runtime; zones are created through it so the entry gate sees them.</param>
-    /// <param name="content">The content the server runs; a queued change goes live at a tick boundary.</param>
-    /// <param name="layout">The zones to create and the systems each one schedules.</param>
-    /// <param name="interest">The tick-thread interest manager.</param>
-    /// <param name="commands">The ordered command queue the session actors write to.</param>
-    /// <param name="decoder">The bound gameplay command decoder.</param>
-    /// <param name="persistence">The character persistence boundary.</param>
-    /// <param name="snapshots">The replication baseline seam.</param>
-    /// <param name="clock">The monotonic clock the driver reads.</param>
-    /// <param name="metrics">The server metrics recorder.</param>
-    /// <param name="options">The server options: rate, interest radius, and shutdown budget.</param>
-    /// <param name="loggerFactory">The logger factory.</param>
-    /// <param name="tickMetrics">Lag, catch-up and faulted-tick instruments; the runtime disposes it with the graph.</param>
-    /// <param name="presence">Where a released character is reported, or <see langword="null"/> for nowhere.</param>
-    /// <param name="spawnRequests">The bounded queue the session actors ask for spawns through.</param>
-    /// <param name="spawner">The spawn producer the tick thread runs.</param>
-    /// <param name="moduleEvents">The dispatcher of the game's module events.</param>
-    /// <param name="parties">The world-scoped party registry, or <see langword="null"/> when the host runs no parties.</param>
-    /// <param name="adminTeleports">The tick-boundary administrative teleport queue.</param>
-    /// <param name="recorder">Records the simulation's inputs, or <see langword="null"/> to record nothing.</param>
-    /// <param name="gameDay">The day daily quests see, or <see langword="null"/> to have none.</param>
-    /// <param name="claims">The characters held by sessions, or <see langword="null"/> when no session claims them.</param>
-    /// <param name="variables">The character variables, read for the places players died, or <see langword="null"/>.</param>
-    /// <param name="states">The state that belongs to no entity, captured after every tick.</param>
-    /// <param name="game">The game whose components clients are sent.</param>
-    /// <param name="deletedCharacters">The characters deleted since the last tick, or <see langword="null"/>.</param>
-    /// <param name="online">Where zones look up players of other zones, or <see langword="null"/>.</param>
-    /// <param name="staffProfiles">The tick-boundary queue that refreshes online staff profiles, or <see langword="null"/>.</param>
-    /// <param name="moderation">The tick-local mute view that advances with each tick, or <see langword="null"/>.</param>
-    /// <param name="tuning">Bounds and policies, or <see langword="null"/> for the defaults.</param>
-    /// <param name="characterStates">The per-character saved state stores, or <see langword="null"/>.</param>
+    /// <param name="core">Core host, clock, metrics, options, and zone layout services.</param>
+    /// <param name="replication">Ingress, interest, snapshot, and event services.</param>
+    /// <param name="persistence">Persistence, saved state, and recording services.</param>
+    /// <param name="world">Player spawning, party, teleport, and moderation services.</param>
     /// <returns>The tick loop, not yet started.</returns>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">The configured rate is out of range.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The configured rate or tuning is out of range.</exception>
     /// <exception cref="ArgumentException">The declared zone layout is not usable.</exception>
     public static TickLoop Build(
-        ISessionManager sessions,
-        IWorldRuntime world,
-        ContentHost content,
-        IZoneLayout layout,
-        InterestManager interest,
-        ISessionCommandSource commands,
-        ICommandMessageDecoder decoder,
-        TickCharacterPersistence persistence,
-        ISnapshotService snapshots,
-        IMonotonicClock clock,
-        ServerMetrics metrics,
-        IOptions<ServerOptions> options,
-        ILoggerFactory loggerFactory,
-        TickMetrics tickMetrics,
-        ISessionPresenceSink? presence,
-        CharacterSpawnQueue spawnRequests,
-        ICharacterSpawner spawner,
-        ModuleEventDispatcher moduleEvents,
-        PartyRegistry? parties,
-        AdminTeleportQueue adminTeleports,
-        TickRecorder? recorder,
-        UtcGameDay? gameDay,
-        CharacterClaims? claims,
-        VariableStore? variables,
-        SavedStates states,
-        ServerModel game,
-        DeletedCharacters? deletedCharacters,
-        OnlinePlayers? online,
-        StaffProfileRefreshQueue? staffProfiles,
-        ModerationCache? moderation,
-        TickTuning? tuning = null,
-        IReadOnlyList<ICharacterSaveState>? characterStates = null
+        TickCoreServices core,
+        TickReplicationServices replication,
+        TickPersistenceServices persistence,
+        TickWorldServices world
     )
     {
+        ArgumentNullException.ThrowIfNull(core);
+        ArgumentNullException.ThrowIfNull(replication);
         ArgumentNullException.ThrowIfNull(persistence);
-        ArgumentNullException.ThrowIfNull(metrics);
-        var server = options?.Value ?? throw new ArgumentNullException(nameof(options));
-        ArgumentNullException.ThrowIfNull(sessions);
         ArgumentNullException.ThrowIfNull(world);
-        ArgumentNullException.ThrowIfNull(content);
-        ArgumentNullException.ThrowIfNull(layout);
-        ArgumentNullException.ThrowIfNull(snapshots);
-        ArgumentNullException.ThrowIfNull(interest);
-        ArgumentNullException.ThrowIfNull(loggerFactory);
-        ArgumentNullException.ThrowIfNull(tickMetrics);
-        ArgumentNullException.ThrowIfNull(spawnRequests);
-        ArgumentNullException.ThrowIfNull(spawner);
-        ArgumentNullException.ThrowIfNull(moduleEvents);
-        ArgumentNullException.ThrowIfNull(adminTeleports);
-        ArgumentNullException.ThrowIfNull(states);
-        ArgumentNullException.ThrowIfNull(game);
-        tuning ??= new TickTuning();
+
+        var sessions = core.Sessions ?? throw new ArgumentNullException(nameof(core));
+        var worldRuntime = core.World ?? throw new ArgumentNullException(nameof(core));
+        var content = core.Content ?? throw new ArgumentNullException(nameof(core));
+        var layout = core.Layout ?? throw new ArgumentNullException(nameof(core));
+        var clock = core.Clock ?? throw new ArgumentNullException(nameof(core));
+        var metrics = core.Metrics ?? throw new ArgumentNullException(nameof(core));
+        var tickMetrics = core.TickMetrics ?? throw new ArgumentNullException(nameof(core));
+        var server = core.Options?.Value ?? throw new ArgumentNullException(nameof(core));
+        var loggerFactory = core.LoggerFactory ?? throw new ArgumentNullException(nameof(core));
+        var tuning = core.Tuning ?? new TickTuning();
+
+        var interest = replication.Interest ?? throw new ArgumentNullException(nameof(replication));
+        var commands = replication.Commands ?? throw new ArgumentNullException(nameof(replication));
+        var decoder = replication.Decoder ?? throw new ArgumentNullException(nameof(replication));
+        var snapshots = replication.Snapshots ?? throw new ArgumentNullException(nameof(replication));
+        var moduleEvents = replication.ModuleEvents ?? throw new ArgumentNullException(nameof(replication));
+        var game = replication.Game?.Server() ?? throw new ArgumentNullException(nameof(replication));
+
+        var characterPersistence = persistence.Persistence ?? throw new ArgumentNullException(nameof(persistence));
+        var states = persistence.States ?? throw new ArgumentNullException(nameof(persistence));
+        IReadOnlyList<ICharacterSaveState>? characterStates = persistence.CharacterStates is null
+            ? null
+            : [.. persistence.CharacterStates];
+
+        var spawnRequests = world.SpawnRequests ?? throw new ArgumentNullException(nameof(world));
+        var spawner = world.Spawner ?? throw new ArgumentNullException(nameof(world));
+        var adminTeleports = world.AdminTeleports ?? throw new ArgumentNullException(nameof(world));
+
         ILogger logger = loggerFactory.CreateLogger<TickLoop>();
 
         var rate = server.CreateTickRate();
-        _ = server.CreateSnapshotRate();
         var aliases = tuning.AliasCapacity;
         var eventBatch = tuning.EventBatchCapacity;
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(aliases, nameof(tuning));
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(eventBatch, nameof(tuning));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(aliases, nameof(core));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(eventBatch, nameof(core));
 
-        // Only a tick asks for the last tick, and there is no tick before the loop below exists.
-        TickLoop? loop = null;
-        Tick GetLastTick() => loop!.LastTick;
+        // Open the recorder only after every argument and tuning check passes so a throwing Build never leaks a file handle.
+        var recorder = persistence.Recorder
+            ?? (server.Development && server.Record.Length > 0 ? new TickRecorder(server.Record) : null);
+
+        var loopClock = new TickLoopClock();
+        Tick GetLastTick() => loopClock.LastTick;
 
         var sends = new OutboundSends(metrics, logger, GetLastTick);
         var tickSessions = new TickSessions(sessions);
         var observers = new ObserverDirectory();
         var router = new EventRouter(sessions, content, tickSessions, observers, sends, metrics, moduleEvents);
-        var partyNotices = new PartyNotices(parties, new PartyObserverPort(observers, router, world, logger));
+        var partyNotices = new PartyNotices(
+            world.Parties,
+            new PartyObserverPort(observers, router, worldRuntime, logger)
+        );
         var mapViews = new MapViews(
-            new MapObserverPort(observers, router, world, content),
-            parties,
+            new MapObserverPort(observers, router, worldRuntime, content),
+            world.Parties,
             characterStates?.OfType<MapNotesStore>().FirstOrDefault(),
             characterStates?.OfType<ExploredStore>().FirstOrDefault()
         );
-        var groups = parties is null ? null : new PartyMapCopyGroups(parties);
+        var groups = replication.Groups ?? (world.Parties is null ? null : new PartyMapCopyGroups(world.Parties));
         var replicator = new Replicator(
             tickSessions,
             observers,
             interest,
-            persistence,
+            characterPersistence,
             tuning.FlowPolicy ?? SnapshotClientFlowPolicy.Default,
             game,
             server,
@@ -169,10 +124,10 @@ public static class TickLoopBuilder
             mapViews.Forget
         );
         var directory = new ZoneDirectory(
-            world,
+            worldRuntime,
             content,
             layout,
-            persistence,
+            characterPersistence,
             zoneReplication,
             moduleEvents.RegisterCaptures,
             server,
@@ -181,7 +136,7 @@ public static class TickLoopBuilder
         );
         var locations = new CharacterLocations();
         var copies = new MapCopySet(
-            world,
+            worldRuntime,
             content,
             layout,
             directory,
@@ -192,10 +147,10 @@ public static class TickLoopBuilder
             logger
         );
         var travel = new ZoneTravelRules(rate);
-        var transit = new ZoneTransit(travel, copies.OpenCopies, world.FindZone);
+        var transit = new ZoneTransit(travel, copies.OpenCopies, worldRuntime.FindZone);
         var transfers = new ZoneTransfers(
             zonePlayers,
-            world,
+            worldRuntime,
             content,
             locations,
             copies,
@@ -204,19 +159,27 @@ public static class TickLoopBuilder
             transit,
             logger
         );
-        var teleporter = new AdminTeleporter(zonePlayers, world, content, adminTeleports, locations, travel, logger);
-        var profileRefresher = staffProfiles is null
+        var teleporter = new AdminTeleporter(
+            zonePlayers,
+            worldRuntime,
+            content,
+            adminTeleports,
+            locations,
+            travel,
+            logger
+        );
+        var profileRefresher = world.StaffProfiles is null
             ? null
-            : new StaffProfileRefresher(zonePlayers, world, content, staffProfiles, logger);
+            : new StaffProfileRefresher(zonePlayers, worldRuntime, content, world.StaffProfiles, logger);
         var placement = new PlayerPlacement(
             zonePlayers,
-            world,
+            worldRuntime,
             content,
             spawnRequests,
             spawner,
-            claims,
-            persistence,
-            presence,
+            world.Claims,
+            characterPersistence,
+            world.Presence,
             recorder,
             directory,
             copies,
@@ -259,7 +222,7 @@ public static class TickLoopBuilder
             directory,
             snapshots,
             content,
-            persistence,
+            characterPersistence,
             rate,
             loggerFactory.CreateLogger<ServerTickPipeline>(),
             replicator,
@@ -271,34 +234,45 @@ public static class TickLoopBuilder
             ClockOffset = server.ClockOffset,
         };
 
-        loop = new TickLoop(
-            sessions,
-            world,
-            content,
+        var zoneHost = new TickZoneHost(
+            worldRuntime,
             layout,
-            persistence,
-            metrics,
-            server,
-            logger,
-            recorder,
-            states,
-            gameDay,
-            deletedCharacters,
+            directory,
+            copies,
+            placement,
+            world.DeletedCharacters,
             groups,
-            online,
-            moderation,
+            world.Online
+        );
+        var replicationHost = new TickReplicationHost(
             interest,
             tickSessions,
             observers,
             replicator,
             partyNotices,
-            mapViews,
-            directory,
-            copies,
-            placement,
+            mapViews
+        );
+        var persistenceHost = new TickPersistenceHost(
+            characterPersistence,
+            states,
+            recorder,
+            persistence.GameDay,
+            world.Moderation
+        );
+
+        var loop = new TickLoop(
+            sessions,
+            content,
+            metrics,
+            server,
+            logger,
+            zoneHost,
+            replicationHost,
+            persistenceHost,
             pipeline,
             step => new ServerTickDriver(step, rate, clock, tickMetrics, loggerFactory.CreateLogger<ServerTickDriver>())
         );
+        loopClock.Attach(loop);
         return loop;
     }
 }
