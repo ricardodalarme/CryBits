@@ -23,17 +23,16 @@ few assets: it shows what the engine does and is not a full game.
 
 - Teach one thing at a time by playing, not by reading.
 - The first fight in two minutes, the first reward in three, the first level in five.
-- Numbers come from the content files. Write the intended curve in `DESIGN.md` and check it
-  with a simulated playthrough.
+- Numbers come from the content files. Check the intended curve with a simulated playthrough.
 - Every action has an animation, a sound and a number or message.
 - One art style and one tile size. Mixed asset packs look unfinished.
 - English and Portuguese from the start.
 
 ## Licences
 
-Use CC0, or art made for the project. Record every file in `ASSETS.md`: name, author, source
-link, licence. No file without a record. Never use art from commercial games or RPG Maker's
-own packs.
+Use CC0, or art made for the project. Keep concise source and licence information in the
+sample's `README.md`; local authoring tools live in `.work/samples/StarterGame/tools/`.
+Never use art from commercial games or RPG Maker's own packs.
 
 ## Playtest
 

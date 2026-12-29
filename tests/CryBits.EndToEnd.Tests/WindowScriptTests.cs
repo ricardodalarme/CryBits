@@ -18,40 +18,72 @@ public sealed class WindowScriptTests
         var ct = TestContext.Current.CancellationToken;
         await using var server = await OnlineTwoPlayerTests.Server.StartAsync(ct);
 
-        using var client = Process.Start(
-            new ProcessStartInfo("dotnet")
-            {
-                ArgumentList =
-                {
-                    Path.Combine(AppContext.BaseDirectory, "CryBits.Client.Desktop.dll"),
-                    "--game",
-                    server.Game,
-                    "--server",
-                    server.Address,
-                    "--login-port",
-                    server.LoginAddress.Port.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    "--volume",
-                    "0",
-                    "--script",
-                    Path.Combine(AppContext.BaseDirectory, "register-and-play.txt"),
-                },
-                RedirectStandardError = true,
-            }
-        )!;
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        deadline.CancelAfter(TimeSpan.FromSeconds(90));
+        var scriptPath = Path.GetTempFileName();
         try
         {
-            var errors = await client.StandardError.ReadToEndAsync(deadline.Token);
-            await client.WaitForExitAsync(deadline.Token);
-            Assert.True(client.ExitCode == 0, errors);
+            File.WriteAllText(
+                scriptPath,
+                """
+                screen Login
+                click RegisterButton
+                screen Register
+                type hero{id}
+                click Password
+                type password123
+                click Confirm
+                type password123
+                key Enter
+                screen Characters
+                click CharacterName
+                type Hero{id}
+                click CreateButton
+                screen Hud
+                wait 1
+                key I
+                wait 0.5
+                quit
+                """
+            );
+
+            using var client = Process.Start(
+                new ProcessStartInfo("dotnet")
+                {
+                    ArgumentList =
+                    {
+                        Path.Combine(AppContext.BaseDirectory, "CryBits.Client.Desktop.dll"),
+                        "--game",
+                        server.Game,
+                        "--server",
+                        server.Address,
+                        "--login-port",
+                        server.LoginAddress.Port.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        "--volume",
+                        "0",
+                        "--script",
+                        scriptPath,
+                    },
+                    RedirectStandardError = true,
+                }
+            )!;
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            deadline.CancelAfter(TimeSpan.FromSeconds(90));
+            try
+            {
+                var errors = await client.StandardError.ReadToEndAsync(deadline.Token);
+                await client.WaitForExitAsync(deadline.Token);
+                Assert.True(client.ExitCode == 0, errors);
+            }
+            finally
+            {
+                if (!client.HasExited)
+                {
+                    client.Kill();
+                }
+            }
         }
         finally
         {
-            if (!client.HasExited)
-            {
-                client.Kill();
-            }
+            File.Delete(scriptPath);
         }
     }
 }

@@ -4,11 +4,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None
-      Include="../../samples/StarterGame/scripts/register-and-play.txt"
-      Link="register-and-play.txt"
-      CopyToOutputDirectory="PreserveNewest"
-    />
     <None Include="Audio/tone.ogg" Link="tone.ogg" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

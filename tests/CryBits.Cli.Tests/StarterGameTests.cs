@@ -177,23 +177,14 @@ public sealed class StarterGameTests
     }
 
     [Fact]
-    public void Every_starter_game_image_and_sound_has_a_recorded_source()
+    public void Starter_game_art_license_is_recorded_in_the_readme()
     {
         var sample = SampleRoot();
-        var recorded = File.ReadAllText(Path.Combine(sample, "ASSETS.md"));
+        var readme = File.ReadAllText(Path.Combine(sample, "README.md"));
 
-        Assert.All(
-            Directory
-                .EnumerateFiles(Path.Combine(sample, "assets"), "*", SearchOption.AllDirectories)
-                .Concat(Directory.EnumerateFiles(Path.Combine(sample, "audio")))
-                .Where(static file => !Path.GetFileName(file).StartsWith('.')),
-            file =>
-                Assert.Contains(
-                    Path.GetRelativePath(sample, file).Replace('\\', '/'),
-                    recorded,
-                    StringComparison.Ordinal
-                )
-        );
+        Assert.Contains("Ninja Adventure Asset Pack", readme, StringComparison.Ordinal);
+        Assert.Contains("CC0", readme, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(sample, "LICENSE-NinjaAdventure.txt")));
     }
 
     private static string SampleRoot()

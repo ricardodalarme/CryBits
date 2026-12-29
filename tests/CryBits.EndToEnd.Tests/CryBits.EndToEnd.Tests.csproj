@@ -19,10 +19,5 @@
       Include="../CryBits.Client.Tests/HostTestKit.cs;../CryBits.Client.Tests/FakeClientConnection.cs"
       Link="Client/%(Filename)%(Extension)"
     />
-    <None
-      Include="../../samples/StarterGame/scripts/register-and-play.txt"
-      Link="register-and-play.txt"
-      CopyToOutputDirectory="PreserveNewest"
-    />
   </ItemGroup>
 </Project>
