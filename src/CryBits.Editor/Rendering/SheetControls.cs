@@ -9,7 +9,6 @@ using Avalonia.Media.Imaging;
 using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Folders;
-using CryBits.Editor.Panels.Animations;
 using CryBits.Rendering.Animation;
 using SkiaSharp;
 

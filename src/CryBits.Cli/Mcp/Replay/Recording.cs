@@ -3,7 +3,7 @@ using System.Text.Json;
 using CryBits.Server.Operations;
 using CryBits.Server.Zones;
 
-namespace CryBits.Cli.Replay;
+namespace CryBits.Cli.Mcp.Replay;
 
 /// <summary>A run that can be played again, with what has to be true when it ends.</summary>
 public sealed record Recording

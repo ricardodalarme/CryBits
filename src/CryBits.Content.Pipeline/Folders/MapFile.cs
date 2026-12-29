@@ -7,7 +7,6 @@ using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Maps;
 using CryBits.Content.Maps.Areas;
 using CryBits.Content.Maps.Tiles;
-using CryBits.Content.Pipeline.Authoring;
 using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Content.Serialization;
 using CryBits.Core.Math;

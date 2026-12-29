@@ -5,7 +5,7 @@ using CryBits.Server.Options;
 using CryBits.Server.Sessions.Commands;
 using CryBits.Server.Setup;
 
-namespace CryBits.Cli.Replay;
+namespace CryBits.Cli.Mcp.Replay;
 
 /// <summary>
 /// The two places where a replayed server differs from a real one: connections get the recorded session

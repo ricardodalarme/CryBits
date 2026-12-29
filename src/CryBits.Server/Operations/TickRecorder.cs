@@ -5,6 +5,7 @@ using CryBits.Networking.Abstractions;
 using CryBits.Persistence.EntityFrameworkCore.Json;
 using CryBits.Persistence.Records;
 using CryBits.Server.Sessions.Commands;
+using CryBits.Server.Zones;
 using CryBits.Simulation.Game;
 using CryBits.Simulation.State;
 
@@ -14,7 +15,7 @@ namespace CryBits.Server.Operations;
 /// Writes what a development server's simulation received, one JSON line each, so the run can be played again.
 /// Everything here runs on the tick thread; each line reaches the file at once, so a killed server keeps it.
 /// </summary>
-public sealed class TickRecorder : IDisposable
+public sealed class TickRecorder : IDisposable, IPlayerRecordingSink
 {
     /// <summary>A hash is written this often, and after every tick that received something.</summary>
     public const int HashEveryTicks = 30;
@@ -53,6 +54,10 @@ public sealed class TickRecorder : IDisposable
     }
 
     internal void Day(int day) => Write(new RecordedDay(_tick, day));
+
+    void IPlayerRecordingSink.Joined(SessionId session, CharacterRecord character) => Joined(session, character);
+
+    void IPlayerRecordingSink.Left(SessionId session) => Left(session);
 
     internal void Joined(SessionId session, CharacterRecord character)
     {

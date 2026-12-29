@@ -1,4 +1,4 @@
-using CryBits.Client.Statuses;
+using CryBits.Client.Screens;
 
 namespace CryBits.Client.Tests.Statuses;
 

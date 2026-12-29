@@ -4,13 +4,11 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Editor.Panels.Animations;
+using CryBits.Editor.Rendering;
 using CryBits.Rendering.Atmosphere;
-using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Effects;
 using CryBits.Rendering.Map;
-using CryBits.Rendering.Scenes;
 
 namespace CryBits.Editor.Panels.Effects;
 
@@ -397,7 +395,7 @@ public static class EffectScene
             )
             .OfType<PreviewLayer>()
             .ToArray();
-        var elapsed = (ulong)Rendering.SheetPreviewControl.Elapsed(body, idle!, (long)clock);
+        var elapsed = (ulong)SheetPreviewControl.Elapsed(body, idle!, (long)clock);
 
         var order = 0;
         foreach (

@@ -4,6 +4,7 @@ using System.Text.Json;
 using CryBits.Content.Assets;
 using CryBits.Content.Pipeline.Assets;
 using CryBits.Content.Pipeline.Diagnostics;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Core.Ids;
 
 namespace CryBits.Content.Pipeline.Authoring;

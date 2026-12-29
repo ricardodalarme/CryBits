@@ -1,11 +1,11 @@
 using System.ComponentModel;
 using System.Text.RegularExpressions;
-using CryBits.Cli.Replay;
+using CryBits.Cli.Mcp.Play;
 using CryBits.Server.Operations;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
-namespace CryBits.Cli.Mcp.Play;
+namespace CryBits.Cli.Mcp.Replay;
 
 /// <summary>Keeps what happened in the running game, plays it again and turns it into a test.</summary>
 [McpServerToolType]

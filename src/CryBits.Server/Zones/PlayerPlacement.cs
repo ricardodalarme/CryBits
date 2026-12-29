@@ -7,7 +7,6 @@ using CryBits.Networking.Abstractions;
 using CryBits.Networking.Errors;
 using CryBits.Server.Accounts;
 using CryBits.Server.Accounts.Characters;
-using CryBits.Server.Operations;
 using CryBits.Server.Options;
 using CryBits.Server.Saving;
 using CryBits.Simulation.Zones;
@@ -29,7 +28,7 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
     private readonly Func<Guid, bool> _isClaimed;
     private readonly TickCharacterPersistence _persistence;
     private readonly ISessionPresenceSink? _presence;
-    private readonly TickRecorder? _recorder;
+    private readonly IPlayerRecordingSink? _recorder;
     private readonly ZoneDirectory _zones;
     private readonly MapCopySet _copies;
     private readonly CharacterLocations _locations;
@@ -51,7 +50,7 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
         CharacterClaims? claims,
         TickCharacterPersistence persistence,
         ISessionPresenceSink? presence,
-        TickRecorder? recorder,
+        IPlayerRecordingSink? recorder,
         ZoneDirectory zones,
         MapCopySet copies,
         CharacterLocations locations,

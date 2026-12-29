@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
-using CryBits.Cli.Mcp;
 using CryBits.Cli.Mcp.Play;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
@@ -21,7 +20,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
-namespace CryBits.Cli.Replay;
+namespace CryBits.Cli.Mcp.Replay;
 
 /// <summary>What playing a recording again showed.</summary>
 /// <param name="DivergedAt">The first recorded hash that did not come out again, or <see langword="null"/>.</param>

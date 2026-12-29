@@ -4,7 +4,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Animation;
 
-namespace CryBits.Editor.Panels.Animations;
+namespace CryBits.Editor.Rendering;
 
 /// <summary>One sheet of a dressed character, ready to draw.</summary>
 /// <param name="ImagePath">The image file.</param>

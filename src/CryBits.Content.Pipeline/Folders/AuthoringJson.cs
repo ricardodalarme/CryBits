@@ -2,7 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using CryBits.Content.Pipeline.Diagnostics;
 
-namespace CryBits.Content.Pipeline.Authoring;
+namespace CryBits.Content.Pipeline.Folders;
 
 /// <summary>
 /// Reads one authoring JSON document and turns every failure into a structured diagnostic.

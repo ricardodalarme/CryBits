@@ -1,6 +1,7 @@
 using CryBits.Cli.Mcp.Content;
 using CryBits.Cli.Mcp.Editor;
 using CryBits.Cli.Mcp.Play;
+using CryBits.Cli.Mcp.Replay;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;

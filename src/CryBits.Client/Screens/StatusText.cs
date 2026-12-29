@@ -1,9 +1,8 @@
 using System.Globalization;
 using System.Text;
-using CryBits.Client.Screens;
 using CryBits.Core.Ids;
 
-namespace CryBits.Client.Statuses;
+namespace CryBits.Client.Screens;
 
 /// <summary>How long a status lasts and the short form lists show beside a name.</summary>
 public static class StatusText

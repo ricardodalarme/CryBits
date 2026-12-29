@@ -9,6 +9,7 @@ using CryBits.Core.Ids;
 using CryBits.Editor.Dialogs;
 using CryBits.Editor.Panels.Animations;
 using CryBits.Editor.Panels.Shell;
+using CryBits.Editor.Rendering;
 using CryBits.Editor.Workspace;
 using CryBits.Rendering.DrawLists;
 using Microsoft.Extensions.DependencyInjection;
