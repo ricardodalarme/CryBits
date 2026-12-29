@@ -91,6 +91,59 @@ public sealed class DefinitionFormGenerationTests
         Assert.Single(replaced.Fields);
         Assert.Equal("Experience points", replaced.Fields[0].DisplayName);
     }
+
+    [Fact]
+    public void CustomEffectsAndConditions_AppearInRecordAndClassForms()
+    {
+        var vocabulary = ContentVocabulary
+            .BuiltIn.Register<TestSparkEffect>("test.spark")
+            .Register<TestSunnyCondition>("test.sunny");
+        var registry = DefinitionFormRegistry.CreateDefault(vocabulary);
+
+        var itemEffects = registry
+            .SchemaFor<ItemDefinition>()
+            .Fields.Single(static f => f.Name == "Effects")
+            .ListColumns.Single(static c => c.Name == "Kind");
+        Assert.Contains(itemEffects.Options!, OptionName("test.spark"));
+
+        var itemConditions = registry
+            .SchemaFor<ItemDefinition>()
+            .Fields.Single(static f => f.Name == "UseConditions")
+            .ListColumns.Single(static c => c.Name == "Kind");
+        Assert.Contains(itemConditions.Options!, OptionName("test.sunny"));
+
+        var classRewards = registry
+            .SchemaFor<ClassDefinition>()
+            .Fields.Single(static f => f.Name == "LevelRewards")
+            .ListColumns.Single(static c => c.Name == "Effects")
+            .NestedColumns.Single(static c => c.Name == "Kind");
+        Assert.Contains(classRewards.Options!, OptionName("test.spark"));
+
+        static Predicate<object> OptionName(string name) =>
+            option =>
+                string.Equals(
+                    option.GetType().GetProperty("Name")?.GetValue(option) as string,
+                    name,
+                    StringComparison.Ordinal
+                );
+    }
+}
+
+/// <summary>A custom effect used to prove record and class forms show module vocabulary entries.</summary>
+public sealed record TestSparkEffect : Effect
+{
+    /// <summary>The spark type key.</summary>
+    public override string Type => "test.spark";
+}
+
+/// <summary>A custom condition used to prove record forms show module vocabulary entries.</summary>
+public sealed record TestSunnyCondition : Condition
+{
+    /// <summary>The condition type key.</summary>
+    public override string Type => "test.sunny";
+
+    /// <inheritdoc />
+    public override string Describe() => "Is sunny";
 }
 
 /// <summary>A module-style definition used to prove the automatic reflected form works.</summary>

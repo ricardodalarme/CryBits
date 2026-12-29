@@ -9,9 +9,10 @@ namespace CryBits.Editor.Panels.Definitions.Forms;
 /// <summary>The few rows of the built-in forms that their records cannot describe.</summary>
 internal static class BuiltInForms
 {
-    internal static void Register(DefinitionFormRegistry registry)
+    internal static void Register(DefinitionFormRegistry registry, ContentVocabulary? vocabulary = null)
     {
-        Change<ClassDefinition>(registry, fields =>
+        var rules = vocabulary ?? ContentVocabulary.BuiltIn;
+        Change<ClassDefinition>(registry, rules, fields =>
         {
             Replace(
                 fields,
@@ -19,12 +20,12 @@ internal static class BuiltInForms
                 Allows("AllowsMale", "Male", Gender.Male),
                 Allows("AllowsFemale", "Female", Gender.Female)
             );
-            Replace(fields, "LevelRewards", ClassFormFields.LevelRewards());
+            Replace(fields, "LevelRewards", ClassFormFields.LevelRewards(rules));
             Replace(fields, "ExperienceTable", ClassFormFields.ExperienceTable());
         });
 
         // An item's bonus is a flat amount; the other members of the row are for classes.
-        Change<ItemDefinition>(registry, fields =>
+        Change<ItemDefinition>(registry, rules, fields =>
         {
             AimShots(fields);
             var at = IndexOf(fields, "Modifiers");
@@ -42,9 +43,9 @@ internal static class BuiltInForms
         });
 
         // The steps are of many kinds, so they are edited as rows that show the fields of their own.
-        Change<CutsceneDefinition>(registry, fields => fields.Add(RuleLists.CutsceneSteps()));
+        Change<CutsceneDefinition>(registry, rules, fields => fields.Add(RuleLists.CutsceneSteps()));
 
-        Change<NpcDefinition>(registry, fields =>
+        Change<NpcDefinition>(registry, rules, fields =>
         {
             AimShots(fields);
             var rules = IndexOf(fields, "Rules");
@@ -133,10 +134,14 @@ internal static class BuiltInForms
             },
         };
 
-    private static void Change<T>(DefinitionFormRegistry registry, Action<List<DefinitionFieldSpec>> change)
+    private static void Change<T>(
+        DefinitionFormRegistry registry,
+        ContentVocabulary vocabulary,
+        Action<List<DefinitionFieldSpec>> change
+    )
         where T : Definition<T>
     {
-        var fields = DefinitionFormSchema.Auto(typeof(T)).Fields.ToList();
+        var fields = DefinitionFormSchema.Auto(typeof(T), vocabulary).Fields.ToList();
         change(fields);
         registry.RegisterForm<T>(DefinitionFormSchema.Create(typeof(T), fields));
     }

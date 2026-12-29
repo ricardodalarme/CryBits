@@ -40,8 +40,10 @@ internal static class ClassFormFields
                 },
         };
 
-    internal static DefinitionFieldSpec LevelRewards() =>
-        new()
+    internal static DefinitionFieldSpec LevelRewards(ContentVocabulary? vocabulary = null)
+    {
+        var rules = vocabulary ?? ContentVocabulary.BuiltIn;
+        return new()
         {
             Name = "LevelRewards",
             DisplayName = "Level rewards",
@@ -71,15 +73,15 @@ internal static class ClassFormFields
                     Optional = false,
                     Minimum = 0,
                 },
-                RuleLists.Effects("Effects", "Rewards"),
+                RuleLists.Effects("Effects", "Rewards", rules),
             ],
-            Getter = static record =>
+            Getter = record =>
                 ((ClassDefinition)record)
-                    .LevelRewards.Select(static reward => new LevelRewardRow
+                    .LevelRewards.Select(reward => new LevelRewardRow
                     {
                         Level = reward.Level,
                         StatPoints = reward.StatPoints,
-                        Effects = EffectRow.From(reward.Effects),
+                        Effects = EffectRow.From(reward.Effects, rules),
                     })
                     .ToImmutableArray(),
             Setter = static (record, value) =>
@@ -99,6 +101,7 @@ internal static class ClassFormFields
                         : [],
                 },
         };
+    }
 
     // Text that is not a number is kept out; the content check then reports a table that does not grow.
     private static ImmutableArray<long> Parse(string? text) =>

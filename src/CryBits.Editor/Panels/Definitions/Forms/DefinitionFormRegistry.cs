@@ -15,20 +15,26 @@ namespace CryBits.Editor.Panels.Definitions.Forms;
 public sealed class DefinitionFormRegistry
 {
     private readonly Dictionary<Type, DefinitionFormSchema> _schemas = [];
+    private readonly ContentVocabulary _vocabulary;
 
     /// <summary>The editor's shared registry with the built-in schemas registered.</summary>
     public static DefinitionFormRegistry Default { get; } = CreateDefault();
 
     /// <summary>Creates a registry preloaded with the built-in schemas.</summary>
-    public static DefinitionFormRegistry CreateDefault()
+    /// <param name="vocabulary">The effects and conditions shown by forms, or <see langword="null"/> for built-in only.</param>
+    public static DefinitionFormRegistry CreateDefault(ContentVocabulary? vocabulary = null)
     {
-        var registry = new DefinitionFormRegistry();
-        BuiltInForms.Register(registry);
+        var registry = new DefinitionFormRegistry(vocabulary);
+        BuiltInForms.Register(registry, registry._vocabulary);
         return registry;
     }
 
     /// <summary>Creates an empty registry. Unknown types still get an automatic reflected form.</summary>
-    public DefinitionFormRegistry() { }
+    /// <param name="vocabulary">The effects and conditions shown by forms, or <see langword="null"/> for built-in only.</param>
+    public DefinitionFormRegistry(ContentVocabulary? vocabulary = null)
+    {
+        _vocabulary = vocabulary ?? ContentVocabulary.BuiltIn;
+    }
 
     /// <summary>Returns the schema of a definition type, generating one reflectively when absent.</summary>
     public DefinitionFormSchema SchemaFor(Type definitionType)
@@ -36,7 +42,7 @@ public sealed class DefinitionFormRegistry
         ArgumentNullException.ThrowIfNull(definitionType);
         return _schemas.TryGetValue(definitionType, out var schema)
             ? schema
-            : DefinitionFormSchema.Auto(definitionType);
+            : DefinitionFormSchema.Auto(definitionType, _vocabulary);
     }
 
     /// <summary>Returns the schema of a definition type.</summary>

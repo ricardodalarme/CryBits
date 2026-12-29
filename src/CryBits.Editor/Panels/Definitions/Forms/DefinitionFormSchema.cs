@@ -266,10 +266,12 @@ public sealed class DefinitionFormSchema
     /// Describes a definition type from its record: every member that can be set, labelled by
     /// <see cref="FormAttribute"/> or by its own name.
     /// </summary>
-    public static DefinitionFormSchema Auto(Type definitionType)
+    /// <param name="definitionType">The definition record type to describe.</param>
+    /// <param name="vocabulary">The vocabulary supplying rule kinds; defaults to built-in kinds.</param>
+    public static DefinitionFormSchema Auto(Type definitionType, ContentVocabulary? vocabulary = null)
     {
         ArgumentNullException.ThrowIfNull(definitionType);
-        return new DefinitionFormSchema(definitionType, RecordFields.Of(definitionType));
+        return new DefinitionFormSchema(definitionType, RecordFields.Of(definitionType, vocabulary));
     }
 
     /// <summary>Formats a member name as words a game maker reads.</summary>

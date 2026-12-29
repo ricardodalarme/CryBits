@@ -30,8 +30,9 @@ internal static class RecordFields
         Func<object, object?, object> Set
     );
 
-    internal static IReadOnlyList<DefinitionFieldSpec> Of(Type definitionType)
+    internal static IReadOnlyList<DefinitionFieldSpec> Of(Type definitionType, ContentVocabulary? vocabulary = null)
     {
+        var rules = vocabulary ?? ContentVocabulary.BuiltIn;
         var type = definitionType.GetCustomAttribute<FormTypeAttribute>();
         var fields = new List<DefinitionFieldSpec>();
         foreach (var property in Editable(definitionType))
@@ -51,6 +52,7 @@ internal static class RecordFields
                 fields,
                 definitionType,
                 type,
+                rules,
                 new Member(
                     property,
                     form,
@@ -76,8 +78,9 @@ internal static class RecordFields
     }
 
     /// <summary>The columns of a list whose rows are records of the given type.</summary>
-    internal static DefinitionListColumn[] Columns(Type rowType)
+    internal static DefinitionListColumn[] Columns(Type rowType, ContentVocabulary? vocabulary = null)
     {
+        var rules = vocabulary ?? ContentVocabulary.BuiltIn;
         var cards = rowType.GetCustomAttribute<FormTypeAttribute>()?.Cards == true;
         var blank =
             rowType.IsValueType || rowType.GetConstructor(Type.EmptyTypes) is not null
@@ -87,7 +90,7 @@ internal static class RecordFields
         foreach (var property in Editable(rowType))
         {
             var form = property.GetCustomAttribute<FormAttribute>();
-            if (form?.Hidden == true || Column(property, form, blank) is not { } column)
+            if (form?.Hidden == true || Column(property, form, blank, rules) is not { } column)
             {
                 continue;
             }
@@ -180,6 +183,7 @@ internal static class RecordFields
         List<DefinitionFieldSpec> fields,
         Type definitionType,
         FormTypeAttribute? type,
+        ContentVocabulary vocabulary,
         Member member
     )
     {
@@ -335,23 +339,23 @@ internal static class RecordFields
         }
         else if (effective.IsGenericType && effective.GetGenericTypeDefinition() == typeof(ImmutableArray<>))
         {
-            fields.Add(List(member, effective.GetGenericArguments()[0], help));
+            fields.Add(List(member, effective.GetGenericArguments()[0], help, vocabulary));
         }
         else if (effective.IsValueType && Editable(effective).Any())
         {
             // One that may be absent, such as a tile to end on, is switched on first.
             if (nullable)
             {
-                AddProfile(fields, definitionType, type, member, effective, help);
+                AddProfile(fields, definitionType, type, vocabulary, member, effective, help);
             }
             else
             {
-                AddNested(fields, definitionType, type, member, effective);
+                AddNested(fields, definitionType, type, vocabulary, member, effective);
             }
         }
         else if (!effective.IsValueType && effective.IsSealed && effective.GetConstructor(Type.EmptyTypes) is not null)
         {
-            AddProfile(fields, definitionType, type, member, effective, help);
+            AddProfile(fields, definitionType, type, vocabulary, member, effective, help);
         }
     }
 
@@ -360,6 +364,7 @@ internal static class RecordFields
         List<DefinitionFieldSpec> fields,
         Type definitionType,
         FormTypeAttribute? type,
+        ContentVocabulary vocabulary,
         Member owner,
         Type recordType
     )
@@ -376,6 +381,7 @@ internal static class RecordFields
                 fields,
                 definitionType,
                 type,
+                vocabulary,
                 new Member(
                     property,
                     form,
@@ -396,6 +402,7 @@ internal static class RecordFields
         List<DefinitionFieldSpec> fields,
         Type definitionType,
         FormTypeAttribute? type,
+        ContentVocabulary vocabulary,
         Member owner,
         Type recordType,
         string help
@@ -411,7 +418,17 @@ internal static class RecordFields
         );
 
         var nested = new List<DefinitionFieldSpec>();
-        AddNested(nested, definitionType, type, owner with { Get = record => owner.Get(record) ?? blank }, recordType);
+        AddNested(
+            nested,
+            definitionType,
+            type,
+            vocabulary,
+            owner with
+            {
+                Get = record => owner.Get(record) ?? blank,
+            },
+            recordType
+        );
 
         // A member left at its default does not switch the record on.
         fields.AddRange(
@@ -430,7 +447,7 @@ internal static class RecordFields
         );
     }
 
-    private static DefinitionFieldSpec List(in Member member, Type rowType, string help)
+    private static DefinitionFieldSpec List(in Member member, Type rowType, string help, ContentVocabulary vocabulary)
     {
         var (_, form, path, label, category, _, get, set) = member;
         if (rowType == typeof(Effect))
@@ -441,7 +458,8 @@ internal static class RecordFields
                 category,
                 help,
                 record => (ImmutableArray<Effect>)get(record)!,
-                (record, rows) => set(record, rows)
+                (record, rows) => set(record, rows),
+                vocabulary
             );
         }
 
@@ -453,7 +471,8 @@ internal static class RecordFields
                 category,
                 help,
                 record => (ImmutableArray<Condition>)get(record)!,
-                (record, rows) => set(record, rows)
+                (record, rows) => set(record, rows),
+                vocabulary
             );
         }
 
@@ -507,7 +526,7 @@ internal static class RecordFields
         }
         else
         {
-            columns = Columns(rowType);
+            columns = Columns(rowType, vocabulary);
         }
 
         return Field(
@@ -528,7 +547,12 @@ internal static class RecordFields
         };
     }
 
-    private static DefinitionListColumn? Column(PropertyInfo property, FormAttribute? form, object? blank)
+    private static DefinitionListColumn? Column(
+        PropertyInfo property,
+        FormAttribute? form,
+        object? blank,
+        ContentVocabulary vocabulary
+    )
     {
         var declared = property.PropertyType;
         var effective = Nullable.GetUnderlyingType(declared) ?? declared;
@@ -609,7 +633,8 @@ internal static class RecordFields
                 column.Name,
                 column.DisplayName,
                 row => (ImmutableArray<Condition>)property.GetValue(row)!,
-                (row, value) => RecordAccess.SetMember(row, property.Name, value)
+                (row, value) => RecordAccess.SetMember(row, property.Name, value),
+                vocabulary
             )
             : null;
     }
