@@ -55,16 +55,6 @@ public sealed record ServerRuntimeStatus(
     /// </remarks>
     public long TickFaults { get; init; }
 
-    /// <summary>
-    /// Whether a gameplay command decoder is bound.
-    /// </summary>
-    /// <remarks>
-    /// The unbound decoder is the explicit transitional state: the server can authenticate and load a
-    /// client, but every command frame is rejected until W5-H declares the command messages. Defaults to
-    /// <see langword="true"/> so a hand-built status is not degraded by omission.
-    /// </remarks>
-    public bool CommandDecoderBound { get; init; } = true;
-
     /// <summary>The live content revision, or <see cref="ContentRevision.Empty"/> before the first publish.</summary>
     public ContentRevision ContentRevision { get; init; }
 
@@ -164,7 +154,6 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     private readonly ILogger<ServerRuntime> _logger;
     private readonly ServerOptions _options;
     private readonly ITickHealth[] _tickHealth;
-    private readonly ICommandMessageDecoder[] _commandDecoders;
     private readonly IServerTickHost? _tick;
     private readonly ISessionCommandIngress? _commandIngress;
     private readonly TickMetrics? _tickMetrics;
@@ -172,7 +161,6 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     private readonly IBackupStatusSource? _backups;
     private readonly IServerLoginEndpoint? _loginEndpoint;
     private readonly SavedStateService? _savedStates;
-    private bool _commandDecoderBound;
 
     private ITransportListener? _listener;
     private CancellationTokenSource? _lifetime;
@@ -197,10 +185,6 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     /// The registered tick loops, or <see langword="null"/> when the host runs no authoritative tick. The
     /// hosted service reads them directly; the container resolves an empty sequence when nothing is
     /// registered, so the parameter never forces a tick registration.
-    /// </param>
-    /// <param name="commandDecoders">
-    /// The registered gameplay command decoders. A host that has not bound a generated decoder still
-    /// composes; the runtime reports the command channel as unavailable instead of pretending otherwise.
     /// </param>
     /// <param name="tick">
     /// The composed authoritative tick host, or <see langword="null"/> when the host runs no tick. The
@@ -239,7 +223,6 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         IOptions<ServerOptions> options,
         ILogger<ServerRuntime> logger,
         IEnumerable<ITickHealth>? tickHealth = null,
-        IEnumerable<ICommandMessageDecoder>? commandDecoders = null,
         IServerTickHost? tick = null,
         ISessionCommandIngress? commandIngress = null,
         TickMetrics? tickMetrics = null,
@@ -258,7 +241,6 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _tickHealth = tickHealth is null ? [] : [.. tickHealth];
-        _commandDecoders = commandDecoders is null ? [] : [.. commandDecoders];
         _tick = tick;
         _commandIngress = commandIngress;
         _tickMetrics = tickMetrics;
@@ -266,9 +248,6 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         _backups = backups;
         _loginEndpoint = loginEndpoint;
         _savedStates = savedStates;
-
-        // A host must bind at least one decoder, or every command frame it sees is rejected.
-        _commandDecoderBound = _commandDecoders.Length > 0;
     }
 
     /// <summary>The admin command service.</summary>
@@ -322,7 +301,6 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
             {
                 TickFaults = tickFaults,
                 FailingSaves = _persistence.FailingCount + (_savedStates?.IsFailing == true ? 1 : 0),
-                CommandDecoderBound = _commandDecoderBound,
                 ContentRevision = _world.ContentRevision,
                 CommandsAccepted = _metrics.CommandsAcceptedCount,
                 CommandsRejected = _metrics.CommandsRejectedCount,
@@ -379,16 +357,6 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         }
 
         using var startActivity = _telemetry?.StartRuntimeActivity("start");
-
-        // A host must not discover at the first client command that the command channel was never bound.
-        _commandDecoderBound = _commandDecoders.Length > 0;
-
-        if (!_commandDecoderBound)
-        {
-            _logger.LogWarning(
-                "No gameplay command decoder is bound; the server will reject every command frame as an unknown message. Compose every frame except authentication and selection as unavailable."
-            );
-        }
 
         _workerLifetime = new CancellationTokenSource();
         _workerLoop = _persistence.RunAsync(_workerLifetime.Token);

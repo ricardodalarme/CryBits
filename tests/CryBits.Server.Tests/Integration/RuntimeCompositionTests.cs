@@ -34,7 +34,6 @@ public sealed class RuntimeCompositionTests
 
         // A bound decoder means a command frame is never silently rejected as an unknown message.
         Assert.NotEmpty(provider.GetServices<ICommandMessageDecoder>());
-        Assert.True(provider.GetRequiredService<ServerRuntime>().Status.CommandDecoderBound);
 
         // Resolving the graph must not start a loop, create a zone, or bind a listener.
         Assert.False(host.IsRunning);

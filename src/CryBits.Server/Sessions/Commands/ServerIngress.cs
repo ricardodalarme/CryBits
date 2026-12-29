@@ -338,10 +338,7 @@ public sealed class ServerIngress : ICommandIngressStep
         // The frame channel is only a transport hint. The schema is the authority on which message a
         // peer may send, so a declared control/bulk/snapshot message carried on the command stream is a
         // protocol misuse, not a game command: reject it before the typed decoder ever sees it.
-        if (
-            _options.RequireDeclaredCommandChannel
-            && MessageChannels.Of(header.MessageId) is not MessageChannel.Commands
-        )
+        if (MessageChannels.Of(header.MessageId) is not MessageChannel.Commands)
         {
             return Reject(
                 actor.Id,

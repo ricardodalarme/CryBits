@@ -111,7 +111,7 @@ internal static class IngressTestKit
 
     public static ReadOnlyMemory<byte> FrameBytes(
         uint sequence,
-        ushort messageId = MessageIds.ProtocolError,
+        ushort messageId = MessageIds.ModuleCommand,
         MessageChannel channel = MessageChannel.Commands,
         byte[]? payload = null
     )
@@ -125,16 +125,6 @@ internal static class IngressTestKit
 
     public static SessionCommand Command(SessionId sessionId, uint sequence, ReadOnlyMemory<byte>? frame = null) =>
         new(sessionId, ChannelKind.Commands, sequence, frame ?? FrameBytes(sequence));
-
-    /// <summary>
-    /// Options that model the transitional command channel.
-    /// </summary>
-    /// <remarks>
-    /// The current schema declares no gameplay command message, so the strict channel check would reject
-    /// every frame the codec can encode before a test decoder could ever see one. Accept-path tests use this
-    /// bridge; the default-options test covers the strict production check.
-    /// </remarks>
-    public static ServerIngressOptions Transitional => new() { RequireDeclaredCommandChannel = false };
 
     public static async Task<SessionActor> CreateActiveSessionAsync(
         SessionCommandQueue queue,
