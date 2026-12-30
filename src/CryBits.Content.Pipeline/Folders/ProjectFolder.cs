@@ -442,6 +442,18 @@ public sealed class ProjectFolder
         return file;
     }
 
+    /// <summary>The folder below <c>assets/</c> that <see cref="Import"/> copies a file of a use into.</summary>
+    /// <param name="use">What the file is for.</param>
+    public static string DirectoryFor(AssetUse use) =>
+        use switch
+        {
+            AssetUse.Character => "sprites",
+            AssetUse.Icon => "icons",
+            AssetUse.Sound => "sounds",
+            AssetUse.Music => "music",
+            _ => "textures",
+        };
+
     /// <summary>
     /// Copies an image or sound into <c>assets/</c> and lists it in <c>assets.json</c>. The file is written
     /// at once, without waiting for a save.
@@ -463,13 +475,13 @@ public sealed class ProjectFolder
             );
         }
 
-        var (directory, kind) = use switch
+        var directory = DirectoryFor(use);
+        var kind = use switch
         {
-            AssetUse.Character => ("sprites", "spriteSheet"),
-            AssetUse.Icon => ("icons", "texture"),
-            AssetUse.Sound => ("sounds", "sound"),
-            AssetUse.Music => ("music", "music"),
-            _ => ("textures", "texture"),
+            AssetUse.Character => "spriteSheet",
+            AssetUse.Sound => "sound",
+            AssetUse.Music => "music",
+            _ => "texture",
         };
         var entry = new JsonObject { ["kind"] = kind };
         var name = System.IO.Path.GetFileNameWithoutExtension(source);
@@ -709,7 +721,7 @@ public sealed class ProjectFolder
         if (!sameFiles)
         {
             throw new ProjectFolderException(
-                "Saving changes to images and sounds into a folder is not supported yet. Nothing was written; undo those changes to save the rest."
+                "Saving changes to assets into a folder is not supported yet. Nothing was written; undo those changes to save the rest."
             );
         }
     }

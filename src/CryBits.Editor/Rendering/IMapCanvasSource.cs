@@ -60,7 +60,8 @@ public interface IMapCanvasSource
 public sealed class EditorAssetImageSource : IAssetImageSource
 {
     private Dictionary<AssetId, string> _files = [];
-    private Dictionary<AssetId, string> _names = [];
+    private Dictionary<AssetId, string> _paths = [];
+    private string? _folder;
 
     /// <summary>A source with no images, for a workspace that is not a folder.</summary>
     public static EditorAssetImageSource Empty { get; } = new();
@@ -69,13 +70,20 @@ public sealed class EditorAssetImageSource : IAssetImageSource
     public string? FileOf(AssetId id) => _files.GetValueOrDefault(id);
 
     /// <summary>The file name of any asset, sounds and music included, or <see langword="null"/>.</summary>
-    public string? NameOf(AssetId id) => _names.GetValueOrDefault(id);
+    public string? NameOf(AssetId id) => Path.GetFileName(_paths.GetValueOrDefault(id));
+
+    /// <summary>The path of any asset below <c>assets/</c>, or <see langword="null"/>.</summary>
+    public string? PathOf(AssetId id) => _paths.GetValueOrDefault(id);
+
+    /// <summary>The file of any asset, sounds and music included, or <see langword="null"/>.</summary>
+    public string? LocalFileOf(AssetId id) =>
+        _folder is not null && PathOf(id) is { } path ? Path.Combine(_folder, "assets", path) : null;
 
     /// <summary>Reads <c>assets.json</c> of a game folder. <see langword="null"/> forgets the last one.</summary>
     public void Open(string? folder)
     {
         var files = new Dictionary<AssetId, string>();
-        var names = new Dictionary<AssetId, string>();
+        var paths = new Dictionary<AssetId, string>();
         var manifest = folder is null ? null : Path.Combine(folder, "assets.json");
         if (manifest is not null && File.Exists(manifest))
         {
@@ -86,7 +94,7 @@ public sealed class EditorAssetImageSource : IAssetImageSource
             foreach (var asset in document.RootElement.GetProperty("assets").EnumerateArray())
             {
                 var file = asset.GetProperty("path").GetString()!;
-                names[new AssetId(asset.GetProperty("id").GetGuid())] = Path.GetFileName(file);
+                paths[new AssetId(asset.GetProperty("id").GetGuid())] = file;
                 if (Path.GetExtension(file).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg")
                 {
                     files[new AssetId(asset.GetProperty("id").GetGuid())] = Path.Combine(folder!, "assets", file);
@@ -95,7 +103,8 @@ public sealed class EditorAssetImageSource : IAssetImageSource
         }
 
         _files = files;
-        _names = names;
+        _paths = paths;
+        _folder = folder;
     }
 
     /// <inheritdoc />

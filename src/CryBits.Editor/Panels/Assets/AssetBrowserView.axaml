@@ -1,0 +1,124 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Assets.AssetBrowserView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:assets="using:CryBits.Editor.Panels.Assets"
+  x:DataType="assets:AssetsViewModel"
+>
+  <UserControl.Styles>
+    <Style Selector="ListBox.files">
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+      <Setter Property="ItemsPanel">
+        <ItemsPanelTemplate>
+          <WrapPanel />
+        </ItemsPanelTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="ListBox.files.rows">
+      <Setter Property="ItemsPanel">
+        <ItemsPanelTemplate>
+          <StackPanel />
+        </ItemsPanelTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="ListBox.files ListBoxItem">
+      <Setter Property="Padding" Value="4" />
+      <Setter Property="Height" Value="NaN" />
+      <Setter Property="Margin" Value="4" />
+    </Style>
+  </UserControl.Styles>
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Classes="bar" Padding="8,4">
+      <DockPanel>
+        <Button
+          DockPanel.Dock="Right"
+          Classes="primary"
+          Content="Import…"
+          AutomationProperties.Name="Import files"
+          Command="{Binding ImportCommand}"
+        />
+        <ListBox
+          DockPanel.Dock="Right"
+          Classes="segmented"
+          Margin="0,0,8,0"
+          AutomationProperties.Name="Layout"
+          ItemsSource="{Binding Browser.Layouts}"
+          SelectedItem="{Binding Browser.Layout, Mode=TwoWay}"
+        />
+        <TextBox
+          Width="220"
+          AutomationProperties.Name="Search assets"
+          PlaceholderText="Search assets"
+          Text="{Binding Browser.Search, Mode=TwoWay}"
+        />
+        <ListBox
+          Classes="segmented"
+          Margin="4,0"
+          HorizontalAlignment="Left"
+          AutomationProperties.Name="Shown kind"
+          ItemsSource="{Binding Browser.Kinds}"
+          SelectedItem="{Binding Browser.Kind, Mode=TwoWay}"
+        />
+      </DockPanel>
+    </Border>
+    <Border DockPanel.Dock="Bottom" Classes="bar above" Padding="8,3">
+      <TextBlock Classes="caption" Text="{Binding Status}" TextWrapping="Wrap" />
+    </Border>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <StackPanel>
+        <nox:EmptyState IsVisible="{Binding Browser.IsEmpty}" Message="No files match." />
+        <StackPanel IsVisible="{Binding Browser.HasImages}">
+          <Border Classes="tableHeader">
+            <DockPanel>
+              <TextBlock
+                DockPanel.Dock="Right"
+                Classes="caption"
+                Text="{Binding Browser.Images.Count, StringFormat='{}{0} shown'}"
+              />
+              <TextBlock FontWeight="SemiBold" Text="Images" />
+            </DockPanel>
+          </Border>
+          <ListBox
+            Classes="flush files"
+            Classes.rows="{Binding Browser.IsList}"
+            AutomationProperties.Name="Files"
+            ItemsSource="{Binding Browser.Images}"
+            SelectedItem="{Binding Browser.SelectedImage, Mode=TwoWay}"
+          >
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="assets:AssetRow">
+                <assets:AssetTile />
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </StackPanel>
+        <StackPanel IsVisible="{Binding Browser.HasSounds}">
+          <Border Classes="tableHeader">
+            <DockPanel>
+              <TextBlock
+                DockPanel.Dock="Right"
+                Classes="caption"
+                Text="{Binding Browser.Sounds.Count, StringFormat='{}{0} shown'}"
+              />
+              <TextBlock FontWeight="SemiBold" Text="Sounds" />
+            </DockPanel>
+          </Border>
+          <ListBox
+            Classes="flush files"
+            Classes.rows="{Binding Browser.IsList}"
+            AutomationProperties.Name="Sound files"
+            ItemsSource="{Binding Browser.Sounds}"
+            SelectedItem="{Binding Browser.SelectedSound, Mode=TwoWay}"
+          >
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="assets:AssetRow">
+                <assets:AssetTile />
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

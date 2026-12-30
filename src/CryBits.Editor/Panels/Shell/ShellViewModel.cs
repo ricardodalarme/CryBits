@@ -88,6 +88,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         Navigator = new DocumentNavigator(Modules, module => SelectedModule = module);
         DefinitionModule.Navigator = path => Navigator.Reveal(path);
         TilesetModule.Usage.Used.OpenDocument = path => Navigator.Reveal(path);
+        AssetsModule.Details.Used.OpenDocument = path => Navigator.Reveal(path);
         Checking = new ShellValidation(this, options);
         Playing = new ShellPlay(this, options, play);
         Assistant = new ShellAssistant(this, dialogs);
@@ -335,6 +336,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         MapModule.Dispose();
         DefinitionModule.Dispose();
         TilesetModule.Dispose();
+        AssetsModule.Dispose();
         AnimationsModule.DetachSession();
         LocalizationModule.Dispose();
         if (Session is not null)

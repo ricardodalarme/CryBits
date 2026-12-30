@@ -1,0 +1,91 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Assets.AssetDetailsView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:assets="using:CryBits.Editor.Panels.Assets"
+  xmlns:usage="using:CryBits.Editor.Panels.Usage"
+  x:DataType="assets:AssetsViewModel"
+>
+  <UserControl.Styles>
+    <Style Selector="nox|FormRow">
+      <Setter Property="LabelWidth" Value="70" />
+    </Style>
+  </UserControl.Styles>
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding Details.HasFile}">
+    <StackPanel>
+      <Image
+        Height="150"
+        Margin="8"
+        RenderOptions.BitmapInterpolationMode="None"
+        AutomationProperties.Name="File picture"
+        Source="{Binding Details.Preview}"
+        IsVisible="{Binding Details.Preview, Converter={x:Static ObjectConverters.IsNotNull}}"
+      />
+      <nox:Pane Header="Details" Classes="form">
+        <StackPanel Spacing="6">
+          <nox:FormRow Label="Name">
+            <TextBox
+              IsReadOnly="True"
+              AutomationProperties.Name="File name"
+              Text="{Binding Details.Name}"
+            />
+          </nox:FormRow>
+          <nox:FormRow Label="Type">
+            <TextBox
+              IsReadOnly="True"
+              AutomationProperties.Name="File type"
+              Text="{Binding Details.Type}"
+            />
+          </nox:FormRow>
+          <nox:FormRow Label="Size">
+            <TextBox
+              IsReadOnly="True"
+              AutomationProperties.Name="Picture size"
+              Text="{Binding Details.Size}"
+            />
+          </nox:FormRow>
+          <nox:FormRow Label="On disk">
+            <TextBox
+              IsReadOnly="True"
+              AutomationProperties.Name="Size on disk"
+              Text="{Binding Details.OnDisk}"
+            />
+          </nox:FormRow>
+          <nox:FormRow Label="Changed">
+            <TextBox
+              IsReadOnly="True"
+              AutomationProperties.Name="Changed on"
+              Text="{Binding Details.Changed}"
+            />
+          </nox:FormRow>
+          <nox:FormRow Label="Path">
+            <TextBox
+              IsReadOnly="True"
+              AutomationProperties.Name="File path"
+              Text="{Binding Details.Path}"
+            />
+          </nox:FormRow>
+          <nox:FormRow Label="Id">
+            <TextBox
+              IsReadOnly="True"
+              Classes="mono"
+              AutomationProperties.Name="File id"
+              Text="{Binding Details.Id}"
+            />
+          </nox:FormRow>
+        </StackPanel>
+      </nox:Pane>
+      <nox:Pane Header="Used by" Classes="form">
+        <StackPanel Spacing="6">
+          <TextBlock
+            Classes="caption"
+            Text="{Binding Details.Used.Count, StringFormat='Places: {0}'}"
+          />
+          <usage:AssetUsageListView DataContext="{Binding Details.Used}" />
+          <Button Content="Remove file" Command="{Binding RemoveCommand}" />
+        </StackPanel>
+      </nox:Pane>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

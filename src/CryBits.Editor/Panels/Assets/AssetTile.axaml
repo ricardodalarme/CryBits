@@ -1,0 +1,52 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Assets.AssetTile"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:assets="using:CryBits.Editor.Panels.Assets"
+  x:DataType="assets:AssetRow"
+>
+  <UserControl.Styles>
+    <Style Selector="DockPanel.tile">
+      <Setter Property="Width" Value="100" />
+    </Style>
+    <Style Selector="ListBox.rows DockPanel.tile">
+      <Setter Property="Width" Value="360" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="Panel.picture">
+      <Setter Property="DockPanel.Dock" Value="Top" />
+      <Setter Property="Height" Value="72" />
+    </Style>
+    <Style Selector="TextBlock.name">
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ListBox.rows Panel.picture">
+      <Setter Property="DockPanel.Dock" Value="Left" />
+      <Setter Property="Height" Value="28" />
+      <Setter Property="Width" Value="40" />
+    </Style>
+    <Style Selector="ListBox.rows TextBlock.name">
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+  </UserControl.Styles>
+  <DockPanel Classes="tile" ToolTip.Tip="{Binding Path}">
+    <Panel Classes="picture" Margin="4">
+      <Image
+        MaxWidth="64"
+        RenderOptions.BitmapInterpolationMode="None"
+        Source="{Binding Thumbnail}"
+        IsVisible="{Binding !IsSound}"
+      />
+      <TextBlock
+        Text="♪"
+        FontSize="20"
+        HorizontalAlignment="Center"
+        VerticalAlignment="Center"
+        IsVisible="{Binding IsSound}"
+      />
+    </Panel>
+    <TextBlock Classes="name" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+  </DockPanel>
+</UserControl>

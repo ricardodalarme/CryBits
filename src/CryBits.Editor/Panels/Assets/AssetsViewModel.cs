@@ -1,29 +1,21 @@
-using System.Collections.ObjectModel;
-using System.Text.Json;
-using Avalonia.Media.Imaging;
+using CryBits.Content.Assets;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Ids;
 using CryBits.Editor.Rendering;
+using CryBits.Editor.Ui.Controls;
 
 namespace CryBits.Editor.Panels.Assets;
 
-/// <summary>One image or sound of the game.</summary>
-/// <param name="Id">The asset identity.</param>
-/// <param name="Path">The file, relative to <c>assets/</c>.</param>
-public sealed record AssetRow(AssetId Id, string Path)
-{
-    /// <inheritdoc />
-    public override string ToString() => Path;
-}
-
-/// <summary>Lists the images and sounds of the game and imports new ones.</summary>
-public sealed class AssetsViewModel : EditorModuleViewModel
+/// <summary>Lists the images and sounds of the game, imports new ones and says where each is used.</summary>
+public sealed class AssetsViewModel : EditorModuleViewModel, IDisposable
 {
     private readonly EditorAssetImageSource _images;
     private readonly Func<string, AssetUse, Task> _import;
-    private readonly ObservableCollection<AssetRow> _rows = [];
+    private readonly PictureCache _pictures = new();
+    private AssetRow[] _rows = [];
+    private AssetCatalog _catalog = AssetCatalog.Empty;
 
     /// <summary>Creates the module.</summary>
     public AssetsViewModel(
@@ -35,6 +27,13 @@ public sealed class AssetsViewModel : EditorModuleViewModel
     {
         _images = images;
         _import = import;
+        Details = new AssetDetails(images, _pictures);
+        Browser.Picked += row => Selected = row;
+        ImportCommand = new AsyncRelayCommand(
+            () => ImportAsync([]),
+            () => CanImport,
+            exception => Status = exception.Message
+        );
         RemoveCommand = new AsyncRelayCommand(
             () => remove(Selected!.Id),
             () => Selected is not null,
@@ -42,101 +41,114 @@ public sealed class AssetsViewModel : EditorModuleViewModel
         );
     }
 
+    /// <summary>The folders, filters and files of the middle of the screen.</summary>
+    public AssetBrowser Browser { get; } = new();
+
+    /// <summary>The chosen file.</summary>
+    public AssetDetails Details { get; }
+
+    /// <summary>Asks for files and copies them into the game folder.</summary>
+    public AsyncRelayCommand ImportCommand { get; }
+
     /// <summary>Removes the selected file when nothing uses it.</summary>
     public AsyncRelayCommand RemoveCommand { get; }
 
-    /// <summary>The files listed in <c>assets.json</c>.</summary>
+    /// <summary>The files of the game.</summary>
     public IReadOnlyList<AssetRow> Rows => _rows;
-
-    /// <summary>What the next import is for.</summary>
-    public IReadOnlyList<AssetUse> Uses { get; } = Enum.GetValues<AssetUse>();
-
-    /// <summary>What the next import is for.</summary>
-    public AssetUse Use
-    {
-        get;
-        set => SetProperty(ref field, value);
-    }
 
     /// <summary>Whether an import may start: nothing else is reading or writing the folder.</summary>
     public bool CanImport
-    {
-        get;
-        set => SetProperty(ref field, value);
-    } = true;
-
-    /// <inheritdoc />
-    public override bool Handles(DocumentPath path) => path.Kind == DocumentKind.Asset;
-
-    /// <inheritdoc />
-    public override void Reveal(DocumentPath path) =>
-        Selected = _rows.FirstOrDefault(row => row.Id.Value == path.Id) ?? Selected;
-
-    /// <inheritdoc />
-    public override string? NameOf(DocumentPath path) =>
-        _rows.FirstOrDefault(row => row.Id.Value == path.Id) is { } row ? Path.GetFileName(row.Path) : null;
-
-    /// <summary>The selected file.</summary>
-    public AssetRow? Selected
     {
         get;
         set
         {
             if (SetProperty(ref field, value))
             {
-                var file = value is null ? null : _images.FileOf(value.Id);
-                // A sound has no picture.
-                Preview =
-                    file is not null
-                    && File.Exists(file)
-                    && Path.GetExtension(file).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg"
-                        ? new Bitmap(file)
-                        : null;
-                RemoveCommand.RaiseCanExecuteChanged();
+                ImportCommand.RaiseCanExecuteChanged();
             }
         }
-    }
+    } = true;
 
-    /// <summary>The picture of the selected file, when it is an image.</summary>
-    public Bitmap? Preview
+    /// <summary>The selected file.</summary>
+    public AssetRow? Selected
     {
-        get;
-        private set
+        get => Browser.Selected;
+        set
         {
-            var old = field;
-            if (SetProperty(ref field, value))
-            {
-                old?.Dispose();
-            }
+            Browser.Select(value);
+            Details.Show(value, value is not null && _catalog.TryGet(value.Id, out var asset) ? asset : null);
+            OnPropertyChanged();
+            RemoveCommand.RaiseCanExecuteChanged();
         }
     }
 
-    /// <summary>Imports one file as <see cref="Use"/>.</summary>
-    public Task ImportAsync(string file) => _import(file, Use);
+    /// <inheritdoc />
+    public override bool Handles(DocumentPath path) => path.Kind == DocumentKind.Asset;
+
+    /// <inheritdoc />
+    public override void Reveal(DocumentPath path)
+    {
+        if (_rows.FirstOrDefault(row => row.Id.Value == path.Id) is { } row)
+        {
+            Browser.ShowEverything();
+            Selected = row;
+        }
+    }
+
+    /// <inheritdoc />
+    public override string? NameOf(DocumentPath path) => _rows.FirstOrDefault(row => row.Id.Value == path.Id)?.Name;
+
+    /// <summary>Asks what the files are for, then copies them into the game folder.</summary>
+    /// <param name="files">The files already chosen, such as dropped ones.</param>
+    public async Task ImportAsync(IReadOnlyList<string> files)
+    {
+        if (Dialogs is null)
+        {
+            return;
+        }
+
+        var dialog = new ImportAssetsDialog(Browser.SelectedFolder?.Name, _rows.Select(static row => row.Path))
+        {
+            Title = "Import assets",
+            PrimaryText = "Import",
+        };
+        dialog.Add(files);
+        foreach (var (file, use) in await Dialogs.ShowAsync(dialog).ConfigureAwait(true) ?? [])
+        {
+            await _import(file, use).ConfigureAwait(true);
+        }
+    }
 
     /// <summary>Lists the files of the opened folder.</summary>
     public void Show(ProjectFolder? folder, IProjectSession session)
     {
-        Selected = null;
-        _rows.Clear();
-        var manifest = folder is null ? null : Path.Combine(folder.Path, "assets.json");
-        if (manifest is null || !File.Exists(manifest))
-        {
-            Status = "Open a game folder to see its images and sounds.";
-            return;
-        }
-
-        using var document = JsonDocument.Parse(
-            File.ReadAllText(manifest),
-            new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip }
-        );
-        foreach (var asset in document.RootElement.GetProperty("assets").EnumerateArray())
-        {
-            _rows.Add(
-                new AssetRow(new AssetId(asset.GetProperty("id").GetGuid()), asset.GetProperty("path").GetString()!)
-            );
-        }
-
-        Status = $"{_rows.Count} files.";
+        var chosen = Selected?.Id;
+        var draft = folder is not null && session.TryGetDraftSnapshot(out var snapshot) ? snapshot : null;
+        _catalog = draft?.Assets ?? AssetCatalog.Empty;
+        _rows =
+        [
+            .. _catalog
+                .Items.Select(Row)
+                .OfType<AssetRow>()
+                .OrderBy(static row => row.Name, StringComparer.OrdinalIgnoreCase),
+        ];
+        Details.Used.Load(draft);
+        Browser.Load(_rows);
+        Selected = _rows.FirstOrDefault(row => row.Id == chosen);
+        Status = draft is null
+            ? "Open a game folder to see its images and sounds."
+            : FormattableString.Invariant($"{_rows.Length} files.");
     }
+
+    /// <inheritdoc />
+    public void Dispose() => _pictures.Dispose();
+
+    private AssetRow? Row(AssetDescriptor asset) =>
+        _images.PathOf(asset.Id) is { } path
+            ? new AssetRow(asset.Id, path)
+            {
+                Kind = asset.Kind,
+                Thumbnail = AssetRow.ThumbnailOf(asset, _pictures.Get(_images.FileOf(asset.Id))),
+            }
+            : null;
 }

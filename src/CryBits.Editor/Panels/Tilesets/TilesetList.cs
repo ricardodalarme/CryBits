@@ -11,7 +11,7 @@ namespace CryBits.Editor.Panels.Tilesets;
 public sealed class TilesetList : ViewModelBase, IDisposable
 {
     private readonly EditorAssetImageSource _images;
-    private readonly BitmapCache _sheets = new();
+    private readonly PictureCache _sheets = new();
     private TilesetListEntry[] _all = [];
     private TilesetListEntry? _selected;
 

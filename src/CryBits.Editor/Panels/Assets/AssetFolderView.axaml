@@ -1,0 +1,26 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Assets.AssetFolderView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:assets="using:CryBits.Editor.Panels.Assets"
+  x:DataType="assets:AssetBrowser"
+>
+  <nox:Pane Header="Folders">
+    <ListBox
+      Classes="flush"
+      AutomationProperties.Name="Folder list"
+      ItemsSource="{Binding Folders}"
+      SelectedItem="{Binding SelectedFolder, Mode=TwoWay}"
+    >
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="assets:AssetFolder">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Right" Classes="caption" Text="{Binding Count}" />
+            <TextBlock Text="{Binding Name}" />
+          </DockPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </nox:Pane>
+</UserControl>

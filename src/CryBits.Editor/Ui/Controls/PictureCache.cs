@@ -3,7 +3,7 @@ using Avalonia.Media.Imaging;
 namespace CryBits.Editor.Ui.Controls;
 
 /// <summary>Decoded images of the game folder, kept until the file changes.</summary>
-public sealed class BitmapCache : IDisposable
+public sealed class PictureCache : IDisposable
 {
     private readonly Dictionary<string, (DateTime Written, Bitmap? Picture)> _pictures = [];
 

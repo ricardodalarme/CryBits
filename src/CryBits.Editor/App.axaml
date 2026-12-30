@@ -66,6 +66,12 @@
     >
       <validation:ValidationModuleView />
     </DataTemplate>
+    <DataTemplate
+      DataType="{x:Type assets:ImportAssetsDialog}"
+      x:DataType="assets:ImportAssetsDialog"
+    >
+      <assets:ImportAssetsDialogView />
+    </DataTemplate>
   </Application.DataTemplates>
   <Application.Styles>
     <nox:NoxTheme />

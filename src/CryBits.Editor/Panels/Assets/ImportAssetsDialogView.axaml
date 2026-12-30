@@ -1,0 +1,58 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Assets.ImportAssetsDialogView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:assets="using:CryBits.Editor.Panels.Assets"
+  x:DataType="assets:ImportAssetsDialog"
+  Width="440"
+>
+  <StackPanel Spacing="8">
+    <Border
+      Name="Drop"
+      Classes="outlined"
+      Padding="12"
+      Background="Transparent"
+      DragDrop.AllowDrop="True"
+    >
+      <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+        <TextBlock Text="Drop files here or" VerticalAlignment="Center" />
+        <Button Classes="link" AutomationProperties.Name="Browse for files" Click="Browse_Click">
+          <TextBlock Text="browse" />
+        </Button>
+      </StackPanel>
+    </Border>
+    <ListBox
+      Height="160"
+      Classes="flush"
+      AutomationProperties.Name="Files to import"
+      ItemsSource="{Binding Files}"
+    >
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="assets:ImportFile">
+          <Grid ColumnDefinitions="2*,*,2*" ColumnSpacing="8">
+            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Column="1" Text="{Binding Type}" />
+            <TextBlock Grid.Column="2" Classes="caption" Text="{Binding Result}" />
+          </Grid>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <nox:FormRow Label="Use images as" IsVisible="{Binding HasImages}">
+      <ComboBox
+        HorizontalAlignment="Stretch"
+        AutomationProperties.Name="Import as"
+        ItemsSource="{Binding ImageUses}"
+        SelectedItem="{Binding ImageUse, Mode=TwoWay}"
+      />
+    </nox:FormRow>
+    <nox:FormRow Label="Use sounds as" IsVisible="{Binding HasSounds}">
+      <ComboBox
+        HorizontalAlignment="Stretch"
+        AutomationProperties.Name="Import sounds as"
+        ItemsSource="{Binding SoundUses}"
+        SelectedItem="{Binding SoundUse, Mode=TwoWay}"
+      />
+    </nox:FormRow>
+  </StackPanel>
+</UserControl>

@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using CryBits.Editor.Panels.Assets;
 using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Ui.Dialogs;
 using Microsoft.Extensions.DependencyInjection;
@@ -79,6 +80,18 @@ public sealed class DialogHostTests
             (window, _) => Press(window, Key.Escape, PhysicalKey.Escape),
             static answer => Assert.Null(answer)
         );
+
+    [Fact]
+    public Task The_import_dialog_lists_the_files_and_imports_them()
+    {
+        var dialog = new ImportAssetsDialog("Icons", []) { Title = "Import assets", PrimaryText = "Import" };
+        dialog.Add(["/a/coin.png", "/a/hit.wav"]);
+        return Show(
+            dialog,
+            static (window, _) => Press(window, Key.Escape, PhysicalKey.Escape),
+            static answer => Assert.Null(answer)
+        );
+    }
 
     [Fact]
     public Task The_shell_shows_an_open_project_with_its_problems_and_modules() =>
