@@ -55,11 +55,8 @@ internal static class NpcKind
                     ["Rules"] = new(["When", "Value", "Do", "CooldownSeconds"]),
                 },
             },
-            Panels = static (context, _) =>
+            Panels = static (_, _) =>
                 [
-                    new PreviewPanelViewModel("Preview", (npc, content) =>
-                        NpcPanels.Look(npc, content, context.AssetThumbnail)
-                    ),
                     new FactsPanelViewModel("Combat summary", NpcPanels.Combat),
                     new FactsPanelViewModel("Rules in plain words", NpcPanels.Rules),
                     new LootPanelViewModel(),

@@ -3,7 +3,7 @@ using CryBits.Content.Catalogs;
 
 namespace CryBits.Editor.Panels.Definitions.Side;
 
-/// <summary>The definition as the game shows it.</summary>
+/// <summary>The definition as the game shows it: a colour and some lines.</summary>
 internal sealed class PreviewPanelViewModel(string title, Func<object, ContentSnapshot, Preview> read)
     : SidePanelViewModel
 {
@@ -15,12 +15,6 @@ internal sealed class PreviewPanelViewModel(string title, Func<object, ContentSn
         private set => SetProperty(ref field, value);
     } = [];
 
-    public string? ImagePath
-    {
-        get;
-        private set => SetProperty(ref field, value);
-    }
-
     public IBrush? Swatch
     {
         get;
@@ -31,7 +25,6 @@ internal sealed class PreviewPanelViewModel(string title, Func<object, ContentSn
     {
         var preview = definition is null ? null : read(definition, draft);
         Lines = preview?.Lines ?? [];
-        ImagePath = preview?.ImagePath;
         Swatch = preview?.Swatch;
         IsVisible = preview is not null;
     }

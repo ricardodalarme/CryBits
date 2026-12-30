@@ -1,30 +1,13 @@
 using System.Globalization;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions.Npcs;
-using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions.Forms;
 
 namespace CryBits.Editor.Panels.Definitions.Side;
 
-/// <summary>What the right panel says about an NPC: how it looks, how it fights and what its rules do.</summary>
+/// <summary>What the right panel says about an NPC: how it fights and what its rules do.</summary>
 internal static class NpcPanels
 {
-    public static Preview Look(object definition, ContentSnapshot content, Func<AssetId, string?>? picture)
-    {
-        var npc = (NpcDefinition)definition;
-        var name = DefinitionLabel.For(npc.Id.Value, npc.Name, content.Localization);
-        List<PreviewLine> lines =
-        [
-            new(FormattableString.Invariant($"{name} Lv {npc.Level}{(npc.Boss ? " · Boss" : null)}"), IsTitle: true),
-        ];
-        if (npc.Title is { } title && content.Localization.Get(title) is { Length: > 0 } text)
-        {
-            lines.Add(new PreviewLine(text, IsDim: true));
-        }
-
-        return new Preview(lines, picture?.Invoke(npc.Sprite));
-    }
-
     public static IReadOnlyList<Fact> Combat(object definition, ContentSnapshot _)
     {
         var npc = (NpcDefinition)definition;

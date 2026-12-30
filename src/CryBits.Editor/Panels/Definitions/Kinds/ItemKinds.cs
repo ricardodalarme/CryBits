@@ -32,12 +32,6 @@ internal static class ItemKinds
                 new SectionLayout("Equipment bonuses", "Modifiers"),
                 new SectionLayout("Look when equipped", "Appearance", "Appearance.*")
             ),
-            Panels = static (context, _) =>
-                [
-                    new PreviewPanelViewModel("In-game preview", (item, content) =>
-                        ItemPreview.Of(item, content, context.AssetThumbnail)
-                    ),
-                ],
             Subtitle = static (item, _) => DefinitionFormSchema.Humanize(((ItemDefinition)item).Kind.ToString()),
         };
 

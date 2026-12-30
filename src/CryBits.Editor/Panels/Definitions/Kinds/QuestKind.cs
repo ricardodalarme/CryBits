@@ -1,7 +1,6 @@
 using CryBits.Content.Definitions.Quests;
 using CryBits.Editor.Panels.Definitions.Fields;
 using CryBits.Editor.Panels.Definitions.Screen;
-using CryBits.Editor.Panels.Definitions.Side;
 
 namespace CryBits.Editor.Panels.Definitions.Kinds;
 
@@ -24,7 +23,6 @@ internal static class QuestKind
                     ["Objectives"] = new(["Kill", "Item", "Count", "Talk", "Reach", "Variable"]),
                 },
             },
-            Panels = static (_, _) => [new PreviewPanelViewModel("Player sees", QuestPreview.Of)],
             Subtitle = static (quest, _) =>
                 ((QuestDefinition)quest).Objectives.Length is var count && count == 1
                     ? "1 objective"

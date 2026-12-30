@@ -1,6 +1,5 @@
 using CryBits.Content.Definitions.Spells;
 using CryBits.Editor.Panels.Definitions.Screen;
-using CryBits.Editor.Panels.Definitions.Side;
 
 namespace CryBits.Editor.Panels.Definitions.Kinds;
 
@@ -51,12 +50,6 @@ internal static class SpellKind
                     )
                 )
             ),
-            Panels = static (context, _) =>
-                [
-                    new PreviewPanelViewModel("In-game tooltip", (spell, content) =>
-                        SpellPreview.Of(spell, content, context.AssetThumbnail)
-                    ),
-                ],
             Subtitle = static (spell, _) =>
                 (SpellDefinition)spell is var cast && cast.LearnAtLevel > 0
                     ? FormattableString.Invariant($"{School(cast)}level {cast.LearnAtLevel}")

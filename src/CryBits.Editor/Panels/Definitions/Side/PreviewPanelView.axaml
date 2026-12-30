@@ -3,7 +3,6 @@
   xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:side="using:CryBits.Editor.Panels.Definitions.Side"
-  xmlns:files="using:CryBits.Editor.Ui.Controls"
   x:DataType="side:PreviewPanelViewModel"
 >
   <StackPanel>
@@ -18,12 +17,6 @@
           HorizontalAlignment="Left"
           IsVisible="{Binding Swatch, Converter={x:Static ObjectConverters.IsNotNull}}"
           Background="{Binding Swatch}"
-        />
-        <Image
-          MaxHeight="128"
-          HorizontalAlignment="Left"
-          IsVisible="{Binding ImagePath, Converter={x:Static ObjectConverters.IsNotNull}}"
-          Source="{Binding ImagePath, Converter={x:Static files:FileImageConverter.Instance}}"
         />
         <ItemsControl AutomationProperties.Name="Preview" ItemsSource="{Binding Lines}">
           <ItemsControl.ItemTemplate>
