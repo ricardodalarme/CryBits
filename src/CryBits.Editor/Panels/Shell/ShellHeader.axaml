@@ -19,6 +19,14 @@
         IsChecked="{Binding Assistant.IsAssistantListening, Mode=OneWay}"
         Command="{Binding Assistant.ToggleAssistantCommand}"
       />
+      <CheckBox
+        DockPanel.Dock="Right"
+        VerticalAlignment="Center"
+        Margin="0,0,12,0"
+        Content="Light theme"
+        AutomationProperties.Name="Light theme"
+        IsChecked="{Binding Theme.IsLight, Mode=TwoWay}"
+      />
       <ListBox
         Classes="tabs"
         AutomationProperties.Name="Modules"

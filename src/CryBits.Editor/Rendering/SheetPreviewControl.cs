@@ -58,6 +58,7 @@ public sealed class SheetPreviewControl : Control
     static SheetPreviewControl()
     {
         AffectsRender<SheetPreviewControl>(
+            TextElement.ForegroundProperty,
             LayersProperty,
             AssetProperty,
             AnimationProperty,

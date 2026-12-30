@@ -23,7 +23,7 @@ public sealed class FormulaCurveControl : Control
 
     static FormulaCurveControl()
     {
-        AffectsRender<FormulaCurveControl>(PointsProperty, StrokeProperty);
+        AffectsRender<FormulaCurveControl>(PointsProperty, StrokeProperty, TextElement.ForegroundProperty);
     }
 
     /// <summary>The colour of the curve; the text colour when not set.</summary>

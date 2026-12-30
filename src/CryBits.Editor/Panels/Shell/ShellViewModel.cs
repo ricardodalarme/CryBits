@@ -103,6 +103,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         Modules.OfType<ValidationModuleViewModel>().Single().Follow(Checking);
         Playing = new ShellPlay(this, options, play);
         Assistant = new ShellAssistant(this, dialogs);
+        Theme = new ShellTheme(options);
 
         UndoCommand = new RelayCommand(Undo, () => Session?.CanUndo == true);
         RedoCommand = new RelayCommand(Redo, () => Session?.CanRedo == true);
@@ -143,6 +144,9 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
 
     /// <summary>The AI assistant connection.</summary>
     public ShellAssistant Assistant { get; }
+
+    /// <summary>Dark or light.</summary>
+    public ShellTheme Theme { get; }
 
     /// <summary>The way from a document to its module.</summary>
     internal DocumentNavigator Navigator { get; }
