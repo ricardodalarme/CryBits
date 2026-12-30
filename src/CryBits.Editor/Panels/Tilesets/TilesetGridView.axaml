@@ -1,0 +1,41 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Tilesets.TilesetGridView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:ts="using:CryBits.Editor.Panels.Tilesets"
+  xmlns:nox="using:Nox.Avalonia"
+  x:DataType="ts:TilesetEditorViewModel"
+>
+  <nox:Pane Header="Grid" Classes="form">
+    <StackPanel Spacing="6">
+      <nox:FormRow Label="Tile width">
+        <TextBox
+          AutomationProperties.Name="Tile width"
+          Text="{Binding Grid.TileWidth, Mode=TwoWay}"
+        />
+      </nox:FormRow>
+      <nox:FormRow Label="Tile height">
+        <TextBox
+          AutomationProperties.Name="Tile height"
+          Text="{Binding Grid.TileHeight, Mode=TwoWay}"
+        />
+      </nox:FormRow>
+      <nox:FormRow Label="Page size">
+        <TextBlock VerticalAlignment="Center" Text="{Binding Grid.PageTiles}" />
+      </nox:FormRow>
+      <WrapPanel ItemSpacing="8" LineSpacing="4">
+        <Button
+          Content="Generate from page"
+          AutomationProperties.Name="Generate grid from page"
+          Command="{Binding Grid.GenerateGridCommand}"
+        />
+        <Button
+          Classes="accent"
+          Content="Apply"
+          AutomationProperties.Name="Apply grid"
+          Command="{Binding Grid.ApplyGridCommand}"
+        />
+      </WrapPanel>
+    </StackPanel>
+  </nox:Pane>
+</UserControl>

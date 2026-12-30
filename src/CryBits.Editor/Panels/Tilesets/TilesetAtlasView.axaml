@@ -1,0 +1,54 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Tilesets.TilesetAtlasView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:ts="using:CryBits.Editor.Panels.Tilesets"
+  xmlns:nox="using:Nox.Avalonia"
+  x:DataType="ts:TilesetEditorViewModel"
+>
+  <DockPanel>
+    <nox:PageHeader DockPanel.Dock="Top" Title="{Binding Heading}" Caption="{Binding Subtitle}">
+      <nox:PageHeader.Actions>
+        <Button Content="Delete tileset" Command="{Binding DeleteTilesetCommand}" />
+      </nox:PageHeader.Actions>
+    </nox:PageHeader>
+    <Border DockPanel.Dock="Bottom" Classes="bar above" Padding="8,3">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Right" Classes="caption" Text="{Binding Atlas.PreviewStatus}" />
+        <TextBlock Classes="caption" Text="{Binding Atlas.SelectionStatus}" />
+      </DockPanel>
+    </Border>
+    <nox:ZoomCanvas
+      AutomationProperties.Name="Tileset atlas"
+      Title="Atlas"
+      FitText="Fit"
+      ZoomInText="Zoom in"
+      ZoomOutText="Zoom out"
+      MinZoom="0.25"
+      Zoom="{Binding Atlas.Zoom, Mode=TwoWay}"
+    >
+      <Image
+        HorizontalAlignment="Left"
+        VerticalAlignment="Top"
+        Stretch="Fill"
+        Width="{Binding Atlas.PageSize.Width}"
+        Height="{Binding Atlas.PageSize.Height}"
+        Source="{Binding Atlas.PageBitmap}"
+      />
+      <nox:ZoomCanvas.Overlay>
+        <ts:TileGridControl
+          AutomationProperties.Name="Atlas tiles"
+          HorizontalAlignment="Left"
+          VerticalAlignment="Top"
+          Width="{Binding Atlas.PageSize.Width}"
+          Height="{Binding Atlas.PageSize.Height}"
+          Tiles="{Binding Atlas.Tiles}"
+          Selected="{Binding Atlas.Selected, Mode=TwoWay}"
+          Zoom="{Binding Atlas.Zoom}"
+          GridBrush="{DynamicResource NoxBorderBrush}"
+          SelectionBrush="{DynamicResource NoxAccentBrush}"
+        />
+      </nox:ZoomCanvas.Overlay>
+    </nox:ZoomCanvas>
+  </DockPanel>
+</UserControl>

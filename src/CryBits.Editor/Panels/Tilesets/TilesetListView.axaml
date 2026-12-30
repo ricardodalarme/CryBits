@@ -1,0 +1,64 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Tilesets.TilesetListView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:ts="using:CryBits.Editor.Panels.Tilesets"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:lists="using:CryBits.Editor.Ui.Lists"
+  x:DataType="ts:TilesetEditorViewModel"
+>
+  <nox:Pane Header="Tilesets">
+    <nox:Pane.Actions>
+      <Button
+        Classes="icon"
+        AutomationProperties.Name="Remove tileset"
+        ToolTip.Tip="Delete the selected tileset"
+        Command="{Binding DeleteTilesetCommand}"
+      >
+        <nox:Icon Size="12" Data="{DynamicResource NoxIconRemove}" />
+      </Button>
+    </nox:Pane.Actions>
+    <DockPanel>
+      <StackPanel DockPanel.Dock="Bottom" Margin="8" Spacing="6">
+        <TextBlock FontWeight="SemiBold" Text="New tileset" />
+        <TextBox
+          AutomationProperties.Name="New tileset name"
+          PlaceholderText="Name"
+          Text="{Binding Creator.NewName, Mode=TwoWay}"
+        />
+        <ComboBox
+          HorizontalAlignment="Stretch"
+          AutomationProperties.Name="Tileset image"
+          PlaceholderText="Image"
+          ItemsSource="{Binding Creator.Images}"
+          SelectedItem="{Binding Creator.NewImage, Mode=TwoWay}"
+        />
+        <Button
+          HorizontalAlignment="Stretch"
+          HorizontalContentAlignment="Center"
+          Content="Create tileset"
+          Command="{Binding Creator.NewTilesetCommand}"
+        />
+        <TextBlock Classes="caption" Text="{Binding Status}" TextWrapping="Wrap" />
+      </StackPanel>
+      <lists:SearchListPane
+        SearchName="Filter tilesets"
+        SearchHint="Search tilesets"
+        ListName="Tileset list"
+        ItemsSource="{Binding List.Filtered}"
+        SelectedItem="{Binding List.Selected, Mode=TwoWay}"
+        SearchText="{Binding List.Filter, Mode=TwoWay}"
+      >
+        <lists:SearchListPane.ItemTemplate>
+          <DataTemplate x:DataType="ts:TilesetListEntry">
+            <nox:ThumbnailItem
+              Thumbnail="{Binding Thumbnail}"
+              Title="{Binding Label}"
+              Caption="{Binding Caption}"
+            />
+          </DataTemplate>
+        </lists:SearchListPane.ItemTemplate>
+      </lists:SearchListPane>
+    </DockPanel>
+  </nox:Pane>
+</UserControl>

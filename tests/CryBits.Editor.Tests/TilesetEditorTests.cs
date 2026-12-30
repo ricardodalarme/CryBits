@@ -1,11 +1,8 @@
-using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Diffs;
 using CryBits.Content.Pipeline.Workspace.Documents;
-using CryBits.Core.Hashing;
-using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Tilesets;
 using CryBits.Editor.Rendering;
 
@@ -25,16 +22,17 @@ public sealed class TilesetEditorTests
         module.AttachSession(session);
         module.SelectedTileset = module.Tilesets.Single(entry => entry.Id == EditorTestData.TilesetId.Value);
 
-        Assert.Equal(new ImageSize(256, 256), module.PageSize);
-        module.TileWidth = 32;
-        module.TileHeight = 32;
-        module.GenerateGrid();
+        Assert.Equal(new ImageSize(256, 256), module.Atlas.PageSize);
+        module.Grid.TileWidth = 32;
+        module.Grid.TileHeight = 32;
+        module.Grid.GenerateGrid();
 
-        Assert.Equal(64, module.AtlasTiles.Count);
-        Assert.Equal(0, module.AtlasTiles[0].Index);
+        Assert.Equal("8 × 8", module.Grid.PageTiles);
+        Assert.Equal(64, module.Atlas.Tiles.Count);
+        Assert.Equal(0, module.Atlas.Tiles[0].Index);
         Assert.Empty(module.EditorDiagnostics);
 
-        module.ApplyGrid();
+        module.Grid.ApplyGrid();
 
         var change = Assert.Single(session.Diff().Changes);
         Assert.Equal(ChangeKind.Modified, change.Kind);
@@ -47,33 +45,32 @@ public sealed class TilesetEditorTests
     }
 
     [Fact]
-    public void SelectingANonVisualAsset_ClearsThePageAndDisablesGridGeneration()
+    public void LookingAtAnotherAsset_KeepsTheGridOnTheTilesetImage()
     {
-        var snapshot = EditorTestData.DefinitionBase();
-        var soundId = new AssetId(Guid.Parse("99999999-0000-0000-0000-0000000000aa"));
-        var assets = new AssetCatalog([
-            .. snapshot.Assets.Items,
-            new AssetDescriptor(soundId, AssetKind.Sound, ContentHash.FromUtf8("sound"), 0, 0, 0, 0, 0),
-        ]);
-        var withSound = new ContentSnapshot(
-            snapshot.Revision,
-            snapshot.SchemaVersion,
-            snapshot.Definitions,
-            snapshot.Maps,
-            assets,
-            snapshot.Rules,
-            snapshot.Localization
-        );
-        var gateway = new FakeContentStore { BaseSnapshot = withSound };
-        using var session = new ProjectSession(withSound, gateway);
+        using var session = CreateSession(out _);
         using var module = new TilesetEditorViewModel(EditorAssetImageSource.Empty);
         module.AttachSession(session);
 
-        module.SelectAsset(soundId);
+        module.Usage.SelectAsset(EditorTestData.IconId);
 
-        Assert.Equal(ImageSize.Empty, module.PageSize);
-        Assert.False(module.GenerateGridCommand.CanExecute(null));
-        Assert.Equal("Select an image or a tileset to preview it.", module.PreviewStatus);
+        Assert.Equal(new ImageSize(256, 256), module.Atlas.PageSize);
+    }
+
+    [Fact]
+    public void ChoosingAnotherTileset_ShowsTheUsageOfItsImage()
+    {
+        using var session = CreateSession(out _);
+        using var module = new TilesetEditorViewModel(EditorAssetImageSource.Empty);
+        module.AttachSession(session);
+        module.Creator.NewName = "Second";
+        module.Creator.NewImage = module.Creator.Images.First(image => image.Id == EditorTestData.TextureId);
+        var first = module.SelectedTileset!;
+        Assert.True(module.Creator.CreateTileset(), module.Status);
+        module.Usage.SelectAsset(EditorTestData.IconId);
+
+        module.SelectedTileset = module.Tilesets.Single(entry => entry.Id == first.Id);
+
+        Assert.Equal(EditorTestData.TextureId, module.Usage.SelectedAsset!.Id);
     }
 
     [Fact]
@@ -96,11 +93,10 @@ public sealed class TilesetEditorTests
         using var module = new TilesetEditorViewModel(EditorAssetImageSource.Empty);
         module.AttachSession(session);
 
-        module.SelectAsset(EditorTestData.TextureId);
-        Assert.NotNull(module.SelectedAsset);
-        Assert.NotEmpty(module.Usages);
-        Assert.Contains("map", module.UsageKinds);
-        Assert.Contains("tileset", module.UsageKinds);
+        module.Usage.SelectAsset(EditorTestData.TextureId);
+        Assert.NotNull(module.Usage.SelectedAsset);
+        Assert.Contains(module.Usage.Rows, static row => row.Kind == "map");
+        Assert.Contains(module.Usage.Rows, static row => row.Kind == "tileset");
     }
 
     [Fact]
@@ -139,7 +135,7 @@ public sealed class TilesetEditorTests
         module.AttachSession(session);
         module.SelectedTileset = module.Tilesets.Single(entry => entry.Id == EditorTestData.TilesetId.Value);
 
-        module.ApplyGrid();
+        module.Grid.ApplyGrid();
 
         Assert.False(session.HasChanges);
         Assert.Contains("not staged", module.Status, StringComparison.OrdinalIgnoreCase);
@@ -181,7 +177,7 @@ public sealed class TilesetEditorTests
         module.AttachSession(session);
         module.SelectedTileset = module.Tilesets.Single(entry => entry.Id == EditorTestData.TilesetId.Value);
 
-        module.ApplyGrid();
+        module.Grid.ApplyGrid();
 
         Assert.False(session.HasChanges);
         Assert.Contains("not staged", module.Status, StringComparison.OrdinalIgnoreCase);

@@ -65,9 +65,11 @@ public sealed class EmptyFolderTests : IDisposable
             await shell.Assets.ImportAssetAsync(Path.Combine(_starter, "assets/icons/gold.png"), AssetUse.Icon);
             Assert.Empty(dialogs.Errors);
 
-            tilesets.NewName = "Meadow";
-            tilesets.NewImage = tilesets.Images.Single(static image => image.Label == "tiles-nature.png");
-            Assert.True(tilesets.CreateTileset(), tilesets.Status);
+            tilesets.Creator.NewName = "Meadow";
+            tilesets.Creator.NewImage = tilesets.Creator.Images.Single(static image =>
+                image.Label == "tiles-nature.png"
+            );
+            Assert.True(tilesets.Creator.CreateTileset(), tilesets.Status);
 
             maps.Explorer.NewMapName = "First village";
             maps.Explorer.NewMapWidth = 20;

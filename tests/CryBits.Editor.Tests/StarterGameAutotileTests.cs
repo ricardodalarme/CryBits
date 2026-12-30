@@ -121,7 +121,7 @@ public sealed class StarterGameAutotileTests : IDisposable
         var entry = module.Tilesets.Single(static candidate => candidate.Label == "Water");
         module.SelectedTileset = entry;
 
-        Assert.Contains("water · Sixteen · 16 tiles", module.Autotiles);
+        Assert.Contains(new AutotileRow("water", "Sixteen · 16 tiles"), module.Autotiles);
     }
 
     private static void AssertTile(MapChunk chunk, int x, int y, int sourceX, int sourceY)

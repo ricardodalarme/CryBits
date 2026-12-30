@@ -1,0 +1,28 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Tilesets.TilesetAutotilesView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:ts="using:CryBits.Editor.Panels.Tilesets"
+  xmlns:nox="using:Nox.Avalonia"
+  x:DataType="ts:TilesetEditorViewModel"
+>
+  <nox:Pane Header="Autotiles" Classes="form">
+    <StackPanel>
+      <TextBlock
+        Classes="caption"
+        Text="This tileset has no autotile."
+        IsVisible="{Binding !Autotiles.Count}"
+      />
+      <ItemsControl AutomationProperties.Name="Autotile list" ItemsSource="{Binding Autotiles}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="ts:AutotileRow">
+            <StackPanel Margin="0,0,0,4">
+              <TextBlock Text="{Binding Name}" />
+              <TextBlock Classes="caption" Text="{Binding Caption}" />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </nox:Pane>
+</UserControl>

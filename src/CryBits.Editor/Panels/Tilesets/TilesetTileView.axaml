@@ -1,0 +1,25 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Tilesets.TilesetTileView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:ts="using:CryBits.Editor.Panels.Tilesets"
+  xmlns:nox="using:Nox.Avalonia"
+  x:DataType="ts:TilesetEditorViewModel"
+>
+  <nox:Pane Header="{Binding Atlas.SelectedTitle}" Classes="form">
+    <StackPanel Spacing="6">
+      <nox:FormRow Label="Source">
+        <TextBlock VerticalAlignment="Center" Text="{Binding Atlas.SelectedSource}" />
+      </nox:FormRow>
+      <nox:FormRow Label="Size">
+        <TextBlock VerticalAlignment="Center" Text="{Binding Atlas.SelectedSize}" />
+      </nox:FormRow>
+      <nox:FormRow Label="Blocked">
+        <TextBlock VerticalAlignment="Center" Text="{Binding Atlas.SelectedBlocked}" />
+      </nox:FormRow>
+      <nox:FormRow Label="Flags">
+        <TextBlock VerticalAlignment="Center" Text="{Binding Atlas.SelectedFlags}" />
+      </nox:FormRow>
+    </StackPanel>
+  </nox:Pane>
+</UserControl>
