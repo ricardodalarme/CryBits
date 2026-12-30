@@ -63,35 +63,30 @@ public sealed class WorkspaceStrokeTests
         Assert.True(workspace.CanUndo);
     }
 
-    /// <summary>Strokes on different chunks, layers, or non-adjacent indices stay separate.</summary>
+    /// <summary>A drag that goes down, skips cells or crosses a chunk is still one undo entry.</summary>
     [Fact]
-    public void Non_adjacent_chunk_and_layer_strokes_do_not_coalesce()
+    public void A_stroke_in_any_direction_is_one_undo_entry()
     {
         var workspace = WorkspaceTestData.Open();
-        var first = WorkspaceTestData.ChunkCoord;
-        var second = new ChunkCoord(1, 0);
 
-        workspace.Apply(Tile(0, first));
-        workspace.Apply(Tile(1, first), coalesceWithPrevious: true);
-        workspace.Apply(Tile(0, second), coalesceWithPrevious: true);
+        workspace.Apply(Tile(0));
+        workspace.Apply(Tile(32), coalesceWithPrevious: true);
+        workspace.Apply(Tile(10), coalesceWithPrevious: true);
+        workspace.Apply(Tile(0, new ChunkCoord(1, 0)), coalesceWithPrevious: true);
+        workspace.Undo();
 
-        workspace.Undo();
-        Assert.True(workspace.HasChanges);
-        workspace.Undo();
         Assert.False(workspace.HasChanges);
+        Assert.False(workspace.CanUndo);
+    }
 
-        workspace = WorkspaceTestData.Open();
-        workspace.Apply(Tile(0, first, MapTileLayer.Ground));
-        workspace.Apply(Tile(1, first, MapTileLayer.Fringe), coalesceWithPrevious: true);
+    /// <summary>Strokes on different layers stay separate.</summary>
+    [Fact]
+    public void Layer_strokes_do_not_coalesce()
+    {
+        var workspace = WorkspaceTestData.Open();
 
-        workspace.Undo();
-        Assert.True(workspace.HasChanges);
-        workspace.Undo();
-        Assert.False(workspace.HasChanges);
-
-        workspace = WorkspaceTestData.Open();
-        workspace.Apply(Tile(0, first));
-        workspace.Apply(Tile(10, first), coalesceWithPrevious: true);
+        workspace.Apply(Tile(0));
+        workspace.Apply(Tile(1, layer: MapTileLayer.Fringe), coalesceWithPrevious: true);
 
         workspace.Undo();
         Assert.True(workspace.HasChanges);

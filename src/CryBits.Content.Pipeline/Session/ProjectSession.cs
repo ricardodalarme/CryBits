@@ -636,9 +636,8 @@ public sealed class ProjectSession : IProjectSession, IWorkspaceEditContext
     private static bool CanCoalesce(WorkspaceEdit previous, WorkspaceEdit edit) =>
         previous is SetTileEdit before
         && edit is SetTileEdit next
-        && before.Path == next.Path
-        && before.Layer == next.Layer
-        && before.LocalIndex - next.LocalIndex is 1 or -1;
+        && before.MapId == next.MapId
+        && before.Layer == next.Layer;
 
     private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
 

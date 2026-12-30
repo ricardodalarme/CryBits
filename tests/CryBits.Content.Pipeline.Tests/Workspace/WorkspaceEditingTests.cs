@@ -183,40 +183,6 @@ public sealed class WorkspaceEditingTests
         Assert.False(workspace.CanUndo);
     }
 
-    /// <summary>Non-adjacent or cross-layer strokes stay separate undo entries.</summary>
-    [Fact]
-    public void Non_adjacent_tile_strokes_do_not_coalesce()
-    {
-        var workspace = WorkspaceTestData.Open();
-
-        workspace.Apply(
-            new SetTileEdit(
-                WorkspaceTestData.FirstMapId,
-                WorkspaceTestData.ChunkCoord,
-                MapTileLayer.Ground,
-                LocalIndex: 0,
-                WorkspaceTestData.Tile()
-            )
-        );
-
-        workspace.Apply(
-            new SetTileEdit(
-                WorkspaceTestData.FirstMapId,
-                WorkspaceTestData.ChunkCoord,
-                MapTileLayer.Ground,
-                LocalIndex: 10,
-                WorkspaceTestData.Tile()
-            ),
-            coalesceWithPrevious: true
-        );
-
-        workspace.Undo();
-        Assert.True(workspace.HasChanges);
-
-        workspace.Undo();
-        Assert.False(workspace.HasChanges);
-    }
-
     /// <summary>Tile, collision, and attribute edits all update the same chunk payload.</summary>
     [Fact]
     public void Tile_collision_and_attribute_edits_update_the_chunk()
