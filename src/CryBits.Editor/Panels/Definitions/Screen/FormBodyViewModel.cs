@@ -1,9 +1,12 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
 using CryBits.Editor.Panels.Definitions.Fields;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
+using CryBits.Editor.Ui.Dialogs.Picking;
 
 namespace CryBits.Editor.Panels.Definitions.Screen;
 
@@ -153,7 +156,51 @@ internal sealed class FormBodyViewModel : ViewModelBase, IDisposable
             }
         }
 
-        return new FormSectionViewModel(layout.Title, fields);
+        return new FormSectionViewModel(layout.Title, fields) { PickTileCommand = PickTileFor(fields) };
+    }
+
+    // A section with FooPosition.X, FooPosition.Y and FooMap names one map cell.
+    private AsyncRelayCommand? PickTileFor(List<FieldViewModel> fields)
+    {
+        var shown = _fields.Where(pair => fields.Contains(pair.Value)).Select(static pair => pair.Key).ToArray();
+        var x = shown.FirstOrDefault(static name => name.EndsWith("Position.X", StringComparison.Ordinal));
+        if (x is null)
+        {
+            return null;
+        }
+
+        var prefix = x[..^"Position.X".Length];
+        var y = prefix + "Position.Y";
+        var map = prefix + "Map";
+        return shown.Contains(y) && shown.Contains(map) ? new AsyncRelayCommand(() => PickTileAsync(map, x, y)) : null;
+    }
+
+    private async Task PickTileAsync(string map, string x, string y)
+    {
+        if (_context.Dialogs() is not { } dialogs || _form.Record is not { } record)
+        {
+            return;
+        }
+
+        var current = _form.Field(map).Getter(record) as ReferenceChoice;
+        var tile = new TilePosition(
+            Convert.ToInt32(_form.Field(x).Getter(record), CultureInfo.InvariantCulture),
+            Convert.ToInt32(_form.Field(y).Getter(record), CultureInfo.InvariantCulture)
+        );
+        var id = Guid.TryParse(current?.Id, out var guid) ? new MapId(guid) : default;
+        if (await dialogs.PickTileAsync(id, tile).ConfigureAwait(true) is not { } picked)
+        {
+            return;
+        }
+
+        using (_context.UndoGroup())
+        {
+            _form.SelectReference(map, picked.Map.Value);
+            _form.SetValue(x, picked.Tile.X);
+            _form.SetValue(y, picked.Tile.Y);
+        }
+
+        Show();
     }
 
     private FieldViewModel Create(PropertyGridField field)

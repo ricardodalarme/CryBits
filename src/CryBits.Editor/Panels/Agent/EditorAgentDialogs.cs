@@ -1,4 +1,5 @@
 using CryBits.Editor.Ui.Dialogs;
+using CryBits.Editor.Ui.Dialogs.Picking;
 using Nox.Avalonia;
 
 namespace CryBits.Editor.Panels.Agent;
@@ -12,6 +13,9 @@ public sealed class EditorAgentDialogs : IEditorDialogs
 {
     /// <inheritdoc />
     public AvaloniaEditorDialogs Host { get; } = new();
+
+    /// <inheritdoc />
+    public TileSource? Tiles { get; set; }
 
     /// <summary>The newest blocking error, or <see langword="null"/>.</summary>
     public string? LastError { get; private set; }

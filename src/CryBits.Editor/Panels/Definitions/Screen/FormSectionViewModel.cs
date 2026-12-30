@@ -36,6 +36,13 @@ internal sealed class FormSectionViewModel : ViewModelBase
 
     public IReadOnlyList<FieldViewModel> Fields { get; }
 
+    /// <summary>Picks the map cell this section holds by clicking it.</summary>
+    public AsyncRelayCommand? PickTileCommand { get; init; }
+
+    public bool CanPickTile => PickTileCommand is not null;
+
+    public string PickTileName => $"Pick {Title} on map";
+
     public bool IsVisible => Fields.Any(static item => item.IsVisible);
 
     public void Changed() => OnPropertyChanged(nameof(IsVisible));

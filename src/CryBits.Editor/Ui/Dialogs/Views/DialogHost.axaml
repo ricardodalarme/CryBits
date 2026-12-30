@@ -5,6 +5,7 @@
   xmlns:nox="using:Nox.Avalonia"
   xmlns:dialogs="using:CryBits.Editor.Ui.Dialogs"
   xmlns:views="using:CryBits.Editor.Ui.Dialogs.Views"
+  xmlns:picking="using:CryBits.Editor.Ui.Dialogs.Picking"
   x:DataType="dialogs:AvaloniaEditorDialogs"
   IsVisible="{Binding IsOpen, FallbackValue=False}"
 >
@@ -29,6 +30,9 @@
     </DataTemplate>
     <DataTemplate DataType="dialogs:EntityPickerDialog">
       <views:EntityPickerDialogView />
+    </DataTemplate>
+    <DataTemplate DataType="picking:TilePickDialog">
+      <picking:TilePickDialogView />
     </DataTemplate>
     <DataTemplate DataType="dialogs:AssetPickerDialog">
       <views:AssetPickerDialogView />

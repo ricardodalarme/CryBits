@@ -6,6 +6,8 @@ using CryBits.Content.Maps.Areas;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Editor.Ui.Dialogs;
+using CryBits.Editor.Ui.Dialogs.Picking;
 
 namespace CryBits.Editor.Panels.Maps;
 
@@ -189,6 +191,29 @@ public sealed class MapPlayRules : ViewModelBase
         set => SetReturnTile(value, static (tile, y) => new TilePosition(tile.X, y));
     }
 
+    /// <summary>Whether a return place is set, so a tile can be picked for it.</summary>
+    public bool HasReturnPlace => _draft.Map?.Definition.Death.Respawn is not null;
+
+    /// <summary>Chooses the return place by clicking it.</summary>
+    internal async Task PickReturnTileAsync(IEditorDialogs dialogs)
+    {
+        if (_draft.Map is not { } map || map.Definition.Death.Respawn is not { } respawn)
+        {
+            return;
+        }
+
+        if (await dialogs.PickTileAsync(respawn.Map, respawn.Position).ConfigureAwait(true) is { } picked)
+        {
+            SetDeathRule(
+                map,
+                map.Definition.Death with
+                {
+                    Respawn = respawn with { Map = picked.Map, Position = picked.Tile },
+                }
+            );
+        }
+    }
+
     private void SetReturnTile(string text, Func<TilePosition, int, TilePosition> change)
     {
         if (
@@ -246,6 +271,7 @@ public sealed class MapPlayRules : ViewModelBase
         OnPropertyChanged(nameof(HasCopies));
         OnPropertyChanged(nameof(CopyResetText));
         OnPropertyChanged(nameof(ReturnMapIndex));
+        OnPropertyChanged(nameof(HasReturnPlace));
         OnPropertyChanged(nameof(DeathPercentText));
         OnPropertyChanged(nameof(ReturnX));
         OnPropertyChanged(nameof(ReturnY));

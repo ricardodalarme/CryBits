@@ -77,6 +77,7 @@ public sealed partial class DefinitionEditorViewModel : EditorModuleViewModel, I
         {
             Draft = () => _draft,
             Dialogs = () => Dialogs,
+            UndoGroup = () => _session?.BeginUndoGroup(),
             Forms = registry ?? DefinitionFormRegistry.Default,
             Images = images ?? EditorAssetImageSource.Empty,
             AssetName = assetName,

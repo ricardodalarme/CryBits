@@ -45,6 +45,11 @@
           PlaceholderText="Night tile x,y (stays)"
           Text="{Binding Spot.SelectedNightTile, Mode=TwoWay}"
         />
+        <Button
+          Content="Pick night tile on map"
+          AutomationProperties.Name="Pick night tile"
+          Command="{Binding PickNightTileCommand}"
+        />
         <Button Content="Set spawning" Command="{Binding Spot.ApplyRespawnCommand}" />
         <TextBlock Classes="caption" Text="{Binding Spot.SelectedOtherKinds}" TextWrapping="Wrap" />
         <Button Content="Add picked NPC here" Command="{Binding Spot.AddSpawnKindCommand}" />

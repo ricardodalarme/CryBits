@@ -53,6 +53,12 @@
           Text="{Binding Rules.ReturnY, Mode=TwoWay}"
         />
       </Grid>
+      <Button
+        Content="Pick return point on map"
+        AutomationProperties.Name="Pick return point"
+        Command="{Binding PickReturnPointCommand}"
+        IsVisible="{Binding Rules.HasReturnPlace}"
+      />
     </StackPanel>
   </nox:Pane>
 </UserControl>

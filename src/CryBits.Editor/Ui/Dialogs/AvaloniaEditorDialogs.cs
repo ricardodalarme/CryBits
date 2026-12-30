@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
+using CryBits.Editor.Ui.Dialogs.Picking;
 
 namespace CryBits.Editor.Ui.Dialogs;
 
@@ -15,6 +16,9 @@ public sealed class AvaloniaEditorDialogs : ViewModelBase, IEditorDialogs
 
     /// <inheritdoc />
     public AvaloniaEditorDialogs Host => this;
+
+    /// <inheritdoc />
+    public TileSource? Tiles { get; set; }
 
     /// <summary>The dialog on top, or <see langword="null"/>.</summary>
     public EditorDialog? Current => _open.Count > 0 ? _open[^1] : null;

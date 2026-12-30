@@ -1,0 +1,44 @@
+<UserControl
+  x:Class="CryBits.Editor.Ui.Dialogs.Picking.TilePickDialogView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:picking="using:CryBits.Editor.Ui.Dialogs.Picking"
+  xmlns:rendering="using:CryBits.Editor.Rendering"
+  x:DataType="picking:TilePickDialog"
+>
+  <DockPanel Width="440" Height="420">
+    <Grid
+      DockPanel.Dock="Top"
+      ColumnDefinitions="*,Auto,64,Auto,64"
+      ColumnSpacing="6"
+      Margin="0,0,0,6"
+    >
+      <ComboBox
+        HorizontalAlignment="Stretch"
+        AutomationProperties.Name="Tile pick map"
+        ItemsSource="{Binding MapNames}"
+        SelectedIndex="{Binding MapIndex, Mode=TwoWay}"
+      />
+      <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="X" />
+      <TextBox
+        Grid.Column="2"
+        AutomationProperties.Name="Tile pick X"
+        Text="{Binding X, Mode=TwoWay}"
+      />
+      <TextBlock Grid.Column="3" VerticalAlignment="Center" Text="Y" />
+      <TextBox
+        Grid.Column="4"
+        AutomationProperties.Name="Tile pick Y"
+        Text="{Binding Y, Mode=TwoWay}"
+      />
+    </Grid>
+    <TextBlock
+      DockPanel.Dock="Bottom"
+      Classes="caption"
+      Text="Click a tile. Drag to move, wheel to zoom."
+    />
+    <Border Background="{DynamicResource NoxSurface0Brush}" ClipToBounds="True">
+      <rendering:MapCanvasControl AutomationProperties.Name="Tile pick canvas" Source="{Binding}" />
+    </Border>
+  </DockPanel>
+</UserControl>

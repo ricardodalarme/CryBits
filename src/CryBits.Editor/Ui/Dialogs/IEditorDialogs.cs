@@ -1,3 +1,5 @@
+using CryBits.Editor.Ui.Dialogs.Picking;
+
 namespace CryBits.Editor.Ui.Dialogs;
 
 /// <summary>
@@ -11,6 +13,13 @@ public interface IEditorDialogs
 {
     /// <summary>The dialogs the window draws over itself, or <see langword="null"/> when none are drawn.</summary>
     AvaloniaEditorDialogs? Host => null;
+
+    /// <summary>Maps to pick a cell on, or <see langword="null"/> when this surface cannot show them.</summary>
+    TileSource? Tiles
+    {
+        get => null;
+        set { }
+    }
 
     /// <summary>Shows a dialog and completes with the author's answer.</summary>
     /// <param name="dialog">The dialog.</param>

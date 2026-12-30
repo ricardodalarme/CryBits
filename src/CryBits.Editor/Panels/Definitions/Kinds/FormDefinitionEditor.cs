@@ -23,7 +23,11 @@ internal class FormDefinitionEditor : DefinitionEditor
         );
         Form.EditStaged += OnEditStaged;
         Form.PropertyChanged += OnFormChanged;
-        Fields = new FormBodyViewModel(Form, kind.Layout, new FieldContext(context.Dialogs, kind.Layout.Tables));
+        Fields = new FormBodyViewModel(
+            Form,
+            kind.Layout,
+            new FieldContext(context.Dialogs, kind.Layout.Tables) { UndoGroup = context.UndoGroup }
+        );
         Side = new SideStackViewModel([
             .. kind.Panels?.Invoke(context, Form) ?? [],
             new UsedByPanelViewModel(context, Kind, () => Form.Id),

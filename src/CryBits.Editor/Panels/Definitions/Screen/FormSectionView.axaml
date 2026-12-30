@@ -15,6 +15,14 @@
           DataContext="{Binding HeaderList}"
           IsVisible="{Binding $parent[DockPanel].((screen:FormSectionViewModel)DataContext).HasHeaderList}"
         />
+        <Button
+          DockPanel.Dock="Right"
+          Classes="flat"
+          Content="Pick on map"
+          AutomationProperties.Name="{Binding PickTileName}"
+          Command="{Binding PickTileCommand}"
+          IsVisible="{Binding CanPickTile}"
+        />
         <TextBlock Classes="heading" VerticalAlignment="Center" Text="{Binding Title}" />
       </DockPanel>
     </Border>

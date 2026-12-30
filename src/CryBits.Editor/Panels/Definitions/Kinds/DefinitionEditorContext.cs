@@ -24,6 +24,9 @@ internal sealed record DefinitionEditorContext
 
     public required Func<string?> ProjectFolder { get; init; }
 
+    /// <summary>Joins several writes into one undo step.</summary>
+    public required Func<IDisposable?> UndoGroup { get; init; }
+
     /// <summary>Opens a document where it is edited.</summary>
     public required Action<DocumentPath> Navigate { get; init; }
 }

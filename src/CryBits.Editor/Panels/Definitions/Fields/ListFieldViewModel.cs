@@ -9,7 +9,7 @@ namespace CryBits.Editor.Panels.Definitions.Fields;
 /// A list of rows. Each cell is a field of its own; a change writes the whole list. As cards every row
 /// shows all of its cells, as a table the row shows the columns the layout names.
 /// </summary>
-internal sealed class ListFieldViewModel : FieldViewModel
+internal sealed partial class ListFieldViewModel : FieldViewModel
 {
     private const int TableColumns = 6;
     private readonly FieldContext _context;

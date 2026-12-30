@@ -9,6 +9,13 @@
   <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Top">
     <Button
       Classes="flat"
+      Content="Pick on map"
+      AutomationProperties.Name="{Binding PickName}"
+      Command="{Binding PickTileCommand}"
+      IsVisible="{Binding TileCell?.Field.IsVisible, FallbackValue=False, TargetNullValue=False}"
+    />
+    <Button
+      Classes="flat"
       Content="↑"
       AutomationProperties.Name="{Binding UpName}"
       Command="{Binding MoveUpCommand}"

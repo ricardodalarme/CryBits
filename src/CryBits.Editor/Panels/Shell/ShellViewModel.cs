@@ -15,6 +15,7 @@ using CryBits.Editor.Panels.Validation;
 using CryBits.Editor.Play;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Ui.Dialogs;
+using CryBits.Editor.Ui.Dialogs.Picking;
 using CryBits.Editor.Ui.Navigation;
 using CryBits.Editor.Workspace;
 
@@ -47,6 +48,10 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
     )
     {
         Dialogs = dialogs;
+        dialogs.Tiles = new TileSource(
+            () => Session is { } session && session.TryGetDraftSnapshot(out var draft) ? draft : null,
+            _images
+        );
         Projects = new ShellProjects(this, dialogs, options, _images);
         Assets = new ShellAssets(this, dialogs, _images);
         MapModule = new MapEditorViewModel(_images)

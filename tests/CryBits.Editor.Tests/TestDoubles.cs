@@ -22,6 +22,7 @@ using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Editor.Ui.Dialogs;
+using CryBits.Editor.Ui.Dialogs.Picking;
 using CryBits.Editor.Workspace;
 using Nox.Avalonia;
 
@@ -306,6 +307,12 @@ internal sealed class FakeEditorDialogs : IEditorDialogs
     /// <summary>Whether questions are answered "yes".</summary>
     public bool ConfirmResult { get; set; } = true;
 
+    /// <inheritdoc />
+    public TileSource? Tiles { get; set; }
+
+    /// <summary>The cell clicked in the next "pick on map" dialog.</summary>
+    public (MapId Map, TilePosition Tile)? Click { get; set; }
+
     /// <summary>The folder returned by <see cref="PickFolderAsync"/>.</summary>
     public string? Folder { get; set; }
 
@@ -332,6 +339,17 @@ internal sealed class FakeEditorDialogs : IEditorDialogs
 
         switch (dialog)
         {
+            case TilePickDialog tiles when Click is { } click:
+                for (var index = 0; index < tiles.MapNames.Count && tiles.Accepted?.Map != click.Map; index++)
+                {
+                    tiles.MapIndex = index;
+                }
+
+                tiles.BuildFrame(640, 400);
+                var at = tiles.Viewport.TileToScreen(click.Tile);
+                tiles.SelectTile((int)at.X + 2, (int)at.Y + 2);
+                dialog.Choose(DialogResult.Primary);
+                break;
             case NewProjectDialog project when Folder is not null:
                 project.Folder = Folder;
                 dialog.Choose(DialogResult.Primary);

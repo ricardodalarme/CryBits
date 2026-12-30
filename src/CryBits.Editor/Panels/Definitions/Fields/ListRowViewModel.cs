@@ -9,6 +9,8 @@ internal sealed class ListRowViewModel : ViewModelBase
         MoveDownCommand = new RelayCommand(() => list.Move(index, 1), () => index < list.Count - 1);
         RemoveCommand = new RelayCommand(() => list.Remove(index));
         SelectCommand = new RelayCommand(() => list.SelectedRow = this);
+        PickTileCommand = new AsyncRelayCommand(() => list.PickTileAsync(index));
+        PickName = $"Pick {list.Name} row {index + 1} on map";
         UpName = $"Move {list.Name} row {index + 1} up";
         DownName = $"Move {list.Name} row {index + 1} down";
         RemoveName = $"Remove {list.Name} row {index + 1}";
@@ -26,6 +28,13 @@ internal sealed class ListRowViewModel : ViewModelBase
     public IReadOnlyList<ListCell> Details { get; init; } = [];
 
     public IEnumerable<ListCell> All => Cells.Concat(Details);
+
+    /// <summary>The cell holding the tile column, when this row names a map cell.</summary>
+    public ListCell? TileCell => All.FirstOrDefault(static cell => TileColumns.IsX(cell.Column.Name));
+
+    public AsyncRelayCommand PickTileCommand { get; }
+
+    public string PickName { get; }
 
     public RelayCommand MoveUpCommand { get; }
 
