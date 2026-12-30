@@ -205,7 +205,13 @@ public sealed class AutotileEditor : ViewModelBase
     private void Rename()
     {
         var name = Name.Trim();
-        if (Current is not { } autotile || name.Length == 0 || name == autotile.Name)
+        if (name.Length == 0)
+        {
+            _module.Report("Type a name for the autotile.");
+            return;
+        }
+
+        if (Current is not { } autotile || name == autotile.Name)
         {
             return;
         }
