@@ -20,13 +20,16 @@ public sealed class DiagnosticItemViewModel
     /// <param name="target">The editable document the source resolves to, or <see langword="null"/>.</param>
     /// <param name="navigate">The navigation callback, or <see langword="null"/>.</param>
     /// <param name="location">Where the problem is, as the author reads it.</param>
+    /// <param name="message">The problem as the author reads it, when it differs from the diagnostic's own.</param>
     public DiagnosticItemViewModel(
         Diagnostic diagnostic,
         DocumentPath? target = null,
         Action<DiagnosticItemViewModel>? navigate = null,
-        string? location = null
+        string? location = null,
+        string? message = null
     )
     {
+        Message = message ?? diagnostic.Message;
         Location = location ?? target?.ToString() ?? diagnostic.Source ?? string.Empty;
         Diagnostic = diagnostic;
         Target = target;
@@ -47,7 +50,7 @@ public sealed class DiagnosticItemViewModel
     public string Severity => Diagnostic.Severity.ToString();
 
     /// <summary>The human-readable message.</summary>
-    public string Message => Diagnostic.Message;
+    public string Message { get; }
 
     /// <summary>Where the problem is, such as <c>Maps › Old Mine</c>.</summary>
     public string Location { get; }

@@ -4,6 +4,9 @@ using CryBits.Content.Pipeline;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Editing;
+using CryBits.Editor.Panels.Agent;
+using CryBits.Editor.Panels.Shell;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace CryBits.Editor.Tests;
 
@@ -62,4 +65,37 @@ public sealed class EditorWordingTests
             Directory.Delete(folder, recursive: true);
         }
     }
+
+    [Fact]
+    public Task A_problem_names_a_removed_definition_instead_of_its_identity() =>
+        AvaloniaTestHost.RunAsync(async () =>
+        {
+            var folder = StarterGameCopy.Create();
+            try
+            {
+                var ct = TestContext.Current.CancellationToken;
+                var dialogs = new EditorAgentDialogs();
+                using var provider = EditorComposition.Build(EditorTestData.Options(), dialogs);
+                var shell = provider.GetRequiredService<ShellViewModel>();
+                var window = provider.GetRequiredService<ShellWindow>();
+                window.Show();
+                AvaloniaTestHost.Pump();
+                var agent = new EditorAgent(window, shell, dialogs);
+                await agent.OpenAsync(folder, ct);
+                await agent.ChooseAsync("Modules", "Definitions", ct);
+                await agent.ClickAsync("Items", ct);
+                await agent.ClickAsync("Short sword", ct);
+                dialogs.ConfirmNext = true;
+                await agent.ClickAsync("Remove definition", ct);
+                await agent.ClickAsync("Validate", ct);
+
+                Assert.Contains(shell.Checking.Diagnostics, static item =>
+                    item.Message.Contains("'Short sword'", StringComparison.Ordinal)
+                );
+            }
+            finally
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        });
 }

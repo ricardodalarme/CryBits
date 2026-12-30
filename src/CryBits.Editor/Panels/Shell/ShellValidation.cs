@@ -1,9 +1,13 @@
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
+using System.Text.RegularExpressions;
+using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Validation;
 using CryBits.Core.Diagnostics;
+using CryBits.Editor.Panels.Definitions;
+using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Ui.Dialogs;
 using CryBits.Editor.Ui.Problems;
 using CryBits.Editor.Workspace;
@@ -11,11 +15,12 @@ using CryBits.Editor.Workspace;
 namespace CryBits.Editor.Panels.Shell;
 
 /// <summary>Checking the open project: validation, diagnostics, navigation and dirty state.</summary>
-public sealed class ShellValidation : ViewModelBase, IDisposable
+public sealed partial class ShellValidation : ViewModelBase, IDisposable
 {
     private readonly ShellViewModel _shell;
     private readonly EditorShellOptions _options;
     private readonly EditorValidationCoordinator _validation = new();
+    private readonly Dictionary<string, string> _names = [];
     private ImmutableArray<Diagnostic> _workspaceDiagnostics = [];
     private int _validationInFlight;
     private int _validationGeneration;
@@ -290,14 +295,46 @@ public sealed class ShellValidation : ViewModelBase, IDisposable
         Published?.Invoke(this, EventArgs.Empty);
     }
 
+    // Validation names things by identity. The names are kept after a removal, which is when they matter most.
+    private void RememberNames()
+    {
+        if (_shell.Session is not { } session || !session.TryGetDraftSnapshot(out var draft))
+        {
+            return;
+        }
+
+        foreach (var catalog in draft.Definitions.Catalogs)
+        {
+            var kind = ContentType.Of(catalog.DefinitionType);
+            foreach (var definition in catalog.Definitions)
+            {
+                var name = DefinitionForm.ReadName(definition);
+                if (!name.IsEmpty)
+                {
+                    var id = kind.IdOf(definition);
+                    _names[id.ToString("D")] = DefinitionLabel.For(id, name, draft.Localization);
+                }
+            }
+        }
+    }
+
+    private string Readable(string message) =>
+        Identity().Replace(message, match => _names.GetValueOrDefault(match.Value, match.Value));
+
+    [GeneratedRegex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")]
+    private static partial Regex Identity();
+
     private void ShowDiagnostics(IEnumerable<Diagnostic> diagnostics)
     {
+        RememberNames();
         Diagnostics.Clear();
         foreach (var diagnostic in diagnostics)
         {
             var target = TargetOf(diagnostic);
             var location = target is { } path ? _shell.Navigator.Describe(path) : null;
-            Diagnostics.Add(new DiagnosticItemViewModel(diagnostic, target, Navigate, location));
+            Diagnostics.Add(
+                new DiagnosticItemViewModel(diagnostic, target, Navigate, location, Readable(diagnostic.Message))
+            );
         }
 
         DocumentPath[] errors =
