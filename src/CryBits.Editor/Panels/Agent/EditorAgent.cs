@@ -680,6 +680,8 @@ public sealed class EditorAgent
                 || (
                     control is not (ListBoxItem or TabItem)
                     && control.Name?.StartsWith("PART_", StringComparison.Ordinal) != true
+                    // A button reused for another row says so in its automation name.
+                    && string.IsNullOrWhiteSpace(AutomationProperties.GetName(control))
                 )
             )
             {
