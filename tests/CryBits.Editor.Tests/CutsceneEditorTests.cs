@@ -7,6 +7,7 @@ using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Ui.Dialogs;
 using CryBits.Editor.Workspace;
+using CryBits.Rendering.Cutscenes;
 using CryBits.Rendering.DrawLists;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -85,14 +86,14 @@ public sealed class CutsceneEditorTests : IDisposable
 
             Assert.False(shell.Checking.IsDirty);
 
-            preview.Steps[1].Select.Execute(null);
+            preview.SelectedClip = preview.Steps[1];
             preview.Time = 40;
             preview.StartHereCommand.Execute(null);
             preview.Advance(0);
 
             var scene = (CutsceneDefinition)module.Form<CutsceneDefinition>().Record!;
             Assert.Equal(40, scene.Steps[1].At);
-            Assert.StartsWith("40–", preview.Steps[1].Times, StringComparison.Ordinal);
+            Assert.Equal(40d / CutsceneStage.TicksPerSecond, preview.Steps[1].Start.TotalSeconds, 3);
             Assert.True(shell.Checking.IsDirty);
             window.Close();
         });

@@ -127,6 +127,16 @@
           "bodong.PropertyModels": "12.0.0"
         }
       },
+      "Nox.Avalonia.Timeline": {
+        "type": "Direct",
+        "requested": "[2.2.0, )",
+        "resolved": "2.2.0",
+        "contentHash": "EAZIUDY02HmeLuizM+RTCQLfjHort0zFbK0f01vGN2ksSa9oVhwDUrvHzhenD+Pl/u72SpA0SWR/Iex9GhahTw==",
+        "dependencies": {
+          "Avalonia": "12.2.2",
+          "Nox.Avalonia": "2.2.0"
+        }
+      },
       "NVorbis": {
         "type": "Direct",
         "requested": "[0.10.4, )",

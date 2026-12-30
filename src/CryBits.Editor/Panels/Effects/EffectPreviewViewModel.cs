@@ -9,10 +9,10 @@ using CryBits.Core.Math;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Skia;
-using CryBits.Editor.Ui.Timeline;
 using CryBits.Rendering.Atmosphere;
 using CryBits.Rendering.Map;
 using CryBits.Rendering.Text;
+using Nox.Avalonia.Timeline;
 
 namespace CryBits.Editor.Panels.Effects;
 
@@ -33,6 +33,8 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
     private VisualEffectDefinition? _effect;
     private bool _mayFlash;
     private bool _scrubbed;
+    private bool _playing = true;
+    private string? _chosen;
     private double _time;
     private int _zoom = 3;
 
@@ -43,13 +45,12 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
     {
         _read = read;
         _images = images;
-        Timeline = new TimelineViewModel(ms => Time = ms) { Step = 10 };
-        PlayPauseCommand = new RelayCommand(PlayPause);
-        RestartCommand = new RelayCommand(() =>
-        {
-            IsPlaying = true;
-            Restart();
-        });
+        ChangeCommand = new RelayCommand<TimelineChange>(change =>
+            ((EffectClip)change.Clip.Tag!).Commit?.Invoke(
+                (int)Math.Round(change.Start.TotalMilliseconds),
+                (int)Math.Round(change.Length.TotalMilliseconds)
+            )
+        );
     }
 
     /// <inheritdoc />
@@ -59,27 +60,21 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
     public SkiaMapRenderer Renderer =>
         field ??= new SkiaMapRenderer(new SkiaImageCache(_images, new SkiaImageFactory()), FontAtlasCatalog.Empty);
 
-    /// <summary>Plays or stops.</summary>
-    public RelayCommand PlayPauseCommand { get; }
-
-    /// <summary>Plays from the start.</summary>
-    public RelayCommand RestartCommand { get; }
+    /// <summary>Writes a dragged part's new time.</summary>
+    public RelayCommand<TimelineChange> ChangeCommand { get; }
 
     /// <summary>Whether it is playing.</summary>
     public bool IsPlaying
     {
-        get;
-        private set
+        get => _playing;
+        set
         {
-            if (SetProperty(ref field, value))
+            if (value != _playing)
             {
-                OnPropertyChanged(nameof(PlayText));
+                PlayPause();
             }
         }
-    } = true;
-
-    /// <summary>What the play button says.</summary>
-    public string PlayText => IsPlaying ? "Pause" : "Play";
+    }
 
     /// <summary>Whether it starts over when it ends.</summary>
     public bool Repeat
@@ -151,10 +146,9 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
 
             _time = Math.Clamp(value, 0, Length);
             _scrubbed = true;
-            IsPlaying = false;
-            ShowPosition();
+            SetPlaying(false);
             OnPropertyChanged();
-            OnPropertyChanged(nameof(TimeText));
+            OnPropertyChanged(nameof(Position));
             Invalidate();
         }
     }
@@ -162,8 +156,18 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
     /// <summary>How long one play takes, in milliseconds.</summary>
     public int Length { get; private set; } = 500;
 
-    /// <summary>The moment shown and the length, in words.</summary>
-    public string TimeText => FormattableString.Invariant($"{Math.Min(_time, Length):0} of {Length} ms");
+    /// <summary>The moment shown, as the time line has it.</summary>
+    public TimeSpan Position
+    {
+        get => TimeSpan.FromMilliseconds(Time);
+        set => Time = value.TotalMilliseconds;
+    }
+
+    /// <summary>The length of the time line.</summary>
+    public TimeSpan Duration => TimeSpan.FromMilliseconds(Length);
+
+    /// <summary>Something that lasts or flies runs on another clock than the parts, so no moment is marked.</summary>
+    public bool ShowsPosition => PlayAsIndex == (int)EffectPlayAs.Once;
 
     /// <summary>Whether there is an effect to show.</summary>
     public bool HasEffect => _effect is not null;
@@ -178,7 +182,30 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
     public IReadOnlyList<TimelineClip> Parts { get; private set; } = [];
 
     /// <summary>The parts laid out on tracks.</summary>
-    public TimelineViewModel Timeline { get; }
+    public IReadOnlyList<TimelineTrack> Tracks { get; private set; } = [];
+
+    /// <summary>The clip of the part being edited; choosing one goes to its start and picks its part.</summary>
+    public TimelineClip? SelectedClip
+    {
+        get
+        {
+            // Several clips may stand for one part: the one that was chosen stays marked.
+            var mine = Parts.Where(clip => ((EffectClip)clip.Tag!).Part == Selected).ToList();
+            return mine.FirstOrDefault(clip => clip.Id == _chosen) ?? mine.FirstOrDefault();
+        }
+        set
+        {
+            // No choice is reported while the tracks are rebuilt.
+            if (value?.Tag is not EffectClip clip || value.Id == SelectedClip?.Id)
+            {
+                return;
+            }
+
+            _chosen = value.Id;
+            Time = clip.Start;
+            Pick?.Invoke(clip.Part);
+        }
+    }
 
     /// <summary>Who uses the effect.</summary>
     public IReadOnlyList<string> UsedBy { get; private set; } = [];
@@ -266,12 +293,11 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
         if (!Repeat && _time >= Length)
         {
             _time = Length;
-            IsPlaying = false;
+            SetPlaying(false);
         }
 
-        ShowPosition();
         OnPropertyChanged(nameof(Time));
-        OnPropertyChanged(nameof(TimeText));
+        OnPropertyChanged(nameof(Position));
         Invalidate();
     }
 
@@ -336,17 +362,19 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
         }
     }
 
+    private void SetPlaying(bool value) => SetProperty(ref _playing, value, nameof(IsPlaying));
+
     private void PlayPause()
     {
-        if (!IsPlaying && _time >= Length)
+        if (!_playing && _time >= Length)
         {
-            IsPlaying = true;
+            SetPlaying(true);
             Restart();
             return;
         }
 
-        IsPlaying = !IsPlaying;
-        if (IsPlaying && _scrubbed)
+        SetPlaying(!_playing);
+        if (_playing && _scrubbed)
         {
             // Playing on from where the time line was dragged asks again before it flashes.
             _scrubbed = false;
@@ -363,19 +391,13 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
         _time = 0;
         _scrubbed = false;
         _mayFlash = _effect is { FlashOpacity: > 0 } && !ReduceFlashing && _gate.TryFlash();
-        OnPropertyChanged(nameof(Time));
         Length = _effect is null ? 500 : EffectScene.LengthMs(_effect, (EffectPlayAs)PlayAsIndex);
         OnPropertyChanged(nameof(Length));
-        OnPropertyChanged(nameof(TimeText));
-        ShowPosition();
+        OnPropertyChanged(nameof(Duration));
+        OnPropertyChanged(nameof(ShowsPosition));
+        OnPropertyChanged(nameof(Time));
+        OnPropertyChanged(nameof(Position));
         Invalidate();
-    }
-
-    // Something that lasts or flies runs on another clock than the parts, so no moment is marked for it.
-    private void ShowPosition()
-    {
-        Timeline.ShowsPosition = PlayAsIndex == (int)EffectPlayAs.Once;
-        Timeline.Position = Math.Min(_time, Length);
     }
 
     private void Retime(EffectTiming timing) => Write?.Invoke(timing);
@@ -392,30 +414,17 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
         {
             CostText = Cost(effect);
             Notes = string.Join(" ", NotesOf(effect));
-            var whole = EffectScene.LengthMs(effect, EffectPlayAs.Once);
-            Parts = EffectTimeline.Clips(
-                effect,
-                id => _images.NameOf(id) ?? "Missing file",
-                Selected,
-                (part, ms) =>
-                {
-                    Time = ms;
-                    Pick?.Invoke(part);
-                },
-                Retime
-            );
-            Timeline.Show(EffectTimeline.Tracks(Parts, whole), whole, EffectTimeline.Seconds);
+            Parts = EffectTimeline.Clips(effect, id => _images.NameOf(id) ?? "Missing file", Retime);
             UsedBy = UsersOf(_game, effect);
         }
-        else
-        {
-            Timeline.Show([], 1, EffectTimeline.Seconds);
-        }
-
+        Tracks = EffectTimeline.Tracks(Parts);
         OnPropertyChanged(nameof(HasEffect));
         OnPropertyChanged(nameof(CostText));
         OnPropertyChanged(nameof(Notes));
         OnPropertyChanged(nameof(Parts));
+        // The choice goes first, so the rebuilt tracks do not bring back the old one.
+        OnPropertyChanged(nameof(SelectedClip));
+        OnPropertyChanged(nameof(Tracks));
         OnPropertyChanged(nameof(UsedBy));
     }
 

@@ -19,6 +19,7 @@
     <PackageReference Include="Nox.Avalonia.ColorPicker" />
     <PackageReference Include="Nox.Avalonia.Graph" />
     <PackageReference Include="Nox.Avalonia.PropertyGrid" />
+    <PackageReference Include="Nox.Avalonia.Timeline" />
     <PackageReference Include="bodong.Avalonia.PropertyGrid" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Avalonia.Skia" />

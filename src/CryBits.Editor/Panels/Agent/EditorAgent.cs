@@ -18,6 +18,7 @@ using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Panels.Start;
 using CryBits.Editor.Ui.Controls;
 using CryBits.Editor.Ui.Dialogs;
+using Nox.Avalonia.Timeline;
 
 namespace CryBits.Editor.Panels.Agent;
 
@@ -120,6 +121,10 @@ public sealed class EditorAgent
             {
                 toggle.Command.Execute(toggle.CommandParameter);
             }
+        }
+        else if (control is TimelineClipView clip)
+        {
+            clip.Focus();
         }
         else if (control is Button button)
         {
@@ -565,6 +570,7 @@ public sealed class EditorAgent
                         or ListBoxItem
                         or TabItem
                         or TabControl
+                        or TimelineClipView
                     )
             )
             {
@@ -765,6 +771,7 @@ public sealed class EditorAgent
                 or TabItem
                 or TextBlock
                 or ReferencePickerControl
+                or TimelineClipView
             )
         )
         {
@@ -873,6 +880,7 @@ public sealed class EditorAgent
             TabControl => "TabControl",
             TextBlock => "TextBlock",
             ReferencePickerControl => "ReferencePicker",
+            TimelineClipView => "Clip",
             _ => control.GetType().Name,
         };
 

@@ -1,62 +1,48 @@
 using CryBits.Content.Definitions.Cutscenes;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
-using CryBits.Editor.Ui.Timeline;
 using CryBits.Rendering.Cutscenes;
+using Nox.Avalonia.Timeline;
 
 namespace CryBits.Editor.Panels.Cutscenes;
 
 /// <summary>The steps of a scene as tracks: what moves the camera, the screen, the actors and the rest.</summary>
 internal static class CutsceneTimeline
 {
-    // The narrowest a clip is drawn, as a share of the whole.
-    private const double Shortest = 0.08;
-
-    /// <summary>One clip per step, in the order of the steps.</summary>
+    /// <summary>One clip per step, in the order of the steps, each tagged with its place.</summary>
     internal static List<TimelineClip> Clips(
         IReadOnlyList<CutsceneStep> steps,
-        int selected,
         Func<LocalizationKey, string> words,
         Func<AssetId, string> file,
-        Func<CutsceneStep, string> npc,
-        Action<int> select,
-        Action<int, int, int> retime
+        Func<CutsceneStep, string> npc
     ) =>
         [
             .. steps.Select(
                 (step, index) =>
-                    new TimelineClip(
-                        FormattableString.Invariant($"Step {index + 1}: {Kind(step)}"),
-                        Label(step, words, file, npc),
-                        step.At,
-                        step.Duration,
-                        FormattableString.Invariant($"{step.At}–{(long)step.At + step.Duration}"),
-                        Tone(step),
-                        index == selected,
-                        new RelayCommand(() => select(index))
-                    )
+                {
+                    var name = FormattableString.Invariant($"Step {index + 1}: {Kind(step)}");
+                    return new TimelineClip(name, Label(step, words, file, npc), Time(step.At), Time(step.Duration))
                     {
+                        Name = name,
+                        Tag = index,
+                        Tone = Tone(step),
                         // A step starts and ends within the longest scene.
-                        Edit = new TimelineEdit(
-                            0,
-                            CutsceneDefinition.MaxTicks - step.Duration,
-                            0,
-                            CutsceneDefinition.MaxTicks - step.At,
-                            (start, length) => retime(index, (int)Math.Round(start), (int)Math.Round(length))
+                        Limits = new TimelineLimits(
+                            TimeSpan.Zero,
+                            Time(CutsceneDefinition.MaxTicks - step.Duration),
+                            TimeSpan.Zero,
+                            Time(CutsceneDefinition.MaxTicks - step.At)
                         ),
-                    }
+                    };
+                }
             ),
         ];
 
     /// <summary>The fixed tracks, filled from <see cref="Clips"/>.</summary>
-    internal static List<TimelineTrack> Tracks(
-        IReadOnlyList<CutsceneStep> steps,
-        IReadOnlyList<TimelineClip> clips,
-        double span
-    )
+    internal static List<TimelineTrack> Tracks(IReadOnlyList<CutsceneStep> steps, IReadOnlyList<TimelineClip> clips)
     {
         TimelineTrack Track(string name, Func<CutsceneStep, bool> takes) =>
-            TimelineTrack.Packed(name, clips.Where((_, index) => takes(steps[index])), span * Shortest);
+            new(name, name, [.. clips.Where((_, index) => takes(steps[index]))]);
 
         return
         [
@@ -69,9 +55,11 @@ internal static class CutsceneTimeline
         ];
     }
 
-    /// <summary>A time in ticks, in seconds.</summary>
-    internal static string Seconds(double ticks) =>
-        FormattableString.Invariant($"{ticks / CutsceneStage.TicksPerSecond:0.0}s");
+    /// <summary>A number of ticks as a time.</summary>
+    internal static TimeSpan Time(double ticks) => TimeSpan.FromSeconds(ticks / CutsceneStage.TicksPerSecond);
+
+    /// <summary>The nearest tick to a time.</summary>
+    internal static int Ticks(TimeSpan time) => (int)Math.Round(time.TotalSeconds * CutsceneStage.TicksPerSecond);
 
     private static string Kind(CutsceneStep step)
     {

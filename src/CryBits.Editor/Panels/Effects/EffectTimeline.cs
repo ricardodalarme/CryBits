@@ -1,6 +1,6 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
-using CryBits.Editor.Ui.Timeline;
+using Nox.Avalonia.Timeline;
 
 namespace CryBits.Editor.Panels.Effects;
 
@@ -20,25 +20,26 @@ internal sealed record EffectTiming(
     int Length
 );
 
+/// <summary>What a clip on an effect's time line stands for.</summary>
+/// <param name="Part">The part it shows.</param>
+/// <param name="Start">When it starts, in milliseconds.</param>
+/// <param name="Commit">Writes a new start and length, in milliseconds, or <see langword="null"/> for a fixed clip.</param>
+internal sealed record EffectClip(EffectPartId Part, int Start, Action<int, int>? Commit);
+
 /// <summary>The parts of a visual effect as tracks against the time of one play.</summary>
 internal static class EffectTimeline
 {
-    // The narrowest a clip is drawn, as a share of the whole.
-    private const double Shortest = 0.08;
-
-    /// <summary>One clip for every part that has a moment.</summary>
+    /// <summary>One clip for every part that has a moment, tagged with an <see cref="EffectClip"/>.</summary>
     internal static List<TimelineClip> Clips(
         VisualEffectDefinition effect,
         Func<AssetId, string> file,
-        EffectPartId? selected,
-        Action<EffectPartId, double> pick,
         Action<EffectTiming> retime
     )
     {
         var clips = new List<TimelineClip>();
 
         // A drag changes either the start or the length; what the format has no field for stays where it is.
-        TimelineEdit Timing(
+        (TimelineLimits, Action<int, int>) Timing(
             string? list,
             int row,
             string? startField,
@@ -48,22 +49,14 @@ internal static class EffectTimeline
             int longest = 0,
             int lead = 0
         ) =>
-            new(
-                0,
-                startField is null ? 0 : latest,
-                shortest,
-                lengthField is null ? shortest : longest,
-                (start, length) =>
-                    retime(
-                        new EffectTiming(
-                            list,
-                            row,
-                            startField,
-                            (int)Math.Round(start),
-                            lengthField,
-                            (int)Math.Round(length) - lead
-                        )
-                    )
+            (
+                new TimelineLimits(
+                    TimeSpan.Zero,
+                    Ms(startField is null ? 0 : latest),
+                    Ms(shortest),
+                    Ms(lengthField is null ? shortest : longest)
+                ),
+                (start, length) => retime(new EffectTiming(list, row, startField, start, lengthField, length - lead))
             );
         void Add(
             EffectPartId part,
@@ -72,21 +65,15 @@ internal static class EffectTimeline
             int start,
             int length,
             TimelineTone tone,
-            TimelineEdit? edit = null
+            (TimelineLimits Limits, Action<int, int> Commit)? timing = null
         ) =>
             clips.Add(
-                new TimelineClip(
-                    name,
-                    label,
-                    start,
-                    length,
-                    FormattableString.Invariant($"{start}–{start + length} ms"),
-                    tone,
-                    part == selected,
-                    new RelayCommand(() => pick(part, start))
-                )
+                new TimelineClip(name, label, Ms(start), Ms(length))
                 {
-                    Edit = edit,
+                    Name = name,
+                    Tone = tone,
+                    Limits = timing?.Limits,
+                    Tag = new EffectClip(part, start, timing?.Commit),
                 }
             );
 
@@ -230,13 +217,13 @@ internal static class EffectTimeline
     }
 
     /// <summary>The fixed tracks, filled from <see cref="Clips"/> by the name of each part.</summary>
-    internal static List<TimelineTrack> Tracks(IReadOnlyList<TimelineClip> clips, double span)
+    internal static List<TimelineTrack> Tracks(IReadOnlyList<TimelineClip> clips)
     {
         TimelineTrack Track(string name, params string[] parts) =>
-            TimelineTrack.Packed(
+            new(
                 name,
-                clips.Where(clip => parts.Any(part => clip.Name.StartsWith(part, StringComparison.Ordinal))),
-                span * Shortest
+                name,
+                [.. clips.Where(clip => parts.Any(part => clip.Id.StartsWith(part, StringComparison.Ordinal)))]
             );
 
         return
@@ -250,6 +237,5 @@ internal static class EffectTimeline
         ];
     }
 
-    /// <summary>A time in milliseconds, in seconds.</summary>
-    internal static string Seconds(double ms) => FormattableString.Invariant($"{ms / 1000:0.00}s");
+    private static TimeSpan Ms(int ms) => TimeSpan.FromMilliseconds(ms);
 }

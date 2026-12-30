@@ -4,11 +4,11 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:scenes="using:CryBits.Editor.Panels.Cutscenes"
   xmlns:controls="using:CryBits.Editor.Ui.Controls"
-  xmlns:time="using:CryBits.Editor.Ui.Timeline"
+  xmlns:time="using:Nox.Avalonia.Timeline"
   xmlns:rendering="using:CryBits.Editor.Rendering"
   x:DataType="scenes:CutscenePreviewViewModel"
 >
-  <Grid Margin="8" RowDefinitions="*,Auto,Auto,Auto,210" RowSpacing="6">
+  <Grid Margin="8" RowDefinitions="*,Auto,Auto,Auto,300" RowSpacing="6">
     <Border ClipToBounds="True">
       <rendering:MapCanvasControl AutomationProperties.Name="Cutscene preview" Source="{Binding}" />
     </Border>
@@ -24,17 +24,6 @@
       />
     </StackPanel>
     <WrapPanel Grid.Row="2" ItemSpacing="8" LineSpacing="6">
-      <Button
-        MinWidth="70"
-        Content="{Binding PlayText}"
-        AutomationProperties.Name="Play or pause scene"
-        Command="{Binding PlayPauseCommand}"
-      />
-      <Button
-        Content="Restart"
-        AutomationProperties.Name="Restart scene"
-        Command="{Binding RestartCommand}"
-      />
       <Button
         Content="Start it here"
         AutomationProperties.Name="Start step here"
@@ -55,21 +44,26 @@
         ItemsSource="{Binding Maps}"
         SelectedIndex="{Binding MapIndex, Mode=TwoWay}"
       />
-      <TextBlock VerticalAlignment="Center" Classes="caption" Text="{Binding TimeText}" />
+      <TextBlock VerticalAlignment="Center" Classes="caption" Text="{Binding LengthText}" />
     </WrapPanel>
-    <StackPanel Grid.Row="3">
-      <Slider
-        Minimum="0"
-        Maximum="{Binding Length}"
-        Value="{Binding Time, Mode=TwoWay}"
-        AutomationProperties.Name="Scene time"
-      />
-      <TextBlock Classes="caption" Text="{Binding Heard}" />
-    </StackPanel>
+    <TextBlock Grid.Row="3" Classes="caption" Text="{Binding Heard}" />
     <time:TimelineView
       Grid.Row="4"
       AutomationProperties.Name="Scene timeline"
-      DataContext="{Binding Timeline}"
+      ItemsSource="{Binding Tracks}"
+      Duration="{Binding Duration}"
+      Position="{Binding Position, Mode=TwoWay}"
+      SelectedClip="{Binding SelectedClip, Mode=TwoWay}"
+      IsPlaying="{Binding IsPlaying, Mode=TwoWay}"
+      IsLooping="{Binding IsLooping, Mode=TwoWay}"
+      ChangeCommand="{Binding ChangeCommand}"
+      PlayText="Play or pause scene"
+      PauseText="Play or pause scene"
+      StopText="Stop scene"
+      LoopText="Repeat scene"
+      ZoomInText="Zoom in timeline"
+      ZoomOutText="Zoom out timeline"
+      FitText="Fit timeline"
     />
   </Grid>
 </UserControl>

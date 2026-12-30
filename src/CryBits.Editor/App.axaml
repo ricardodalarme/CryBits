@@ -78,6 +78,7 @@
     <noxpg:NoxPropertyGridTheme />
     <noxcp:NoxColorPickerTheme />
     <StyleInclude Source="avares://Nox.Avalonia.Graph/NoxGraphTheme.axaml" />
+    <StyleInclude Source="avares://Nox.Avalonia.Timeline/NoxTimelineTheme.axaml" />
     <StyleInclude Source="/Ui/Styles.axaml" />
   </Application.Styles>
 </Application>

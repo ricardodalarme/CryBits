@@ -14,7 +14,6 @@ using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Skia;
 using CryBits.Editor.Ui.Controls;
-using CryBits.Editor.Ui.Timeline;
 using CryBits.Rendering.Animation;
 using CryBits.Rendering.Cutscenes;
 using CryBits.Rendering.DrawLists;
@@ -22,6 +21,7 @@ using CryBits.Rendering.Map;
 using CryBits.Rendering.Scenes;
 using CryBits.Rendering.Text;
 using CryBits.Rendering.Views;
+using Nox.Avalonia.Timeline;
 
 namespace CryBits.Editor.Panels.Cutscenes;
 
@@ -55,22 +55,9 @@ public sealed class CutscenePreviewViewModel : ViewModelBase, IMapCanvasSource
     {
         _read = read;
         _images = images;
-        // Dragged steps round to a tenth of a second.
-        Timeline = new TimelineViewModel(ticks => Time = ticks) { Step = CutsceneStage.TicksPerSecond / 10d };
-        PlayPauseCommand = new RelayCommand(() =>
-        {
-            if (!IsPlaying && _time >= Length)
-            {
-                Show(0);
-            }
-
-            IsPlaying = !IsPlaying;
-        });
-        RestartCommand = new RelayCommand(() =>
-        {
-            Show(0);
-            IsPlaying = true;
-        });
+        ChangeCommand = new RelayCommand<TimelineChange>(change =>
+            Retime((int)change.Clip.Tag!, CutsceneTimeline.Ticks(change.Start), CutsceneTimeline.Ticks(change.Length))
+        );
         StartHereCommand = new RelayCommand(() => Retime(starts: true), () => _selected >= 0);
         EndHereCommand = new RelayCommand(() => Retime(starts: false), () => _selected >= 0);
     }
@@ -82,11 +69,8 @@ public sealed class CutscenePreviewViewModel : ViewModelBase, IMapCanvasSource
     public SkiaMapRenderer Renderer =>
         field ??= new SkiaMapRenderer(new SkiaImageCache(_images, new SkiaImageFactory()), FontAtlasCatalog.Empty);
 
-    /// <summary>Plays or stops.</summary>
-    public RelayCommand PlayPauseCommand { get; }
-
-    /// <summary>Plays from the start.</summary>
-    public RelayCommand RestartCommand { get; }
+    /// <summary>Writes a dragged step's new time.</summary>
+    public RelayCommand<TimelineChange> ChangeCommand { get; }
 
     /// <summary>Makes the selected step start at the moment shown.</summary>
     public RelayCommand StartHereCommand { get; }
@@ -114,21 +98,31 @@ public sealed class CutscenePreviewViewModel : ViewModelBase, IMapCanvasSource
     /// <summary>Makes the selected step end at the moment shown.</summary>
     public RelayCommand EndHereCommand { get; }
 
-    /// <summary>Whether it is playing.</summary>
+    /// <summary>Whether it is playing. Playing from the end starts over.</summary>
     public bool IsPlaying
     {
         get;
-        private set
+        set
         {
-            if (SetProperty(ref field, value))
+            if (value != field)
             {
-                OnPropertyChanged(nameof(PlayText));
+                if (value && _time >= Length)
+                {
+                    Show(0);
+                }
+
+                field = value;
+                OnPropertyChanged();
             }
         }
     }
 
-    /// <summary>What the play button says.</summary>
-    public string PlayText => IsPlaying ? "Pause" : "Play";
+    /// <summary>Whether it starts over when it ends.</summary>
+    public bool IsLooping
+    {
+        get;
+        set => SetProperty(ref field, value);
+    }
 
     /// <summary>The moment shown, in ticks. Setting it stops there.</summary>
     public double Time
@@ -148,10 +142,20 @@ public sealed class CutscenePreviewViewModel : ViewModelBase, IMapCanvasSource
     /// <summary>How long the time line is, in ticks: a little more than the scene, so it can grow.</summary>
     public int Length => Math.Min(CutsceneDefinition.MaxTicks, (_scene?.Length() ?? 0) + CutsceneStage.TicksPerSecond);
 
-    /// <summary>The moment shown and the length of the scene, in words.</summary>
-    public string TimeText =>
+    /// <summary>The moment shown, as the time line has it.</summary>
+    public TimeSpan Position
+    {
+        get => CutsceneTimeline.Time(Time);
+        set => Time = value.TotalSeconds * CutsceneStage.TicksPerSecond;
+    }
+
+    /// <summary>The length of the time line.</summary>
+    public TimeSpan Duration => CutsceneTimeline.Time(Length);
+
+    /// <summary>How long the scene itself takes, in words.</summary>
+    public string LengthText =>
         FormattableString.Invariant(
-            $"Tick {Time:0} ({Time / CutsceneStage.TicksPerSecond:0.0} s) · the scene takes {(_scene?.Length() ?? 0) / (double)CutsceneStage.TicksPerSecond:0.0} s"
+            $"The scene takes {(_scene?.Length() ?? 0) / (double)CutsceneStage.TicksPerSecond:0.0} s"
         );
 
     /// <summary>The maps the scene can be shown on.</summary>
@@ -175,7 +179,21 @@ public sealed class CutscenePreviewViewModel : ViewModelBase, IMapCanvasSource
     public IReadOnlyList<TimelineClip> Steps { get; private set; } = [];
 
     /// <summary>The steps laid out on tracks.</summary>
-    public TimelineViewModel Timeline { get; }
+    public IReadOnlyList<TimelineTrack> Tracks { get; private set; } = [];
+
+    /// <summary>The selected step on the time line; choosing one goes to its start.</summary>
+    public TimelineClip? SelectedClip
+    {
+        get => _selected >= 0 && _selected < Steps.Count ? Steps[_selected] : null;
+        set
+        {
+            // No choice is reported while the tracks are rebuilt.
+            if (value?.Tag is int index)
+            {
+                SelectedStep = index;
+            }
+        }
+    }
 
     /// <summary>The large words shown now.</summary>
     public string Heading { get; private set; } = string.Empty;
@@ -226,7 +244,14 @@ public sealed class CutscenePreviewViewModel : ViewModelBase, IMapCanvasSource
         if (next >= _scene.Length())
         {
             next = _scene.Length();
-            IsPlaying = false;
+            if (IsLooping && next > 0)
+            {
+                next = 0;
+            }
+            else
+            {
+                IsPlaying = false;
+            }
         }
 
         Show(next);
@@ -479,9 +504,8 @@ public sealed class CutscenePreviewViewModel : ViewModelBase, IMapCanvasSource
             )
                 ? "♪ Sound plays here in the game."
                 : string.Empty;
-        Timeline.Position = Time;
         OnPropertyChanged(nameof(Time));
-        OnPropertyChanged(nameof(TimeText));
+        OnPropertyChanged(nameof(Position));
         OnPropertyChanged(nameof(Heading));
         OnPropertyChanged(nameof(Subtitle));
         OnPropertyChanged(nameof(Line));
@@ -502,19 +526,16 @@ public sealed class CutscenePreviewViewModel : ViewModelBase, IMapCanvasSource
             _selected = -1;
         }
 
-        Steps = CutsceneTimeline.Clips(
-            steps,
-            _selected,
-            Words,
-            id => _images.NameOf(id) ?? "Missing file",
-            NpcName,
-            Select,
-            Retime
-        );
-        Timeline.Show(CutsceneTimeline.Tracks(steps, Steps, Length), Length, CutsceneTimeline.Seconds);
-        Timeline.Position = Time;
+        Steps = CutsceneTimeline.Clips(steps, Words, id => _images.NameOf(id) ?? "Missing file", NpcName);
+        Tracks = CutsceneTimeline.Tracks(steps, Steps);
         OnPropertyChanged(nameof(Length));
+        OnPropertyChanged(nameof(Duration));
+        OnPropertyChanged(nameof(LengthText));
         OnPropertyChanged(nameof(Steps));
+        // The choice goes first, so the rebuilt tracks do not bring back the old one.
+        OnPropertyChanged(nameof(SelectedClip));
+        OnPropertyChanged(nameof(Tracks));
+        OnPropertyChanged(nameof(Position));
         StartHereCommand.RaiseCanExecuteChanged();
         EndHereCommand.RaiseCanExecuteChanged();
     }
@@ -564,8 +585,11 @@ public sealed class CutscenePreviewViewModel : ViewModelBase, IMapCanvasSource
         {
             _selected = index;
             OnPropertyChanged(nameof(SelectedStep));
+            OnPropertyChanged(nameof(SelectedClip));
         }
 
+        // A step dragged by its start may not reach past the longest scene.
+        duration = Math.Min(duration, CutsceneDefinition.MaxTicks - at);
         FormRows.Set(form, "Steps", index, ("At", at), ("Duration", duration));
     }
 

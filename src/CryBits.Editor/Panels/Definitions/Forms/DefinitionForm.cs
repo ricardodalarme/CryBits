@@ -199,6 +199,9 @@ public sealed class DefinitionForm : ViewModelBase
         descriptor.SetValue(adapter, value);
     }
 
+    /// <summary>Makes the edits until it is disposed one step to undo.</summary>
+    internal IDisposable? BeginUndoGroup() => _session?.BeginUndoGroup();
+
     /// <summary>Selects a reference by identity, matching the reference picker choice.</summary>
     public void SelectReference(string fieldName, Guid? id)
     {

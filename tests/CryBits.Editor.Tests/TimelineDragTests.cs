@@ -7,11 +7,12 @@ using Avalonia.VisualTree;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Definitions.Cutscenes;
+using CryBits.Editor.Panels.Agent;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Shell;
-using CryBits.Editor.Ui.Timeline;
 using CryBits.Editor.Workspace;
 using Microsoft.Extensions.DependencyInjection;
+using Nox.Avalonia.Timeline;
 
 namespace CryBits.Editor.Tests;
 
@@ -21,25 +22,6 @@ public sealed class TimelineDragTests : IDisposable
     private readonly string _game = StarterGameCopy.Create();
 
     public void Dispose() => Directory.Delete(_game, recursive: true);
-
-    private static TimelineClip Clip(double start, double length, TimelineEdit? edit = null, string name = "a") =>
-        new(name, name, start, length, "", TimelineTone.Neutral, false, new(() => { })) { Edit = edit };
-
-    [Fact]
-    public void A_dragged_clip_sticks_to_edges_rounds_to_steps_and_stays_in_limits()
-    {
-        var edit = new TimelineEdit(0, 80, 0, 60, static (_, _) => { });
-        var moved = Clip(10, 20, edit);
-        var timeline = new TimelineViewModel(static _ => { }) { Step = 5, ShowsPosition = false };
-        timeline.Show([new TimelineTrack("t", [moved, Clip(50, 10, name: "b")])], 100, static t => $"{t}");
-
-        Assert.Equal(30, timeline.MoveTo(moved, 19, 2));
-        Assert.Equal(25, timeline.MoveTo(moved, 13, 1));
-        Assert.Equal(23, timeline.MoveTo(moved, 13, 0));
-        Assert.Equal(80, timeline.MoveTo(moved, 500, 1));
-        Assert.Equal(40, timeline.ResizeTo(moved, 19, 2));
-        Assert.Equal(0, timeline.ResizeTo(moved, -500, 0));
-    }
 
     [Fact]
     public Task Dragging_a_step_moves_it_as_one_step_of_undo_and_arrows_do_too() =>
@@ -54,9 +36,14 @@ public sealed class TimelineDragTests : IDisposable
             AvaloniaTestHost.Pump();
             CutsceneStep Step() => ((CutsceneDefinition)module.Form<CutsceneDefinition>().Record!).Steps[1];
             var before = Step();
+            var agent = new EditorAgent(window, editor, new EditorAgentDialogs());
+            await agent.ClickAsync(preview.Steps[2].Id, TestContext.Current.CancellationToken);
+            Assert.Equal(2, preview.SelectedStep);
+            preview.Time = 0;
+            AvaloniaTestHost.Pump();
 
-            var button = Button(window, preview.Steps[1].Name);
-            Drag(window, button, 4, 60);
+            var view = View(window, preview.Steps[1].Id);
+            Drag(window, view, 60);
             preview.Advance(0);
             AvaloniaTestHost.Pump();
             var dragged = Step();
@@ -69,8 +56,7 @@ public sealed class TimelineDragTests : IDisposable
             AvaloniaTestHost.Pump();
             Assert.Equal(before.At, Step().At);
 
-            button = Button(window, preview.Steps[1].Name);
-            button.Focus();
+            View(window, preview.Steps[1].Id).Focus();
             window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.Shift);
             preview.Advance(0);
             AvaloniaTestHost.Pump();
@@ -90,20 +76,70 @@ public sealed class TimelineDragTests : IDisposable
             preview.Advance(0);
             VisualEffectDefinition Effect() => (VisualEffectDefinition)module.Form<VisualEffectDefinition>().Record!;
             var before = Effect().Particles[0];
-            var clip = preview.Parts.Single(part => part.Name == "Particles 1");
+            var clip = preview.Parts.Single(part => part.Id == "Particles 1");
+            var track = preview.Tracks.Single(row => row.Id == "Particles");
+            void Change(int start, int length) =>
+                preview.ChangeCommand.Execute(
+                    new TimelineChange(
+                        clip,
+                        track,
+                        clip.Start + TimeSpan.FromMilliseconds(start),
+                        clip.Length + TimeSpan.FromMilliseconds(length)
+                    )
+                );
 
-            clip.Edit!.Commit(clip.Start, clip.Length - 100);
-
-            var after = Effect().Particles[0];
-            Assert.Equal(before.EmitMs - 100, after.EmitMs);
-            Assert.Equal(before.StartMs, after.StartMs);
+            Change(0, -100);
+            Assert.Equal(before.EmitMs - 100, Effect().Particles[0].EmitMs);
+            Assert.Equal(before.StartMs, Effect().Particles[0].StartMs);
             shell.Undo();
+            Assert.Equal(before.EmitMs, Effect().Particles[0].EmitMs);
+
+            // Dragging the start keeps the end, and is one step to undo.
+            preview.Advance(0);
+            Change(40, -40);
+            Assert.Equal(before.StartMs + 40, Effect().Particles[0].StartMs);
+            Assert.Equal(before.EmitMs - 40, Effect().Particles[0].EmitMs);
+            shell.Undo();
+            Assert.Equal(before.StartMs, Effect().Particles[0].StartMs);
             Assert.Equal(before.EmitMs, Effect().Particles[0].EmitMs);
         });
 
-    private static void Drag(Window window, Control control, double fromX, double pixels)
+    [Fact]
+    public Task The_start_of_a_light_moves_both_of_its_fields_in_one_step_of_undo() =>
+        AvaloniaTestHost.RunAsync(async () =>
+        {
+            using var provider = Build(out var editor);
+            var module = await Open(editor, ContentType.Of<VisualEffectDefinition>());
+            var shell = editor.Workspace!;
+            module.SelectedDefinition = module.Definitions.Single(entry => entry.Label == "Fire burst");
+            var preview = module.EffectPreview;
+            preview.Advance(0);
+            VisualEffectDefinition Effect() => (VisualEffectDefinition)module.Form<VisualEffectDefinition>().Record!;
+            var before = Effect();
+            var clip = preview.Parts.Single(part => part.Id == "Light");
+
+            preview.ChangeCommand.Execute(
+                new TimelineChange(
+                    clip,
+                    preview.Tracks.Single(row => row.Id == "Light"),
+                    clip.Start + TimeSpan.FromMilliseconds(30),
+                    clip.Length - TimeSpan.FromMilliseconds(30)
+                )
+            );
+
+            Assert.Equal(before.LightStartMs + 30, Effect().LightStartMs);
+            Assert.Equal(before.LightMs - 30, Effect().LightMs);
+            shell.Undo();
+            Assert.Equal(before.LightStartMs, Effect().LightStartMs);
+            Assert.Equal(before.LightMs, Effect().LightMs);
+        });
+
+    private static void Drag(Window window, Control control, double pixels)
     {
-        var from = control.TranslatePoint(new Point(fromX, control.Bounds.Height / 2), window)!.Value;
+        // From the middle of the block: its ends resize.
+        var from = control
+            .TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!
+            .Value;
         var to = from + new Point(pixels, 0);
         window.MouseDown(from, MouseButton.Left);
         window.MouseMove(to, RawInputModifiers.LeftMouseButton);
@@ -111,11 +147,11 @@ public sealed class TimelineDragTests : IDisposable
         AvaloniaTestHost.Pump();
     }
 
-    private static Button Button(Window window, string name) =>
+    private static TimelineClipView View(Window window, string name) =>
         window
             .GetVisualDescendants()
-            .OfType<Button>()
-            .Single(found => found.DataContext is TimelineClip && AutomationProperties.GetName(found) == name);
+            .OfType<TimelineClipView>()
+            .Single(found => AutomationProperties.GetName(found) == name);
 
     private static ShellWindow Show(EditorViewModel editor)
     {

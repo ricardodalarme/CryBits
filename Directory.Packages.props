@@ -39,6 +39,7 @@
     <PackageVersion Include="Nox.Avalonia.Dock" Version="2.2.0" />
     <PackageVersion Include="Nox.Avalonia.Graph" Version="2.2.0" />
     <PackageVersion Include="Nox.Avalonia.PropertyGrid" Version="2.2.0" />
+    <PackageVersion Include="Nox.Avalonia.Timeline" Version="2.2.0" />
     <PackageVersion Include="bodong.Avalonia.PropertyGrid" Version="12.2.1" />
   </ItemGroup>
   <ItemGroup Label="Rendering backends">

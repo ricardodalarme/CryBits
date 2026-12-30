@@ -33,6 +33,38 @@ public sealed class RelayCommand : ICommand
     public void RaiseCanExecuteChanged() => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
 }
 
+/// <summary>A synchronous command that acts on what it is given.</summary>
+public sealed class RelayCommand<T> : ICommand
+{
+    private readonly Action<T> _execute;
+
+    /// <summary>Creates a command.</summary>
+    /// <param name="execute">The action to run.</param>
+    public RelayCommand(Action<T> execute)
+    {
+        _execute = execute;
+    }
+
+    /// <inheritdoc />
+    public event EventHandler? CanExecuteChanged
+    {
+        add { }
+        remove { }
+    }
+
+    /// <inheritdoc />
+    public bool CanExecute(object? parameter) => parameter is T;
+
+    /// <inheritdoc />
+    public void Execute(object? parameter)
+    {
+        if (parameter is T value)
+        {
+            _execute(value);
+        }
+    }
+}
+
 /// <summary>
 /// A command that runs an asynchronous operation once at a time.
 /// </summary>

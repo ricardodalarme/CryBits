@@ -46,7 +46,7 @@ public sealed class EffectPartsTests : IDisposable
             Assert.Equal("Screen", parts.PartTitle);
             Assert.Contains("Flash colour", parts.PartSettings);
             module.EffectPreview.Advance(0);
-            Assert.True(module.EffectPreview.Parts.Single(clip => clip.Name == "Shake").IsSelected);
+            Assert.Equal("Shake", module.EffectPreview.SelectedClip?.Id);
 
             var first = Effect().Particles[0];
             parts.Rows.Single(row => row.Title == "Particles 1").MoveDownCommand.Execute(null);
@@ -75,11 +75,11 @@ public sealed class EffectPartsTests : IDisposable
             module.EffectPreview.Advance(0);
             var parts = Assert.IsType<EffectPartsViewModel>(module.Inspector);
 
-            module.EffectPreview.Parts.Single(clip => clip.Name == "Light").Select.Execute(null);
+            module.EffectPreview.SelectedClip = module.EffectPreview.Parts.Single(clip => clip.Name == "Light");
 
             Assert.Equal(EffectPartKind.Light, parts.Selected?.Kind);
             Assert.Equal("Light", parts.PartTitle);
-            Assert.True(module.EffectPreview.Parts.Single(clip => clip.Name == "Light").IsSelected);
+            Assert.Equal("Light", module.EffectPreview.SelectedClip?.Id);
         });
 
     [Fact]

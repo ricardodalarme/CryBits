@@ -360,6 +360,7 @@
           "Nox.Avalonia.ColorPicker": "[2.2.0, )",
           "Nox.Avalonia.Graph": "[2.2.0, )",
           "Nox.Avalonia.PropertyGrid": "[2.2.0, )",
+          "Nox.Avalonia.Timeline": "[2.2.0, )",
           "SkiaSharp": "[3.119.4, )",
           "bodong.Avalonia.PropertyGrid": "[12.2.1, )"
         }
@@ -536,6 +537,16 @@
           "Nox.Avalonia.ColorPicker": "2.2.0",
           "bodong.Avalonia.PropertyGrid": "12.2.1",
           "bodong.PropertyModels": "12.0.0"
+        }
+      },
+      "Nox.Avalonia.Timeline": {
+        "type": "CentralTransitive",
+        "requested": "[2.2.0, )",
+        "resolved": "2.2.0",
+        "contentHash": "EAZIUDY02HmeLuizM+RTCQLfjHort0zFbK0f01vGN2ksSa9oVhwDUrvHzhenD+Pl/u72SpA0SWR/Iex9GhahTw==",
+        "dependencies": {
+          "Avalonia": "12.2.2",
+          "Nox.Avalonia": "2.2.0"
         }
       },
       "NVorbis": {

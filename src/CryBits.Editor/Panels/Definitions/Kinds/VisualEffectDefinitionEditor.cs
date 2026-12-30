@@ -47,22 +47,34 @@ internal sealed class VisualEffectDefinitionEditor : FormDefinitionEditor
         }
 
         var (start, length) = Current(effect, timing);
-        var (field, value) =
-            timing.StartField is not null && timing.Start != start
-                ? (timing.StartField, timing.Start)
-                : (timing.LengthField, timing.Length);
-        if (field is null || (field == timing.LengthField && value == length))
+        // A clip dragged by its start changes where it is and how long it lasts.
+        List<(string Field, int Value)> changes = [];
+        if (timing.StartField is { } startField && timing.Start != start)
+        {
+            changes.Add((startField, timing.Start));
+        }
+
+        if (timing.LengthField is { } lengthField && timing.Length != length)
+        {
+            changes.Add((lengthField, timing.Length));
+        }
+
+        if (changes.Count == 0)
         {
             return;
         }
 
         if (timing.List is { } list)
         {
-            FormRows.Set(Form, list, timing.Row, (field, value));
+            FormRows.Set(Form, list, timing.Row, [.. changes]);
         }
         else
         {
-            Form.SetValue(field, value);
+            using var oneStep = Form.BeginUndoGroup();
+            foreach (var (field, value) in changes)
+            {
+                Form.SetValue(field, value);
+            }
         }
     }
 

@@ -90,7 +90,7 @@ public sealed class EffectPreviewTests : IDisposable
             preview.Advance(20);
             Assert.False(preview.IsPlaying);
             Assert.Equal(preview.Length, preview.Time);
-            preview.PlayPauseCommand.Execute(null);
+            preview.IsPlaying = true;
             Assert.True(preview.IsPlaying);
             Assert.Equal(0, preview.Time);
         });
