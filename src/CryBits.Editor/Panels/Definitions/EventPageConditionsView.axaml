@@ -13,7 +13,7 @@
         <TextBlock Classes="heading" VerticalAlignment="Center" Text="Page conditions" />
       </DockPanel>
     </Border>
-    <ScrollViewer MaxHeight="160" HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer MaxHeight="300" HorizontalScrollBarVisibility="Disabled">
       <ContentControl Margin="8,4" Content="{Binding PageConditionsField}" />
     </ScrollViewer>
   </StackPanel>

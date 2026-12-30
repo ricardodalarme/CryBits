@@ -292,7 +292,13 @@ internal sealed class DefinitionFormFields
             {
                 var specColumn = spec.ListColumns[columnIndex];
                 var editorValue = columnIndex < gridRow.Values.Length ? gridRow.Values[columnIndex] : null;
-                var raw = FromEditorValue(specColumn, row, editorValue, edits);
+                var raw = FromEditorValue(
+                    specColumn,
+                    row,
+                    editorValue,
+                    edits,
+                    FormattableString.Invariant($"{spec.DisplayName} row {rowIndex + 1}, {specColumn.DisplayName}")
+                );
                 ValidateColumn(specColumn, raw, rowIndex + 1, spec.DisplayName);
                 row = specColumn.Write(row, raw);
             }
@@ -400,8 +406,13 @@ internal sealed class DefinitionFormFields
     }
 
     /// <summary>Describes a list column for a view that hosts one outside a generated form.</summary>
-    internal PropertyGridListColumn GridColumn(DefinitionListColumn column) =>
-        BuildListColumn(column) with
+    internal PropertyGridListColumn GridColumn(DefinitionListColumn column) => GridColumn(column, []);
+
+    private PropertyGridListColumn GridColumn(
+        DefinitionListColumn column,
+        Dictionary<IReadOnlyList<DefinitionListColumn>, PropertyGridListColumn[]> converted
+    ) =>
+        (column.Kind == DefinitionFieldKind.List ? GridListColumn(column, converted) : BuildListColumn(column)) with
         {
             VisibleFor = column.VisibleFor,
         };
@@ -479,19 +490,6 @@ internal sealed class DefinitionFormFields
                     ValueType = column.ValueType,
                 };
 
-            case DefinitionFieldKind.List:
-            {
-                var nested = column.NestedColumns.Select(GridColumn).ToArray();
-                return new PropertyGridListColumn
-                {
-                    Name = column.Name,
-                    DisplayName = column.DisplayName,
-                    ValueType = typeof(PropertyGridListValue),
-                    NestedColumns = nested,
-                    DefaultValue = new PropertyGridListValue([]),
-                };
-            }
-
             case DefinitionFieldKind.LongInteger:
                 return new PropertyGridListColumn
                 {
@@ -528,6 +526,34 @@ internal sealed class DefinitionFormFields
                     DefaultValue = column.DefaultValue as string ?? string.Empty,
                 };
         }
+    }
+
+    // A condition group lists its own columns, so each list of columns is converted once and then shared.
+    private PropertyGridListColumn GridListColumn(
+        DefinitionListColumn column,
+        Dictionary<IReadOnlyList<DefinitionListColumn>, PropertyGridListColumn[]> converted
+    )
+    {
+        if (!converted.TryGetValue(column.NestedColumns, out var nested))
+        {
+            nested = new PropertyGridListColumn[column.NestedColumns.Count];
+            converted.Add(column.NestedColumns, nested);
+            for (var index = 0; index < nested.Length; index++)
+            {
+                var child = column.NestedColumns[index];
+                nested[index] = GridColumn(child, converted);
+            }
+        }
+
+        return new PropertyGridListColumn
+        {
+            Name = column.Name,
+            DisplayName = column.DisplayName,
+            ValueType = typeof(PropertyGridListValue),
+            NestedColumns = nested,
+            IsGroup = column.IsGroup,
+            DefaultValue = new PropertyGridListValue([]),
+        };
     }
 
     private object? ToEditorValue(DefinitionListColumn column, object? raw)
@@ -587,7 +613,8 @@ internal sealed class DefinitionFormFields
         DefinitionListColumn column,
         object row,
         object? editorValue,
-        List<WorkspaceEdit> edits
+        List<WorkspaceEdit> edits,
+        string? path = null
     )
     {
         switch (column.Kind)
@@ -631,7 +658,13 @@ internal sealed class DefinitionFormFields
             }
 
             case DefinitionFieldKind.List when column.NestedColumns.Count > 0:
-                return ApplyNestedList(column, row, editorValue as PropertyGridListValue, edits);
+                return ApplyNestedList(
+                    column,
+                    row,
+                    editorValue as PropertyGridListValue,
+                    edits,
+                    path ?? column.DisplayName
+                );
 
             default:
                 return RecordAccess.Coerce(editorValue, column.ValueType);
@@ -642,7 +675,8 @@ internal sealed class DefinitionFormFields
         DefinitionListColumn column,
         object row,
         PropertyGridListValue? value,
-        List<WorkspaceEdit> edits
+        List<WorkspaceEdit> edits,
+        string within
     )
     {
         var elementType = column.ListRowType
@@ -662,8 +696,14 @@ internal sealed class DefinitionFormFields
             {
                 var specColumn = column.NestedColumns[columnIndex];
                 var editorValue = columnIndex < gridRow.Values.Length ? gridRow.Values[columnIndex] : null;
-                var raw = FromEditorValue(specColumn, nestedRow, editorValue, edits);
-                ValidateColumn(specColumn, raw, rowIndex + 1, column.DisplayName);
+                var raw = FromEditorValue(
+                    specColumn,
+                    nestedRow,
+                    editorValue,
+                    edits,
+                    FormattableString.Invariant($"{within} row {rowIndex + 1}, {specColumn.DisplayName}")
+                );
+                ValidateColumn(specColumn, raw, rowIndex + 1, within);
                 nestedRow = specColumn.Write(nestedRow, raw);
             }
 

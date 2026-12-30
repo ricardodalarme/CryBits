@@ -24,8 +24,17 @@ internal sealed class ListRowViewModel : ViewModelBase
     /// <summary>The cells shown in the row.</summary>
     public required IReadOnlyList<ListCell> Cells { get; init; }
 
+    /// <summary>The cells shown side by side.</summary>
+    public IEnumerable<ListCell> Inline => Cells.Where(static cell => !cell.Column.IsGroup);
+
+    /// <summary>The nested lists of a group, shown under the row's other cells.</summary>
+    public IEnumerable<ListCell> Groups => Cells.Where(static cell => cell.Column.IsGroup);
+
     /// <summary>The cells a table shows below itself for the selected row.</summary>
     public IReadOnlyList<ListCell> Details { get; init; } = [];
+
+    /// <summary>The details as laid out: a group's nested list comes after the row's own values.</summary>
+    public IEnumerable<ListCell> LaidOutDetails => Details.OrderBy(static cell => cell.Column.IsGroup);
 
     public IEnumerable<ListCell> All => Cells.Concat(Details);
 

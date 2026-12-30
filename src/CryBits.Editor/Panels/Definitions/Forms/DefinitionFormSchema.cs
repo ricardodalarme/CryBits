@@ -132,6 +132,9 @@ public sealed record DefinitionListColumn
     /// <summary>The columns of a nested list column, or empty when the column is not a nested list.</summary>
     public IReadOnlyList<DefinitionListColumn> NestedColumns { get; init; } = [];
 
+    /// <summary>Whether the nested list holds rows of the same kind as this one, shown under its row.</summary>
+    public bool IsGroup { get; init; }
+
     /// <summary>Reads the column value from a row.</summary>
     public Func<object, object?>? Getter { get; init; }
 

@@ -6,6 +6,15 @@
   xmlns:files="using:CryBits.Editor.Ui.Controls"
   x:DataType="fields:ListFieldViewModel"
 >
+  <UserControl.DataTemplates>
+    <DataTemplate x:DataType="fields:ListCell">
+      <StackPanel Spacing="2" Margin="0,0,8,6" IsVisible="{Binding Field.IsVisible}">
+        <TextBlock Classes="caption" Text="{Binding Column.DisplayName}" />
+        <ContentControl Width="{Binding Field.CellWidth}" Content="{Binding Field}" />
+        <TextBlock Classes="errortext" Text="{Binding Field.Error}" />
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
   <StackPanel Spacing="4" AutomationProperties.Name="{Binding Name}">
     <ItemsControl IsVisible="{Binding IsCards}" ItemsSource="{Binding Rows}">
       <ItemsControl.ItemTemplate>
@@ -13,22 +22,16 @@
           <Border Classes="row">
             <DockPanel>
               <fields:RowActionsView DockPanel.Dock="Right" />
-              <ItemsControl ItemsSource="{Binding Cells}">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate>
-                    <WrapPanel />
-                  </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="fields:ListCell">
-                    <StackPanel Spacing="2" Margin="0,0,8,6" IsVisible="{Binding Field.IsVisible}">
-                      <TextBlock Classes="caption" Text="{Binding Column.DisplayName}" />
-                      <ContentControl Width="{Binding Field.CellWidth}" Content="{Binding Field}" />
-                      <TextBlock Classes="errortext" Text="{Binding Field.Error}" />
-                    </StackPanel>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
+              <StackPanel>
+                <ItemsControl ItemsSource="{Binding Inline}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                </ItemsControl>
+                <ItemsControl Margin="16,0,0,0" ItemsSource="{Binding Groups}" />
+              </StackPanel>
             </DockPanel>
           </Border>
         </DataTemplate>
