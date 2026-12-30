@@ -12,6 +12,13 @@
     </Border>
     <Border Classes="preview">
       <StackPanel Spacing="2">
+        <Border
+          Width="48"
+          Height="16"
+          HorizontalAlignment="Left"
+          IsVisible="{Binding Swatch, Converter={x:Static ObjectConverters.IsNotNull}}"
+          Background="{Binding Swatch}"
+        />
         <Image
           MaxHeight="128"
           HorizontalAlignment="Left"

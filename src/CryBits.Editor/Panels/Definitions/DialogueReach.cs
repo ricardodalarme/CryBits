@@ -1,4 +1,3 @@
-
 namespace CryBits.Editor.Panels.Definitions;
 
 /// <summary>Which lines of a dialogue a conversation can ever say.</summary>

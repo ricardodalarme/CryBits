@@ -1,3 +1,4 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Definitions.Combat;
 using CryBits.Content.Definitions.Crafting;
@@ -10,6 +11,7 @@ using CryBits.Content.Definitions.Shops;
 using CryBits.Content.Definitions.Stats;
 using CryBits.Content.Definitions.Statuses;
 using CryBits.Editor.Panels.Definitions.Screen;
+using CryBits.Editor.Panels.Definitions.Side;
 
 namespace CryBits.Editor.Panels.Definitions.Kinds;
 
@@ -28,23 +30,23 @@ internal static class BuiltInDefinitionKinds
         ClassKind.Create(Characters),
         NpcKind.Create(Characters),
         new(typeof(SummonDefinition), Characters),
-        new(typeof(StaffRoleDefinition), Characters),
+        Previewed<StaffRoleDefinition>(Characters, KindPreviews.StaffRole),
         ItemKinds.Item(Economy),
         new(typeof(ItemCategoryDefinition), Economy),
         new(typeof(EquipmentSlotDefinition), Economy),
-        new(typeof(RarityDefinition), Economy),
+        Previewed<RarityDefinition>(Economy, KindPreviews.Rarity),
         ItemKinds.LootTable(Economy),
-        new(typeof(ShopDefinition), Economy),
+        Previewed<ShopDefinition>(Economy, KindPreviews.Shop),
         new(typeof(BankDefinition), Economy),
         new(typeof(CraftingStationDefinition), Crafting),
-        new(typeof(ProfessionDefinition), Crafting),
-        new(typeof(RecipeDefinition), Crafting),
+        Previewed<ProfessionDefinition>(Crafting, KindPreviews.Profession),
+        Previewed<RecipeDefinition>(Crafting, KindPreviews.Recipe),
         StatKind.Create(Combat),
-        new(typeof(VitalDefinition), Combat),
-        new(typeof(DamageTypeDefinition), Combat),
+        Previewed<VitalDefinition>(Combat, KindPreviews.Vital),
+        Previewed<DamageTypeDefinition>(Combat, KindPreviews.DamageType),
         new(typeof(StatusDefinition), Combat),
         SpellKind.Create(Combat),
-        new(typeof(AreaDefinition), Combat),
+        Previewed<AreaDefinition>(Combat, KindPreviews.Area),
         new(typeof(VisualEffectDefinition), Combat)
         {
             HasPresets = true,
@@ -66,6 +68,9 @@ internal static class BuiltInDefinitionKinds
         new(typeof(VariableDefinition), Story),
         new(typeof(EventDefinition), Story) { Editor = static (context, _) => new EventDefinitionEditor(context) },
         new(typeof(WeatherDefinition), World),
-        new(typeof(ChatChannelDefinition), World),
+        Previewed<ChatChannelDefinition>(World, KindPreviews.Channel),
     ];
+
+    private static DefinitionKind Previewed<T>(string group, Func<object, ContentSnapshot, Preview> read) =>
+        new(typeof(T), group) { Panels = (_, _) => [new PreviewPanelViewModel("Preview", read)] };
 }
