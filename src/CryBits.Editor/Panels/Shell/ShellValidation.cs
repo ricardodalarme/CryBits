@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Text.RegularExpressions;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline.Session;
@@ -319,7 +320,30 @@ public sealed partial class ShellValidation : ViewModelBase, IDisposable
     }
 
     private string Readable(string message) =>
-        Identity().Replace(message, match => _names.GetValueOrDefault(match.Value, match.Value));
+        FieldPath()
+            .Replace(
+                Identity().Replace(message, match => _names.GetValueOrDefault(match.Value, match.Value)),
+                static match => string.Join(" > ", match.Groups["path"].Value.Split('.').Select(Part))
+            );
+
+    // "conditions[0]" reads as "conditions 1", and "buyConditions" as "buy conditions".
+    private static string Part(string part)
+    {
+        var bracket = part.IndexOf('[', StringComparison.Ordinal);
+        var name = Capital()
+            .Replace(bracket < 0 ? part : part[..bracket], static m => " " + m.Value.ToLowerInvariant());
+        return bracket < 0
+            ? name
+            : FormattableString.Invariant(
+                $"{name} {int.Parse(part.AsSpan(bracket + 1, part.Length - bracket - 2), CultureInfo.InvariantCulture) + 1}"
+            );
+    }
+
+    [GeneratedRegex(@"'(?<path>(\w+\[\d+\]\.?|\w+\.)+(\w+(\[\d+\])?)?)'")]
+    private static partial Regex FieldPath();
+
+    [GeneratedRegex("[A-Z]")]
+    private static partial Regex Capital();
 
     [GeneratedRegex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")]
     private static partial Regex Identity();
