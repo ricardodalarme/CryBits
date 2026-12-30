@@ -14,6 +14,12 @@ namespace CryBits.Editor.Panels.Properties;
 /// </summary>
 public sealed class WholeNumberField : NumericUpDown
 {
+    /// <summary>Defines the <see cref="IsRejected"/> property, so a form can refuse to close over it.</summary>
+    public static readonly DirectProperty<WholeNumberField, bool> IsRejectedProperty = AvaloniaProperty.RegisterDirect<
+        WholeNumberField,
+        bool
+    >(nameof(IsRejected), static field => field.IsRejected);
+
     private TextBox? _box;
 
     /// <summary>Creates a field for the range of a 32-bit number.</summary>
@@ -27,7 +33,11 @@ public sealed class WholeNumberField : NumericUpDown
     }
 
     /// <summary>Whether the typed text is not a number the field accepts, so there is nothing to save.</summary>
-    public bool IsRejected { get; private set; }
+    public bool IsRejected
+    {
+        get;
+        private set => SetAndRaise(IsRejectedProperty, ref field, value);
+    }
 
     /// <inheritdoc />
     protected override Type StyleKeyOverride => typeof(NumericUpDown);

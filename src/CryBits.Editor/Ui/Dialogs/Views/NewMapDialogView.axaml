@@ -1,6 +1,7 @@
 <UserControl
   x:Class="CryBits.Editor.Ui.Dialogs.Views.NewMapDialogView"
   xmlns="https://github.com/avaloniaui"
+  xmlns:properties="using:CryBits.Editor.Panels.Properties"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:nox="using:Nox.Avalonia"
   xmlns:lists="using:CryBits.Editor.Ui.Lists"
@@ -12,22 +13,22 @@
     <nox:FormRow Label="Name">
       <TextBox AutomationProperties.Name="New map name" Text="{Binding Name}" />
     </nox:FormRow>
-    <nox:FormRow Label="Width">
-      <NumericUpDown
+    <nox:FormRow Label="Width, tiles">
+      <properties:WholeNumberField
         AutomationProperties.Name="New map width"
         Minimum="1"
         Maximum="{Binding LargestSide}"
-        FormatString="0 tiles"
         Value="{Binding Width}"
+        IsRejected="{Binding WidthRejected, Mode=OneWayToSource}"
       />
     </nox:FormRow>
-    <nox:FormRow Label="Height">
-      <NumericUpDown
+    <nox:FormRow Label="Height, tiles">
+      <properties:WholeNumberField
         AutomationProperties.Name="New map height"
         Minimum="1"
         Maximum="{Binding LargestSide}"
-        FormatString="0 tiles"
         Value="{Binding Height}"
+        IsRejected="{Binding HeightRejected, Mode=OneWayToSource}"
       />
     </nox:FormRow>
   </StackPanel>

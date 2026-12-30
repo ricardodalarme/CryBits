@@ -1,6 +1,7 @@
 <UserControl
   x:Class="CryBits.Editor.Panels.Animations.StepInspectorView"
   xmlns="https://github.com/avaloniaui"
+  xmlns:properties="using:CryBits.Editor.Panels.Properties"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:nox="using:Nox.Avalonia"
   xmlns:animations="using:CryBits.Editor.Panels.Animations"
@@ -17,12 +18,11 @@
   <nox:Pane Header="{Binding Timeline.StepTitle}" Classes="form">
     <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
       <StackPanel Spacing="6">
-        <nox:FormRow Label="Step time">
-          <NumericUpDown
+        <nox:FormRow Label="Step time, ms">
+          <properties:WholeNumberField
             Minimum="33"
             Maximum="5000"
             Increment="33"
-            FormatString="0 ms"
             AutomationProperties.Name="Step time"
             Value="{Binding Timeline.Milliseconds, Mode=TwoWay}"
           />

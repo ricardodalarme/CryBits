@@ -1,6 +1,7 @@
 <UserControl
   x:Class="CryBits.Editor.Panels.Definitions.Side.LootPanelView"
   xmlns="https://github.com/avaloniaui"
+  xmlns:properties="using:CryBits.Editor.Panels.Properties"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:side="using:CryBits.Editor.Panels.Definitions.Side"
   xmlns:files="using:CryBits.Editor.Ui.Controls"
@@ -11,10 +12,9 @@
       <TextBlock Classes="heading" Text="Loot roll simulator" />
     </Border>
     <StackPanel Margin="8,6" Spacing="6">
-      <NumericUpDown
+      <properties:WholeNumberField
         Minimum="1"
         Maximum="1000000"
-        FormatString="0"
         AutomationProperties.Name="Loot roll times"
         Value="{Binding Times}"
       />

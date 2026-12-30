@@ -1,6 +1,7 @@
 <UserControl
   x:Class="CryBits.Editor.Panels.Definitions.EventPageSettingsView"
   xmlns="https://github.com/avaloniaui"
+  xmlns:properties="using:CryBits.Editor.Panels.Properties"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:def="using:CryBits.Editor.Panels.Definitions"
   xmlns:fields="using:CryBits.Editor.Panels.Definitions.Fields"
@@ -54,7 +55,7 @@
         Text="{Binding CommandValues, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
       />
       <TextBlock Text="Seconds before it can be used again" FontSize="11" Opacity="0.7" />
-      <NumericUpDown
+      <properties:WholeNumberField
         Minimum="0"
         Maximum="86400"
         AutomationProperties.Name="Command cooldown"

@@ -1,6 +1,7 @@
 <UserControl
   x:Class="CryBits.Editor.Panels.Definitions.EventCommandActorsView"
   xmlns="https://github.com/avaloniaui"
+  xmlns:properties="using:CryBits.Editor.Panels.Properties"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:def="using:CryBits.Editor.Panels.Definitions"
   xmlns:fields="using:CryBits.Editor.Panels.Definitions.Fields"
@@ -23,10 +24,9 @@
         SelectedIndex="{Binding WayIndex, Mode=TwoWay}"
       />
     </Grid>
-    <NumericUpDown
+    <properties:WholeNumberField
       Minimum="1"
       Maximum="32"
-      FormatString="0"
       AutomationProperties.Name="Walk tiles"
       IsVisible="{Binding HasTiles}"
       Value="{Binding Tiles, Mode=TwoWay}"
@@ -38,10 +38,9 @@
       ItemsSource="{Binding NpcChoices}"
       SelectedIndex="{Binding NpcIndex, Mode=TwoWay}"
     />
-    <NumericUpDown
+    <properties:WholeNumberField
       Minimum="1"
       Maximum="8"
-      FormatString="0"
       AutomationProperties.Name="Spawn count"
       IsVisible="{Binding HasCount}"
       Value="{Binding Count, Mode=TwoWay}"

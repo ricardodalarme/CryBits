@@ -1,9 +1,11 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using CryBits.Editor.Panels.Assets;
+using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Ui.Dialogs;
 using Microsoft.Extensions.DependencyInjection;
@@ -129,7 +131,12 @@ public sealed class DialogHostTests
             [
                 new NewProjectDialog(dialogs) { Title = "New project", PrimaryText = "Create" },
                 new OpenProjectDialog(dialogs, [Path.GetTempPath()]) { Title = "Open project", PrimaryText = "Open" },
-                new NewMapDialog { Title = "New map", PrimaryText = "Create" },
+                new NewMapDialog
+                {
+                    Title = "New map",
+                    PrimaryText = "Create",
+                    LargestSide = 1024,
+                },
                 UnsavedChangesDialog.For(3, "closing Emberfall"),
                 ChangeListDialog.Revert([new DialogRow("Briarwood Village", "map")], DateTime.Now),
             ];
@@ -151,6 +158,44 @@ public sealed class DialogHostTests
 
             window.Close();
         });
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-5")]
+    [InlineData("999999")]
+    [InlineData("2.5")]
+    public Task A_map_size_out_of_range_is_shown_and_cannot_be_created(string typed)
+    {
+        var dialog = new NewMapDialog
+        {
+            Title = "New map",
+            PrimaryText = "Create",
+            LargestSide = 1024,
+            Name = "Tiny",
+        };
+        return Show(
+            dialog,
+            (window, _) =>
+            {
+                var width = window
+                    .GetVisualDescendants()
+                    .OfType<WholeNumberField>()
+                    .Single(field => AutomationProperties.GetName(field) == "New map width");
+                var box = width.GetVisualDescendants().OfType<TextBox>().Single();
+                box.Focus();
+                box.Text = typed;
+                AvaloniaTestHost.Pump();
+
+                Press(window, Key.Enter, PhysicalKey.Enter);
+
+                Assert.False(dialog.CanAccept);
+                Assert.Equal(typed, width.Text);
+                Assert.True(DataValidationErrors.GetHasErrors(box));
+                Press(window, Key.Escape, PhysicalKey.Escape);
+            },
+            static answer => Assert.Null(answer)
+        );
+    }
 
     private static Task Show<TResult>(
         EditorDialog<TResult> dialog,

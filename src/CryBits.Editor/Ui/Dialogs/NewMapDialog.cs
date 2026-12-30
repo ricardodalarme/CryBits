@@ -33,14 +33,40 @@ public sealed class NewMapDialog : EditorDialog<NewMapRequest?>
         set => SetProperty(ref field, value);
     } = 30;
 
+    /// <summary>Whether the typed width is not a size a map can have.</summary>
+    public bool WidthRejected
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value))
+            {
+                OnPropertyChanged(nameof(CanAccept));
+            }
+        }
+    }
+
+    /// <summary>Whether the typed height is not a size a map can have.</summary>
+    public bool HeightRejected
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value))
+            {
+                OnPropertyChanged(nameof(CanAccept));
+            }
+        }
+    }
+
     /// <summary>The longest side a map may have.</summary>
-    public int LargestSide { get; init; } = 1000;
+    public required int LargestSide { get; init; }
 
     /// <inheritdoc />
     public override bool IsForm => true;
 
     /// <inheritdoc />
-    public override bool CanAccept => Name.Trim().Length > 0;
+    public override bool CanAccept => Name.Trim().Length > 0 && !WidthRejected && !HeightRejected;
 
     /// <inheritdoc />
     public override NewMapRequest? Cancelled => null;

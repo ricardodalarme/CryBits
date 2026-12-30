@@ -1,6 +1,7 @@
 <UserControl
   x:Class="CryBits.Editor.Panels.Animations.PointsView"
   xmlns="https://github.com/avaloniaui"
+  xmlns:properties="using:CryBits.Editor.Panels.Properties"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:nox="using:Nox.Avalonia"
   xmlns:animations="using:CryBits.Editor.Panels.Animations"
@@ -20,17 +21,15 @@
           <DataTemplate x:DataType="animations:AnchorRow">
             <Grid ColumnDefinitions="*,110,110,32" ColumnSpacing="8">
               <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
-              <NumericUpDown
+              <properties:WholeNumberField
                 Grid.Column="1"
                 Minimum="0"
-                FormatString="0"
                 AutomationProperties.Name="{Binding Name, StringFormat='{}{0} X'}"
                 Value="{Binding X, Mode=TwoWay}"
               />
-              <NumericUpDown
+              <properties:WholeNumberField
                 Grid.Column="2"
                 Minimum="0"
-                FormatString="0"
                 AutomationProperties.Name="{Binding Name, StringFormat='{}{0} Y'}"
                 Value="{Binding Y, Mode=TwoWay}"
               />

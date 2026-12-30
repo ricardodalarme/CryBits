@@ -1,6 +1,7 @@
 <UserControl
   x:Class="CryBits.Editor.Panels.Animations.SheetLayoutView"
   xmlns="https://github.com/avaloniaui"
+  xmlns:properties="using:CryBits.Editor.Panels.Properties"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:nox="using:Nox.Avalonia"
   xmlns:animations="using:CryBits.Editor.Panels.Animations"
@@ -32,10 +33,9 @@
           />
         </nox:FormRow>
         <nox:FormRow Label="Pictures per direction" IsVisible="{Binding NeedsPictures}">
-          <NumericUpDown
+          <properties:WholeNumberField
             Minimum="1"
             Maximum="64"
-            FormatString="0"
             AutomationProperties.Name="Pictures per direction"
             Value="{Binding Pictures, Mode=TwoWay}"
           />
@@ -49,20 +49,18 @@
         </nox:FormRow>
       </StackPanel>
       <StackPanel Grid.Column="1" Spacing="6">
-        <nox:FormRow Label="Edge">
-          <NumericUpDown
+        <nox:FormRow Label="Edge, px">
+          <properties:WholeNumberField
             Minimum="0"
             Maximum="512"
-            FormatString="0 px"
             AutomationProperties.Name="Edge around the sheet"
             Value="{Binding Edge, Mode=TwoWay}"
           />
         </nox:FormRow>
-        <nox:FormRow Label="Gap">
-          <NumericUpDown
+        <nox:FormRow Label="Gap, px">
+          <properties:WholeNumberField
             Minimum="0"
             Maximum="512"
-            FormatString="0 px"
             AutomationProperties.Name="Gap between pictures"
             Value="{Binding Gap, Mode=TwoWay}"
           />
