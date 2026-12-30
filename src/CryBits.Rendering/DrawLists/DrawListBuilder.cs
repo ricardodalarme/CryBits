@@ -136,7 +136,7 @@ public sealed class DrawListBuilder
             DrawQuad quad => quad.Layer,
             DrawText text => text.Layer,
             DrawNineSlice slice => slice.Layer,
-            _ => 0,
+            SetScissor or SetCamera => 0,
         };
 
     /// <summary>Gets the Y sort value of a draw command.</summary>
@@ -149,6 +149,6 @@ public sealed class DrawListBuilder
             DrawQuad quad => quad.YSort,
             DrawText text => text.YSort,
             DrawNineSlice slice => slice.YSort,
-            _ => 0,
+            SetScissor or SetCamera => 0,
         };
 }

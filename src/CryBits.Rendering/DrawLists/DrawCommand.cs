@@ -37,7 +37,7 @@ public enum TextAlign
 /// copy or a renderer-specific translation layer. Draw commands carry a render layer and a Y sort
 /// value; the scene builder emits them in their final order, and a backend draws them in order.
 /// </remarks>
-public abstract record DrawCommand;
+public closed record DrawCommand;
 
 /// <summary>Draws an asset, optionally from a source rectangle, into a destination rectangle.</summary>
 /// <param name="Asset">The asset to draw.</param>

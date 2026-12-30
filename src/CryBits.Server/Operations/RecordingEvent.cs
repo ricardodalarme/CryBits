@@ -15,7 +15,7 @@ namespace CryBits.Server.Operations;
 [JsonDerivedType(typeof(RecordedHash), "hash")]
 [JsonDerivedType(typeof(RecordedDay), "day")]
 [JsonDerivedType(typeof(RecordedState), "state")]
-public abstract record RecordingEvent(long Tick)
+public closed record RecordingEvent(long Tick)
 {
     /// <summary>How events are written and read.</summary>
     public static JsonSerializerOptions Json { get; } = new(JsonSerializerDefaults.Web);

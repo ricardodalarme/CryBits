@@ -76,20 +76,26 @@ public interface ISessionHandshake
 /// whether a message must still be sent. The pipeline already derived every rule from
 /// <see cref="HandshakeStep.Action"/> and <see cref="HandshakeStep.CloseAfterSend"/>.
 /// </remarks>
-public abstract record SessionHandshakeOutcome
+public readonly union SessionHandshakeOutcome(
+    SessionHandshakeOutcome.None,
+    SessionHandshakeOutcome.Send,
+    SessionHandshakeOutcome.ServerHelloThenAuthResult,
+    SessionHandshakeOutcome.CharacterSelected,
+    SessionHandshakeOutcome.Completed,
+    SessionHandshakeOutcome.Reject,
+    SessionHandshakeOutcome.Terminate,
+    SessionHandshakeOutcome.LocalClose
+)
 {
-    private SessionHandshakeOutcome() { }
-
     /// <summary>Nothing to do; a valid step was accepted silently.</summary>
-    public sealed record None : SessionHandshakeOutcome;
+    public sealed record None;
 
     /// <summary>Send one framed control message, then optionally close.</summary>
     /// <param name="MessageId">The generated wire message id.</param>
     /// <param name="Payload">The generated payload to encode.</param>
     /// <param name="CloseAfterSend">Whether the session must close immediately after the message is written.</param>
     /// <param name="CloseReason">Why the session closes when <paramref name="CloseAfterSend"/> is set.</param>
-    public sealed record Send(ushort MessageId, object Payload, bool CloseAfterSend, SessionCloseReason CloseReason)
-        : SessionHandshakeOutcome;
+    public sealed record Send(ushort MessageId, object Payload, bool CloseAfterSend, SessionCloseReason CloseReason);
 
     /// <summary>
     /// The session was authenticated by a verified connect token. Send <c>ServerHello</c>, then publish
@@ -103,32 +109,30 @@ public abstract record SessionHandshakeOutcome
         byte AccessLevel,
         bool CloseAfterSend,
         SessionCloseReason CloseReason
-    ) : SessionHandshakeOutcome;
+    );
 
     /// <summary>A character was loaded and validated; the manifest is ready to send.</summary>
     /// <param name="Spawn">The validated spawn request.</param>
     /// <param name="Manifest">The content manifest to send.</param>
-    public sealed record CharacterSelected(CharacterSpawnRequest Spawn, ContentManifest Manifest)
-        : SessionHandshakeOutcome;
+    public sealed record CharacterSelected(CharacterSpawnRequest Spawn, ContentManifest Manifest);
 
     /// <summary>The zone readiness was accepted and the tick may spawn the character.</summary>
     /// <param name="Spawn">The selected character.</param>
     /// <param name="Zone">The zone the client reported ready.</param>
     /// <param name="Content">The content snapshot pinned for the whole handshake.</param>
-    public sealed record Completed(CharacterSpawnRequest Spawn, ZoneId Zone, ContentSnapshot Content)
-        : SessionHandshakeOutcome;
+    public sealed record Completed(CharacterSpawnRequest Spawn, ZoneId Zone, ContentSnapshot Content);
 
     /// <summary>A local rejection that must be sent as a framed <c>ProtocolError</c> before closing.</summary>
     /// <param name="Rejection">The rejection payload.</param>
-    public sealed record Reject(ProtocolRejection Rejection) : SessionHandshakeOutcome;
+    public sealed record Reject(ProtocolRejection Rejection);
 
     /// <summary>The peer ended the session; close without a reply.</summary>
     /// <param name="Reason">Why the session ends.</param>
-    public sealed record Terminate(SessionCloseReason Reason) : SessionHandshakeOutcome;
+    public sealed record Terminate(SessionCloseReason Reason);
 
     /// <summary>The server cannot admit the session yet; close locally without a protocol error.</summary>
     /// <param name="Reason">Why the session ends.</param>
-    public sealed record LocalClose(SessionCloseReason Reason) : SessionHandshakeOutcome;
+    public sealed record LocalClose(SessionCloseReason Reason);
 }
 
 /// <summary>

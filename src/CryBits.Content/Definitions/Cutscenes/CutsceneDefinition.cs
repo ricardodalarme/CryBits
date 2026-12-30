@@ -101,7 +101,7 @@ public sealed record CutsceneDefinition : Definition<CutsceneDefinition>
 }
 
 /// <summary>One thing on the time line of a cutscene.</summary>
-public abstract record CutsceneStep
+public closed record CutsceneStep
 {
     /// <summary>When it starts, in ticks from the beginning of the scene.</summary>
     public int At { get; init; }
@@ -172,7 +172,7 @@ public sealed record ShakeStep : CutsceneStep
 }
 
 /// <summary>A step of one actor: a picture of a character that only the watchers see.</summary>
-public abstract record ActorStep : CutsceneStep
+public closed record ActorStep : CutsceneStep
 {
     /// <summary>The name the scene calls the actor by.</summary>
     public string Actor { get; init; } = string.Empty;

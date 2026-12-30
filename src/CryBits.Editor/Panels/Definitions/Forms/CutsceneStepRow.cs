@@ -25,7 +25,6 @@ internal enum CutsceneStepKind
     Turn,
     Animate,
     Leave,
-    Other,
 }
 
 /// <summary>One editable step of a cutscene: a row holds the fields of every kind and shows those of its own.</summary>
@@ -170,7 +169,6 @@ internal sealed record CutsceneStepRow
             TurnStep s => row with { Kind = CutsceneStepKind.Turn, Facing = s.Facing },
             AnimateStep s => row with { Kind = CutsceneStepKind.Animate, Animation = s.Animation },
             LeaveStep => row with { Kind = CutsceneStepKind.Leave },
-            _ => row with { Kind = CutsceneStepKind.Other },
         };
     }
 
@@ -178,7 +176,7 @@ internal sealed record CutsceneStepRow
     {
         var tile = new TilePosition(row.TileX, row.TileY);
         var actor = row.Actor.Trim();
-        var step = row.Kind switch
+        CutsceneStep step = row.Kind switch
         {
             CutsceneStepKind.Camera => new CameraStep
             {
@@ -217,8 +215,7 @@ internal sealed record CutsceneStepRow
             CutsceneStepKind.Turn => new TurnStep { Actor = actor, Facing = row.Facing },
             CutsceneStepKind.Animate => new AnimateStep { Actor = actor, Animation = row.Animation },
             CutsceneStepKind.Leave => new LeaveStep { Actor = actor },
-            // A step a module added keeps its own fields; only its time moves here.
-            _ => row.Original ?? new FadeStep(),
+            _ => throw new InvalidOperationException($"Unsupported cutscene step kind '{row.Kind}'."),
         };
         return step with { At = Math.Max(0, row.At), Duration = Math.Max(0, row.Duration) };
     }

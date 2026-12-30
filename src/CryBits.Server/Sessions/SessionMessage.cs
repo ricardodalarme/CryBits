@@ -12,10 +12,8 @@ namespace CryBits.Server.Sessions;
 /// the database, or the content catalog, and no message carries a mutable reference supplied by the
 /// transport. Byte payloads are copied at construction.
 /// </remarks>
-public abstract record SessionMessage
+public closed record SessionMessage
 {
-    private SessionMessage() { }
-
     /// <summary>The transport accepted the connection.</summary>
     public sealed record TransportAccepted : SessionMessage;
 

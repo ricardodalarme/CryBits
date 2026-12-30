@@ -439,6 +439,7 @@ internal sealed class SessionEntry
                     .ConfigureAwait(false);
                 return;
 
+            // default(SessionHandshakeOutcome) has a null union payload.
             default:
                 await _closer
                     .CloseLocalAsync(
