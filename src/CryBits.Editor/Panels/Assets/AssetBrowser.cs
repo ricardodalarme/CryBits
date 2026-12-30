@@ -12,7 +12,7 @@ public sealed record AssetFolder(string Name, int Count)
     public override string ToString() => Name;
 }
 
-/// <summary>What the middle of the screen shows: one folder, one kind of file and a search.</summary>
+/// <summary>What the middle of the screen shows: one folder and a search.</summary>
 public sealed class AssetBrowser : ViewModelBase
 {
     private AssetRow[] _rows = [];
@@ -51,22 +51,6 @@ public sealed class AssetBrowser : ViewModelBase
             }
         }
     } = string.Empty;
-
-    /// <summary>The kinds the filter offers.</summary>
-    public IReadOnlyList<string> Kinds { get; } = ["All", "Images", "Sounds"];
-
-    /// <summary>The kind of file shown.</summary>
-    public string Kind
-    {
-        get;
-        set
-        {
-            if (value is not null && SetProperty(ref field, value))
-            {
-                Filter();
-            }
-        }
-    } = "All";
 
     /// <summary>The ways to lay the files out.</summary>
     public IReadOnlyList<string> Layouts { get; } = ["Grid", "List"];
@@ -150,7 +134,6 @@ public sealed class AssetBrowser : ViewModelBase
     internal void ShowEverything()
     {
         _folder = AssetFolder.All;
-        Kind = "All";
         Search = string.Empty;
         Filter();
     }
@@ -170,7 +153,6 @@ public sealed class AssetBrowser : ViewModelBase
             .. _rows.Where(row =>
                 (_folder == AssetFolder.All || row.Folder == _folder)
                 && row.Name.Contains(Search.Trim(), StringComparison.OrdinalIgnoreCase)
-                && (Kind == "All" || Kind == "Sounds" == row.IsSound)
             ),
         ];
         Images = [.. shown.Where(static row => !row.IsSound)];

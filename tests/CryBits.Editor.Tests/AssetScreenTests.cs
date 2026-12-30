@@ -74,9 +74,8 @@ public sealed class AssetScreenTests : IDisposable
             var agent = new EditorAgent(window, shell, new EditorAgentDialogs());
             var ct = TestContext.Current.CancellationToken;
             await agent.ChooseAsync("Layout", "Grid", ct);
-            await agent.ChooseAsync("Shown kind", "Sounds", ct);
+            await agent.ChooseAsync("Folder list", "Sounds", ct);
             await agent.ChooseAsync("Sound files", "1", ct);
-            await agent.ChooseAsync("Shown kind", "All", ct);
             await agent.ChooseAsync("Folder list", "Icons", ct);
             await agent.ChooseAsync("Files", used.Name, ct);
             Assert.Equal(used.Name, assets.Details.Name);

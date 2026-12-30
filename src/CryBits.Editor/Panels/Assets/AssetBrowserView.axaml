@@ -48,17 +48,10 @@
         />
         <TextBox
           Width="220"
+          HorizontalAlignment="Left"
           AutomationProperties.Name="Search assets"
           PlaceholderText="Search assets"
           Text="{Binding Browser.Search, Mode=TwoWay}"
-        />
-        <ListBox
-          Classes="segmented"
-          Margin="4,0"
-          HorizontalAlignment="Left"
-          AutomationProperties.Name="Shown kind"
-          ItemsSource="{Binding Browser.Kinds}"
-          SelectedItem="{Binding Browser.Kind, Mode=TwoWay}"
         />
       </DockPanel>
     </Border>
