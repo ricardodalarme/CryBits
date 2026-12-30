@@ -417,14 +417,26 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
     public int TestTargetLevel
     {
         get;
-        set => SetHitInput(ref field, Math.Clamp(value, 1, 999), nameof(TestTargetLevel));
+        set
+        {
+            if (SetProperty(ref field, Math.Clamp(value, 1, 999)))
+            {
+                RefreshFormulaTools();
+            }
+        }
     } = 10;
 
     /// <summary>Target agility used by the dodge step of the hit preview.</summary>
     public int TestTargetAgility
     {
         get;
-        set => SetHitInput(ref field, Math.Clamp(value, 0, 9999), nameof(TestTargetAgility));
+        set
+        {
+            if (SetProperty(ref field, Math.Clamp(value, 0, 9999)))
+            {
+                RefreshFormulaTools();
+            }
+        }
     } = 10;
 
     /// <summary>The target's resistance in the hit preview, in per mille (1000 is immune).</summary>
@@ -701,136 +713,18 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
         return Math.Max(1L, raw);
     }
 
-    private FormulaValueResolver MakeResolver(int level, int strength, int targetEndurance, int partySize)
-    {
-        var baseDamage = _rules.Combat.BaseDamage;
-        return (name, out value) =>
+    private FormulaValueResolver MakeResolver(int level, int strength, int targetEndurance, int partySize) =>
+        new FormulaTestValues
         {
-            if (name.Equals("base", StringComparison.Ordinal))
-            {
-                value = baseDamage;
-                return true;
-            }
-
-            if (name.Equals("level", StringComparison.Ordinal))
-            {
-                value = level;
-                return true;
-            }
-
-            if (name.Equals("strength", StringComparison.Ordinal) || name.Equals("attack", StringComparison.Ordinal))
-            {
-                value = strength;
-                return true;
-            }
-
-            if (name.Equals("endurance", StringComparison.Ordinal) || name.Equals("defense", StringComparison.Ordinal))
-            {
-                value = TestTargetEndurance;
-                return true;
-            }
-
-            if (
-                name.Equals("intelligence", StringComparison.Ordinal)
-                || name.Equals("agility", StringComparison.Ordinal)
-                || name.Equals("will", StringComparison.Ordinal)
-            )
-            {
-                value = 10;
-                return true;
-            }
-
-            if (name.Equals("hp", StringComparison.Ordinal) || name.Equals("max_hp", StringComparison.Ordinal))
-            {
-                value = 100 + level * 10;
-                return true;
-            }
-
-            if (name.Equals("mp", StringComparison.Ordinal) || name.Equals("max_mp", StringComparison.Ordinal))
-            {
-                value = 50 + level * 5;
-                return true;
-            }
-
-            if (name.Equals("party.size", StringComparison.Ordinal))
-            {
-                value = partySize;
-                return true;
-            }
-
-            if (name.Equals("target.level", StringComparison.Ordinal))
-            {
-                value = level;
-                return true;
-            }
-
-            if (
-                name.Equals("target.endurance", StringComparison.Ordinal)
-                || name.Equals("target.defense", StringComparison.Ordinal)
-            )
-            {
-                value = targetEndurance;
-                return true;
-            }
-
-            if (
-                name.Equals("target.strength", StringComparison.Ordinal)
-                || name.Equals("target.attack", StringComparison.Ordinal)
-            )
-            {
-                value = 10;
-                return true;
-            }
-
-            if (
-                name.Equals("target.hp", StringComparison.Ordinal)
-                || name.Equals("target.max_hp", StringComparison.Ordinal)
-            )
-            {
-                value = 100 + level * 10;
-                return true;
-            }
-
-            if (
-                name.Equals("target.mp", StringComparison.Ordinal)
-                || name.Equals("target.max_mp", StringComparison.Ordinal)
-            )
-            {
-                value = 50 + level * 5;
-                return true;
-            }
-
-            if (name.StartsWith("var.", StringComparison.Ordinal))
-            {
-                var key = name["var.".Length..].ToString();
-                value = DefaultVariableNumber(VariableScope.Character, key);
-                return true;
-            }
-
-            if (name.StartsWith("world.", StringComparison.Ordinal))
-            {
-                var key = name["world.".Length..].ToString();
-                value = DefaultVariableNumber(VariableScope.World, key);
-                return true;
-            }
-
-            value = 0;
-            return false;
-        };
-    }
-
-    private long DefaultVariableNumber(VariableScope scope, string key)
-    {
-        foreach (var v in _variables)
-        {
-            if (v.Scope == scope && string.Equals(v.Key, key, StringComparison.Ordinal))
-            {
-                return v.DefaultNumber;
-            }
-        }
-
-        return 0L;
-    }
+            BaseDamage = _rules.Combat.BaseDamage,
+            Level = level,
+            Strength = strength,
+            TargetLevel = TestTargetLevel,
+            TargetEndurance = targetEndurance,
+            TargetAgility = TestTargetAgility,
+            PartySize = partySize,
+            Variables = _variables,
+        }.Resolve;
 
     private void UpdateCompletions()
     {

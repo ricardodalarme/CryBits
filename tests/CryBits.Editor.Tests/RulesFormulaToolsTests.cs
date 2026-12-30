@@ -1,4 +1,6 @@
+using System.Globalization;
 using Avalonia.Headless;
+using CryBits.Content.Formulas;
 using CryBits.Editor.Panels.Rules;
 using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Ui.Dialogs;
@@ -27,6 +29,36 @@ public sealed class RulesFormulaToolsTests : IDisposable
 
         Assert.Equal("base + strength", rules.DamageFormulaInput);
         Assert.False(rules.HasFormulaError);
+    }
+
+    /// <summary>The test box reads the target's own numbers, and answers every name the check accepts.</summary>
+    [Fact]
+    public void Test_values_read_the_target_and_answer_every_name()
+    {
+        var rules = new RulesEditorViewModel
+        {
+            TestLevel = 7,
+            TestTargetLevel = 3,
+            TestTargetAgility = 21,
+            DamageFormulaInput = "target.level * 100 + target.agility",
+        };
+        Assert.Equal("321", rules.TestResultText);
+
+        rules.DamageFormulaInput = "endurance";
+        Assert.Equal("10", rules.TestResultText);
+
+        var names = FormulaCompletions
+            .BuiltIn.Where(completion => completion.Kind == FormulaCompletionKind.Variable)
+            .Select(completion => completion.Name)
+            .SelectMany(name =>
+                name.Contains('.', StringComparison.Ordinal) ? [name] : new[] { name, $"target.{name}" }
+            );
+        foreach (var name in names)
+        {
+            rules.DamageFormulaInput = $"1000000 + {name}";
+            Assert.False(rules.HasFormulaError, name);
+            Assert.True(long.Parse(rules.TestResultText, CultureInfo.InvariantCulture) >= 1000000, name);
+        }
     }
 
     /// <summary>Misspelled names, syntax errors, test box, level curve, and staging work end to end.</summary>
