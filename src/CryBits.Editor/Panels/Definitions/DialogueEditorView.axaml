@@ -12,58 +12,9 @@
       <def:DialogueNodeView />
     </DataTemplate>
   </UserControl.Resources>
-  <Grid RowDefinitions="Auto,*" RowSpacing="8" Margin="8">
-    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
-      <TextBlock Text="Dialogue" FontWeight="SemiBold" VerticalAlignment="Center" />
-      <RadioButton
-        Grid.Column="1"
-        GroupName="DialogueView"
-        Content="List"
-        AutomationProperties.Name="Dialogue list view"
-        IsChecked="{Binding Graph.IsListShown, Mode=TwoWay}"
-      />
-      <RadioButton
-        Grid.Column="2"
-        GroupName="DialogueView"
-        Content="Graph"
-        AutomationProperties.Name="Dialogue graph view"
-        IsChecked="{Binding Graph.IsShown, Mode=TwoWay}"
-      />
-      <Button
-        Grid.Column="3"
-        Content="Add node"
-        IsVisible="{Binding Graph.IsListShown}"
-        AutomationProperties.Name="Add dialogue node"
-        Command="{Binding Form.AddNodeCommand}"
-      />
-    </Grid>
-
-    <ScrollViewer
-      Grid.Row="1"
-      HorizontalScrollBarVisibility="Disabled"
-      IsVisible="{Binding Graph.IsListShown}"
-    >
-      <StackPanel Spacing="10">
-        <ItemsControl
-          AutomationProperties.Name="Dialogue nodes"
-          ItemsSource="{Binding Graph.ListNodes}"
-          ItemTemplate="{StaticResource DialogueNodeTemplate}"
-        />
-
-        <TextBlock
-          Text="A choice ends the conversation when its target is 'End conversation'. A node with no choices also ends it."
-          FontSize="11"
-          Opacity="0.7"
-          TextWrapping="Wrap"
-        />
-      </StackPanel>
-    </ScrollViewer>
-
-    <def:DialogueGraphView
-      Grid.Row="1"
-      DataContext="{Binding Graph}"
-      InspectorTemplate="{StaticResource DialogueNodeTemplate}"
-      IsVisible="{Binding IsShown}"
-    />
-  </Grid>
+  <def:DialogueGraphView
+    Margin="8"
+    DataContext="{Binding Graph}"
+    InspectorTemplate="{StaticResource DialogueNodeTemplate}"
+  />
 </UserControl>

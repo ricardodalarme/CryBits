@@ -5,7 +5,7 @@ leads.
 
 ## Dialogues
 
-Open **Definitions**, **Dialogues**, pick one, and choose **Graph** at the top right. Each box is a
+Open **Definitions**, **Dialogues** and pick one. It is edited as a graph. Each box is a
 line the NPC says. Each row in a box is a choice of the player, and its link goes to the next line.
 A choice marked **[ends]** closes the conversation.
 
@@ -20,7 +20,7 @@ A choice marked **[ends]** closes the conversation.
 | Zoom | Ctrl or Cmd with the wheel, pinch, or **-** and **+**. **Fit** shows everything |
 | Arrange | Drag a box, or move the selected one with Ctrl or Cmd and the arrows. **Tidy up** arranges all again |
 
-The list and the graph edit the same dialogue, so undo, the checks and saving work as always.
+Undo, the checks and saving work as always.
 
 A box with a dashed outline that says **never reached** is a line no conversation can say: no choice
 leads to it, and a conversation never starts there. A conversation starts at the first line whose

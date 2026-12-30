@@ -62,7 +62,7 @@ public static class DialogueReach
 
 /// <summary>
 /// The dialogue of the form as a graph: lines are nodes and choices are links. It holds no content of its
-/// own, so every change is the same edit the list makes.
+/// own, so every change is an edit of the form.
 /// </summary>
 public sealed class DialogueGraph : ViewModelBase
 {
@@ -84,31 +84,6 @@ public sealed class DialogueGraph : ViewModelBase
 
     /// <summary>Raised when the dialogue changed and the graph should be built again.</summary>
     public event EventHandler? Changed;
-
-    /// <summary>Whether the graph is shown instead of the list.</summary>
-    public bool IsShown
-    {
-        get;
-        set
-        {
-            if (SetProperty(ref field, value))
-            {
-                OnPropertyChanged(nameof(IsListShown));
-                OnPropertyChanged(nameof(ListNodes));
-                Changed?.Invoke(this, EventArgs.Empty);
-            }
-        }
-    }
-
-    /// <summary>The lines the list draws; none while the graph is shown, so it is not built twice.</summary>
-    public IReadOnlyList<DialogueNodeRow>? ListNodes => IsShown ? null : _form.Nodes;
-
-    /// <summary>Whether the list is shown.</summary>
-    public bool IsListShown
-    {
-        get => !IsShown;
-        set => IsShown = !value;
-    }
 
     /// <summary>The identity of the dialogue the last build drew.</summary>
     public Guid Dialogue { get; private set; }
@@ -155,7 +130,8 @@ public sealed class DialogueGraph : ViewModelBase
     /// <summary>Reads the form and returns its nodes, placing the ones that have no place yet.</summary>
     public IReadOnlyList<GraphNode> Build()
     {
-        if (Dialogue != _form.Id)
+        var opened = Dialogue != _form.Id;
+        if (opened)
         {
             Dialogue = _form.Id;
             SelectedId = null;
@@ -228,6 +204,13 @@ public sealed class DialogueGraph : ViewModelBase
 
         _nodes = nodes;
         Place(rows, ids);
+        // A dialogue opens on its first line, so its words are there to be read and changed.
+        if (opened)
+        {
+            _selected = null;
+            SelectedId = ids.Count > 0 ? ids[0] : null;
+        }
+
         SelectedId = _selected is not null && _ids.TryGetValue(_selected, out var kept) ? kept : SelectedId;
         Selected = SelectedId is not null ? _rows.GetValueOrDefault(SelectedId) : null;
         SelectedId = Selected is null ? null : SelectedId;

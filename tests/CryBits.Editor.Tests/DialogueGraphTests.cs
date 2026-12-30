@@ -161,7 +161,6 @@ public sealed class DialogueGraphTests : IDisposable
             await agent.OpenAsync(_game, ct);
             await agent.ChooseAsync("Modules", "Definitions", ct);
             await agent.ClickAsync("Dialogues", ct);
-            await agent.ClickAsync("Dialogue graph view", ct);
             await agent.ClickAsync("New definition", ct);
             await agent.ClickAsync("Add choice to start", ct);
             await agent.ClickAsync("Add graph line", ct);
@@ -224,7 +223,7 @@ public sealed class DialogueGraphTests : IDisposable
 
             // Drag the background to scroll, and turn the wheel with Ctrl to zoom.
             var before = Center(window, "Line start");
-            var corner = graph.TranslatePoint(new Point(30, graph.Bounds.Height - 20), window)!.Value;
+            var corner = graph.TranslatePoint(new Point(graph.Bounds.Width - 90, 50), window)!.Value;
             Drag(window, corner, corner + new Vector(60, -30));
             Assert.Equal(before + new Vector(60, -30), Center(window, "Line start"));
             var zoom = graph.Zoom;
@@ -232,10 +231,9 @@ public sealed class DialogueGraphTests : IDisposable
             AvaloniaTestHost.Pump();
             Assert.True(graph.Zoom < zoom);
 
-            // Going to the list and back shows the same dialogue and changes nothing.
-            var listed = await agent.ClickAsync("Dialogue list view", ct);
+            // The panel of the line says what the graph shows.
+            var listed = await agent.ClickAsync("Line start", ct);
             Assert.Contains(listed.Controls, c => c.Name == "Choice next node" && c.Value == "node_3");
-            await agent.ClickAsync("Dialogue graph view", ct);
             Assert.Equal("node_3", NextOfStart(shell));
 
             await agent.ClickAsync("Fit graph", ct);
@@ -263,7 +261,6 @@ public sealed class DialogueGraphTests : IDisposable
             await agent.OpenAsync(_game, ct);
             await agent.ChooseAsync("Modules", "Definitions", ct);
             await agent.ClickAsync("Dialogues", ct);
-            await agent.ClickAsync("Dialogue graph view", ct);
             var watch = Stopwatch.StartNew();
             await agent.ClickAsync(
                 "A very long greeting that goes on and on about the weather, the harvest, the old king and the road to the north, so that it cannot possibly fit in three lines of a small box.",

@@ -11,7 +11,7 @@ namespace CryBits.Editor.Panels.Definitions;
 /// <summary>The dialogue as a graph, with the full form of the selected line beside it.</summary>
 public sealed partial class DialogueGraphView : UserControl
 {
-    /// <summary>The form of one line, the same the list uses.</summary>
+    /// <summary>Defines <see cref="InspectorTemplate"/>.</summary>
     public static readonly StyledProperty<IDataTemplate?> InspectorTemplateProperty = AvaloniaProperty.Register<
         DialogueGraphView,
         IDataTemplate?
@@ -106,9 +106,8 @@ public sealed partial class DialogueGraphView : UserControl
     private void Draw()
     {
         _queued = false;
-        if (_model is not { IsShown: true } model)
+        if (_model is not { } model)
         {
-            // A form left behind the list would answer the list's changes with its own old values.
             _inspected = null;
             _inspector.Child = null;
             return;

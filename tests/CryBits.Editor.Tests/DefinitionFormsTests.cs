@@ -1,6 +1,7 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -155,9 +156,8 @@ public sealed class DefinitionFormsTests
 
             var addNode = view.GetVisualDescendants()
                 .OfType<Button>()
-                .Single(button => AutomationProperties.GetName(button) == "Add dialogue node");
-            Assert.Same(module.DialogueForm.AddNodeCommand, addNode.Command);
-            addNode.Command!.Execute(null);
+                .Single(button => AutomationProperties.GetName(button) == "Add graph line");
+            addNode.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             AvaloniaTestHost.Pump();
             Assert.True(session.TryGetDraftSnapshot(out draft));
             Assert.Equal(
@@ -184,7 +184,7 @@ public sealed class DefinitionFormsTests
             AvaloniaTestHost.Pump();
             Assert.True(session.TryGetDraftSnapshot(out draft));
             dialogue = draft!.Definitions.Get<DialogueDefinition>().Get(new ContentId<DialogueDefinition>(dialogueId));
-            Assert.Equal("Follow me.", draft.Localization.Get(dialogue.Nodes[0].Choices[0].Text));
+            Assert.Equal("Follow me.", draft.Localization.Get(dialogue.Nodes[1].Choices[0].Text));
 
             // Switch to quests: the property grid shows the generated quest fields.
             module.SelectedKind = ContentType.Of<QuestDefinition>();
