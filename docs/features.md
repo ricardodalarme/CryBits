@@ -109,7 +109,7 @@ M5 to M10 are the milestones in the roadmap.
 |---|---|---|---|
 | Recipes | Chances, quality, discovery, crafting places | None | M7 |
 | Professions | Levels, orders from other players | None | M7 |
-| Chat | Own channels, item links, tabs, filters | Parts | M8 |
+| Chat | Say, global, party and trade channels set up in the rules, item links, tabs, filters | Parts | M8 |
 | Party | Loot votes, roles, ready check, raid groups | Parts | M7 |
 | Friends and ignore | Notes, privacy, works everywhere | None | M8 |
 | Guilds | Ranks, bank, levels, wars, calendar | None | M8 |
