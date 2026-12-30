@@ -47,7 +47,7 @@ public sealed class ShellAssets
     {
         var session = _shell.Session;
         var store = _shell.Projects.Folder;
-        if (session is null || store is null || _shell.IsBusy || !session.TryGetDraftSnapshot(out var draft))
+        if (store is null || _shell.IsBusy || !session.TryGetDraftSnapshot(out var draft))
         {
             return;
         }
@@ -91,7 +91,8 @@ public sealed class ShellAssets
 
     internal AssetId? EnsureBlankTile()
     {
-        if (_shell.Session is not { } session || _shell.Projects.Folder is not { } store)
+        var session = _shell.Session;
+        if (_shell.Projects.Folder is not { } store)
         {
             return null;
         }
@@ -120,9 +121,9 @@ public sealed class ShellAssets
     {
         var session = _shell.Session;
         var store = _shell.Projects.Folder;
-        if (session is null || store is null)
+        if (store is null)
         {
-            _shell.StatusMessage = "Open a project before importing.";
+            _shell.StatusMessage = "This project has no folder to import into.";
             return;
         }
 

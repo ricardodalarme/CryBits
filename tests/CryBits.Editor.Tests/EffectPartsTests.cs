@@ -28,8 +28,9 @@ public sealed class EffectPartsTests : IDisposable
     public Task Parts_are_added_moved_removed_and_only_the_selected_one_is_edited() =>
         AvaloniaTestHost.RunAsync(async () =>
         {
-            using var provider = Build(out var shell);
-            var module = await Open(shell);
+            using var provider = Build(out var editor);
+            var module = await Open(editor);
+            var shell = editor.Workspace!;
             module.SelectedDefinition = module.Definitions.Single(entry => entry.Label == "Fire burst");
             var parts = Assert.IsType<EffectPartsViewModel>(module.Inspector);
             VisualEffectDefinition Effect() => (VisualEffectDefinition)module.Form<VisualEffectDefinition>().Record!;
@@ -67,8 +68,9 @@ public sealed class EffectPartsTests : IDisposable
     public Task Clicking_the_time_line_selects_the_part() =>
         AvaloniaTestHost.RunAsync(async () =>
         {
-            using var provider = Build(out var shell);
-            var module = await Open(shell);
+            using var provider = Build(out var editor);
+            var module = await Open(editor);
+            var shell = editor.Workspace!;
             module.SelectedDefinition = module.Definitions.Single(entry => entry.Label == "Fire burst");
             module.EffectPreview.Advance(0);
             var parts = Assert.IsType<EffectPartsViewModel>(module.Inspector);
@@ -84,13 +86,14 @@ public sealed class EffectPartsTests : IDisposable
     public Task Looks() =>
         AvaloniaTestHost.RunAsync(async () =>
         {
-            using var provider = Build(out var shell);
-            var module = await Open(shell);
+            using var provider = Build(out var editor);
+            var module = await Open(editor);
+            var shell = editor.Workspace!;
             module.SelectedDefinition = module.Definitions.Single(entry => entry.Label == "Fire burst");
             module.EffectPreview.Advance(0);
             var window = new ShellWindow
             {
-                DataContext = shell,
+                DataContext = editor,
                 Width = 1440,
                 Height = 900,
             };
@@ -117,25 +120,26 @@ public sealed class EffectPartsTests : IDisposable
             window.Close();
         });
 
-    private async Task<DefinitionEditorViewModel> Open(ShellViewModel shell)
+    private async Task<DefinitionEditorViewModel> Open(EditorViewModel editor)
     {
-        await shell.Projects.OpenProjectAsync(_game, TestContext.Current.CancellationToken);
+        await editor.OpenProjectAsync(_game, TestContext.Current.CancellationToken);
+        var shell = editor.Workspace!;
         var module = shell.Modules.OfType<DefinitionEditorViewModel>().Single();
         shell.SelectedModule = module;
         module.SelectedKind = ContentType.Of<VisualEffectDefinition>();
         return module;
     }
 
-    private ServiceProvider Build(out ShellViewModel shell)
+    private ServiceProvider Build(out EditorViewModel editor)
     {
         var services = new ServiceCollection();
         services.AddSingleton(
             new EditorShellOptions { ValidationDebounce = TimeSpan.Zero, RecentProjectsFile = _recent }
         );
         services.AddSingleton<IEditorDialogs>(new FakeEditorDialogs());
-        services.AddSingleton<ShellViewModel>();
+        services.AddSingleton<EditorViewModel>();
         var provider = services.BuildServiceProvider();
-        shell = provider.GetRequiredService<ShellViewModel>();
+        editor = provider.GetRequiredService<EditorViewModel>();
         return provider;
     }
 }

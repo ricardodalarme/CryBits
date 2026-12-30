@@ -1,6 +1,4 @@
 using CryBits.Editor.Play;
-using CryBits.Editor.Workspace;
-using CryBits.Processes;
 
 namespace CryBits.Editor.Panels.Shell;
 
@@ -12,25 +10,15 @@ public sealed class ShellPlay : ViewModelBase, IDisposable
     private readonly SynchronizationContext? _uiContext;
     private bool _disposed;
 
-    internal ShellPlay(ShellViewModel shell, EditorShellOptions options, IEditorPlayService? play)
+    internal ShellPlay(ShellViewModel shell, IEditorPlayService play)
     {
         _shell = shell;
-        _play = play
-            ?? new EditorPlayService(
-                options.Play ?? new EditorPlayOptions(),
-                new SystemProcessRunner(),
-                new EditorPlayGameBuilder()
-            );
+        _play = play;
         _uiContext = SynchronizationContext.Current;
         _play.Changed += OnPlayChanged;
         PlayCommand = new AsyncRelayCommand(
             () => PlayAsync(),
-            () =>
-                _shell.Projects.Folder is not null
-                && _shell.Session is not null
-                && !_shell.IsBusy
-                && !IsPlayStarting
-                && !_play.IsActive,
+            () => _shell.Projects.Folder is not null && !_shell.IsBusy && !IsPlayStarting && !_play.IsActive,
             _shell.Fault("Play")
         );
         StopPlayCommand = new RelayCommand(StopPlayback, () => IsPlaying || IsPlayStarting);
@@ -80,9 +68,9 @@ public sealed class ShellPlay : ViewModelBase, IDisposable
     {
         var session = _shell.Session;
         var folder = _shell.Projects.Folder;
-        if (session is null || folder is null)
+        if (folder is null)
         {
-            _shell.StatusMessage = "Open a project before playing.";
+            _shell.StatusMessage = "This project has no folder to play.";
             return;
         }
 
@@ -150,13 +138,13 @@ public sealed class ShellPlay : ViewModelBase, IDisposable
 
         _disposed = true;
         _play.Changed -= OnPlayChanged;
-        _play.Dispose();
+        _play.Stop();
     }
 
     private async Task<bool> SaveForPlayAsync(CancellationToken ct)
     {
         await _shell.Projects.SaveAsync(ct).ConfigureAwait(true);
-        return _shell.Session is not null && !_shell.Session.HasChanges;
+        return !_shell.Session.HasChanges;
     }
 
     private void OnPlayChanged(object? sender, EventArgs e)

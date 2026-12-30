@@ -148,19 +148,19 @@ public static class EditorAgentHost
             ValidationDebounce = TimeSpan.FromMilliseconds(50),
         };
         var provider = EditorComposition.Build(options, dialogs);
-        var shell = provider.GetRequiredService<ShellViewModel>();
+        var editor = provider.GetRequiredService<EditorViewModel>();
         var window = provider.GetRequiredService<ShellWindow>();
         window.Show();
         Dispatcher.UIThread.RunJobs();
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         Dispatcher.UIThread.RunJobs();
-        var agent = new EditorAgent(window, shell, dialogs);
+        var agent = new EditorAgent(window, editor, dialogs);
         return new HostState(
             provider,
             window,
-            shell,
+            editor,
             agent,
-            new EditorAgentCommands(agent, shell, dialogs, allowOpen: true)
+            new EditorAgentCommands(agent, editor, dialogs, allowOpen: true)
         );
     }
 
@@ -174,20 +174,20 @@ public static class EditorAgentHost
     {
         private readonly ServiceProvider _provider;
         private readonly ShellWindow _window;
-        private readonly ShellViewModel _shell;
+        private readonly EditorViewModel _editor;
         private readonly EditorAgentCommands _commands;
 
         public HostState(
             ServiceProvider provider,
             ShellWindow window,
-            ShellViewModel shell,
+            EditorViewModel editor,
             EditorAgent agent,
             EditorAgentCommands commands
         )
         {
             _provider = provider;
             _window = window;
-            _shell = shell;
+            _editor = editor;
             Agent = agent;
             _commands = commands;
         }
@@ -197,9 +197,9 @@ public static class EditorAgentHost
         public async Task<JsonNode> ExecuteAsync(string command, JsonElement request)
         {
             // Nothing activates a headless window, so each command looks for itself.
-            if (command != "open")
+            if (command != "open" && _editor.Workspace is { } workspace)
             {
-                await _shell.Projects.ReloadIfChangedOutsideAsync().ConfigureAwait(true);
+                await workspace.Projects.ReloadIfChangedOutsideAsync().ConfigureAwait(true);
             }
 
             return await _commands.ExecuteAsync(command, request).ConfigureAwait(true);
@@ -215,7 +215,6 @@ public static class EditorAgentHost
             catch (InvalidOperationException) { }
 
             _provider.Dispose();
-            _ = _shell;
         }
     }
 }

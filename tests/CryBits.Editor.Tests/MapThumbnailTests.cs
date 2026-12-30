@@ -63,8 +63,9 @@ public sealed class MapThumbnailTests(ITestOutputHelper output) : IDisposable
             );
             services.AddSingleton<IEditorDialogs>(new FakeEditorDialogs());
             using var provider = services.BuildServiceProvider();
-            var shell = provider.GetRequiredService<ShellViewModel>();
-            await shell.Projects.OpenProjectAsync(_game, ct);
+            var editor = provider.GetRequiredService<EditorViewModel>();
+            await editor.OpenProjectAsync(_game, ct);
+            var shell = editor.Workspace!;
             var maps = (MapEditorViewModel)shell.Modules.Single(static module => module.Id == "maps");
             var thumbnails = maps.Explorer.Thumbnails!;
             var map = maps.Draft.Map!;

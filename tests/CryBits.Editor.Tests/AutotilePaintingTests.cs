@@ -311,8 +311,7 @@ public sealed class AutotilePaintingTests
 
     private static MapEditorViewModel Module(ProjectSession session)
     {
-        var module = new MapEditorViewModel();
-        module.AttachSession(session);
+        var module = new MapEditorViewModel(session);
         var index = -1;
         for (var i = 0; i < module.Brush.Entries.Count; i++)
         {

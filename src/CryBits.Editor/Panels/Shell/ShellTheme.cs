@@ -23,7 +23,7 @@ public sealed class ShellTheme : ViewModelBase
             if (SetProperty(ref field, value))
             {
                 NoxThemeManager.Instance.SetTheme(value ? NoxThemeMode.Light : NoxThemeMode.Dark);
-                new EditorPreferences { LightTheme = value }.Save(_file);
+                (EditorPreferences.Load(_file) with { LightTheme = value }).Save(_file);
             }
         }
     }

@@ -15,7 +15,7 @@ public sealed class TilesetCreator : ViewModelBase
     internal TilesetCreator(TilesetEditorViewModel module)
     {
         _module = module;
-        NewTilesetCommand = new RelayCommand(() => CreateTileset(), () => module.Session is not null);
+        NewTilesetCommand = new RelayCommand(() => CreateTileset());
     }
 
     /// <summary>The command that makes a tileset from <see cref="NewImage"/>.</summary>
@@ -42,9 +42,9 @@ public sealed class TilesetCreator : ViewModelBase
     /// <returns><see langword="true"/> when the tileset was created.</returns>
     public bool CreateTileset()
     {
-        if (_module.Session is null || _module.Draft is not { } draft)
+        if (_module.Draft is not { } draft)
         {
-            _module.Report("Open a project before creating a tileset.");
+            _module.Report("The project cannot be read, so no tileset was made.");
             return false;
         }
 

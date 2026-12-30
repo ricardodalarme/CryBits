@@ -103,10 +103,11 @@ public sealed class DialogHostTests
             try
             {
                 using var provider = EditorComposition.Build(EditorTestData.Options());
-                var shell = provider.GetRequiredService<ShellViewModel>();
+                var editor = provider.GetRequiredService<EditorViewModel>();
                 var window = provider.GetRequiredService<ShellWindow>();
                 window.Show();
-                await shell.Projects.OpenProjectAsync(folder, TestContext.Current.CancellationToken);
+                await editor.OpenProjectAsync(folder, TestContext.Current.CancellationToken);
+                var shell = editor.Workspace!;
                 AvaloniaTestHost.Screenshot(window, "shell-maps");
                 shell.SelectedModule = shell.Modules[^1];
                 AvaloniaTestHost.Screenshot(window, "shell-validation");
@@ -130,7 +131,6 @@ public sealed class DialogHostTests
             EditorDialog[] shown =
             [
                 new NewProjectDialog(dialogs) { Title = "New project", PrimaryText = "Create" },
-                new OpenProjectDialog(dialogs, [Path.GetTempPath()]) { Title = "Open project", PrimaryText = "Open" },
                 new NewMapDialog
                 {
                     Title = "New map",
@@ -144,8 +144,7 @@ public sealed class DialogHostTests
             {
                 var answer = dialog switch
                 {
-                    NewProjectDialog project => dialogs.ShowAsync(project),
-                    OpenProjectDialog open => (Task)dialogs.ShowAsync(open),
+                    NewProjectDialog project => (Task)dialogs.ShowAsync(project),
                     NewMapDialog map => dialogs.ShowAsync(map),
                     UnsavedChangesDialog unsaved => dialogs.ShowAsync(unsaved),
                     _ => dialogs.ShowAsync((ChangeListDialog)dialog),

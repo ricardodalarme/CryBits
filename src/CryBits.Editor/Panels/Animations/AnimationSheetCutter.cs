@@ -23,7 +23,7 @@ public sealed class AnimationSheetCutter : ViewModelBase
         _images = images;
         _pattern = Patterns[0];
         _order = Orders[0];
-        CutCommand = new RelayCommand(Cut, () => _owner.Session is not null && SelectedSheet is not null);
+        CutCommand = new RelayCommand(Cut, () => SelectedSheet is not null);
     }
 
     /// <summary>The character sheets of the game.</summary>
@@ -215,7 +215,7 @@ public sealed class AnimationSheetCutter : ViewModelBase
     private void Cut()
     {
         if (
-            _owner.Session is not { } session
+            _owner.Session is var session && false
             || SelectedSheet is not { } entry
             || !_owner.Assets.TryGet(entry.Id, out var asset)
         )

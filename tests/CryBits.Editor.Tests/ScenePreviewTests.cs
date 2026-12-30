@@ -25,13 +25,14 @@ public sealed class ScenePreviewTests : IDisposable
         AvaloniaTestHost.RunAsync(async () =>
         {
             using var provider = EditorComposition.Build(new EditorShellOptions(), new FakeEditorDialogs());
-            var shell = provider.GetRequiredService<ShellViewModel>();
-            await shell.Projects.OpenProjectAsync(_game, TestContext.Current.CancellationToken);
+            var editor = provider.GetRequiredService<EditorViewModel>();
+            await editor.OpenProjectAsync(_game, TestContext.Current.CancellationToken);
+            var shell = editor.Workspace!;
             var module = shell.Modules.OfType<DefinitionEditorViewModel>().Single();
             shell.SelectedModule = module;
             var window = new ShellWindow
             {
-                DataContext = shell,
+                DataContext = editor,
                 Width = 1440,
                 Height = 900,
             };

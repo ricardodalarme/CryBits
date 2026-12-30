@@ -54,10 +54,10 @@ public sealed partial class NoxThemeTests
             var baseSnapshot = EditorTestData.MapBase();
             using var session = new ProjectSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
             using var provider = EditorComposition.Build(EditorTestData.Options());
-            var shell = provider.GetRequiredService<ShellViewModel>();
+            var editor = provider.GetRequiredService<EditorViewModel>();
             var window = provider.GetRequiredService<ShellWindow>();
             window.Show();
-            await shell.ShowAsync(session, "theme test", ct);
+            var shell = await editor.ShowAsync(session, "theme test", ct);
             AvaloniaTestHost.Pump();
 
             var opened = 0;
@@ -99,13 +99,13 @@ public sealed partial class NoxThemeTests
             var baseSnapshot = EditorTestData.DefinitionBase();
             using var session = new ProjectSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
             using var provider = EditorComposition.Build(EditorTestData.Options());
-            var shell = provider.GetRequiredService<ShellViewModel>();
+            var editor = provider.GetRequiredService<EditorViewModel>();
             var window = provider.GetRequiredService<ShellWindow>();
             window.Width = width;
             window.Height = height;
             window.Show();
             AvaloniaTestHost.Pump();
-            await shell.ShowAsync(session, "theme test", ct);
+            var shell = await editor.ShowAsync(session, "theme test", ct);
             AvaloniaTestHost.Pump();
 
             Logger.Sink = new Collector();
@@ -147,8 +147,7 @@ public sealed partial class NoxThemeTests
         {
             var baseSnapshot = EditorTestData.DefinitionBase();
             using var session = new ProjectSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
-            using var module = new DefinitionEditorViewModel();
-            module.AttachSession(session);
+            using var module = new DefinitionEditorViewModel(session);
             module.SelectedKind = ContentType.Of<ItemDefinition>();
             var view = new DefinitionModuleView { DataContext = module };
             var window = new Window

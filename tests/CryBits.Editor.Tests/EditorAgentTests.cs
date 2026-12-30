@@ -22,11 +22,11 @@ public sealed class EditorAgentTests
                 var ct = TestContext.Current.CancellationToken;
                 var dialogs = new EditorAgentDialogs();
                 using var provider = EditorComposition.Build(EditorTestData.Options(), dialogs);
-                var shell = provider.GetRequiredService<ShellViewModel>();
+                var editor = provider.GetRequiredService<EditorViewModel>();
                 var window = provider.GetRequiredService<ShellWindow>();
                 window.Show();
                 AvaloniaTestHost.Pump();
-                var agent = new EditorAgent(window, shell, dialogs);
+                var agent = new EditorAgent(window, editor, dialogs);
                 await agent.OpenAsync(folder, ct);
                 await agent.ChooseAsync("Modules", "Localization", ct);
 
@@ -52,12 +52,13 @@ public sealed class EditorAgentTests
                 var ct = TestContext.Current.CancellationToken;
                 var dialogs = new EditorAgentDialogs();
                 using var provider = EditorComposition.Build(EditorTestData.Options(), dialogs);
-                var shell = provider.GetRequiredService<ShellViewModel>();
+                var editor = provider.GetRequiredService<EditorViewModel>();
                 var window = provider.GetRequiredService<ShellWindow>();
                 window.Show();
                 AvaloniaTestHost.Pump();
-                var agent = new EditorAgent(window, shell, dialogs);
+                var agent = new EditorAgent(window, editor, dialogs);
                 await agent.OpenAsync(folder, ct);
+                var shell = editor.Workspace!;
                 var maps = shell.Modules.OfType<MapEditorViewModel>().Single();
                 var count = maps.Explorer.FilteredMaps.Count;
 
@@ -72,9 +73,9 @@ public sealed class EditorAgentTests
                 await agent.TypeAsync("12", "New map width", commit: true, ct);
                 await agent.TypeAsync("9", "New map height", commit: true, ct);
                 await agent.ClickAsync("Create", ct);
-                var projects = await agent.ClickAsync("Open project", ct);
-                Assert.Contains(projects.Controls, static c => c.Name == "Browse..." && c.Kind == "Button");
-                Assert.Contains(projects.Controls, static c => c.Name == "Open" && c.Text == "Open");
+                dialogs.ConfirmNext = false;
+                var asked = await agent.ClickAsync("New project", ct);
+                Assert.Contains(asked.Controls, static c => c.Name == "Create" && c.Kind == "Button");
                 await agent.ClickAsync("Cancel", ct);
 
                 Assert.False(dialogs.Host.IsOpen);
@@ -99,11 +100,11 @@ public sealed class EditorAgentTests
                     new EditorShellOptions { ValidationDebounce = TimeSpan.FromMilliseconds(20) },
                     dialogs
                 );
-                var shell = provider.GetRequiredService<ShellViewModel>();
+                var editor = provider.GetRequiredService<EditorViewModel>();
                 var window = provider.GetRequiredService<ShellWindow>();
                 window.Show();
                 AvaloniaTestHost.Pump();
-                var agent = new EditorAgent(window, shell, dialogs);
+                var agent = new EditorAgent(window, editor, dialogs);
 
                 var opened = await agent.OpenAsync(folder, TestContext.Current.CancellationToken);
                 Assert.Equal(folder, opened.State.Project);
@@ -183,11 +184,11 @@ public sealed class EditorAgentTests
                     new EditorShellOptions { ValidationDebounce = TimeSpan.FromMilliseconds(20) },
                     dialogs
                 );
-                var shell = provider.GetRequiredService<ShellViewModel>();
+                var editor = provider.GetRequiredService<EditorViewModel>();
                 var window = provider.GetRequiredService<ShellWindow>();
                 window.Show();
                 AvaloniaTestHost.Pump();
-                var agent = new EditorAgent(window, shell, dialogs);
+                var agent = new EditorAgent(window, editor, dialogs);
                 await agent.OpenAsync(folder, ct);
                 await agent.ChooseAsync("Modules", "Definitions", ct);
                 await agent.ClickAsync("Events", ct);
@@ -218,11 +219,11 @@ public sealed class EditorAgentTests
                     new EditorShellOptions { ValidationDebounce = TimeSpan.FromMilliseconds(20) },
                     dialogs
                 );
-                var shell = provider.GetRequiredService<ShellViewModel>();
+                var editor = provider.GetRequiredService<EditorViewModel>();
                 var window = provider.GetRequiredService<ShellWindow>();
                 window.Show();
                 AvaloniaTestHost.Pump();
-                var agent = new EditorAgent(window, shell, dialogs);
+                var agent = new EditorAgent(window, editor, dialogs);
                 var ct = TestContext.Current.CancellationToken;
                 await agent.OpenAsync(folder, ct);
                 await agent.ChooseAsync("Modules", "Definitions", ct);
@@ -259,13 +260,14 @@ public sealed class EditorAgentTests
                     new EditorShellOptions { ValidationDebounce = TimeSpan.FromMilliseconds(20) },
                     dialogs
                 );
-                var shell = provider.GetRequiredService<ShellViewModel>();
+                var editor = provider.GetRequiredService<EditorViewModel>();
                 var window = provider.GetRequiredService<ShellWindow>();
                 window.Show();
                 AvaloniaTestHost.Pump();
-                var agent = new EditorAgent(window, shell, dialogs);
+                var agent = new EditorAgent(window, editor, dialogs);
                 var ct = TestContext.Current.CancellationToken;
                 await agent.OpenAsync(folder, ct);
+                var shell = editor.Workspace!;
                 await agent.ChooseAsync("Modules", "Definitions", ct);
                 await agent.ClickAsync("Items", ct);
                 await agent.ClickAsync("Health potion", ct);
@@ -311,13 +313,14 @@ public sealed class EditorAgentTests
                     new EditorShellOptions { ValidationDebounce = TimeSpan.FromMilliseconds(20) },
                     dialogs
                 );
-                var shell = provider.GetRequiredService<ShellViewModel>();
+                var editor = provider.GetRequiredService<EditorViewModel>();
                 var window = provider.GetRequiredService<ShellWindow>();
                 window.Show();
                 AvaloniaTestHost.Pump();
-                var agent = new EditorAgent(window, shell, dialogs);
+                var agent = new EditorAgent(window, editor, dialogs);
                 var ct = TestContext.Current.CancellationToken;
                 await agent.OpenAsync(folder, ct);
+                var shell = editor.Workspace!;
                 await agent.ChooseAsync("Modules", "Definitions", ct);
                 await agent.ClickAsync(kind, ct);
                 await agent.ClickAsync(name, ct);
@@ -358,13 +361,14 @@ public sealed class EditorAgentTests
                     new EditorShellOptions { ValidationDebounce = TimeSpan.FromMilliseconds(20) },
                     dialogs
                 );
-                var shell = provider.GetRequiredService<ShellViewModel>();
+                var editor = provider.GetRequiredService<EditorViewModel>();
                 var window = provider.GetRequiredService<ShellWindow>();
                 window.Show();
                 AvaloniaTestHost.Pump();
-                var agent = new EditorAgent(window, shell, dialogs);
+                var agent = new EditorAgent(window, editor, dialogs);
                 var ct = TestContext.Current.CancellationToken;
                 await agent.OpenAsync(folder, ct);
+                var shell = editor.Workspace!;
                 await agent.ChooseAsync("Modules", "Definitions", ct);
                 await agent.ClickAsync("Items", ct);
                 await agent.ClickAsync("Health potion", ct);
@@ -410,11 +414,11 @@ public sealed class EditorAgentTests
                     new EditorShellOptions { ValidationDebounce = TimeSpan.FromMilliseconds(20) },
                     dialogs
                 );
-                var shell = provider.GetRequiredService<ShellViewModel>();
+                var editor = provider.GetRequiredService<EditorViewModel>();
                 var window = provider.GetRequiredService<ShellWindow>();
                 window.Show();
                 AvaloniaTestHost.Pump();
-                var agent = new EditorAgent(window, shell, dialogs);
+                var agent = new EditorAgent(window, editor, dialogs);
                 var ct = TestContext.Current.CancellationToken;
                 await agent.OpenAsync(folder, ct);
                 await agent.ChooseAsync("Modules", "Definitions", ct);
@@ -458,11 +462,11 @@ public sealed class EditorAgentTests
                     new EditorShellOptions { ValidationDebounce = TimeSpan.FromMilliseconds(20) },
                     dialogs
                 );
-                var shell = provider.GetRequiredService<ShellViewModel>();
+                var editor = provider.GetRequiredService<EditorViewModel>();
                 var window = provider.GetRequiredService<ShellWindow>();
                 window.Show();
                 AvaloniaTestHost.Pump();
-                var agent = new EditorAgent(window, shell, dialogs);
+                var agent = new EditorAgent(window, editor, dialogs);
                 await agent.OpenAsync(folder, TestContext.Current.CancellationToken);
                 var snapshot = await agent.WaitForAsync(
                     null,

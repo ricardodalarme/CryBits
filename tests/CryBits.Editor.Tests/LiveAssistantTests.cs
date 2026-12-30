@@ -26,13 +26,14 @@ public sealed class LiveAssistantTests
                     new EditorShellOptions { ValidationDebounce = TimeSpan.FromMilliseconds(20) },
                     dialogs
                 );
-                var shell = provider.GetRequiredService<ShellViewModel>();
+                var editor = provider.GetRequiredService<EditorViewModel>();
                 var window = provider.GetRequiredService<ShellWindow>();
                 window.Show();
                 AvaloniaTestHost.Pump();
 
                 var ct = TestContext.Current.CancellationToken;
-                await shell.Projects.OpenProjectAsync(folder, ct);
+                await editor.OpenProjectAsync(folder, ct);
+                var shell = editor.Workspace!;
                 AvaloniaTestHost.Pump();
 
                 var maps = shell.Modules.OfType<MapEditorViewModel>().Single();
@@ -159,13 +160,14 @@ public sealed class LiveAssistantTests
                     new EditorShellOptions { ValidationDebounce = TimeSpan.FromMilliseconds(20) },
                     dialogs
                 );
-                var shell = provider.GetRequiredService<ShellViewModel>();
+                var editor = provider.GetRequiredService<EditorViewModel>();
                 var window = provider.GetRequiredService<ShellWindow>();
                 window.Show();
                 AvaloniaTestHost.Pump();
 
                 var ct = TestContext.Current.CancellationToken;
-                await shell.Projects.OpenProjectAsync(folder, ct);
+                await editor.OpenProjectAsync(folder, ct);
+                var shell = editor.Workspace!;
                 AvaloniaTestHost.Pump();
 
                 using var bridge = shell.Assistant.Enable(window, headless: true);

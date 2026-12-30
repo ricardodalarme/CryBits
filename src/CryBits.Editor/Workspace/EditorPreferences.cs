@@ -8,6 +8,9 @@ internal sealed record EditorPreferences
     /// <summary>Whether the light theme is used; dark is the default.</summary>
     public bool LightTheme { get; init; }
 
+    /// <summary>Whether starting the editor opens the project opened last; off by default.</summary>
+    public bool OpenLastProject { get; init; }
+
     internal static EditorPreferences Load(string? file)
     {
         try

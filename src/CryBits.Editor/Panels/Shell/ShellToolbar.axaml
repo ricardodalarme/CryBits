@@ -26,13 +26,6 @@
         >
           <ui:IconLabel Icon="{DynamicResource NoxIconOpen}" Text="Open" />
         </Button>
-        <ComboBox
-          Width="120"
-          AutomationProperties.Name="Recent projects"
-          PlaceholderText="Recent"
-          ItemsSource="{Binding Projects.RecentProjects}"
-          SelectedItem="{Binding Projects.SelectedRecentProject, Mode=TwoWay}"
-        />
         <Separator />
         <Button
           Classes="primary"

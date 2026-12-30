@@ -142,7 +142,7 @@ public sealed class AssetsViewModel : EditorModuleViewModel, IDisposable
         Browser.Load(_rows);
         Selected = _rows.FirstOrDefault(row => row.Id == chosen);
         Status = draft is null
-            ? "Open a game folder to see its assets."
+            ? "This project has no game folder."
             : FormattableString.Invariant($"{_rows.Length} files.");
     }
 

@@ -37,11 +37,7 @@ public sealed partial class ShellValidation : ViewModelBase, IDisposable
             module.EditStaged += OnModuleEditStaged;
         }
 
-        ValidateCommand = new AsyncRelayCommand(
-            () => ValidateAsync(),
-            () => shell.Session is not null && !shell.IsBusy,
-            shell.Fault("Validate")
-        );
+        ValidateCommand = new AsyncRelayCommand(() => ValidateAsync(), () => !shell.IsBusy, shell.Fault("Validate"));
     }
 
     /// <summary>The validation diagnostics of the current draft.</summary>
@@ -65,7 +61,7 @@ public sealed partial class ShellValidation : ViewModelBase, IDisposable
     {
         get;
         private set => SetProperty(ref field, value);
-    } = "No project open";
+    } = string.Empty;
 
     /// <summary>How many files differ from the last save.</summary>
     public int UnsavedCount
@@ -74,19 +70,19 @@ public sealed partial class ShellValidation : ViewModelBase, IDisposable
         private set => SetProperty(ref field, value);
     }
 
-    /// <summary>The project's folder name, or a hint that none is open.</summary>
+    /// <summary>The project's folder name.</summary>
     public string ProjectName
     {
         get;
         private set => SetProperty(ref field, value);
-    } = "No project open";
+    } = string.Empty;
 
     /// <summary>The dirty-state summary.</summary>
     public string DirtySummary
     {
         get;
         private set => SetProperty(ref field, value);
-    } = "No project open";
+    } = string.Empty;
 
     /// <summary>Whether the draft has changes.</summary>
     public bool IsDirty
@@ -166,21 +162,6 @@ public sealed partial class ShellValidation : ViewModelBase, IDisposable
     internal void RefreshFromSession()
     {
         var session = _shell.Session;
-        if (session is null)
-        {
-            WorkspaceTitle = "No project open";
-            DirtySummary = "No project open";
-            IsDirty = false;
-            UnsavedCount = 0;
-            ProjectName = "No project open";
-            _workspaceDiagnostics = [];
-            Diagnostics.Clear();
-            CheckedAt = null;
-            Published?.Invoke(this, EventArgs.Empty);
-            _shell.RaiseCommandStates();
-            return;
-        }
-
         IsDirty = session.HasChanges;
         UnsavedCount = session.DirtyDocuments.Count;
         DirtySummary = session.HasChanges
@@ -234,12 +215,6 @@ public sealed partial class ShellValidation : ViewModelBase, IDisposable
     private async Task ValidateCoreAsync(TimeSpan debounce, CancellationToken ct)
     {
         var session = _shell.Session;
-        if (session is null)
-        {
-            ValidationSummary = "No project open";
-            return;
-        }
-
         _validationInFlight++;
         var generation = Interlocked.Increment(ref _validationGeneration);
         IsValidating = true;
@@ -299,7 +274,7 @@ public sealed partial class ShellValidation : ViewModelBase, IDisposable
     // Validation names things by identity. The names are kept after a removal, which is when they matter most.
     private void RememberNames()
     {
-        if (_shell.Session is not { } session || !session.TryGetDraftSnapshot(out var draft))
+        if (!_shell.Session.TryGetDraftSnapshot(out var draft))
         {
             return;
         }
@@ -384,7 +359,7 @@ public sealed partial class ShellValidation : ViewModelBase, IDisposable
             }
         }
 
-        return _shell.Session is { } session && session.TryResolveDiagnostic(diagnostic, out var path) ? path : null;
+        return _shell.Session.TryResolveDiagnostic(diagnostic, out var path) ? path : null;
     }
 
     /// <summary>Opens the source of a problem, or says that it has none.</summary>

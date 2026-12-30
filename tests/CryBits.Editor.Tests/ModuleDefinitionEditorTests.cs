@@ -43,8 +43,7 @@ public sealed class ModuleDefinitionEditorTests
         );
         var snapshot = baseSnapshot.WithDefinitions(ores);
         using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
-        using var module = new DefinitionEditorViewModel();
-        module.AttachSession(session);
+        using var module = new DefinitionEditorViewModel(session);
 
         var kind = module.Kinds.Single(candidate => candidate.RecordType == typeof(OreDefinition));
         Assert.Equal("mygame.ore", kind.Name);
@@ -105,8 +104,7 @@ public sealed class ModuleDefinitionEditorTests
             );
             var snapshot = baseSnapshot.WithDefinitions(ores);
             using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
-            using var module = new DefinitionEditorViewModel();
-            module.AttachSession(session);
+            using var module = new DefinitionEditorViewModel(session);
             var view = new DefinitionModuleView { DataContext = module };
             var window = new Window
             {
@@ -149,8 +147,7 @@ public sealed class ModuleDefinitionEditorTests
         );
         var snapshot = baseSnapshot.WithDefinitions(ores);
         using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
-        using var module = new DefinitionEditorViewModel();
-        module.AttachSession(session);
+        using var module = new DefinitionEditorViewModel(session);
         module.SelectedKind = module.Kinds.Single(candidate => candidate.RecordType == typeof(OreDefinition));
         module.SelectedDefinition = module.Definitions.Single(entry => entry.Id == CopperId.Value);
         var form = Assert.IsType<DefinitionForm>(module.CurrentGeneratedForm);
@@ -178,8 +175,7 @@ public sealed class ModuleDefinitionEditorTests
 
             var store = new ProjectFolderStore(folder);
             using var session = new ProjectSession(folder.Snapshot, store, folder.Effects);
-            using var module = new DefinitionEditorViewModel();
-            module.AttachSession(session);
+            using var module = new DefinitionEditorViewModel(session);
             module.SelectedKind = module.Kinds.Single(candidate => candidate.RecordType == typeof(OreDefinition));
             module.SelectedDefinition = module.Definitions.Single(entry => entry.Id == CopperId.Value);
 

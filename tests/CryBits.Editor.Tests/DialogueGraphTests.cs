@@ -151,15 +151,16 @@ public sealed class DialogueGraphTests : IDisposable
                 new EditorShellOptions { ValidationDebounce = TimeSpan.FromMilliseconds(20) },
                 dialogs
             );
-            var shell = provider.GetRequiredService<ShellViewModel>();
+            var editor = provider.GetRequiredService<EditorViewModel>();
             var window = provider.GetRequiredService<ShellWindow>();
             window.Width = 1440;
             window.Height = 900;
             window.Show();
             AvaloniaTestHost.Pump();
             var id = WriteBranchingEvent();
-            var agent = new EditorAgent(window, shell, dialogs);
+            var agent = new EditorAgent(window, editor, dialogs);
             await agent.OpenAsync(_game, ct);
+            var shell = editor.Workspace!;
             await agent.ChooseAsync("Modules", "Definitions", ct);
             await agent.ClickAsync("Events", ct);
             var module = shell.Modules.OfType<DefinitionEditorViewModel>().Single();
@@ -189,14 +190,15 @@ public sealed class DialogueGraphTests : IDisposable
                 new EditorShellOptions { ValidationDebounce = TimeSpan.FromMilliseconds(20) },
                 dialogs
             );
-            var shell = provider.GetRequiredService<ShellViewModel>();
+            var editor = provider.GetRequiredService<EditorViewModel>();
             var window = provider.GetRequiredService<ShellWindow>();
             window.Width = 1440;
             window.Height = 900;
             window.Show();
             AvaloniaTestHost.Pump();
-            var agent = new EditorAgent(window, shell, dialogs);
+            var agent = new EditorAgent(window, editor, dialogs);
             await agent.OpenAsync(_game, ct);
+            var shell = editor.Workspace!;
             await agent.ChooseAsync("Modules", "Definitions", ct);
             await agent.ClickAsync("Dialogues", ct);
             await agent.ClickAsync("New definition", ct);
@@ -288,14 +290,14 @@ public sealed class DialogueGraphTests : IDisposable
             var ct = TestContext.Current.CancellationToken;
             var dialogs = new EditorAgentDialogs();
             using var provider = EditorComposition.Build(new EditorShellOptions(), dialogs);
-            var shell = provider.GetRequiredService<ShellViewModel>();
+            var editor = provider.GetRequiredService<EditorViewModel>();
             var window = provider.GetRequiredService<ShellWindow>();
             window.Width = 1440;
             window.Height = 900;
             window.Show();
             AvaloniaTestHost.Pump();
             WriteBigDialogue();
-            var agent = new EditorAgent(window, shell, dialogs);
+            var agent = new EditorAgent(window, editor, dialogs);
             await agent.OpenAsync(_game, ct);
             await agent.ChooseAsync("Modules", "Definitions", ct);
             await agent.ClickAsync("Dialogues", ct);
@@ -353,15 +355,16 @@ public sealed class DialogueGraphTests : IDisposable
             var ct = TestContext.Current.CancellationToken;
             var dialogs = new EditorAgentDialogs();
             using var provider = EditorComposition.Build(new EditorShellOptions(), dialogs);
-            var shell = provider.GetRequiredService<ShellViewModel>();
+            var editor = provider.GetRequiredService<EditorViewModel>();
             var window = provider.GetRequiredService<ShellWindow>();
             window.Width = 1440;
             window.Height = 900;
             window.Show();
             AvaloniaTestHost.Pump();
             var id = WriteBranchingEvent();
-            var agent = new EditorAgent(window, shell, dialogs);
+            var agent = new EditorAgent(window, editor, dialogs);
             await agent.OpenAsync(_game, ct);
+            var shell = editor.Workspace!;
             await agent.ChooseAsync("Modules", "Definitions", ct);
             await agent.ClickAsync("Events", ct);
             var module = shell.Modules.OfType<DefinitionEditorViewModel>().Single();
@@ -520,9 +523,10 @@ public sealed class DialogueGraphTests : IDisposable
 
     private DefinitionEditorViewModel Module(IProjectSession session)
     {
-        var module = new DefinitionEditorViewModel(projectFolder: () => _game);
-        module.AttachSession(session);
-        module.SelectedKind = ContentType.Of<DialogueDefinition>();
+        var module = new DefinitionEditorViewModel(session, projectFolder: () => _game)
+        {
+            SelectedKind = ContentType.Of<DialogueDefinition>(),
+        };
         module.StartNew();
         return module;
     }

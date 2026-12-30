@@ -35,10 +35,9 @@ public sealed class RuleListPickerTests
     {
         var baseSnapshot = EditorTestData.DefinitionBase();
         using var session = new ProjectSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
-        using var module = new DefinitionEditorViewModel();
+        using var module = new DefinitionEditorViewModel(session);
         var dialogs = new FakeEditorDialogs { Pick = EditorTestData.ItemId.Value.ToString("D") };
         module.Dialogs = dialogs;
-        module.AttachSession(session);
         module.SelectedKind = ContentType.Of<T>();
         module.StartNew();
         var view = new DefinitionModuleView { DataContext = module };

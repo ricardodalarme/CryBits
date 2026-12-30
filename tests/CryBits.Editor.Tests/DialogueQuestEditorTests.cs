@@ -39,8 +39,7 @@ public sealed class DialogueQuestEditorTests : IDisposable
         var folder = EditorProjects.Open(_game);
         var store = new ProjectFolderStore(folder);
         using var session = new ProjectSession(folder.Snapshot, store);
-        using var module = new DefinitionEditorViewModel();
-        module.AttachSession(session);
+        using var module = new DefinitionEditorViewModel(session);
 
         // Create a quest with one objective and one reward.
         module.SelectedKind = ContentType.Of<QuestDefinition>();
@@ -176,8 +175,7 @@ public sealed class DialogueQuestEditorTests : IDisposable
     {
         var folder = EditorProjects.Open(_game);
         using var session = new ProjectSession(folder.Snapshot, new ProjectFolderStore(folder));
-        using var module = new DefinitionEditorViewModel();
-        module.AttachSession(session);
+        using var module = new DefinitionEditorViewModel(session);
         module.SelectedKind = ContentType.Of<DialogueDefinition>();
         module.StartNew();
         var form = module.DialogueForm;
@@ -259,8 +257,7 @@ public sealed class DialogueQuestEditorTests : IDisposable
         );
         var gateway = new FakeContentStore { BaseSnapshot = snapshot };
         using var session = new ProjectSession(snapshot, gateway);
-        using var module = new DefinitionEditorViewModel();
-        module.AttachSession(session);
+        using var module = new DefinitionEditorViewModel(session);
         module.SelectedKind = ContentType.Of<DialogueDefinition>();
 
         Assert.Contains(module.EditorDiagnostics, diagnostic =>
@@ -331,8 +328,7 @@ public sealed class DialogueQuestEditorTests : IDisposable
         );
         var gateway = new FakeContentStore { BaseSnapshot = snapshot };
         using var session = new ProjectSession(snapshot, gateway);
-        using var module = new DefinitionEditorViewModel();
-        module.AttachSession(session);
+        using var module = new DefinitionEditorViewModel(session);
 
         module.SelectedKind = ContentType.Of<DialogueDefinition>();
         Assert.Contains(module.EditorDiagnostics, diagnostic =>
@@ -355,8 +351,7 @@ public sealed class DialogueQuestEditorTests : IDisposable
     public void NewDialogue_HasAStartingNodeAndCanBeDeleted()
     {
         using var session = CreateSession(StorySnapshot(nodes: []));
-        using var module = new DefinitionEditorViewModel();
-        module.AttachSession(session);
+        using var module = new DefinitionEditorViewModel(session);
         module.SelectedKind = ContentType.Of<DialogueDefinition>();
         module.StartNew();
 

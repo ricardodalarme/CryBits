@@ -10,7 +10,7 @@ namespace CryBits.Editor.Panels.Definitions;
 
 public sealed partial class DefinitionEditorViewModel
 {
-    /// <summary>Attaches a workspace session and loads the draft.</summary>
+    /// <inheritdoc />
     public override void AttachSession(IProjectSession session)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -21,22 +21,26 @@ public sealed partial class DefinitionEditorViewModel
             return;
         }
 
-        DetachSession();
+        Detach();
         _session = session;
+        Follow();
+    }
+
+    private void Follow()
+    {
         _session.StateChanged += OnSessionStateChanged;
         foreach (var editor in _editors.Values)
         {
-            editor.Attach(session);
+            editor.Attach(_session);
         }
 
         Reload();
     }
 
-    /// <summary>Detaches the current session, if any.</summary>
-    public void DetachSession()
+    // Forgets the game read before, so nothing of it stays chosen for the one read next.
+    private void Detach()
     {
-        _session?.StateChanged -= OnSessionStateChanged;
-        _session = null;
+        _session.StateChanged -= OnSessionStateChanged;
 
         foreach (var editor in _editors.Values)
         {
@@ -76,7 +80,7 @@ public sealed partial class DefinitionEditorViewModel
     {
         if (_draft is null)
         {
-            Status = "Open a workspace before creating a definition.";
+            Status = "The project cannot be read, so nothing can be added.";
             return;
         }
 
@@ -91,9 +95,9 @@ public sealed partial class DefinitionEditorViewModel
     /// <summary>Commits any pending edits; forms stage each edit as it is made.</summary>
     public void Save()
     {
-        if (_session is null || _draft is null)
+        if (_draft is null)
         {
-            Status = "Open a workspace before editing.";
+            Status = "The project cannot be read, so nothing was saved.";
             return;
         }
 
@@ -115,7 +119,7 @@ public sealed partial class DefinitionEditorViewModel
     /// <summary>Writes what is typed but not written yet.</summary>
     public void Flush()
     {
-        if (_session is null || _flushing)
+        if (_flushing)
         {
             return;
         }
@@ -150,7 +154,7 @@ public sealed partial class DefinitionEditorViewModel
     // A copy with its own name, as one step to undo.
     private void Add(object template, string name)
     {
-        if (_session is null || _draft is null)
+        if (_draft is null)
         {
             return;
         }
@@ -188,7 +192,7 @@ public sealed partial class DefinitionEditorViewModel
     /// <summary>Stages a remove edit for the selected definition.</summary>
     public void Delete()
     {
-        if (_session is null || SelectedDefinition is not { } selection)
+        if (SelectedDefinition is not { } selection)
         {
             Status = "Select a definition to remove.";
             return;
@@ -223,7 +227,7 @@ public sealed partial class DefinitionEditorViewModel
         }
 
         _disposed = true;
-        DetachSession();
+        Detach();
         foreach (var type in _editors.Keys.ToArray())
         {
             Remove(type);

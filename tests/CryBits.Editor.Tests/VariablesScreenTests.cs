@@ -33,11 +33,12 @@ public sealed class VariablesScreenTests : IDisposable
             );
             services.AddSingleton<IEditorDialogs>(new FakeEditorDialogs());
             using var provider = services.BuildServiceProvider();
-            var shell = provider.GetRequiredService<ShellViewModel>();
+            var editor = provider.GetRequiredService<EditorViewModel>();
             var window = provider.GetRequiredService<ShellWindow>();
             window.Show();
 
-            await shell.Projects.OpenProjectAsync(_game, ct);
+            await editor.OpenProjectAsync(_game, ct);
+            var shell = editor.Workspace!;
             AvaloniaTestHost.Pump();
 
             var defs = (DefinitionEditorViewModel)shell.Modules.Single(m => m.Id == "definitions");

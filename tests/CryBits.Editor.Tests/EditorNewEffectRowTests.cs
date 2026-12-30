@@ -27,8 +27,7 @@ public sealed class EditorNewEffectRowTests : IDisposable
             folder.Snapshot,
             new FakeContentStore { BaseSnapshot = folder.Snapshot }
         );
-        using var module = new DefinitionEditorViewModel();
-        module.AttachSession(editing);
+        using var module = new DefinitionEditorViewModel(editing);
         module.SelectedKind = ContentType.Of<ItemDefinition>();
         module.SelectedDefinition = module.Definitions.Single(entry => entry.Id == HealthPotion.Value);
         var form = module.Form<ItemDefinition>();

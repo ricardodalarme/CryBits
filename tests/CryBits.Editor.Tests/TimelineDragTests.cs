@@ -45,10 +45,11 @@ public sealed class TimelineDragTests : IDisposable
     public Task Dragging_a_step_moves_it_as_one_step_of_undo_and_arrows_do_too() =>
         AvaloniaTestHost.RunAsync(async () =>
         {
-            using var provider = Build(out var shell);
-            var module = await Open(shell, ContentType.Of<CutsceneDefinition>());
+            using var provider = Build(out var editor);
+            var module = await Open(editor, ContentType.Of<CutsceneDefinition>());
+            var shell = editor.Workspace!;
             var preview = module.CutscenePreview;
-            var window = Show(shell);
+            var window = Show(editor);
             preview.Advance(0);
             AvaloniaTestHost.Pump();
             CutsceneStep Step() => ((CutsceneDefinition)module.Form<CutsceneDefinition>().Record!).Steps[1];
@@ -81,8 +82,9 @@ public sealed class TimelineDragTests : IDisposable
     public Task Resizing_particles_changes_how_long_they_keep_coming() =>
         AvaloniaTestHost.RunAsync(async () =>
         {
-            using var provider = Build(out var shell);
-            var module = await Open(shell, ContentType.Of<VisualEffectDefinition>());
+            using var provider = Build(out var editor);
+            var module = await Open(editor, ContentType.Of<VisualEffectDefinition>());
+            var shell = editor.Workspace!;
             module.SelectedDefinition = module.Definitions.Single(entry => entry.Label == "Level up");
             var preview = module.EffectPreview;
             preview.Advance(0);
@@ -115,11 +117,11 @@ public sealed class TimelineDragTests : IDisposable
             .OfType<Button>()
             .Single(found => found.DataContext is TimelineClip && AutomationProperties.GetName(found) == name);
 
-    private static ShellWindow Show(ShellViewModel shell)
+    private static ShellWindow Show(EditorViewModel editor)
     {
         var window = new ShellWindow
         {
-            DataContext = shell,
+            DataContext = editor,
             Width = 1440,
             Height = 900,
         };
@@ -127,9 +129,10 @@ public sealed class TimelineDragTests : IDisposable
         return window;
     }
 
-    private async Task<DefinitionEditorViewModel> Open(ShellViewModel shell, ContentType kind)
+    private async Task<DefinitionEditorViewModel> Open(EditorViewModel editor, ContentType kind)
     {
-        await shell.Projects.OpenProjectAsync(_game, TestContext.Current.CancellationToken);
+        await editor.OpenProjectAsync(_game, TestContext.Current.CancellationToken);
+        var shell = editor.Workspace!;
         var module = shell.Modules.OfType<DefinitionEditorViewModel>().Single();
         shell.SelectedModule = module;
         module.SelectedKind = kind;
@@ -137,13 +140,13 @@ public sealed class TimelineDragTests : IDisposable
         return module;
     }
 
-    private static ServiceProvider Build(out ShellViewModel shell)
+    private static ServiceProvider Build(out EditorViewModel editor)
     {
         var provider = EditorComposition.Build(
             new EditorShellOptions { ValidationDebounce = TimeSpan.Zero },
             new FakeEditorDialogs()
         );
-        shell = provider.GetRequiredService<ShellViewModel>();
+        editor = provider.GetRequiredService<EditorViewModel>();
         return provider;
     }
 }

@@ -160,7 +160,7 @@ public sealed class ValidationModuleViewModel : EditorModuleViewModel
 
     private int CountEntries()
     {
-        if (Shell.Session?.TryGetDraftSnapshot(out var draft) != true)
+        if (!Shell.Session.TryGetDraftSnapshot(out var draft))
         {
             return 0;
         }

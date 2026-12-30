@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.VisualTree;
 using CryBits.Content.Formulas;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Editor.Panels.Agent;
 using CryBits.Editor.Panels.Rules;
 using CryBits.Editor.Panels.Shell;
@@ -24,7 +25,7 @@ public sealed class RulesFormulaToolsTests : IDisposable
     [Fact]
     public void Completions_filter_and_insert_into_damage_formula()
     {
-        var rules = new RulesEditorViewModel { Formula = { Input = "base + str" } };
+        var rules = new RulesEditorViewModel(NewSession()) { Formula = { Input = "base + str" } };
 
         Assert.Contains(rules.Formula.Completions, c => c.Name == "strength");
 
@@ -39,7 +40,7 @@ public sealed class RulesFormulaToolsTests : IDisposable
     [Fact]
     public void Test_values_read_the_target_and_answer_every_name()
     {
-        var rules = new RulesEditorViewModel
+        var rules = new RulesEditorViewModel(NewSession())
         {
             Tester =
             {
@@ -84,11 +85,12 @@ public sealed class RulesFormulaToolsTests : IDisposable
             );
             services.AddSingleton<IEditorDialogs>(new FakeEditorDialogs());
             using var provider = services.BuildServiceProvider();
-            var shell = provider.GetRequiredService<ShellViewModel>();
+            var editor = provider.GetRequiredService<EditorViewModel>();
             var window = provider.GetRequiredService<ShellWindow>();
             window.Show();
 
-            await shell.Projects.OpenProjectAsync(_game, ct);
+            await editor.OpenProjectAsync(_game, ct);
+            var shell = editor.Workspace!;
             AvaloniaTestHost.Pump();
 
             var rules = (RulesEditorViewModel)shell.Modules.Single(m => m.Id == "rules");
@@ -157,7 +159,7 @@ public sealed class RulesFormulaToolsTests : IDisposable
             shell.UndoCommand.Execute(null);
 
             // The assistant types in the box by its name.
-            var agent = new EditorAgent(window, shell, new EditorAgentDialogs());
+            var agent = new EditorAgent(window, editor, new EditorAgentDialogs());
             await agent.TypeAsync("base + 1", "Damage formula", commit: false, ct);
             Assert.Equal("base + 1", rules.Formula.Input);
 
@@ -207,4 +209,6 @@ public sealed class RulesFormulaToolsTests : IDisposable
             frame?.Save(Path.Combine(folder, $"{name}.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
         }
     }
+
+    private static ProjectSession NewSession() => new(EditorTestData.EmptyBase(), new FakeContentStore());
 }

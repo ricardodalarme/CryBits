@@ -127,8 +127,7 @@ public sealed class MapCanvasTests
     {
         var gateway = new FakeContentStore();
         using var session = new ProjectSession(MapTestData.PaintableBase(), gateway);
-        using var module = new MapEditorViewModel();
-        module.AttachSession(session);
+        using var module = new MapEditorViewModel(session);
         var invalidations = 0;
         module.Canvas.FrameInvalidated += (_, _) => invalidations++;
 

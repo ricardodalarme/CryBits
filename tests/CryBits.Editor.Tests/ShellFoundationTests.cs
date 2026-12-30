@@ -20,11 +20,12 @@ public sealed class ShellFoundationTests
         {
             var dialogs = new FakeEditorDialogs { ConfirmResult = false };
             using var provider = EditorComposition.Build(EditorTestData.Options(), dialogs);
-            var shell = provider.GetRequiredService<ShellViewModel>();
+            var editor = provider.GetRequiredService<EditorViewModel>();
             var folder = StarterGameCopy.Create();
             try
             {
-                await shell.Projects.OpenProjectAsync(folder, TestContext.Current.CancellationToken);
+                await editor.OpenProjectAsync(folder, TestContext.Current.CancellationToken);
+                var shell = editor.Workspace!;
                 shell.ApplyEdit(EditorTestData.LocalizationEdit());
 
                 await shell.RevertCommand.ExecuteAsync();
@@ -43,11 +44,12 @@ public sealed class ShellFoundationTests
         AvaloniaTestHost.RunAsync(async () =>
         {
             using var provider = EditorComposition.Build(EditorTestData.Options(), new FakeEditorDialogs());
-            var shell = provider.GetRequiredService<ShellViewModel>();
+            var editor = provider.GetRequiredService<EditorViewModel>();
             var folder = StarterGameCopy.Create();
             try
             {
-                await shell.Projects.OpenProjectAsync(folder, TestContext.Current.CancellationToken);
+                await editor.OpenProjectAsync(folder, TestContext.Current.CancellationToken);
+                var shell = editor.Workspace!;
                 var rules = shell.Modules.OfType<RulesEditorViewModel>().Single();
                 var staged = 0;
                 rules.EditStaged += (_, _) => staged++;
@@ -75,11 +77,12 @@ public sealed class ShellFoundationTests
         {
             var dialogs = new FakeEditorDialogs { ConfirmResult = false };
             using var provider = EditorComposition.Build(EditorTestData.Options(), dialogs);
-            var shell = provider.GetRequiredService<ShellViewModel>();
+            var editor = provider.GetRequiredService<EditorViewModel>();
             var folder = StarterGameCopy.Create();
             try
             {
-                await shell.Projects.OpenProjectAsync(folder, TestContext.Current.CancellationToken);
+                await editor.OpenProjectAsync(folder, TestContext.Current.CancellationToken);
+                var shell = editor.Workspace!;
                 var maps = shell.Modules.OfType<MapEditorViewModel>().Single();
                 maps.Explorer.SelectedEntry = maps.Explorer.FilteredMaps.Single(map => map.Name == "Village house");
 

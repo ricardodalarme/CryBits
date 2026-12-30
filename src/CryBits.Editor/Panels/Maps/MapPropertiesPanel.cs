@@ -111,7 +111,7 @@ public sealed class MapPropertiesPanel : ViewModelBase
     private ImmutableRecordAdapter CreateMapPropertiesAdapter(MapDefinition definition)
     {
         var references = new FormReferenceChoices(
-            () => _draft.Session is { } session && session.TryGetDraftSnapshot(out var snapshot) ? snapshot : null,
+            () => _draft.Session.TryGetDraftSnapshot(out var snapshot) ? snapshot : null,
             _draft.AssetName,
             assetId => _assetImages is EditorAssetImageSource images ? images.FileOf(assetId) : null,
             MapReferenceChoices
@@ -221,11 +221,6 @@ public sealed class MapPropertiesPanel : ViewModelBase
         if ((ReferenceEquals(currentMap, nextMap) || ContentEquality.AreEqual(currentMap, nextMap)) && extra.Count == 0)
         {
             return currentMap;
-        }
-
-        if (_draft.Session is null)
-        {
-            throw new InvalidOperationException("Open a project before editing map properties.");
         }
 
         var edits = new List<WorkspaceEdit>(extra.Count + 1);

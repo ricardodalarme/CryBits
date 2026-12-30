@@ -23,25 +23,25 @@ public sealed partial class ShellWindow : Window
         // Coming back to the editor is when another program's changes matter.
         Activated += async (_, _) =>
         {
-            if (DataContext is ShellViewModel shell)
+            if (DataContext is EditorViewModel { Workspace: { } shell })
             {
                 await shell.Projects.ReloadIfChangedOutsideAsync();
             }
         };
     }
 
-    /// <summary>Creates the window for one shell view model.</summary>
-    public ShellWindow(ShellViewModel viewModel)
+    /// <summary>Creates the window for one editor.</summary>
+    public ShellWindow(EditorViewModel viewModel)
         : this()
     {
         DataContext = viewModel;
-        viewModel.Assistant.AttachWindow(this);
+        viewModel.Window = this;
     }
 
     private void OnUndoKeys(object? sender, KeyEventArgs e)
     {
         // A dialog owns the keyboard: nothing behind it saves, plays or undoes.
-        if (DataContext is ShellViewModel { DialogHost.IsOpen: true })
+        if (DataContext is EditorViewModel { DialogHost.IsOpen: true })
         {
             e.Handled =
                 e.Key == Key.F5
@@ -49,8 +49,19 @@ public sealed partial class ShellWindow : Window
             return;
         }
 
+        if (e.Key == Key.F5 && DataContext is EditorViewModel { Workspace.Playing.PlayCommand: var play })
+        {
+            if (play.CanExecute(null))
+            {
+                play.Execute(null);
+                e.Handled = true;
+            }
+
+            return;
+        }
+
         if (
-            DataContext is not ShellViewModel shell
+            DataContext is not EditorViewModel { Workspace: { } shell }
             || (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) == 0
         )
         {
@@ -89,7 +100,7 @@ public sealed partial class ShellWindow : Window
     protected override async void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e);
-        if (e.Cancel || DataContext is not ShellViewModel shell)
+        if (e.Cancel || DataContext is not EditorViewModel { Workspace: { } shell } editor)
         {
             return;
         }
@@ -108,7 +119,7 @@ public sealed partial class ShellWindow : Window
         }
 
         _asking = true;
-        var close = await shell.Projects.ConfirmCloseAsync();
+        var close = await editor.ConfirmCloseAsync();
         _asking = false;
         if (close)
         {

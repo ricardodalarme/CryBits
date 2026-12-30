@@ -37,8 +37,7 @@ public sealed class DefinitionEditorTests
     public void ItemForm_MapsTheTypedDefinitionIntoTheGeneratedFormAndBack()
     {
         using var session = CreateSession(out var gateway);
-        using var module = new DefinitionEditorViewModel();
-        module.AttachSession(session);
+        using var module = new DefinitionEditorViewModel(session);
         module.SelectedKind = ContentType.Of<ItemDefinition>();
 
         var form = module.Form<ItemDefinition>();
@@ -103,8 +102,7 @@ public sealed class DefinitionEditorTests
             )
         );
         using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
-        using var module = new DefinitionEditorViewModel();
-        module.AttachSession(session);
+        using var module = new DefinitionEditorViewModel(session);
         module.SelectedKind = ContentType.Of<ItemDefinition>();
 
         var form = module.Form<ItemDefinition>();
@@ -139,8 +137,7 @@ public sealed class DefinitionEditorTests
     public void NpcForm_UsesTheSpriteAndShopPickers()
     {
         using var session = CreateSession(out _);
-        using var module = new DefinitionEditorViewModel();
-        module.AttachSession(session);
+        using var module = new DefinitionEditorViewModel(session);
         module.SelectedKind = ContentType.Of<NpcDefinition>();
 
         var form = module.Form<NpcDefinition>();
@@ -197,8 +194,7 @@ public sealed class DefinitionEditorTests
         );
         var gateway = new FakeContentStore { BaseSnapshot = snapshot };
         using var session = new ProjectSession(snapshot, gateway);
-        using var module = new DefinitionEditorViewModel();
-        module.AttachSession(session);
+        using var module = new DefinitionEditorViewModel(session);
         module.SelectedKind = ContentType.Of<NpcDefinition>();
 
         Assert.Equal(
@@ -221,8 +217,7 @@ public sealed class DefinitionEditorTests
     public void ClassForm_ListsDraftMapsInTheStartMapPicker()
     {
         using var session = CreateSession(out _);
-        using var module = new DefinitionEditorViewModel();
-        module.AttachSession(session);
+        using var module = new DefinitionEditorViewModel(session);
         module.SelectedKind = ContentType.Of<ClassDefinition>();
 
         var form = module.Form<ClassDefinition>();
@@ -247,8 +242,7 @@ public sealed class DefinitionEditorTests
     public void NewDefinition_IsNotStagedUntilAFieldIsEditedAndReportsValidation()
     {
         using var session = CreateSession(out _);
-        using var module = new DefinitionEditorViewModel();
-        module.AttachSession(session);
+        using var module = new DefinitionEditorViewModel(session);
         module.SelectedKind = ContentType.Of<ItemDefinition>();
 
         module.StartNew();
@@ -279,8 +273,7 @@ public sealed class DefinitionEditorTests
     public void CreateUpdateRemove_StageTypedDefinitionEdits()
     {
         using var session = CreateSession(out _);
-        using var module = new DefinitionEditorViewModel();
-        module.AttachSession(session);
+        using var module = new DefinitionEditorViewModel(session);
         module.SelectedKind = ContentType.Of<ItemDefinition>();
 
         module.StartNew();
@@ -315,8 +308,7 @@ public sealed class DefinitionEditorTests
     public void UndoAndRedo_ReplayDefinitionEdits()
     {
         using var session = CreateSession(out _);
-        using var module = new DefinitionEditorViewModel();
-        module.AttachSession(session);
+        using var module = new DefinitionEditorViewModel(session);
         module.SelectedKind = ContentType.Of<ItemDefinition>();
 
         module.StartNew();
@@ -342,8 +334,7 @@ public sealed class DefinitionEditorTests
     public async Task Publish_ReplaysDefinitionEditsInApplicationOrder()
     {
         using var session = CreateSession(out var gateway);
-        using var module = new DefinitionEditorViewModel();
-        module.AttachSession(session);
+        using var module = new DefinitionEditorViewModel(session);
         module.SelectedKind = ContentType.Of<ItemDefinition>();
 
         module.StartNew();
@@ -378,8 +369,7 @@ public sealed class DefinitionEditorTests
     public void Diagnostics_UseTheDefinitionSourceAndNeverDuplicateValidatorRules()
     {
         using var session = CreateSession(out _);
-        using var module = new DefinitionEditorViewModel();
-        module.AttachSession(session);
+        using var module = new DefinitionEditorViewModel(session);
         module.SelectedKind = ContentType.Of<NpcDefinition>();
 
         module.StartNew();
@@ -398,8 +388,7 @@ public sealed class DefinitionEditorTests
     public void ShopStockAndNpcLoot_AreEditedAsRowsThatNameTheirItem()
     {
         using var session = CreateSession(out _);
-        using var module = new DefinitionEditorViewModel();
-        module.AttachSession(session);
+        using var module = new DefinitionEditorViewModel(session);
         module.Select(DocumentPath.Definition(EditorTestData.ShopId));
 
         var shopForm = module.Form<ShopDefinition>();
@@ -467,8 +456,7 @@ public sealed class DefinitionEditorTests
         using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
         await AvaloniaTestHost.Run(() =>
         {
-            using var module = new DefinitionEditorViewModel();
-            module.AttachSession(session);
+            using var module = new DefinitionEditorViewModel(session);
             module.SelectedKind = ContentType.Of<StatDefinition>();
             module.SelectedDefinition = module.Definitions.First(entry => entry.Id == luck.Id.Value);
             var window = new Window
@@ -514,8 +502,7 @@ public sealed class DefinitionEditorTests
     public void SelectedKindIndex_MapsEveryTabToItsForm()
     {
         using var session = CreateSession(out _);
-        using var module = new DefinitionEditorViewModel();
-        module.AttachSession(session);
+        using var module = new DefinitionEditorViewModel(session);
 
         Assert.Equal(
             [
@@ -579,8 +566,7 @@ public sealed class DefinitionEditorTests
     public void UnrelatedSessionChange_KeepsTheSelectedFormAndDraftIdentity()
     {
         using var session = CreateSession(out _);
-        using var module = new DefinitionEditorViewModel();
-        module.AttachSession(session);
+        using var module = new DefinitionEditorViewModel(session);
         module.SelectedKind = ContentType.Of<ItemDefinition>();
         var identity = module.Form<ItemDefinition>().Id;
 
@@ -600,8 +586,7 @@ public sealed class DefinitionEditorTests
     public void UndoOfTheEditedDefinition_ReloadsTheForm()
     {
         using var session = CreateSession(out _);
-        using var module = new DefinitionEditorViewModel();
-        module.AttachSession(session);
+        using var module = new DefinitionEditorViewModel(session);
         module.SelectedKind = ContentType.Of<ItemDefinition>();
 
         module.Form<ItemDefinition>().SetValue("Price", 99);
@@ -617,8 +602,7 @@ public sealed class DefinitionEditorTests
     public void NewNpc_DefaultsToAValidMovementSpeedAndRejectsZero()
     {
         using var session = CreateSession(out _);
-        using var module = new DefinitionEditorViewModel();
-        module.AttachSession(session);
+        using var module = new DefinitionEditorViewModel(session);
         module.SelectedKind = ContentType.Of<NpcDefinition>();
         module.StartNew();
 
@@ -634,8 +618,7 @@ public sealed class DefinitionEditorTests
     public void Select_RevealsTheDefinitionDocument()
     {
         using var session = CreateSession(out _);
-        using var module = new DefinitionEditorViewModel();
-        module.AttachSession(session);
+        using var module = new DefinitionEditorViewModel(session);
 
         Assert.True(module.Select(DocumentPath.Definition(EditorTestData.NpcId)));
         Assert.Equal(ContentType.Of<NpcDefinition>(), module.SelectedKind);
@@ -655,8 +638,7 @@ public sealed class DefinitionEditorTests
     public void GeneratedForm_UsesLabelsHelpRangesAndSearchableReferenceChoices()
     {
         using var session = CreateSession(out _);
-        using var module = new DefinitionEditorViewModel(assetName: _ => "health-potion.png");
-        module.AttachSession(session);
+        using var module = new DefinitionEditorViewModel(session, assetName: _ => "health-potion.png");
         module.SelectedKind = ContentType.Of<ItemDefinition>();
 
         var adapter = module.Form<ItemDefinition>().Adapter!;
@@ -697,8 +679,7 @@ public sealed class DefinitionEditorTests
         );
 
         using var session = CreateSession(out _);
-        using var module = new DefinitionEditorViewModel(registry: registry);
-        module.AttachSession(session);
+        using var module = new DefinitionEditorViewModel(session, registry: registry);
         module.SelectedKind = ContentType.Of<ItemDefinition>();
 
         Assert.Equal("Gold cost", module.Form<ItemDefinition>().Adapter!.GetProperties()["Price"]!.DisplayName);
@@ -725,8 +706,7 @@ public sealed class DefinitionEditorTests
             ]
         );
         registry.RegisterForm<ItemDefinition>(custom);
-        using var narrowed = new DefinitionEditorViewModel(registry: registry);
-        narrowed.AttachSession(session);
+        using var narrowed = new DefinitionEditorViewModel(session, registry: registry);
         narrowed.SelectedKind = ContentType.Of<ItemDefinition>();
         Assert.Single(narrowed.Form<ItemDefinition>().Fields);
         Assert.Equal("Name", narrowed.Form<ItemDefinition>().Fields[0].Name);
@@ -752,8 +732,7 @@ public sealed class DefinitionEditorTests
             baseSnapshot.Definitions.With(new DefinitionCatalog<SummonDefinition>([summon]))
         );
         using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
-        using var module = new DefinitionEditorViewModel();
-        module.AttachSession(session);
+        using var module = new DefinitionEditorViewModel(session);
         module.SelectedKind = ContentType.Of<SummonDefinition>();
         module.SelectedDefinition = module.Definitions.First(entry => entry.Id == id.Value);
 

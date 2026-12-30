@@ -86,10 +86,11 @@ public sealed class TilePickTests : IDisposable
             );
             services.AddSingleton<IEditorDialogs>(_dialogs);
             using var provider = services.BuildServiceProvider();
-            var shell = provider.GetRequiredService<ShellViewModel>();
+            var editor = provider.GetRequiredService<EditorViewModel>();
             var window = provider.GetRequiredService<ShellWindow>();
             window.Show();
-            await shell.Projects.OpenProjectAsync(_game, TestContext.Current.CancellationToken);
+            await editor.OpenProjectAsync(_game, TestContext.Current.CancellationToken);
+            var shell = editor.Workspace!;
             AvaloniaTestHost.Pump();
             await test(shell, window);
         });

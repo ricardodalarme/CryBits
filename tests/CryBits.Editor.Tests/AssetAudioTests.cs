@@ -64,10 +64,11 @@ public sealed class AssetAudioTests : IDisposable
             );
             services.AddSingleton<IEditorDialogs>(new FakeEditorDialogs());
             services.AddSingleton<IAudioOutput>(speakers);
-            services.AddSingleton<ShellViewModel>();
+            services.AddSingleton<EditorViewModel>();
             using var provider = services.BuildServiceProvider();
-            var shell = provider.GetRequiredService<ShellViewModel>();
-            await shell.Projects.OpenProjectAsync(_game, TestContext.Current.CancellationToken);
+            var editor = provider.GetRequiredService<EditorViewModel>();
+            await editor.OpenProjectAsync(_game, TestContext.Current.CancellationToken);
+            var shell = editor.Workspace!;
             var module = shell.Modules.OfType<AssetsViewModel>().Single();
             var player = module.Details.Player;
 

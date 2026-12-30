@@ -38,8 +38,9 @@ public sealed class ProjectFolderTests : IDisposable
         AvaloniaTestHost.RunAsync(async () =>
         {
             var ct = TestContext.Current.CancellationToken;
-            using var provider = Build(out var shell);
-            await shell.Projects.NewProjectAsync(Game, ct);
+            using var provider = Build(out var editor);
+            await editor.NewProjectAsync(Game, ct);
+            var shell = editor.Workspace!;
             Assert.Empty(_dialogs.Errors);
             var before = Snapshot();
 
@@ -56,10 +57,11 @@ public sealed class ProjectFolderTests : IDisposable
                 .Where(pair => pair.First != pair.Second);
             Assert.Equal("      \"price\": 40,", Assert.Single(changed).Second);
 
-            await shell.Projects.OpenProjectAsync(Game, ct);
+            await editor.OpenProjectAsync(Game, ct);
+            shell = editor.Workspace!;
             SelectPotion(shell);
             Assert.Equal(40, Module(shell).Form<ItemDefinition>().GetValue("Price"));
-            Assert.Equal([Path.GetFullPath(Game)], shell.Projects.RecentProjects);
+            Assert.Equal([Path.GetFullPath(Game)], editor.Start.Projects.Select(static row => row.Path));
         });
 
     [Fact]
@@ -67,8 +69,9 @@ public sealed class ProjectFolderTests : IDisposable
         AvaloniaTestHost.RunAsync(async () =>
         {
             var ct = TestContext.Current.CancellationToken;
-            using var provider = Build(out var shell);
-            await shell.Projects.NewProjectAsync(Game, ct);
+            using var provider = Build(out var editor);
+            await editor.NewProjectAsync(Game, ct);
+            var shell = editor.Workspace!;
             SetPrice(shell, 40);
             var picture = Path.Combine(_root, "hero.png");
             File.WriteAllBytes(picture, Picture(96, 128));
@@ -97,8 +100,9 @@ public sealed class ProjectFolderTests : IDisposable
         AvaloniaTestHost.RunAsync(async () =>
         {
             var ct = TestContext.Current.CancellationToken;
-            using var provider = Build(out var shell);
-            await shell.Projects.NewProjectAsync(Game, ct);
+            using var provider = Build(out var editor);
+            await editor.NewProjectAsync(Game, ct);
+            var shell = editor.Workspace!;
             var picture = Path.Combine(_root, "odd.png");
             File.WriteAllBytes(picture, Picture(101, 103));
             var before = Snapshot();
@@ -114,8 +118,9 @@ public sealed class ProjectFolderTests : IDisposable
         AvaloniaTestHost.RunAsync(async () =>
         {
             var ct = TestContext.Current.CancellationToken;
-            using var provider = Build(out var shell);
-            await shell.Projects.NewProjectAsync(Game, ct);
+            using var provider = Build(out var editor);
+            await editor.NewProjectAsync(Game, ct);
+            var shell = editor.Workspace!;
             var picture = Path.Combine(_root, "tiles.png");
             File.WriteAllBytes(picture, Picture(64, 64));
             var blocker = Path.Combine(Game, "assets.json.tmp");
@@ -166,8 +171,9 @@ public sealed class ProjectFolderTests : IDisposable
         AvaloniaTestHost.RunAsync(async () =>
         {
             var ct = TestContext.Current.CancellationToken;
-            using var provider = Build(out var shell);
-            await shell.Projects.NewProjectAsync(Game, ct);
+            using var provider = Build(out var editor);
+            await editor.NewProjectAsync(Game, ct);
+            var shell = editor.Workspace!;
             var first = Path.Combine(Game, "localization", "en.json");
             var second = Path.Combine(Game, "localization", "more.json");
             File.WriteAllText(
@@ -189,8 +195,9 @@ public sealed class ProjectFolderTests : IDisposable
     public Task A_new_locale_does_not_replace_a_file_of_another() =>
         AvaloniaTestHost.RunAsync(async () =>
         {
-            using var provider = Build(out var shell);
-            await shell.Projects.NewProjectAsync(Game, TestContext.Current.CancellationToken);
+            using var provider = Build(out var editor);
+            await editor.NewProjectAsync(Game, TestContext.Current.CancellationToken);
+            var shell = editor.Workspace!;
             var taken = Path.Combine(Game, "localization", "fr.json");
             var german = /*lang=json,strict*/
                 "{ \"locale\": \"de\", \"entries\": { \"a\": \"A\" } }";
@@ -238,8 +245,9 @@ public sealed class ProjectFolderTests : IDisposable
         AvaloniaTestHost.RunAsync(async () =>
         {
             var ct = TestContext.Current.CancellationToken;
-            using var provider = Build(out var shell);
-            await shell.Projects.NewProjectAsync(Game, ct);
+            using var provider = Build(out var editor);
+            await editor.NewProjectAsync(Game, ct);
+            var shell = editor.Workspace!;
             SetPrice(shell, 40);
             var outside = File.ReadAllText(PotionFile).Replace("\"maxStack\": 99", "\"maxStack\": 12");
             File.WriteAllText(PotionFile, outside);
@@ -260,12 +268,12 @@ public sealed class ProjectFolderTests : IDisposable
         {
             Directory.CreateDirectory(Game);
             File.WriteAllText(Path.Combine(Game, "keep.txt"), "mine");
-            using var provider = Build(out var shell);
+            using var provider = Build(out var editor);
 
-            await shell.Projects.NewProjectAsync(Game, TestContext.Current.CancellationToken);
+            await editor.NewProjectAsync(Game, TestContext.Current.CancellationToken);
 
-            Assert.Contains("not empty", Assert.Single(_dialogs.Errors).Message);
-            Assert.False(shell.IsWorkspaceOpen);
+            Assert.Contains("not empty", editor.Start.Error);
+            Assert.Null(editor.Workspace);
             Assert.Single(Directory.EnumerateFileSystemEntries(Game));
         });
 
@@ -273,12 +281,13 @@ public sealed class ProjectFolderTests : IDisposable
     public Task The_open_project_renders() =>
         AvaloniaTestHost.RunAsync(async () =>
         {
-            using var provider = Build(out var shell);
+            using var provider = Build(out var editor);
             var window = provider.GetRequiredService<ShellWindow>();
             window.Width = 1440;
             window.Height = 900;
             window.Show();
-            await shell.Projects.NewProjectAsync(Game, TestContext.Current.CancellationToken);
+            await editor.NewProjectAsync(Game, TestContext.Current.CancellationToken);
+            var shell = editor.Workspace!;
             shell.SelectedModule = shell.Modules.Single(static module => module.Id == "definitions");
             SetPrice(shell, 40);
             AvaloniaTestHost.Pump();
@@ -319,7 +328,7 @@ public sealed class ProjectFolderTests : IDisposable
             StringComparer.Ordinal
         );
 
-    private ServiceProvider Build(out ShellViewModel shell)
+    private ServiceProvider Build(out EditorViewModel editor)
     {
         var services = new ServiceCollection();
         services.AddSingleton(
@@ -330,10 +339,10 @@ public sealed class ProjectFolderTests : IDisposable
             }
         );
         services.AddSingleton<IEditorDialogs>(_dialogs);
-        services.AddSingleton<ShellViewModel>();
+        services.AddSingleton<EditorViewModel>();
         services.AddSingleton<ShellWindow>();
         var provider = services.BuildServiceProvider();
-        shell = provider.GetRequiredService<ShellViewModel>();
+        editor = provider.GetRequiredService<EditorViewModel>();
         return provider;
     }
 }

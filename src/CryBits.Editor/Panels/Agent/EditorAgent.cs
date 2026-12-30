@@ -15,6 +15,7 @@ using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Panels.Shell;
+using CryBits.Editor.Panels.Start;
 using CryBits.Editor.Ui.Controls;
 using CryBits.Editor.Ui.Dialogs;
 
@@ -32,7 +33,7 @@ namespace CryBits.Editor.Panels.Agent;
 public sealed class EditorAgent
 {
     private readonly ShellWindow _window;
-    private readonly ShellViewModel _shell;
+    private readonly EditorViewModel _editor;
     private readonly EditorAgentDialogs _dialogs;
     private readonly bool _headless;
     private readonly Dictionary<Control, string> _names = [];
@@ -40,13 +41,13 @@ public sealed class EditorAgent
 
     /// <summary>Creates the agent over a shown shell window.</summary>
     /// <param name="window">The editor shell window.</param>
-    /// <param name="shell">Its shell view model.</param>
+    /// <param name="editor">Its editor view model.</param>
     /// <param name="dialogs">The non-blocking dialogs.</param>
     /// <param name="headless">Whether the window runs on the Avalonia headless platform.</param>
-    public EditorAgent(ShellWindow window, ShellViewModel shell, EditorAgentDialogs dialogs, bool headless = true)
+    public EditorAgent(ShellWindow window, EditorViewModel editor, EditorAgentDialogs dialogs, bool headless = true)
     {
         _window = window;
-        _shell = shell;
+        _editor = editor;
         _dialogs = dialogs;
         _headless = headless;
     }
@@ -69,25 +70,18 @@ public sealed class EditorAgent
         }
 
         _dialogs.Clear();
-        await _shell.Projects.OpenProjectAsync(full, ct).ConfigureAwait(true);
+        var opened = await _editor.OpenProjectAsync(full, ct).ConfigureAwait(true);
         await WaitIdleAsync(ct).ConfigureAwait(true);
+        if (!opened)
+        {
+            throw new InvalidOperationException(
+                _editor.Start.Error ?? $"cannot open project '{full}': {_editor.Workspace?.StatusMessage}"
+            );
+        }
+
         if (_dialogs.LastError is { } error)
         {
             throw new InvalidOperationException(error);
-        }
-
-        var opened = _shell.Projects.ProjectPath is { } project
-            ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(project))
-            : null;
-        if (
-            !string.Equals(
-                opened,
-                full,
-                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal
-            )
-        )
-        {
-            throw new InvalidOperationException($"cannot open project '{full}': {_shell.StatusMessage}");
         }
 
         return Capture();
@@ -429,8 +423,9 @@ public sealed class EditorAgent
             throw new InvalidOperationException("create_map: a map name is required.");
         }
 
-        var maps = _shell.MapModule;
-        _shell.SelectedModule = maps;
+        var shell = Workspace;
+        var maps = shell.MapModule;
+        shell.SelectedModule = maps;
         maps.Explorer.NewMapName = name.Trim();
         maps.Explorer.NewMapWidth = width;
         maps.Explorer.NewMapHeight = height;
@@ -469,8 +464,9 @@ public sealed class EditorAgent
             throw new InvalidOperationException("paint_tiles: width and height must be positive.");
         }
 
-        var maps = _shell.MapModule;
-        _shell.SelectedModule = maps;
+        var shell = Workspace;
+        var maps = shell.MapModule;
+        shell.SelectedModule = maps;
         if (maps.Brush.Entries.Count == 0)
         {
             throw new InvalidOperationException("paint_tiles: the map has no tileset palette.");
@@ -591,20 +587,35 @@ public sealed class EditorAgent
             );
         }
 
-        var state = new EditorState(
-            _shell.Projects.ProjectPath,
-            _shell.SelectedModule?.Id,
-            _shell.Checking.WorkspaceTitle,
-            _shell.StatusMessage,
-            _shell.Checking.IsDirty,
-            _shell.Checking.DirtySummary,
-            _shell.Checking.ValidationSummary,
-            _shell.Checking.ErrorCount,
-            _shell.Checking.WarningCount,
-            _shell.IsBusy,
-            _shell.Checking.IsValidating,
-            [.. _shell.Checking.Diagnostics.Take(30).Select(static d => $"{d.Severity} {d.Code}: {d.Message}")]
-        );
+        var state = _editor.Workspace is { } shell
+            ? new EditorState(
+                shell.Projects.ProjectPath,
+                shell.SelectedModule?.Id,
+                shell.Checking.WorkspaceTitle,
+                shell.StatusMessage,
+                shell.Checking.IsDirty,
+                shell.Checking.DirtySummary,
+                shell.Checking.ValidationSummary,
+                shell.Checking.ErrorCount,
+                shell.Checking.WarningCount,
+                shell.IsBusy,
+                shell.Checking.IsValidating,
+                [.. shell.Checking.Diagnostics.Take(30).Select(static d => $"{d.Severity} {d.Code}: {d.Message}")]
+            )
+            : new EditorState(
+                null,
+                null,
+                "Start screen",
+                _editor.Start.Error ?? "No project is open.",
+                false,
+                string.Empty,
+                string.Empty,
+                0,
+                0,
+                _editor.IsBusy,
+                false,
+                []
+            );
         return new EditorSnapshot(state, controls);
     }
 
@@ -616,7 +627,7 @@ public sealed class EditorAgent
         {
             ct.ThrowIfCancellationRequested();
             Pump();
-            if (!_shell.IsBusy && !_shell.Checking.IsValidating)
+            if (!_editor.IsBusy && _editor.Workspace is not { IsBusy: true } and not { Checking.IsValidating: true })
             {
                 quiet += 25;
                 if (quiet >= 100)
@@ -634,6 +645,9 @@ public sealed class EditorAgent
 
         Pump();
     }
+
+    private ShellViewModel Workspace =>
+        _editor.Workspace ?? throw new InvalidOperationException("No project is open. Use editor_open_project.");
 
     private void Pump()
     {
@@ -831,7 +845,7 @@ public sealed class EditorAgent
                 text,
             Button { Content: string text } => text,
             TabItem tab => Header(tab),
-            ListBoxItem { DataContext: RecentProjectRow row } => row.Name,
+            ListBoxItem { DataContext: RecentProjectRow row } => row.AutomationName,
             ListBoxItem item => string.IsNullOrWhiteSpace(FirstText(item))
                 ? DataLabel(item.DataContext)
                 : FirstText(item),
@@ -881,7 +895,7 @@ public sealed class EditorAgent
             EditorModuleViewModel module => module.Title,
             MapPaletteEntry entry => entry.DisplayText,
             PickerItem item => item.Name,
-            RecentProjectRow row => row.Name,
+            RecentProjectRow row => row.AutomationName,
             string text => text,
             ContentControl { Content: string content } => content,
             Control control => FirstText(control),

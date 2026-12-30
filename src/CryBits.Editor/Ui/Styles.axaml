@@ -4,6 +4,10 @@
   xmlns:nox="using:Nox.Avalonia"
   xmlns:pg="using:Avalonia.PropertyGrid.Controls"
 >
+  <Styles.Resources>
+    <SolidColorBrush x:Key="CryBitsLogoBrush" Color="#FF6B5E" />
+  </Styles.Resources>
+
   <!-- bars that frame the window -->
   <Style Selector="Border.bar">
     <Setter Property="Background" Value="{DynamicResource NoxSurface1Brush}" />

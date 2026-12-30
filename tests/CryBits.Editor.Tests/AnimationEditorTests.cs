@@ -31,8 +31,9 @@ public sealed class AnimationEditorTests : IDisposable
         {
             var ct = TestContext.Current.CancellationToken;
             var game = Path.Combine(_root, "game");
-            using var provider = Build(out var shell);
-            await shell.Projects.NewProjectAsync(game, ct);
+            using var provider = Build(out var editor);
+            await editor.NewProjectAsync(game, ct);
+            var shell = editor.Workspace!;
 
             await shell.Assets.ImportAssetAsync(Picture("$hero.png", 96, 128), AssetUse.Character);
             await shell.Assets.ImportAssetAsync(Picture("xp.png", 128, 192), AssetUse.Character);
@@ -54,8 +55,9 @@ public sealed class AnimationEditorTests : IDisposable
             var ct = TestContext.Current.CancellationToken;
             var game = StarterGameCopy.Create();
             var manifest = Path.Combine(game, "assets.json");
-            using var provider = Build(out var shell);
-            await shell.Projects.OpenProjectAsync(game, ct);
+            using var provider = Build(out var editor);
+            await editor.OpenProjectAsync(game, ct);
+            var shell = editor.Workspace!;
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
             var written = File.ReadAllText(manifest);
 
@@ -101,8 +103,9 @@ public sealed class AnimationEditorTests : IDisposable
         {
             var ct = TestContext.Current.CancellationToken;
             var game = StarterGameCopy.Create();
-            using var provider = Build(out var shell);
-            await shell.Projects.OpenProjectAsync(game, ct);
+            using var provider = Build(out var editor);
+            await editor.OpenProjectAsync(game, ct);
+            var shell = editor.Workspace!;
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
             module.Cutter.SelectedSheet = module.Cutter.Sheets.Single(sheet => sheet.Name == "knight.png");
             var others = SheetPatterns.Read(module.Preview.Shown!).ToDictionary(clip => clip.Name);
@@ -167,8 +170,9 @@ public sealed class AnimationEditorTests : IDisposable
         {
             var ct = TestContext.Current.CancellationToken;
             var game = StarterGameCopy.Create();
-            using var provider = Build(out var shell);
-            await shell.Projects.OpenProjectAsync(game, ct);
+            using var provider = Build(out var editor);
+            await editor.OpenProjectAsync(game, ct);
+            var shell = editor.Workspace!;
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
             module.Cutter.SelectedSheet = module.Cutter.Sheets.Single(sheet => sheet.Name == "knight.png");
 
@@ -197,8 +201,9 @@ public sealed class AnimationEditorTests : IDisposable
         {
             var ct = TestContext.Current.CancellationToken;
             var game = StarterGameCopy.Create();
-            using var provider = Build(out var shell);
-            await shell.Projects.OpenProjectAsync(game, ct);
+            using var provider = Build(out var editor);
+            await editor.OpenProjectAsync(game, ct);
+            var shell = editor.Workspace!;
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
             module.Cutter.SelectedSheet = module.Cutter.Sheets.Single(sheet => sheet.Name == "knight.png");
             Assert.False(module.Timeline.MirrorCommand.CanExecute(null));
@@ -222,8 +227,9 @@ public sealed class AnimationEditorTests : IDisposable
         {
             var ct = TestContext.Current.CancellationToken;
             var game = Path.Combine(_root, "game");
-            using var provider = Build(out var shell);
-            await shell.Projects.NewProjectAsync(game, ct);
+            using var provider = Build(out var editor);
+            await editor.NewProjectAsync(game, ct);
+            var shell = editor.Workspace!;
             await shell.Assets.ImportAssetAsync(Picture("gaps.png", 54, 72), AssetUse.Character);
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
             module.Cutter.Pattern = module.Cutter.Patterns.Single(pattern => pattern.Kind == SheetPatternKind.Walk3x4);
@@ -250,13 +256,14 @@ public sealed class AnimationEditorTests : IDisposable
         {
             var ct = TestContext.Current.CancellationToken;
             var game = StarterGameCopy.Create();
-            using var provider = Build(out var shell);
-            await shell.Projects.OpenProjectAsync(game, ct);
+            using var provider = Build(out var editor);
+            await editor.OpenProjectAsync(game, ct);
+            var shell = editor.Workspace!;
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
             shell.SelectedModule = module;
             var window = new ShellWindow
             {
-                DataContext = shell,
+                DataContext = editor,
                 Width = 1440,
                 Height = 900,
             };
@@ -289,8 +296,9 @@ public sealed class AnimationEditorTests : IDisposable
         {
             var ct = TestContext.Current.CancellationToken;
             var game = StarterGameCopy.Create();
-            using var provider = Build(out var shell);
-            await shell.Projects.OpenProjectAsync(game, ct);
+            using var provider = Build(out var editor);
+            await editor.OpenProjectAsync(game, ct);
+            var shell = editor.Workspace!;
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
             module.Cutter.SelectedSheet = module.Cutter.Sheets.Single(sheet => sheet.Name == "knight.png");
             module.ClipList.SelectedClip = "attack";
@@ -348,8 +356,9 @@ public sealed class AnimationEditorTests : IDisposable
         {
             var ct = TestContext.Current.CancellationToken;
             var game = StarterGameCopy.Create();
-            using var provider = Build(out var shell);
-            await shell.Projects.OpenProjectAsync(game, ct);
+            using var provider = Build(out var editor);
+            await editor.OpenProjectAsync(game, ct);
+            var shell = editor.Workspace!;
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
             module.Cutter.SelectedSheet = module.Cutter.Sheets.Single(sheet => sheet.Name == "knight.png");
             module.ClipList.SelectedClip = "attack";
@@ -401,8 +410,9 @@ public sealed class AnimationEditorTests : IDisposable
         {
             var ct = TestContext.Current.CancellationToken;
             var game = StarterGameCopy.Create();
-            using var provider = Build(out var shell);
-            await shell.Projects.OpenProjectAsync(game, ct);
+            using var provider = Build(out var editor);
+            await editor.OpenProjectAsync(game, ct);
+            var shell = editor.Workspace!;
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
             module.Cutter.SelectedSheet = module.Cutter.Sheets.Single(sheet => sheet.Name == "knight.png");
             module.ClipList.SelectedClip = "attack";
@@ -439,8 +449,9 @@ public sealed class AnimationEditorTests : IDisposable
         {
             var ct = TestContext.Current.CancellationToken;
             var game = StarterGameCopy.Create();
-            using var provider = Build(out var shell);
-            await shell.Projects.OpenProjectAsync(game, ct);
+            using var provider = Build(out var editor);
+            await editor.OpenProjectAsync(game, ct);
+            var shell = editor.Workspace!;
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
             module.Cutter.SelectedSheet = module.Cutter.Sheets.Single(sheet => sheet.Name == "knight.png");
             module.ClipList.SelectedClip = "walk";
@@ -479,8 +490,9 @@ public sealed class AnimationEditorTests : IDisposable
         {
             var ct = TestContext.Current.CancellationToken;
             var game = StarterGameCopy.Create();
-            using var provider = Build(out var shell);
-            await shell.Projects.OpenProjectAsync(game, ct);
+            using var provider = Build(out var editor);
+            await editor.OpenProjectAsync(game, ct);
+            var shell = editor.Workspace!;
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
             string[] files =
             [
@@ -525,8 +537,9 @@ public sealed class AnimationEditorTests : IDisposable
         {
             var ct = TestContext.Current.CancellationToken;
             var game = StarterGameCopy.Create();
-            using var provider = Build(out var shell);
-            await shell.Projects.OpenProjectAsync(game, ct);
+            using var provider = Build(out var editor);
+            await editor.OpenProjectAsync(game, ct);
+            var shell = editor.Workspace!;
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
             shell.SelectedModule = module;
             module.Cutter.SelectedSheet = module.Cutter.Sheets.Single(sheet => sheet.Name == "knight.png");
@@ -536,7 +549,7 @@ public sealed class AnimationEditorTests : IDisposable
 
             var window = new ShellWindow
             {
-                DataContext = shell,
+                DataContext = editor,
                 Width = 1440,
                 Height = 900,
             };
@@ -566,7 +579,7 @@ public sealed class AnimationEditorTests : IDisposable
         return path;
     }
 
-    private ServiceProvider Build(out ShellViewModel shell)
+    private ServiceProvider Build(out EditorViewModel editor)
     {
         var services = new ServiceCollection();
         services.AddSingleton(
@@ -577,9 +590,9 @@ public sealed class AnimationEditorTests : IDisposable
             }
         );
         services.AddSingleton<IEditorDialogs>(_dialogs);
-        services.AddSingleton<ShellViewModel>();
+        services.AddSingleton<EditorViewModel>();
         var provider = services.BuildServiceProvider();
-        shell = provider.GetRequiredService<ShellViewModel>();
+        editor = provider.GetRequiredService<EditorViewModel>();
         return provider;
     }
 

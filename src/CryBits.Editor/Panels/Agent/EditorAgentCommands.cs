@@ -21,7 +21,7 @@ internal sealed class EditorAgentCommands
     };
 
     private readonly EditorAgent _agent;
-    private readonly ShellViewModel _shell;
+    private readonly EditorViewModel _editor;
     private readonly EditorAgentDialogs _dialogs;
     private readonly Action<string>? _activity;
     private readonly bool _allowOpen;
@@ -29,20 +29,20 @@ internal sealed class EditorAgentCommands
 
     /// <summary>Creates the command handler over a driven editor.</summary>
     /// <param name="agent">The agent that clicks and types in the window.</param>
-    /// <param name="shell">The shell view model.</param>
+    /// <param name="editor">The editor view model.</param>
     /// <param name="dialogs">The non-blocking dialogs the agent answers.</param>
     /// <param name="activity">Receives what the live assistant is doing, or <see langword="null"/> for none.</param>
     /// <param name="allowOpen">Whether the <c>open</c> command is allowed.</param>
     internal EditorAgentCommands(
         EditorAgent agent,
-        ShellViewModel shell,
+        EditorViewModel editor,
         EditorAgentDialogs dialogs,
         Action<string>? activity = null,
         bool allowOpen = false
     )
     {
         _agent = agent;
-        _shell = shell;
+        _editor = editor;
         _dialogs = dialogs;
         _activity = activity;
         _allowOpen = allowOpen;
@@ -148,12 +148,12 @@ internal sealed class EditorAgentCommands
             case "begin_group":
             {
                 var label = OptionalString(request, "label") ?? "Working";
-                _shell.Assistant.BeginUndoGroup(label);
+                Workspace.Assistant.BeginUndoGroup(label);
                 return new JsonObject { ["grouped"] = true, ["label"] = label };
             }
             case "end_group":
             {
-                _shell.Assistant.EndUndoGroup();
+                Workspace.Assistant.EndUndoGroup();
                 return new JsonObject { ["grouped"] = false };
             }
             case "create_map":
@@ -191,6 +191,9 @@ internal sealed class EditorAgentCommands
     /// <returns>The JSON node.</returns>
     internal static JsonNode Serialize(EditorSnapshot snapshot) =>
         JsonSerializer.SerializeToNode(snapshot, Json) ?? new JsonObject();
+
+    private ShellViewModel Workspace =>
+        _editor.Workspace ?? throw new InvalidOperationException("No project is open. Use editor_open_project.");
 
     private void Activity(string activity) => _activity?.Invoke(activity);
 

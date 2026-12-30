@@ -22,9 +22,6 @@
     <DataTemplate DataType="dialogs:NewProjectDialog">
       <views:NewProjectDialogView />
     </DataTemplate>
-    <DataTemplate DataType="dialogs:OpenProjectDialog">
-      <views:OpenProjectDialogView />
-    </DataTemplate>
     <DataTemplate DataType="dialogs:NewMapDialog">
       <views:NewMapDialogView />
     </DataTemplate>

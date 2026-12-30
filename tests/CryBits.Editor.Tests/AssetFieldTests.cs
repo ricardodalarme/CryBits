@@ -3,6 +3,7 @@ using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions.Items;
 using CryBits.Content.Definitions.Spells;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Workspace;
@@ -42,7 +43,8 @@ public sealed class AssetFieldTests
     [Fact]
     public void EveryAssetFieldOfEveryKind_SaysWhichFilesItTakes()
     {
-        using var module = new DefinitionEditorViewModel();
+        var session = new ProjectSession(EditorTestData.EmptyBase(), new FakeContentStore());
+        using var module = new DefinitionEditorViewModel(session);
         var open = new List<string>();
         var found = 0;
 

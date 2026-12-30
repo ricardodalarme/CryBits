@@ -9,14 +9,15 @@ namespace CryBits.Editor.Panels.Rules;
 /// <summary>Edits <c>rules.json</c>: its numbers and the damage formula, with tools to try them.</summary>
 public sealed class RulesEditorViewModel : EditorModuleViewModel
 {
-    private IProjectSession? _session;
+    private IProjectSession _session;
     private GameRules _rules = GameRules.Default;
     private IReadOnlyList<VariableDefinition> _variables = [];
 
     /// <summary>Creates the module.</summary>
-    public RulesEditorViewModel()
+    public RulesEditorViewModel(IProjectSession session)
         : base("rules", "Rules", "Settings and the damage formula. A thousand ‰ is 100%.")
     {
+        _session = session;
         Settings = new RuleSettingsViewModel(Write);
         Formula = new DamageFormulaViewModel(StageFormula);
         Tester = new FormulaTesterViewModel();
@@ -25,6 +26,8 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
         Formula.Changed += (_, _) => Preview();
         Tester.Changed += (_, _) => Hit.Refresh();
         Experience.Load(_rules);
+        _session.StateChanged += OnStateChanged;
+        Load();
         Preview();
     }
 
@@ -53,7 +56,7 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
     /// <param name="session">The session the shell owns.</param>
     public override void AttachSession(IProjectSession session)
     {
-        _session?.StateChanged -= OnStateChanged;
+        _session.StateChanged -= OnStateChanged;
 
         _session = session;
         _session.StateChanged += OnStateChanged;
@@ -66,7 +69,7 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
 
     private void Load()
     {
-        if (_session?.TryGetDraftSnapshot(out var snapshot) == true)
+        if (_session.TryGetDraftSnapshot(out var snapshot))
         {
             _rules = snapshot.Rules;
             _variables = snapshot.Definitions.Get<VariableDefinition>().Items;
@@ -84,11 +87,6 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
 
     private bool StageFormula(string? text)
     {
-        if (_session is null)
-        {
-            return false;
-        }
-
         _session.Apply(new SetRuleEdit(_rules with { Combat = _rules.Combat with { DamageFormula = text } }));
         Status = "Edit staged.";
         RaiseEditStaged();
@@ -97,11 +95,6 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
 
     private void Write(RuleField field, Func<GameRules, int, GameRules> write, int value)
     {
-        if (_session is null)
-        {
-            return;
-        }
-
         try
         {
             _session.Apply(new SetRuleEdit(write(_rules, value)));

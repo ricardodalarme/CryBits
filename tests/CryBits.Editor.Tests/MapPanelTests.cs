@@ -106,8 +106,7 @@ public sealed class MapPanelTests
 
     private static MapEditorViewModel Module(ProjectSession session)
     {
-        var module = new MapEditorViewModel();
-        module.AttachSession(session);
+        var module = new MapEditorViewModel(session);
         return module;
     }
 

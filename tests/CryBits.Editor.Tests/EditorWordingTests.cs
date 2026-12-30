@@ -76,12 +76,13 @@ public sealed class EditorWordingTests
                 var ct = TestContext.Current.CancellationToken;
                 var dialogs = new EditorAgentDialogs();
                 using var provider = EditorComposition.Build(EditorTestData.Options(), dialogs);
-                var shell = provider.GetRequiredService<ShellViewModel>();
+                var editor = provider.GetRequiredService<EditorViewModel>();
                 var window = provider.GetRequiredService<ShellWindow>();
                 window.Show();
                 AvaloniaTestHost.Pump();
-                var agent = new EditorAgent(window, shell, dialogs);
+                var agent = new EditorAgent(window, editor, dialogs);
                 await agent.OpenAsync(folder, ct);
+                var shell = editor.Workspace!;
                 await agent.ChooseAsync("Modules", "Definitions", ct);
                 await agent.ClickAsync("Items", ct);
                 await agent.ClickAsync("Short sword", ct);

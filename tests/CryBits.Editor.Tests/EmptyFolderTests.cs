@@ -46,10 +46,11 @@ public sealed class EmptyFolderTests : IDisposable
             );
             services.AddSingleton<IEditorDialogs>(dialogs);
             using var provider = services.BuildServiceProvider();
-            var shell = provider.GetRequiredService<ShellViewModel>();
+            var editor = provider.GetRequiredService<EditorViewModel>();
             var window = provider.GetRequiredService<ShellWindow>();
             window.Show();
-            await shell.Projects.NewProjectAsync(_game, ct);
+            await editor.NewProjectAsync(_game, ct);
+            var shell = editor.Workspace!;
             var maps = Module<MapEditorViewModel>(shell);
             var tilesets = Module<TilesetEditorViewModel>(shell);
             var definitions = Module<DefinitionEditorViewModel>(shell);

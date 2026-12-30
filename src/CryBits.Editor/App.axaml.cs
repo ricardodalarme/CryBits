@@ -27,7 +27,13 @@ public sealed class App : Application
         )
         {
             var services = EditorComposition.Build();
-            desktop.MainWindow = services.GetRequiredService<ShellWindow>();
+            var window = services.GetRequiredService<ShellWindow>();
+            var editor = services.GetRequiredService<EditorViewModel>();
+            var requested = desktop.Args?.FirstOrDefault(static argument =>
+                !argument.StartsWith('-', StringComparison.Ordinal)
+            );
+            window.Opened += async (_, _) => await editor.StartAsync(requested);
+            desktop.MainWindow = window;
             desktop.Exit += (_, _) => services.Dispose();
 
             if (OperatingSystem.IsMacOS())

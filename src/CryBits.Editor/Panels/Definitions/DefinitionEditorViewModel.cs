@@ -44,7 +44,7 @@ public sealed partial class DefinitionEditorViewModel : EditorModuleViewModel, I
     private readonly DefinitionKindCatalog _catalog;
     private readonly DefinitionEditorContext _context;
 
-    private IProjectSession? _session;
+    private IProjectSession _session;
     private ContentSnapshot? _draft;
     private ContentType _kind = ContentType.Of<ItemDefinition>();
     private DefinitionListEntry? _selected;
@@ -55,7 +55,8 @@ public sealed partial class DefinitionEditorViewModel : EditorModuleViewModel, I
     private bool _flushing;
     private string _search = string.Empty;
 
-    /// <summary>Creates the Definitions module.</summary>
+    /// <summary>Creates the Definitions module of one open game.</summary>
+    /// <param name="session">The session to read and edit through.</param>
     /// <param name="assetName">Maps an asset identity to the file name shown in pickers.</param>
     /// <param name="registry">The form registry; the editor default when <see langword="null"/>.</param>
     /// <param name="assetThumbnail">Maps an asset identity to an image file preview.</param>
@@ -63,6 +64,7 @@ public sealed partial class DefinitionEditorViewModel : EditorModuleViewModel, I
     /// <param name="projectFolder">The open game folder, where graph places are kept.</param>
     /// <param name="kinds">The definition kinds; the built-in ones when <see langword="null"/>.</param>
     public DefinitionEditorViewModel(
+        IProjectSession session,
         Func<AssetId, string?>? assetName = null,
         DefinitionFormRegistry? registry = null,
         Func<AssetId, string?>? assetThumbnail = null,
@@ -72,12 +74,13 @@ public sealed partial class DefinitionEditorViewModel : EditorModuleViewModel, I
     )
         : base("definitions", "Definitions", "Edit classes, items, NPCs, shops, quests and dialogues.")
     {
+        _session = session;
         _catalog = kinds ?? DefinitionKindCatalog.BuiltIn;
         _context = new DefinitionEditorContext
         {
             Draft = () => _draft,
             Dialogs = () => Dialogs,
-            UndoGroup = () => _session?.BeginUndoGroup(),
+            UndoGroup = () => _session.BeginUndoGroup(),
             Forms = registry ?? DefinitionFormRegistry.Default,
             Images = images ?? EditorAssetImageSource.Empty,
             AssetName = assetName,
@@ -87,15 +90,16 @@ public sealed partial class DefinitionEditorViewModel : EditorModuleViewModel, I
         };
         Tree.Chosen += kind => SelectedKind = kind;
         Tree.Show(_catalog, _kinds, _kind);
-        NewCommand = new RelayCommand(StartNew, () => _session is not null);
-        SaveCommand = new RelayCommand(Save, () => _session is not null);
+        NewCommand = new RelayCommand(StartNew);
+        SaveCommand = new RelayCommand(Save);
         DeleteCommand = new AsyncRelayCommand(
             RequestDeleteAsync,
-            () => _session is not null && SelectedDefinition is not null,
+            () => SelectedDefinition is not null,
             exception => Status = exception.Message
         );
-        NewFromPresetCommand = new RelayCommand(NewFromPreset, () => _session is not null);
-        DuplicateCommand = new RelayCommand(Duplicate, () => _session is not null && SelectedDefinition is not null);
+        NewFromPresetCommand = new RelayCommand(NewFromPreset);
+        DuplicateCommand = new RelayCommand(Duplicate, () => SelectedDefinition is not null);
+        Follow();
     }
 
     /// <summary>The kinds in their groups.</summary>

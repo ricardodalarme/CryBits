@@ -3,91 +3,73 @@ using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
-using CryBits.Editor.Audio;
 using CryBits.Editor.Panels.Animations;
 using CryBits.Editor.Panels.Assets;
 using CryBits.Editor.Panels.Definitions;
-using CryBits.Editor.Panels.Definitions.Kinds;
 using CryBits.Editor.Panels.Localization;
 using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Panels.Rules;
 using CryBits.Editor.Panels.Tilesets;
 using CryBits.Editor.Panels.Validation;
-using CryBits.Editor.Play;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Ui.Dialogs;
 using CryBits.Editor.Ui.Dialogs.Picking;
 using CryBits.Editor.Ui.Navigation;
-using CryBits.Editor.Workspace;
 
 namespace CryBits.Editor.Panels.Shell;
 
 /// <summary>
-/// The shell view model: the open game, its panels, edits, validation and commands.
+/// The workspace of one open project: its panels, edits, validation and commands.
 /// </summary>
 /// <remarks>
-/// The shell owns one <see cref="IProjectSession"/> at a time. Opening and saving, checking and
-/// navigation, playing, and the assistant each live in their own class; the shell forwards their
-/// public surface to the window.
+/// Saving, checking and navigation, playing, and the assistant each live in their own class; the
+/// workspace forwards their public surface to the window. Another project gets another workspace.
 /// </remarks>
-public sealed partial class ShellViewModel : ViewModelBase, IDisposable, IStatusLine
+public sealed partial class ShellViewModel : ViewModelBase, IDisposable
 {
-    string IStatusLine.StatusMessage
-    {
-        set => StatusMessage = value;
-    }
-
+    private readonly EditorViewModel _editor;
     private readonly EditorAssetImageSource _images = new();
-    private readonly RulesEditorViewModel _rulesModule = new();
+    private readonly RulesEditorViewModel _rulesModule;
     private EditorModuleViewModel? _selectedModule;
 
-    /// <summary>Creates the shell view model.</summary>
-    /// <param name="dialogs">The blocking interaction port.</param>
-    /// <param name="options">The shell options.</param>
-    /// <param name="play">The Play service, or <see langword="null"/> to create the real one.</param>
-    /// <param name="kinds">The definition kinds, or <see langword="null"/> for the built-in ones.</param>
-    /// <param name="audio">The speakers Assets plays sounds on, or <see langword="null"/> for the computer's.</param>
-    public ShellViewModel(
-        IEditorDialogs dialogs,
-        EditorShellOptions options,
-        IEditorPlayService? play = null,
-        DefinitionKindCatalog? kinds = null,
-        IAudioOutput? audio = null
-    )
+    /// <summary>Creates the workspace of one open project.</summary>
+    /// <param name="editor">The editor showing it.</param>
+    /// <param name="session">The session; the workspace disposes it.</param>
+    /// <param name="folder">The game folder, or <see langword="null"/> for a session without one.</param>
+    /// <param name="title">What the title line says.</param>
+    internal ShellViewModel(EditorViewModel editor, IProjectSession session, ProjectFolderStore? folder, string title)
     {
+        _editor = editor;
+        Session = session;
+        var dialogs = editor.Dialogs;
         Dialogs = dialogs;
-        dialogs.Tiles = new TileSource(
-            () => Session is { } session && session.TryGetDraftSnapshot(out var draft) ? draft : null,
-            _images
-        );
-        Projects = new ShellProjects(this, dialogs, options, _images);
+        _images.Open(folder?.Folder.Path);
+        dialogs.Tiles = new TileSource(() => Session.TryGetDraftSnapshot(out var draft) ? draft : null, _images);
+        Projects = new ShellProjects(this, editor, _images, folder);
         Assets = new ShellAssets(this, dialogs, _images);
-        MapModule = new MapEditorViewModel(_images)
+        MapModule = new MapEditorViewModel(session, _images)
         {
             Explorer = { BlankTile = Assets.EnsureBlankTile },
             Draft = { AssetName = _images.NameOf },
         };
         MapModule.Objects.EditEventRequested += OnEditEventRequested;
         DefinitionModule = new DefinitionEditorViewModel(
+            session,
             _images.NameOf,
             assetThumbnail: id => _images.FileOf(id),
             images: _images,
             projectFolder: () => Projects.ProjectPath,
-            kinds: kinds
+            kinds: editor.Kinds
         );
-        TilesetModule = new TilesetEditorViewModel(_images);
-        AnimationsModule = new AnimationsViewModel(_images)
+        TilesetModule = new TilesetEditorViewModel(session, _images);
+        AnimationsModule = new AnimationsViewModel(session, _images)
         {
             ImportPictures = Assets.ImportPicturesAsync,
             AddSheet = () => AssetsModule!.ImportAsync([], "Characters"),
         };
-        LocalizationModule = new LocalizationEditorViewModel();
-        AssetsModule = new AssetsViewModel(
-            _images,
-            Assets.ImportAssetAsync,
-            Assets.RemoveAssetAsync,
-            audio ?? new OpenAlOutput()
-        );
+        LocalizationModule = new LocalizationEditorViewModel(session);
+        _rulesModule = new RulesEditorViewModel(session);
+        AssetsModule = new AssetsViewModel(_images, Assets.ImportAssetAsync, Assets.RemoveAssetAsync, editor.Audio);
 
         Modules =
         [
@@ -112,15 +94,19 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable, IStatus
         DefinitionModule.Navigator = path => Navigator.Reveal(path);
         TilesetModule.Usage.Used.OpenDocument = path => Navigator.Reveal(path);
         AssetsModule.Details.Used.OpenDocument = path => Navigator.Reveal(path);
-        Checking = new ShellValidation(this, options);
+        Checking = new ShellValidation(this, editor.Options);
         Modules.OfType<ValidationModuleViewModel>().Single().Follow(Checking);
-        Playing = new ShellPlay(this, options, play);
-        Assistant = new ShellAssistant(this, dialogs);
-        Theme = new ShellTheme(options);
+        Playing = new ShellPlay(this, editor.Play);
+        Assistant = new ShellAssistant(this, editor);
 
-        UndoCommand = new RelayCommand(Undo, () => Session?.CanUndo == true);
-        RedoCommand = new RelayCommand(Redo, () => Session?.CanRedo == true);
-        RevertCommand = new AsyncRelayCommand(ConfirmRevertAsync, () => Session?.HasChanges == true, Fault("Revert"));
+        UndoCommand = new RelayCommand(Undo, () => Session.CanUndo);
+        RedoCommand = new RelayCommand(Redo, () => Session.CanRedo);
+        RevertCommand = new AsyncRelayCommand(ConfirmRevertAsync, () => Session.HasChanges, Fault("Revert"));
+
+        session.StateChanged += OnSessionStateChanged;
+        AssetsModule.Show(folder?.Folder, session);
+        Checking.SetWorkspaceTitle(title);
+        Checking.RefreshFromSession();
     }
 
     /// <summary>The images and sounds of the open game.</summary>
@@ -140,10 +126,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable, IStatus
 
     internal LocalizationEditorViewModel LocalizationModule { get; }
 
-    /// <summary>The dialogs the window shows, or <see langword="null"/> when another port answers them.</summary>
-    public AvaloniaEditorDialogs? DialogHost => Dialogs.Host;
-
-    /// <summary>Opening, saving and the recent list.</summary>
+    /// <summary>Saving the project, and leaving it for another.</summary>
     public ShellProjects Projects { get; }
 
     /// <summary>The import and removal of images and sounds.</summary>
@@ -159,14 +142,14 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable, IStatus
     public ShellAssistant Assistant { get; }
 
     /// <summary>Dark or light.</summary>
-    public ShellTheme Theme { get; }
+    public ShellTheme Theme => _editor.Theme;
 
     /// <summary>The way from a document to its module.</summary>
     internal DocumentNavigator Navigator { get; }
 
     internal IEditorDialogs Dialogs { get; }
 
-    internal IProjectSession? Session { get; private set; }
+    internal IProjectSession Session { get; private set; }
 
     internal bool IsDisposed { get; private set; }
 
@@ -218,15 +201,12 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable, IStatus
     /// <summary>Whether the bottom panel shows the problems.</summary>
     public bool IsProblemsTab => BottomTab == 0;
 
-    /// <summary>Whether a workspace is open.</summary>
-    public bool IsWorkspaceOpen => Session is not null;
-
     /// <summary>The shell status line.</summary>
     public string StatusMessage
     {
         get;
         internal set => SetProperty(ref field, value);
-    } = "Open a game folder to begin.";
+    } = string.Empty;
 
     /// <summary>The selected navigation module.</summary>
     public EditorModuleViewModel? SelectedModule
@@ -235,35 +215,20 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable, IStatus
         set => SetProperty(ref _selectedModule, value);
     }
 
-    /// <summary>Edits one session, replacing the current one.</summary>
-    /// <param name="session">The session; the shell disposes it.</param>
-    /// <param name="title">What the title line says.</param>
-    /// <param name="ct">The cancellation token.</param>
-    public async Task ShowAsync(IProjectSession session, string title, CancellationToken ct = default)
-    {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
-        Projects.ClearFolder();
-        _images.Open(null);
-        AttachSession(session);
-        Checking.SetWorkspaceTitle(title);
-        await Checking.ValidateAsync(ct).ConfigureAwait(true);
-    }
-
-    /// <summary>Attaches a session after a project open or reload.</summary>
+    /// <summary>Follows the project as it was read again from its folder.</summary>
     internal void AttachSession(IProjectSession session)
     {
-        Session?.Dispose();
+        Session.StateChanged -= OnSessionStateChanged;
+        Session.Dispose();
         Session = session;
         session.StateChanged += OnSessionStateChanged;
         AssetsModule.Show(Projects.Folder?.Folder, session);
-        MapModule.AttachSession(session);
-        DefinitionModule.AttachSession(session);
-        TilesetModule.AttachSession(session);
-        AnimationsModule.AttachSession(session);
-        LocalizationModule.AttachSession(session);
-        _rulesModule.AttachSession(session);
+        foreach (var module in Modules)
+        {
+            module.AttachSession(session);
+        }
+
         Checking.RefreshFromSession();
-        OnPropertyChanged(nameof(IsWorkspaceOpen));
     }
 
     /// <summary>Stages one typed edit and starts a debounced background validation.</summary>
@@ -274,12 +239,6 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable, IStatus
     /// </param>
     public void ApplyEdit(WorkspaceEdit edit, bool coalesceWithPrevious = false)
     {
-        if (Session is null)
-        {
-            StatusMessage = "Open a workspace before editing.";
-            return;
-        }
-
         try
         {
             Session.Apply(edit, coalesceWithPrevious);
@@ -297,7 +256,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable, IStatus
     /// <summary>Reverts the most recent edit.</summary>
     public void Undo()
     {
-        if (Session is null || !Session.CanUndo)
+        if (!Session.CanUndo)
         {
             return;
         }
@@ -310,7 +269,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable, IStatus
     /// <summary>Reapplies the most recently undone edit.</summary>
     public void Redo()
     {
-        if (Session is null || !Session.CanRedo)
+        if (!Session.CanRedo)
         {
             return;
         }
@@ -323,7 +282,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable, IStatus
     /// <summary>Removes every staged change.</summary>
     public void Revert()
     {
-        if (Session is null || !Session.HasChanges)
+        if (!Session.HasChanges)
         {
             return;
         }
@@ -335,12 +294,12 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable, IStatus
 
     private async Task ConfirmRevertAsync()
     {
-        if (Session is not { HasChanges: true } session)
+        if (!Session.HasChanges)
         {
             return;
         }
 
-        DialogRow[] changed = [.. session.Diff().Changes.Select(change => Checking.RowFor(change.Path)).Distinct()];
+        DialogRow[] changed = [.. Session.Diff().Changes.Select(change => Checking.RowFor(change.Path)).Distinct()];
         if (await Dialogs.ShowAsync(ChangeListDialog.Revert(changed, Projects.SavedAt)).ConfigureAwait(true))
         {
             Revert();
@@ -360,20 +319,14 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable, IStatus
         Playing.Dispose();
         Checking.Dispose();
         MapModule.Objects.EditEventRequested -= OnEditEventRequested;
-        MapModule.DetachSession();
+        Session.StateChanged -= OnSessionStateChanged;
         MapModule.Dispose();
         DefinitionModule.Dispose();
         TilesetModule.Dispose();
         AssetsModule.Dispose();
         AnimationsModule.Dispose();
-        AnimationsModule.DetachSession();
         LocalizationModule.Dispose();
-        if (Session is not null)
-        {
-            Session.StateChanged -= OnSessionStateChanged;
-            Session.Dispose();
-            Session = null;
-        }
+        Session.Dispose();
     }
 
     internal Action<Exception> Fault(string operation) =>

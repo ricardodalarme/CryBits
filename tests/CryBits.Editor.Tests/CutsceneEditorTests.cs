@@ -28,8 +28,9 @@ public sealed class CutsceneEditorTests : IDisposable
     public Task Steps_are_rows_that_keep_their_texts_when_one_moves_or_is_added() =>
         AvaloniaTestHost.RunAsync(async () =>
         {
-            using var provider = Build(out var shell);
-            var module = await Open(shell);
+            using var provider = Build(out var editor);
+            var module = await Open(editor);
+            var shell = editor.Workspace!;
             var form = module.Form<CutsceneDefinition>();
             var before = ((CutsceneDefinition)form.Record!).Steps;
             var rows = (PropertyGridListValue)form.GetValue("Steps")!;
@@ -54,12 +55,13 @@ public sealed class CutsceneEditorTests : IDisposable
     public Task The_time_line_shows_the_scene_and_moves_a_step_to_the_moment() =>
         AvaloniaTestHost.RunAsync(async () =>
         {
-            using var provider = Build(out var shell);
-            var module = await Open(shell);
+            using var provider = Build(out var editor);
+            var module = await Open(editor);
+            var shell = editor.Workspace!;
             var preview = module.CutscenePreview;
             var window = new ShellWindow
             {
-                DataContext = shell,
+                DataContext = editor,
                 Width = 1440,
                 Height = 900,
             };
@@ -99,8 +101,9 @@ public sealed class CutsceneEditorTests : IDisposable
     public Task An_event_can_play_a_cutscene() =>
         AvaloniaTestHost.RunAsync(async () =>
         {
-            using var provider = Build(out var shell);
-            var module = await Open(shell);
+            using var provider = Build(out var editor);
+            var module = await Open(editor);
+            var shell = editor.Workspace!;
             module.SelectedKind = ContentType.Of<EventDefinition>();
             module.SelectedDefinition = module.Definitions.First();
             var form = module.EventForm;
@@ -122,8 +125,9 @@ public sealed class CutsceneEditorTests : IDisposable
     public Task Typing_in_the_rows_of_a_new_scene_keeps_one_key_for_each_text() =>
         AvaloniaTestHost.RunAsync(async () =>
         {
-            using var provider = Build(out var shell);
-            var module = await Open(shell);
+            using var provider = Build(out var editor);
+            var module = await Open(editor);
+            var shell = editor.Workspace!;
             module.NewCommand.Execute(null);
             var form = module.Form<CutsceneDefinition>();
             var columns = form.Field("Steps").ListColumns!.ToList();
@@ -159,8 +163,9 @@ public sealed class CutsceneEditorTests : IDisposable
     public Task A_new_event_keeps_the_typed_name_when_its_trigger_is_set() =>
         AvaloniaTestHost.RunAsync(async () =>
         {
-            using var provider = Build(out var shell);
-            var module = await Open(shell);
+            using var provider = Build(out var editor);
+            var module = await Open(editor);
+            var shell = editor.Workspace!;
             module.SelectedKind = ContentType.Of<EventDefinition>();
             module.NewCommand.Execute(null);
 
@@ -171,9 +176,10 @@ public sealed class CutsceneEditorTests : IDisposable
             Assert.Equal("Cave scene", module.SelectedDefinition?.Label);
         });
 
-    private async Task<DefinitionEditorViewModel> Open(ShellViewModel shell)
+    private async Task<DefinitionEditorViewModel> Open(EditorViewModel editor)
     {
-        await shell.Projects.OpenProjectAsync(_game, TestContext.Current.CancellationToken);
+        await editor.OpenProjectAsync(_game, TestContext.Current.CancellationToken);
+        var shell = editor.Workspace!;
         var module = shell.Modules.OfType<DefinitionEditorViewModel>().Single();
         shell.SelectedModule = module;
         module.SelectedKind = ContentType.Of<CutsceneDefinition>();
@@ -181,16 +187,16 @@ public sealed class CutsceneEditorTests : IDisposable
         return module;
     }
 
-    private ServiceProvider Build(out ShellViewModel shell)
+    private ServiceProvider Build(out EditorViewModel editor)
     {
         var services = new ServiceCollection();
         services.AddSingleton(
             new EditorShellOptions { ValidationDebounce = TimeSpan.Zero, RecentProjectsFile = _recent }
         );
         services.AddSingleton<IEditorDialogs>(new FakeEditorDialogs());
-        services.AddSingleton<ShellViewModel>();
+        services.AddSingleton<EditorViewModel>();
         var provider = services.BuildServiceProvider();
-        shell = provider.GetRequiredService<ShellViewModel>();
+        editor = provider.GetRequiredService<EditorViewModel>();
         return provider;
     }
 }

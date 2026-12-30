@@ -354,9 +354,6 @@ internal sealed class FakeEditorDialogs : IEditorDialogs
                 project.Folder = Folder;
                 dialog.Choose(DialogResult.Primary);
                 break;
-            case OpenProjectDialog open when Folder is not null:
-                open.BrowseCommand.Execute(null);
-                break;
             case PickerDialog picker when Pick is not null:
                 picker.Selected = picker.Items.Single(item => item.Id == Pick);
                 dialog.Choose(DialogResult.Primary);

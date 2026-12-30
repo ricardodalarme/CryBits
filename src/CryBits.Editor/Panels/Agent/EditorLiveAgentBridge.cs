@@ -40,18 +40,25 @@ public sealed class EditorLiveAgentBridge : IDisposable
 
     /// <summary>Creates and starts the live bridge for an open editor window.</summary>
     /// <param name="window">The open editor window.</param>
+    /// <param name="editor">The editor view model.</param>
     /// <param name="shell">Its shell view model.</param>
     /// <param name="project">The open project folder path.</param>
     /// <param name="headless">Whether the window runs on the Avalonia headless platform (tests).</param>
-    public EditorLiveAgentBridge(ShellWindow window, ShellViewModel shell, string project, bool headless = false)
+    public EditorLiveAgentBridge(
+        ShellWindow window,
+        EditorViewModel editor,
+        ShellViewModel shell,
+        string project,
+        bool headless = false
+    )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(project);
 
         _shell = shell;
         _project = CanonicalProjectPath(project);
         _dialogs = new EditorAgentDialogs();
-        _agent = new EditorAgent(window, shell, _dialogs, headless);
-        _commands = new EditorAgentCommands(_agent, shell, _dialogs, shell.Assistant.SetActivity);
+        _agent = new EditorAgent(window, editor, _dialogs, headless);
+        _commands = new EditorAgentCommands(_agent, editor, _dialogs, shell.Assistant.SetActivity);
         // Keep the pipe name short so macOS Unix domain socket paths stay under the 104-byte sun_path limit.
         PipeName = "cb-" + Guid.NewGuid().ToString("N")[..12];
         _token = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));

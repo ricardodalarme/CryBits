@@ -19,8 +19,7 @@ public sealed class LockedChoiceTests : IDisposable
     {
         var folder = EditorProjects.Open(_game);
         using var session = new ProjectSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
-        using var module = new DefinitionEditorViewModel();
-        module.AttachSession(session);
+        using var module = new DefinitionEditorViewModel(session);
         module.SelectedKind = ContentType.Of<DialogueDefinition>();
         module.SelectedDefinition = module.Definitions.First(entry =>
             module.DialogueForm.Id == entry.Id || Dialogue(folder, entry.Id).Nodes.Any(static n => n.Choices.Length > 0)

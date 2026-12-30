@@ -21,12 +21,16 @@ public sealed class EditorLayoutTests
 {
     [Fact]
     public Task Shell_HasTopToolbarModuleNavigationAndCollapsibleProblemsPanel() =>
-        AvaloniaTestHost.Run(() =>
+        AvaloniaTestHost.RunAsync(async () =>
         {
             using var provider = EditorComposition.Build(EditorTestData.Options());
-            var shell = provider.GetRequiredService<ShellViewModel>();
+            var editor = provider.GetRequiredService<EditorViewModel>();
             var window = provider.GetRequiredService<ShellWindow>();
             window.Show();
+            var shell = await editor.ShowAsync(
+                new ProjectSession(EditorTestData.EmptyBase(), new FakeContentStore()),
+                "test"
+            );
             AvaloniaTestHost.Pump();
 
             var modules = Named<ListBox>(window, "Modules");
@@ -43,7 +47,10 @@ public sealed class EditorLayoutTests
             AssertCommand(window, "Play", shell.Playing.PlayCommand);
             AssertCommand(window, "Stop", shell.Playing.StopPlayCommand);
 
-            var host = Assert.IsType<ContentControl>(window.FindControl<ContentControl>("ModuleHost"));
+            var host = window
+                .GetVisualDescendants()
+                .OfType<ContentControl>()
+                .Single(static found => found.Name == "ModuleHost");
             Assert.True(
                 host.Bounds.Width >= window.ClientSize.Width - 2,
                 FormattableString.Invariant(
@@ -84,8 +91,7 @@ public sealed class EditorLayoutTests
         {
             var baseSnapshot = MapTestData.PaintableBase();
             using var session = new ProjectSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
-            using var module = new MapEditorViewModel();
-            module.AttachSession(session);
+            using var module = new MapEditorViewModel(session);
             var view = new MapModuleView { DataContext = module };
             var window = new Window
             {
@@ -178,8 +184,7 @@ public sealed class EditorLayoutTests
         {
             var baseSnapshot = MapTestData.PaintableBase();
             using var session = new ProjectSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
-            using var module = new MapEditorViewModel();
-            module.AttachSession(session);
+            using var module = new MapEditorViewModel(session);
             var view = new MapModuleView { DataContext = module };
             var window = new Window
             {
@@ -217,8 +222,7 @@ public sealed class EditorLayoutTests
     {
         var baseSnapshot = MapTestData.TwoMapBase();
         using var session = new ProjectSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
-        using var module = new MapEditorViewModel();
-        module.AttachSession(session);
+        using var module = new MapEditorViewModel(session);
 
         Assert.Equal(2, module.Explorer.FilteredMaps.Count);
         Assert.Equal(module.Explorer.FilteredMaps.Count, module.Explorer.Choices.Count);

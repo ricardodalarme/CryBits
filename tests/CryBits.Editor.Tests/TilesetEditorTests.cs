@@ -18,8 +18,7 @@ public sealed class TilesetEditorTests
     public void GenerateGrid_ThenApplyGrid_StagesATypedTilesetUpdate()
     {
         using var session = CreateSession(out _);
-        using var module = new TilesetEditorViewModel(EditorAssetImageSource.Empty);
-        module.AttachSession(session);
+        using var module = new TilesetEditorViewModel(session, EditorAssetImageSource.Empty);
         module.SelectedTileset = module.Tilesets.Single(entry => entry.Id == EditorTestData.TilesetId.Value);
 
         Assert.Equal(new ImageSize(256, 256), module.Atlas.PageSize);
@@ -48,8 +47,7 @@ public sealed class TilesetEditorTests
     public void LookingAtAnotherAsset_KeepsTheGridOnTheTilesetImage()
     {
         using var session = CreateSession(out _);
-        using var module = new TilesetEditorViewModel(EditorAssetImageSource.Empty);
-        module.AttachSession(session);
+        using var module = new TilesetEditorViewModel(session, EditorAssetImageSource.Empty);
 
         module.Usage.SelectAsset(EditorTestData.IconId);
 
@@ -60,8 +58,7 @@ public sealed class TilesetEditorTests
     public void ChoosingAnotherTileset_ShowsTheUsageOfItsImage()
     {
         using var session = CreateSession(out _);
-        using var module = new TilesetEditorViewModel(EditorAssetImageSource.Empty);
-        module.AttachSession(session);
+        using var module = new TilesetEditorViewModel(session, EditorAssetImageSource.Empty);
         module.Creator.NewName = "Second";
         module.Creator.NewImage = module.Creator.Images.First(image => image.Id == EditorTestData.TextureId);
         var first = module.SelectedTileset!;
@@ -77,8 +74,7 @@ public sealed class TilesetEditorTests
     public void Select_RevealsTheTilesetDocument()
     {
         using var session = CreateSession(out _);
-        using var module = new TilesetEditorViewModel(EditorAssetImageSource.Empty);
-        module.AttachSession(session);
+        using var module = new TilesetEditorViewModel(session, EditorAssetImageSource.Empty);
 
         var selected = module.Select(DocumentPath.Definition(EditorTestData.TilesetId));
 
@@ -90,8 +86,7 @@ public sealed class TilesetEditorTests
     public void Usage_ShowsTheReferencingDocuments()
     {
         using var session = CreateSession(out _);
-        using var module = new TilesetEditorViewModel(EditorAssetImageSource.Empty);
-        module.AttachSession(session);
+        using var module = new TilesetEditorViewModel(session, EditorAssetImageSource.Empty);
 
         module.Usage.SelectAsset(EditorTestData.TextureId);
         Assert.NotNull(module.Usage.SelectedAsset);
@@ -131,8 +126,7 @@ public sealed class TilesetEditorTests
 
         var gateway = new FakeContentStore { BaseSnapshot = broken };
         using var session = new ProjectSession(broken, gateway);
-        using var module = new TilesetEditorViewModel(EditorAssetImageSource.Empty);
-        module.AttachSession(session);
+        using var module = new TilesetEditorViewModel(session, EditorAssetImageSource.Empty);
         module.SelectedTileset = module.Tilesets.Single(entry => entry.Id == EditorTestData.TilesetId.Value);
 
         module.Grid.ApplyGrid();
@@ -173,8 +167,7 @@ public sealed class TilesetEditorTests
 
         var gateway = new FakeContentStore { BaseSnapshot = broken };
         using var session = new ProjectSession(broken, gateway);
-        using var module = new TilesetEditorViewModel(EditorAssetImageSource.Empty);
-        module.AttachSession(session);
+        using var module = new TilesetEditorViewModel(session, EditorAssetImageSource.Empty);
         module.SelectedTileset = module.Tilesets.Single(entry => entry.Id == EditorTestData.TilesetId.Value);
 
         module.Grid.ApplyGrid();

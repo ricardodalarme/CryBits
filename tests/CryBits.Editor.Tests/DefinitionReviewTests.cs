@@ -42,8 +42,7 @@ public sealed class DefinitionReviewTests
             var snapshot = EditorTestData.DefinitionBase();
             using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
             var dialogs = new FakeEditorDialogs();
-            using var module = new DefinitionEditorViewModel { Dialogs = dialogs };
-            module.AttachSession(session);
+            using var module = new DefinitionEditorViewModel(session) { Dialogs = dialogs };
             module.SelectedKind = ContentType.Of<QuestDefinition>();
             module.StartNew();
             var window = Show(module);
@@ -78,8 +77,7 @@ public sealed class DefinitionReviewTests
         {
             var snapshot = EditorTestData.DefinitionBase();
             using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
-            using var module = new DefinitionEditorViewModel();
-            module.AttachSession(session);
+            using var module = new DefinitionEditorViewModel(session);
             module.SelectedKind = ContentType.Of<ItemDefinition>();
             var window = Show(module);
 
@@ -100,8 +98,7 @@ public sealed class DefinitionReviewTests
         {
             var snapshot = EditorTestData.DefinitionBase();
             using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
-            using var module = new DefinitionEditorViewModel();
-            module.AttachSession(session);
+            using var module = new DefinitionEditorViewModel(session);
             module.SelectedKind = ContentType.Of<LootTableDefinition>();
             module.StartNew();
             var window = Show(module);
@@ -126,8 +123,7 @@ public sealed class DefinitionReviewTests
         {
             var snapshot = EditorTestData.DefinitionBase();
             using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
-            using var module = new DefinitionEditorViewModel();
-            module.AttachSession(session);
+            using var module = new DefinitionEditorViewModel(session);
             module.SelectedKind = ContentType.Of<DialogueDefinition>();
             module.StartNew();
             var id = module.DialogueForm.Id;
@@ -166,8 +162,7 @@ public sealed class DefinitionReviewTests
                 }
             );
             using var session = new ProjectSession(changed, new FakeContentStore { BaseSnapshot = changed });
-            using var module = new DefinitionEditorViewModel();
-            module.AttachSession(session);
+            using var module = new DefinitionEditorViewModel(session);
             module.SelectedKind = ContentType.Of<ClassDefinition>();
             var window = Show(module);
 
@@ -197,10 +192,11 @@ public sealed class DefinitionReviewTests
                 services.AddEditors(new EditorShellOptions { RecentProjectsFile = Path.Combine(game, ".recent") });
                 services.AddSingleton<IEditorDialogs>(new FakeEditorDialogs());
                 using var provider = services.BuildServiceProvider();
-                var shell = provider.GetRequiredService<ShellViewModel>();
+                var editor = provider.GetRequiredService<EditorViewModel>();
                 var window = provider.GetRequiredService<ShellWindow>();
                 window.Show();
-                await shell.Projects.OpenProjectAsync(game, ct);
+                await editor.OpenProjectAsync(game, ct);
+                var shell = editor.Workspace!;
                 shell.SelectedModule = shell.Modules.Single(static module => module.Id == "definitions");
                 var module = shell.Modules.OfType<DefinitionEditorViewModel>().Single();
                 var folder = Path.Combine(game, "definitions");

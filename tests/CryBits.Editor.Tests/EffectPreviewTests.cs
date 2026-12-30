@@ -28,8 +28,9 @@ public sealed class EffectPreviewTests : IDisposable
     public Task Looking_at_effects_plays_them_and_changes_nothing() =>
         AvaloniaTestHost.RunAsync(async () =>
         {
-            using var provider = Build(out var shell);
-            var module = await OpenEffects(shell);
+            using var provider = Build(out var editor);
+            var module = await OpenEffects(editor);
+            var shell = editor.Workspace!;
             var preview = module.EffectPreview;
 
             foreach (var entry in module.Definitions.ToArray())
@@ -51,8 +52,9 @@ public sealed class EffectPreviewTests : IDisposable
     public Task A_change_shows_at_once_from_the_start_and_is_drawn_the_same_every_time() =>
         AvaloniaTestHost.RunAsync(async () =>
         {
-            using var provider = Build(out var shell);
-            var module = await OpenEffects(shell);
+            using var provider = Build(out var editor);
+            var module = await OpenEffects(editor);
+            var shell = editor.Workspace!;
             var preview = module.EffectPreview;
             module.SelectedDefinition = module.Definitions.Single(entry => entry.Label == "Fire burst");
             preview.Advance(0);
@@ -75,8 +77,8 @@ public sealed class EffectPreviewTests : IDisposable
     public Task It_repeats_or_stops_at_the_end() =>
         AvaloniaTestHost.RunAsync(async () =>
         {
-            using var provider = Build(out var shell);
-            var preview = (await OpenEffects(shell)).EffectPreview;
+            using var provider = Build(out var editor);
+            var preview = (await OpenEffects(editor)).EffectPreview;
             preview.Advance(0);
 
             preview.Advance((preview.Length + 100) / 1000d);
@@ -98,8 +100,9 @@ public sealed class EffectPreviewTests : IDisposable
         AvaloniaTestHost.RunAsync(async () =>
         {
             var ct = TestContext.Current.CancellationToken;
-            using var provider = Build(out var shell);
-            var module = await OpenEffects(shell);
+            using var provider = Build(out var editor);
+            var module = await OpenEffects(editor);
+            var shell = editor.Workspace!;
             var before = module.Definitions.Count;
 
             module.SelectedPreset = EffectPreset.All.Single(preset => preset.Name == "Ice burst");
@@ -118,7 +121,8 @@ public sealed class EffectPreviewTests : IDisposable
             shell.UndoCommand.Execute(null);
             Assert.Equal(before + 1, module.Definitions.Count);
             await shell.Projects.SaveCommand.ExecuteAsync();
-            await shell.Projects.OpenProjectAsync(_game, ct);
+            await editor.OpenProjectAsync(_game, ct);
+            shell = editor.Workspace!;
             module = shell.Modules.OfType<DefinitionEditorViewModel>().Single();
             module.SelectedKind = ContentType.Of<VisualEffectDefinition>();
 
@@ -131,8 +135,9 @@ public sealed class EffectPreviewTests : IDisposable
     public Task Every_preset_is_a_valid_effect() =>
         AvaloniaTestHost.RunAsync(async () =>
         {
-            using var provider = Build(out var shell);
-            var module = await OpenEffects(shell);
+            using var provider = Build(out var editor);
+            var module = await OpenEffects(editor);
+            var shell = editor.Workspace!;
 
             foreach (var preset in EffectPreset.All)
             {
@@ -150,8 +155,8 @@ public sealed class EffectPreviewTests : IDisposable
     public Task With_the_slider_on_screen_it_still_repeats() =>
         AvaloniaTestHost.RunAsync(async () =>
         {
-            using var provider = Build(out var shell);
-            var preview = (await OpenEffects(shell)).EffectPreview;
+            using var provider = Build(out var editor);
+            var preview = (await OpenEffects(editor)).EffectPreview;
             preview.Advance(0);
             var window = new Window
             {
@@ -179,13 +184,14 @@ public sealed class EffectPreviewTests : IDisposable
     public Task The_screen_shows_the_form_and_the_preview() =>
         AvaloniaTestHost.RunAsync(async () =>
         {
-            using var provider = Build(out var shell);
-            var module = await OpenEffects(shell);
+            using var provider = Build(out var editor);
+            var module = await OpenEffects(editor);
+            var shell = editor.Workspace!;
             module.SelectedDefinition = module.Definitions.Single(entry => entry.Label == "Level up");
             module.EffectPreview.BackgroundIndex = (int)EffectBackground.Map;
             var window = new ShellWindow
             {
-                DataContext = shell,
+                DataContext = editor,
                 Width = 1440,
                 Height = 900,
             };
@@ -204,25 +210,26 @@ public sealed class EffectPreviewTests : IDisposable
             window.Close();
         });
 
-    private async Task<DefinitionEditorViewModel> OpenEffects(ShellViewModel shell)
+    private async Task<DefinitionEditorViewModel> OpenEffects(EditorViewModel editor)
     {
-        await shell.Projects.OpenProjectAsync(_game, TestContext.Current.CancellationToken);
+        await editor.OpenProjectAsync(_game, TestContext.Current.CancellationToken);
+        var shell = editor.Workspace!;
         var module = shell.Modules.OfType<DefinitionEditorViewModel>().Single();
         shell.SelectedModule = module;
         module.SelectedKind = ContentType.Of<VisualEffectDefinition>();
         return module;
     }
 
-    private ServiceProvider Build(out ShellViewModel shell)
+    private ServiceProvider Build(out EditorViewModel editor)
     {
         var services = new ServiceCollection();
         services.AddSingleton(
             new EditorShellOptions { ValidationDebounce = TimeSpan.Zero, RecentProjectsFile = _recent }
         );
         services.AddSingleton<IEditorDialogs>(new FakeEditorDialogs());
-        services.AddSingleton<ShellViewModel>();
+        services.AddSingleton<EditorViewModel>();
         var provider = services.BuildServiceProvider();
-        shell = provider.GetRequiredService<ShellViewModel>();
+        editor = provider.GetRequiredService<EditorViewModel>();
         return provider;
     }
 }

@@ -46,10 +46,11 @@ public sealed class MapPropertiesGridTests : IDisposable
             );
             services.AddSingleton<IEditorDialogs>(dialogs);
             using var provider = services.BuildServiceProvider();
-            var shell = provider.GetRequiredService<ShellViewModel>();
+            var editor = provider.GetRequiredService<EditorViewModel>();
             var window = provider.GetRequiredService<ShellWindow>();
             window.Show();
-            await shell.Projects.OpenProjectAsync(_game, ct);
+            await editor.OpenProjectAsync(_game, ct);
+            var shell = editor.Workspace!;
             AvaloniaTestHost.Pump();
             Assert.Empty(dialogs.Errors);
 
@@ -160,8 +161,7 @@ public sealed class MapPropertiesGridTests : IDisposable
         var baseSnapshot = MapTestData.PaintableBase();
         var gateway = new FakeContentStore { BaseSnapshot = baseSnapshot };
         using var session = new ProjectSession(baseSnapshot, gateway);
-        using var module = new MapEditorViewModel();
-        module.AttachSession(session);
+        using var module = new MapEditorViewModel(session);
 
         var original = module.Draft.Map!.Definition;
         Set(module, "Name", "Dusk Village");
@@ -213,8 +213,7 @@ public sealed class MapPropertiesGridTests : IDisposable
             var baseSnapshot = MapTestData.PaintableBase().WithAssets(assets);
             var gateway = new FakeContentStore { BaseSnapshot = baseSnapshot };
             using var session = new ProjectSession(baseSnapshot, gateway);
-            using var module = new MapEditorViewModel();
-            module.AttachSession(session);
+            using var module = new MapEditorViewModel(session);
             var view = new MapModuleView { DataContext = module };
             var window = new Window
             {

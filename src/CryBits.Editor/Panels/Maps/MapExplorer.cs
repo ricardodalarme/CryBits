@@ -20,10 +20,8 @@ public sealed class MapExplorer : ViewModelBase
     {
         _draft = draft;
         _canvas = canvas;
-        NewMapCommand = new AsyncRelayCommand(
-            RequestNewMapAsync,
-            () => _draft.Session is not null,
-            exception => _draft.Report(exception.Message)
+        NewMapCommand = new AsyncRelayCommand(RequestNewMapAsync, onFault: exception =>
+            _draft.Report(exception.Message)
         );
         DeleteMapCommand = new AsyncRelayCommand(
             RequestDeleteAsync,
@@ -173,10 +171,9 @@ public sealed class MapExplorer : ViewModelBase
     {
         if (_draft.Map is { } map && Dialogs?.Invoke() is { } dialogs)
         {
-            var usedBy =
-                _draft.Session?.TryGetDraftSnapshot(out var content) == true
-                    ? DefinitionNames.UsesOfMap(content, map.Definition.Id)
-                    : [];
+            var usedBy = _draft.Session.TryGetDraftSnapshot(out var content)
+                ? DefinitionNames.UsesOfMap(content, map.Definition.Id)
+                : [];
             var question = ChangeListDialog.Delete(_draft.Text(map.Definition.Name), "map", usedBy);
             if (!await dialogs.ShowAsync(question).ConfigureAwait(true))
             {
@@ -191,12 +188,6 @@ public sealed class MapExplorer : ViewModelBase
     /// <returns><see langword="true"/> when the map was created.</returns>
     public bool CreateMap()
     {
-        if (_draft.Session is null)
-        {
-            _draft.Report("Open a project before creating a map.");
-            return false;
-        }
-
         if (NewMapName.Trim().Length == 0)
         {
             _draft.Report("Type a name for the new map.");
@@ -275,8 +266,8 @@ public sealed class MapExplorer : ViewModelBase
 
     internal void Rebuild()
     {
-        var dirty = (_draft.Session?.DirtyDocuments ?? [])
-            .Where(static path => path.Kind is DocumentKind.Map or DocumentKind.MapChunk)
+        var dirty = _draft
+            .Session.DirtyDocuments.Where(static path => path.Kind is DocumentKind.Map or DocumentKind.MapChunk)
             .Select(static path => path.Id)
             .ToHashSet();
         string[] names = [.. _draft.Maps.Select(map => _draft.Text(map.Definition.Name))];

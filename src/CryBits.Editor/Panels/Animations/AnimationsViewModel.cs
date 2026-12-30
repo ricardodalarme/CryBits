@@ -15,9 +15,10 @@ namespace CryBits.Editor.Panels.Animations;
 public sealed class AnimationsViewModel : EditorModuleViewModel, IDisposable
 {
     /// <summary>Creates the module.</summary>
-    public AnimationsViewModel(EditorAssetImageSource images)
+    public AnimationsViewModel(IProjectSession session, EditorAssetImageSource images)
         : base("animations", "Animations", "Cut character sheets into animations and watch them.")
     {
+        Session = session;
         Images = images;
         Cutter = new AnimationSheetCutter(this, images);
         ClipList = new AnimationClipList(this);
@@ -30,6 +31,8 @@ public sealed class AnimationsViewModel : EditorModuleViewModel, IDisposable
             () => AddSheet?.Invoke() ?? Task.CompletedTask,
             onFault: exception => Status = exception.Message
         );
+        Session.StateChanged += OnSessionStateChanged;
+        Reload();
     }
 
     /// <summary>Puts the chosen files together into a sheet of the open game.</summary>
@@ -68,7 +71,7 @@ public sealed class AnimationsViewModel : EditorModuleViewModel, IDisposable
     /// <summary>The sheet, what it holds and whether it is cut, below <see cref="Heading"/>.</summary>
     public string Caption => Cutter.SelectedSheet is { } sheet ? $"{sheet.Name} · {Preview.Summary}" : Preview.Summary;
 
-    internal IProjectSession? Session { get; private set; }
+    internal IProjectSession Session { get; private set; }
 
     internal EditorAssetImageSource Images { get; }
 
@@ -92,21 +95,19 @@ public sealed class AnimationsViewModel : EditorModuleViewModel, IDisposable
         }
     }
 
-    /// <summary>Follows a newly opened game.</summary>
+    /// <inheritdoc />
     public override void AttachSession(IProjectSession session)
     {
-        DetachSession();
+        Session.StateChanged -= OnSessionStateChanged;
+        Forget();
         Session = session;
         Session.StateChanged += OnSessionStateChanged;
         Reload();
     }
 
-    /// <summary>Forgets the game.</summary>
-    public void DetachSession()
+    // What was shown of the game read before must not stay chosen for the one read now.
+    private void Forget()
     {
-        Session?.StateChanged -= OnSessionStateChanged;
-        Session = null;
-
         Assets = AssetCatalog.Empty;
         TileSize = 32;
         Preview.ShowMaps(null);
@@ -122,12 +123,14 @@ public sealed class AnimationsViewModel : EditorModuleViewModel, IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose() => Pictures.Dispose();
+    public void Dispose()
+    {
+        Session.StateChanged -= OnSessionStateChanged;
+        Pictures.Dispose();
+    }
 
     internal AssetDescriptor? EditedSheet() =>
-        Session is not null && Cutter.SelectedSheet is { } entry && Assets.TryGet(entry.Id, out var asset)
-            ? asset
-            : null;
+        Cutter.SelectedSheet is { } entry && Assets.TryGet(entry.Id, out var asset) ? asset : null;
 
     internal void RaiseHeading()
     {
@@ -139,11 +142,6 @@ public sealed class AnimationsViewModel : EditorModuleViewModel, IDisposable
 
     internal void ApplyEdit(WorkspaceEdit edit, string status)
     {
-        if (Session is null)
-        {
-            return;
-        }
-
         Status = status;
         Session.Apply(edit);
         RaiseEditStaged();
@@ -153,7 +151,7 @@ public sealed class AnimationsViewModel : EditorModuleViewModel, IDisposable
 
     private void Reload()
     {
-        if (Session is null || !Session.TryGetDraftSnapshot(out var draft))
+        if (!Session.TryGetDraftSnapshot(out var draft))
         {
             return;
         }

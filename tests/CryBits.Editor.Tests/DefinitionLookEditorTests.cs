@@ -279,10 +279,9 @@ public sealed class DefinitionLookEditorTests
         {
             var snapshot = SnapshotWithLookAndAppearance();
             using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
-            using var module = new DefinitionEditorViewModel(assetName: static id => id.Value.ToString("N"));
+            using var module = new DefinitionEditorViewModel(session, assetName: static id => id.Value.ToString("N"));
             var dialogs = new FakeEditorDialogs();
             module.Dialogs = dialogs;
-            module.AttachSession(session);
             module.SelectedKind = ContentType.Of<ClassDefinition>();
             module.SelectedDefinition = module.Definitions.Single();
             var view = new DefinitionModuleView { DataContext = module };

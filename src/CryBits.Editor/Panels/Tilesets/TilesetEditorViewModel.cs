@@ -31,9 +31,10 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     private bool _disposed;
 
     /// <summary>Creates the module.</summary>
-    public TilesetEditorViewModel(EditorAssetImageSource images)
+    public TilesetEditorViewModel(IProjectSession session, EditorAssetImageSource images)
         : base("tilesets", "Tilesets", "Cut images into tiles and see where each asset is used.")
     {
+        Session = session;
         List = new TilesetList(images);
         Atlas = new TilesetAtlas(images);
         Usage = new TilesetUsage(images);
@@ -43,7 +44,7 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
         AtlasClickedCommand = new RelayCommand(AtlasClicked);
         DeleteTilesetCommand = new AsyncRelayCommand(
             RequestDeleteAsync,
-            () => Session is not null && SelectedTileset is not null,
+            () => SelectedTileset is not null,
             exception => Status = exception.Message
         );
         List.SelectionChanged += () =>
@@ -51,6 +52,8 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
             ShowSelection();
             OnPropertyChanged(nameof(SelectedTileset));
         };
+        Session.StateChanged += OnSessionStateChanged;
+        Reload();
     }
 
     /// <summary>The list of tilesets.</summary>
@@ -143,7 +146,7 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     /// <summary>The atlas diagnostics of the selected tileset.</summary>
     public override IReadOnlyList<Diagnostic> EditorDiagnostics => _diagnostics;
 
-    internal IProjectSession? Session { get; private set; }
+    internal IProjectSession Session { get; private set; }
 
     internal ContentSnapshot? Draft { get; private set; }
 
@@ -204,7 +207,7 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     /// <summary>Removes the selected tileset. Maps that painted with its image keep their tiles.</summary>
     public void DeleteTileset()
     {
-        if (Session is null || SelectedTileset is not { } selection)
+        if (SelectedTileset is not { } selection)
         {
             return;
         }
@@ -214,28 +217,13 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
         RaiseEditStaged();
     }
 
-    /// <summary>Attaches a workspace session and reloads the draft.</summary>
-    /// <param name="session">The session to edit through.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="session"/> is <see langword="null"/>.</exception>
+    /// <inheritdoc />
     public override void AttachSession(IProjectSession session)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-
-        if (!ReferenceEquals(Session, session))
-        {
-            DetachSession();
-            Session = session;
-            Session.StateChanged += OnSessionStateChanged;
-        }
-
-        Reload();
-    }
-
-    /// <summary>Detaches the current session, if any.</summary>
-    public void DetachSession()
-    {
-        Session?.StateChanged -= OnSessionStateChanged;
-        Session = null;
+        Session.StateChanged -= OnSessionStateChanged;
+        Session = session;
+        Session.StateChanged += OnSessionStateChanged;
         Reload();
     }
 
@@ -271,7 +259,7 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
         }
 
         _disposed = true;
-        DetachSession();
+        Session.StateChanged -= OnSessionStateChanged;
         List.Dispose();
         Atlas.Dispose();
     }
@@ -280,11 +268,6 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
 
     internal void Stage(WorkspaceEdit edit, string done)
     {
-        if (Session is null)
-        {
-            return;
-        }
-
         try
         {
             Session.Apply(edit);
@@ -310,7 +293,7 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
 
     private void Reload()
     {
-        Draft = Session is not null && Session.TryGetDraftSnapshot(out var snapshot) ? snapshot : null;
+        Draft = Session.TryGetDraftSnapshot(out var snapshot) ? snapshot : null;
         List.Load(Draft);
         Usage.Load(Draft);
         Creator.Load(Draft, Usage.Assets);

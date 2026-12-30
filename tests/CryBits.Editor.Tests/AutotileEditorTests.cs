@@ -13,8 +13,7 @@ public sealed class AutotileEditorTests
     {
         var store = new FakeContentStore { BaseSnapshot = EditorTestData.DefinitionBase() };
         using var session = new ProjectSession(store.BaseSnapshot, store);
-        using var module = new TilesetEditorViewModel(EditorAssetImageSource.Empty);
-        module.AttachSession(session);
+        using var module = new TilesetEditorViewModel(session, EditorAssetImageSource.Empty);
         module.Grid.TileWidth = 32;
         module.Grid.TileHeight = 32;
         module.Grid.GenerateGrid();

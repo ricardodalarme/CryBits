@@ -32,20 +32,16 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IDisposa
     private bool _strokeHasEdit;
     private bool _disposed;
 
-    /// <summary>Creates the Maps module.</summary>
-    public MapEditorViewModel()
-        : this(EditorAssetImageSource.Empty) { }
-
-    /// <summary>Creates the Maps module with an asset image source.</summary>
+    /// <summary>Creates the Maps module of one open game.</summary>
+    /// <param name="session">The session to read and edit through.</param>
     /// <param name="assetImages">
-    /// The decoded asset images the canvas uploads, supplied by the host once W9-C imports asset
-    /// payloads. The default reports every asset as unavailable.
+    /// The decoded asset images the canvas uploads. The default reports every asset as unavailable.
     /// </param>
-    /// <exception cref="ArgumentNullException"><paramref name="assetImages"/> is <see langword="null"/>.</exception>
-    public MapEditorViewModel(IAssetImageSource assetImages)
+    public MapEditorViewModel(IProjectSession session, IAssetImageSource? assetImages = null)
         : base("maps", "Maps", "Paint tiles, mask collision, author attributes, spawns, NPCs, and warps.")
     {
-        Draft = new MapDraft(message => Status = message);
+        assetImages ??= EditorAssetImageSource.Empty;
+        Draft = new MapDraft(session, message => Status = message);
         Canvas = new MapCanvasView(Draft, this, assetImages);
         Brush = new MapBrush(Draft, assetImages);
         Tiles = new MapTileEditor(Draft, Brush, () => ActiveLayer);
@@ -81,6 +77,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IDisposa
             Objects.RefreshSelection();
             Targets.RefreshCommands();
         };
+        Draft.Attach(session);
     }
 
     /// <summary>The draft being edited and the open map.</summary>
@@ -217,7 +214,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IDisposa
 
         if (Draft.Map is not { } map)
         {
-            Status = "Open a workspace before editing.";
+            Status = "Create a map before editing it.";
             return false;
         }
 
@@ -261,25 +258,17 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IDisposa
         return applied;
     }
 
-    /// <summary>Attaches a workspace session and reloads the draft.</summary>
-    /// <param name="session">The session to read and edit through.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="session"/> is <see langword="null"/>.</exception>
+    /// <inheritdoc />
     public override void AttachSession(IProjectSession session)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (!ReferenceEquals(Draft.Session, session))
         {
-            DetachSession();
+            Draft.Unsubscribe();
+            ClearDraft();
         }
 
         Draft.Attach(session);
-    }
-
-    /// <summary>Detaches the current session, if any.</summary>
-    public void DetachSession()
-    {
-        Draft.Unsubscribe();
-        ClearDraft();
     }
 
     /// <inheritdoc />
@@ -291,7 +280,8 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IDisposa
         }
 
         _disposed = true;
-        DetachSession();
+        Draft.Unsubscribe();
+        ClearDraft();
         Canvas.Dispose();
     }
 
@@ -315,7 +305,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IDisposa
     // The order matters: a picker is given its items before the panels read which one is chosen.
     private void Reload()
     {
-        if (Draft.Session is null || !Draft.Session.TryGetDraftSnapshot(out var snapshot))
+        if (!Draft.Session.TryGetDraftSnapshot(out var snapshot))
         {
             ClearDraft();
             return;

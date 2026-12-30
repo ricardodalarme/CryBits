@@ -19,10 +19,16 @@ namespace CryBits.Editor.Tests;
 public sealed class ShellViewModelTests
 {
     [Fact]
-    public void Modules_ContainEveryEditorInShellOrder()
+    public async Task Modules_ContainEveryEditorInShellOrder()
     {
         var gateway = new FakeContentStore();
-        using var shell = CreateShell();
+        using var editor = CreateEditor();
+        var store = new FakeContentStore();
+        var shell = await editor.ShowAsync(
+            new ProjectSession(store.BaseSnapshot, store),
+            "test",
+            TestContext.Current.CancellationToken
+        );
 
         Assert.Equal(8, shell.Modules.Count);
         Assert.Equal(
@@ -35,8 +41,8 @@ public sealed class ShellViewModelTests
     public async Task ApplyUndoRedo_UpdatesDirtyDiffAndCommands()
     {
         var gateway = new FakeContentStore();
-        using var shell = CreateShell();
-        await shell.ShowAsync(
+        using var editor = CreateEditor();
+        var shell = await editor.ShowAsync(
             new ProjectSession(gateway.BaseSnapshot, gateway),
             "test",
             TestContext.Current.CancellationToken
@@ -94,8 +100,8 @@ public sealed class ShellViewModelTests
 
         using var session = new SequencedValidationSession(validInner, invalid, valid);
         var options = new EditorShellOptions { ValidationDebounce = TimeSpan.Zero };
-        using var shell = new ShellViewModel(new FakeEditorDialogs(), options);
-        await shell.ShowAsync(session, "test", TestContext.Current.CancellationToken);
+        using var editor = new EditorViewModel(new FakeEditorDialogs(), options);
+        var shell = await editor.ShowAsync(session, "test", TestContext.Current.CancellationToken);
         shell.ApplyEdit(EditorTestData.LocalizationEdit());
         await session.FirstSlowValidationStarted.Task.WaitAsync(
             TimeSpan.FromSeconds(5),
@@ -137,7 +143,7 @@ public sealed class ShellViewModelTests
 
         using var session = new GatedValidationSession(inner, stale, current);
         var options = new EditorShellOptions { ValidationDebounce = TimeSpan.Zero };
-        using var shell = new ShellViewModel(new FakeEditorDialogs(), options);
+        using var editor = new EditorViewModel(new FakeEditorDialogs(), options);
 
         // The shell captures the context when a pass starts; queueing the continuations exposes the
         // window between "this pass finished" and "its result is applied".
@@ -146,10 +152,10 @@ public sealed class ShellViewModelTests
         try
         {
             SynchronizationContext.SetSynchronizationContext(context);
-            var open = shell.ShowAsync(session, "test", TestContext.Current.CancellationToken);
+            var open = editor.ShowAsync(session, "test", TestContext.Current.CancellationToken);
             SynchronizationContext.SetSynchronizationContext(previous);
             context.RunUntil(() => open.IsCompleted, TimeSpan.FromSeconds(10));
-            await open;
+            var shell = await open;
 
             Assert.Empty(shell.Checking.Diagnostics);
 
@@ -186,8 +192,8 @@ public sealed class ShellViewModelTests
     public async Task ApplyThenManualValidate_Completes()
     {
         var gateway = new FakeContentStore();
-        using var shell = CreateShell();
-        await shell.ShowAsync(
+        using var editor = CreateEditor();
+        var shell = await editor.ShowAsync(
             new ProjectSession(gateway.BaseSnapshot, gateway),
             "test",
             TestContext.Current.CancellationToken
@@ -203,8 +209,8 @@ public sealed class ShellViewModelTests
     public async Task NavigateDiagnostic_SelectsTheOwningModuleAndDocument()
     {
         var gateway = new FakeContentStore();
-        using var shell = CreateShell();
-        await shell.ShowAsync(
+        using var editor = CreateEditor();
+        var shell = await editor.ShowAsync(
             new ProjectSession(gateway.BaseSnapshot, gateway),
             "test",
             TestContext.Current.CancellationToken
@@ -230,8 +236,8 @@ public sealed class ShellViewModelTests
     public async Task NavigateDiagnostic_RevealsTheDefinitionAndTheTileset()
     {
         var gateway = new FakeContentStore { BaseSnapshot = EditorTestData.DefinitionBase() };
-        using var shell = CreateShell();
-        await shell.ShowAsync(
+        using var editor = CreateEditor();
+        var shell = await editor.ShowAsync(
             new ProjectSession(gateway.BaseSnapshot, gateway),
             "test",
             TestContext.Current.CancellationToken
@@ -279,16 +285,16 @@ public sealed class ShellViewModelTests
     public async Task Dispose_ReleasesTheOpenSession()
     {
         var gateway = new FakeContentStore();
-        var shell = CreateShell();
-        await shell.ShowAsync(
+        using var editor = CreateEditor();
+        var shell = await editor.ShowAsync(
             new ProjectSession(gateway.BaseSnapshot, gateway),
             "test",
             TestContext.Current.CancellationToken
         );
 
-        shell.Dispose();
+        editor.Dispose();
 
-        Assert.False(shell.IsWorkspaceOpen);
+        Assert.Null(editor.Workspace);
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition, TimeSpan timeout)
@@ -305,11 +311,5 @@ public sealed class ShellViewModelTests
         }
     }
 
-    private static ShellViewModel CreateShell() => CreateShell(out _);
-
-    private static ShellViewModel CreateShell(out FakeEditorDialogs dialogs)
-    {
-        dialogs = new FakeEditorDialogs();
-        return new ShellViewModel(dialogs, EditorTestData.Options());
-    }
+    private static EditorViewModel CreateEditor() => new(new FakeEditorDialogs(), EditorTestData.Options());
 }

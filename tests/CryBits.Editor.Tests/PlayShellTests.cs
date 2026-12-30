@@ -16,8 +16,9 @@ public sealed class PlayShellTests
             try
             {
                 var play = new FakeEditorPlayService();
-                using var shell = new ShellViewModel(new FakeEditorDialogs(), EditorTestData.Options(), play);
-                await shell.Projects.OpenProjectAsync(project, TestContext.Current.CancellationToken);
+                using var editor = new EditorViewModel(new FakeEditorDialogs(), EditorTestData.Options(), play);
+                await editor.OpenProjectAsync(project, TestContext.Current.CancellationToken);
+                var shell = editor.Workspace!;
                 shell.ApplyEdit(new SetLocalizationEdit("en", new LocalizationKey("editor.play.test"), "ok"));
                 var maps = Assert.IsType<MapEditorViewModel>(
                     shell.Modules.Single(static module => module.Id == "maps")
@@ -54,17 +55,4 @@ public sealed class PlayShellTests
                 }
             }
         });
-
-    [Fact]
-    public void PlayCommand_is_disabled_before_a_project_is_open()
-    {
-        using var shell = new ShellViewModel(
-            new FakeEditorDialogs(),
-            EditorTestData.Options(),
-            new FakeEditorPlayService()
-        );
-
-        Assert.False(shell.Playing.PlayCommand.CanExecute(null));
-        Assert.False(shell.Playing.StopPlayCommand.CanExecute(null));
-    }
 }

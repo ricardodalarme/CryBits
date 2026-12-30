@@ -20,11 +20,11 @@ public sealed class ColorFieldTests
                 var ct = TestContext.Current.CancellationToken;
                 var dialogs = new EditorAgentDialogs();
                 using var provider = EditorComposition.Build(EditorTestData.Options(), dialogs);
-                var shell = provider.GetRequiredService<ShellViewModel>();
+                var editor = provider.GetRequiredService<EditorViewModel>();
                 var window = provider.GetRequiredService<ShellWindow>();
                 window.Show();
                 AvaloniaTestHost.Pump();
-                var agent = new EditorAgent(window, shell, dialogs);
+                var agent = new EditorAgent(window, editor, dialogs);
                 await agent.OpenAsync(folder, ct);
                 await agent.ChooseAsync("Modules", "Definitions", ct);
                 await agent.ClickAsync("Damage", ct);

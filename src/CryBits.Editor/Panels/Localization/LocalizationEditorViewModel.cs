@@ -18,7 +18,7 @@ namespace CryBits.Editor.Panels.Localization;
 /// </remarks>
 public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDisposable
 {
-    private IProjectSession? _session;
+    private IProjectSession _session;
     private ContentSnapshot _draft = ContentSnapshot.Empty;
     private string _selectedLocale = "en";
     private string _selectedKey = string.Empty;
@@ -27,14 +27,15 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
     private bool _disposed;
 
     /// <summary>Creates the Localization module.</summary>
-    public LocalizationEditorViewModel()
+    public LocalizationEditorViewModel(IProjectSession session)
         : base("localization", "Localization", "Translate the texts of your game.")
     {
+        _session = session;
         Locales = new LocaleListViewModel(OpenLocale);
         Keys = new KeyTableViewModel(row => SelectedEntry = row);
         NewEntry = new NewEntryViewModel();
         Entry = new LocalizationEntryViewModel();
-        AddEntryCommand = new RelayCommand(AddEntry, () => !_disposed && _session is not null);
+        AddEntryCommand = new RelayCommand(AddEntry, () => !_disposed);
         SaveEntryCommand = new RelayCommand(SaveEntry, CanChangeEntry);
         CommitEntryCommand = new RelayCommand(() =>
         {
@@ -47,7 +48,8 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
         });
         SaveAndNextCommand = new RelayCommand(SaveAndNext, CanChangeEntry);
         RemoveEntryCommand = new RelayCommand(RemoveEntry, CanChangeEntry);
-        Refresh();
+        _session.StateChanged += OnSessionStateChanged;
+        Reload();
     }
 
     /// <summary>The locales.</summary>
@@ -307,8 +309,7 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
 
     private void Detach()
     {
-        _session?.StateChanged -= OnSessionStateChanged;
-        _session = null;
+        _session.StateChanged -= OnSessionStateChanged;
         _draft = ContentSnapshot.Empty;
         _selectedLocale = _draft.Localization.FallbackLocale;
         _selectedKey = string.Empty;
@@ -328,18 +329,12 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
         return true;
     }
 
-    private bool CanChangeEntry() => !_disposed && _session is not null && SelectedEntry is not null;
+    private bool CanChangeEntry() => !_disposed && SelectedEntry is not null;
 
     private bool Apply(LocalizationKey key, string? value) => Apply(_selectedLocale, key, value);
 
     private bool Apply(string locale, LocalizationKey key, string? value)
     {
-        if (_session is null)
-        {
-            Status = "Open a workspace before editing localization.";
-            return false;
-        }
-
         try
         {
             _session.Apply(new SetLocalizationEdit(locale, key, value));
@@ -357,8 +352,7 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
 
     private void Reload()
     {
-        _draft =
-            _session is not null && _session.TryGetDraftSnapshot(out var snapshot) ? snapshot : ContentSnapshot.Empty;
+        _draft = _session.TryGetDraftSnapshot(out var snapshot) ? snapshot : ContentSnapshot.Empty;
         Refresh();
         _diagnostics = LocalizationValidator.Diagnose(_draft.Localization);
         RaiseDiagnosticsChanged();

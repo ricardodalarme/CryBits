@@ -257,11 +257,15 @@ public sealed class MapPlayRules : ViewModelBase
 
     internal void Refresh()
     {
-        _returnChoices.Clear();
-        _returnChoices.Add("The class start");
-        foreach (var map in _draft.Maps)
+        // A list rebuilt with the same names would still drop the picker's choice.
+        string[] choices = ["The class start", .. _draft.Maps.Select(map => _draft.Text(map.Definition.Name))];
+        if (!_returnChoices.SequenceEqual(choices))
         {
-            _returnChoices.Add(_draft.Text(map.Definition.Name));
+            _returnChoices.Clear();
+            foreach (var choice in choices)
+            {
+                _returnChoices.Add(choice);
+            }
         }
 
         OnPropertyChanged(nameof(MapSummary));

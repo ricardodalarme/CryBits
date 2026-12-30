@@ -318,9 +318,7 @@ public sealed class EventEditorTests : IDisposable
 
     private static DefinitionEditorViewModel Module(ProjectSession session)
     {
-        var module = new DefinitionEditorViewModel();
-        module.AttachSession(session);
-        module.SelectedKind = ContentType.Of<EventDefinition>();
+        var module = new DefinitionEditorViewModel(session) { SelectedKind = ContentType.Of<EventDefinition>() };
         return module;
     }
 

@@ -35,12 +35,13 @@ public sealed class AssetScreenTests : IDisposable
             );
             services.AddSingleton<IEditorDialogs>(new FakeEditorDialogs());
             using var provider = services.BuildServiceProvider();
-            var shell = provider.GetRequiredService<ShellViewModel>();
+            var editor = provider.GetRequiredService<EditorViewModel>();
             var window = provider.GetRequiredService<ShellWindow>();
             window.Width = 1440;
             window.Height = 900;
             window.Show();
-            await shell.Projects.OpenProjectAsync(_game, TestContext.Current.CancellationToken);
+            await editor.OpenProjectAsync(_game, TestContext.Current.CancellationToken);
+            var shell = editor.Workspace!;
             var assets = shell.AssetsModule;
             shell.SelectedModule = assets;
             AvaloniaTestHost.Pump();
@@ -71,7 +72,7 @@ public sealed class AssetScreenTests : IDisposable
             AvaloniaTestHost.Screenshot(window, "assets-list");
 
             // The assistant picks from every list of the screen by name.
-            var agent = new EditorAgent(window, shell, new EditorAgentDialogs());
+            var agent = new EditorAgent(window, editor, new EditorAgentDialogs());
             var ct = TestContext.Current.CancellationToken;
             await agent.ChooseAsync("Layout", "Grid", ct);
             await agent.ChooseAsync("Folder list", "Sounds", ct);

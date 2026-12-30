@@ -39,8 +39,7 @@ public sealed class LocalizationEditorTests
     {
         var gateway = new FakeContentStore { BaseSnapshot = MultiLocaleBase() };
         using var session = new ProjectSession(MultiLocaleBase(), gateway);
-        using var module = new LocalizationEditorViewModel();
-        module.AttachSession(session);
+        using var module = new LocalizationEditorViewModel(session);
 
         var missingTranslation = Assert.Single(module.EditorDiagnostics, diagnostic =>
             diagnostic.Code == LocalizationDiagnosticCodes.MissingTranslation
@@ -83,8 +82,7 @@ public sealed class LocalizationEditorTests
     {
         var gateway = new FakeContentStore { BaseSnapshot = MultiLocaleBase() };
         using var session = new ProjectSession(MultiLocaleBase(), gateway);
-        using var module = new LocalizationEditorViewModel();
-        module.AttachSession(session);
+        using var module = new LocalizationEditorViewModel(session);
 
         module.SelectedLocale = "pt-BR";
         module.SelectedEntry = module.Entries.Single(row => row.Key.Equals(Score));
@@ -123,8 +121,8 @@ public sealed class LocalizationEditorTests
     public async Task LocalizationDiagnostics_NavigateToTheLocaleAndKey()
     {
         var gateway = new FakeContentStore { BaseSnapshot = MultiLocaleBase() };
-        using var shell = new ShellViewModel(new FakeEditorDialogs(), EditorTestData.Options());
-        await shell.ShowAsync(
+        using var editor = new EditorViewModel(new FakeEditorDialogs(), EditorTestData.Options());
+        var shell = await editor.ShowAsync(
             new ProjectSession(gateway.BaseSnapshot, gateway),
             "test",
             TestContext.Current.CancellationToken
@@ -151,9 +149,9 @@ public sealed class LocalizationEditorTests
     public async Task Save_IncludesEveryLocaleTheAuthorEdited()
     {
         var gateway = new FakeContentStore { BaseSnapshot = EditorTestData.EmptyBase() };
-        using var shell = new ShellViewModel(new FakeEditorDialogs(), EditorTestData.Options());
+        using var editor = new EditorViewModel(new FakeEditorDialogs(), EditorTestData.Options());
         var session = new ProjectSession(gateway.BaseSnapshot, gateway);
-        await shell.ShowAsync(session, "test", TestContext.Current.CancellationToken);
+        var shell = await editor.ShowAsync(session, "test", TestContext.Current.CancellationToken);
 
         var localization = Assert.IsType<LocalizationEditorViewModel>(
             shell.Modules.Single(static module => module.Id == "localization")
@@ -201,8 +199,7 @@ public sealed class LocalizationEditorTests
     {
         var gateway = new FakeContentStore { BaseSnapshot = MultiLocaleBase() };
         using var session = new ProjectSession(MultiLocaleBase(), gateway);
-        using var module = new LocalizationEditorViewModel();
-        module.AttachSession(session);
+        using var module = new LocalizationEditorViewModel(session);
         string[] before = [.. module.Locales.Codes];
 
         module.Locales.NewCode = code;
@@ -217,8 +214,7 @@ public sealed class LocalizationEditorTests
     {
         var gateway = new FakeContentStore { BaseSnapshot = MultiLocaleBase() };
         using var session = new ProjectSession(MultiLocaleBase(), gateway);
-        using var module = new LocalizationEditorViewModel();
-        module.AttachSession(session);
+        using var module = new LocalizationEditorViewModel(session);
 
         module.Locales.NewCode = "PT-br";
         module.Locales.Add();
@@ -235,8 +231,7 @@ public sealed class LocalizationEditorTests
     {
         var gateway = new FakeContentStore { BaseSnapshot = MultiLocaleBase() };
         using var session = new ProjectSession(MultiLocaleBase(), gateway);
-        using var module = new LocalizationEditorViewModel();
-        module.AttachSession(session);
+        using var module = new LocalizationEditorViewModel(session);
         module.NewEntry.Key = "temporary";
         module.NewEntry.Value = "Soon gone";
         module.AddEntry();
@@ -253,8 +248,7 @@ public sealed class LocalizationEditorTests
     {
         var gateway = new FakeContentStore { BaseSnapshot = MultiLocaleBase() };
         using var session = new ProjectSession(MultiLocaleBase(), gateway);
-        using var module = new LocalizationEditorViewModel();
-        module.AttachSession(session);
+        using var module = new LocalizationEditorViewModel(session);
         module.SelectedLocale = "pt-BR";
         module.SelectedEntry = module.Entries.Single(row => row.Key.Equals(Score));
 
@@ -270,8 +264,7 @@ public sealed class LocalizationEditorTests
     {
         var gateway = new FakeContentStore { BaseSnapshot = MultiLocaleBase() };
         using var session = new ProjectSession(MultiLocaleBase(), gateway);
-        using var module = new LocalizationEditorViewModel();
-        module.AttachSession(session);
+        using var module = new LocalizationEditorViewModel(session);
         module.NewEntry.Key = "greeting";
         module.NewEntry.Value = "Overwritten";
 
@@ -287,8 +280,7 @@ public sealed class LocalizationEditorTests
     {
         var gateway = new FakeContentStore { BaseSnapshot = MultiLocaleBase() };
         using var session = new ProjectSession(MultiLocaleBase(), gateway);
-        using var module = new LocalizationEditorViewModel();
-        module.AttachSession(session);
+        using var module = new LocalizationEditorViewModel(session);
         module.SelectedEntry = module.Entries.Single(row => row.Key.Equals(Greeting));
         module.Entry.Value = "Half typed";
 
@@ -309,8 +301,7 @@ public sealed class LocalizationEditorTests
     {
         var gateway = new FakeContentStore { BaseSnapshot = MultiLocaleBase() };
         using var session = new ProjectSession(MultiLocaleBase(), gateway);
-        using var module = new LocalizationEditorViewModel();
-        module.AttachSession(session);
+        using var module = new LocalizationEditorViewModel(session);
         module.SelectedEntry = module.Entries.Single(row => row.Key.Equals(Greeting));
         module.Entry.Value = "Saved";
         module.SaveEntry();
@@ -328,8 +319,9 @@ public sealed class LocalizationEditorTests
             var game = StarterGameCopy.Create();
             try
             {
-                using var shell = new ShellViewModel(new FakeEditorDialogs(), EditorTestData.Options());
-                await shell.Projects.OpenProjectAsync(game, TestContext.Current.CancellationToken);
+                using var editor = new EditorViewModel(new FakeEditorDialogs(), EditorTestData.Options());
+                await editor.OpenProjectAsync(game, TestContext.Current.CancellationToken);
+                var shell = editor.Workspace!;
                 var module = shell.Modules.OfType<LocalizationEditorViewModel>().Single();
                 shell.SelectedModule = module;
                 module.SelectedEntry = module.Entries.First(entry =>

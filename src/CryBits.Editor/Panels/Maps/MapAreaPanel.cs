@@ -142,7 +142,7 @@ public sealed class MapAreaPanel : ViewModelBase
     {
         if (_draft.Map is null)
         {
-            _draft.Report("Open a workspace before editing.");
+            _draft.Report("Create a map before editing it.");
             return false;
         }
 

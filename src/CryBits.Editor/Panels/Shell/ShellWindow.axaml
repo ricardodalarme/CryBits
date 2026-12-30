@@ -4,8 +4,9 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:vm="using:CryBits.Editor.Panels.Shell"
   xmlns:dialogs="using:CryBits.Editor.Ui.Dialogs.Views"
-  x:DataType="vm:ShellViewModel"
-  Title="CryBits Content Editors"
+  xmlns:start="using:CryBits.Editor.Panels.Start"
+  x:DataType="vm:EditorViewModel"
+  Title="CryBits"
   Icon="avares://CryBits.Editor/Assets/crybits-editor.ico"
   Width="1440"
   Height="900"
@@ -14,20 +15,16 @@
   RenderOptions.BitmapInterpolationMode="None"
 >
   <!-- game art stays crisp pixel art: every picture in the window inherits the sampling above -->
-  <Window.KeyBindings>
-    <KeyBinding Gesture="Ctrl+S" Command="{Binding Projects.SaveCommand}" />
-    <KeyBinding Gesture="Meta+S" Command="{Binding Projects.SaveCommand}" />
-    <KeyBinding Gesture="F5" Command="{Binding Playing.PlayCommand}" />
-  </Window.KeyBindings>
+  <Window.DataTemplates>
+    <DataTemplate DataType="vm:ShellViewModel">
+      <vm:WorkspaceView />
+    </DataTemplate>
+    <DataTemplate DataType="start:StartViewModel">
+      <start:StartView />
+    </DataTemplate>
+  </Window.DataTemplates>
   <Panel>
-    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto">
-      <vm:ShellHeader />
-      <vm:ShellToolbar Grid.Row="1" />
-      <vm:AssistantBanner Grid.Row="2" />
-      <ContentControl Grid.Row="3" Name="ModuleHost" Content="{Binding SelectedModule}" />
-      <vm:ProblemsDock Grid.Row="4" />
-      <vm:ShellStatusBar Grid.Row="5" />
-    </Grid>
+    <ContentControl Name="Screen" Content="{Binding Content}" />
     <dialogs:DialogHost DataContext="{Binding DialogHost}" />
   </Panel>
 </Window>

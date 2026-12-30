@@ -28,7 +28,7 @@ public sealed class ThemeSwitchTests : IDisposable
             {
                 using (var first = EditorComposition.Build(options))
                 {
-                    var shell = first.GetRequiredService<ShellViewModel>();
+                    var shell = first.GetRequiredService<EditorViewModel>();
                     Assert.False(shell.Theme.IsLight);
                     shell.Theme.IsLight = true;
                     Assert.Equal(ThemeVariant.Light, application.ActualThemeVariant);
@@ -37,14 +37,15 @@ public sealed class ThemeSwitchTests : IDisposable
                 application.RequestedThemeVariant = ThemeVariant.Dark;
                 using var second = EditorComposition.Build(options);
                 var window = second.GetRequiredService<ShellWindow>();
-                var reopened = second.GetRequiredService<ShellViewModel>();
-                Assert.True(reopened.Theme.IsLight);
+                var editor = second.GetRequiredService<EditorViewModel>();
+                Assert.True(editor.Theme.IsLight);
                 Assert.Equal(ThemeVariant.Light, application.ActualThemeVariant);
 
                 window.Width = 1440;
                 window.Height = 900;
                 window.Show();
-                await reopened.Projects.OpenProjectAsync(_project);
+                await editor.OpenProjectAsync(_project);
+                var reopened = editor.Workspace!;
                 foreach (var module in reopened.Modules)
                 {
                     reopened.SelectedModule = module;

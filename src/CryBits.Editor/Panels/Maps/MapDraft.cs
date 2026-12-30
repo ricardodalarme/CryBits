@@ -16,8 +16,9 @@ public sealed class MapDraft
 {
     private readonly Action<string> _report;
 
-    internal MapDraft(Action<string> report)
+    internal MapDraft(IProjectSession session, Action<string> report)
     {
+        Session = session;
         _report = report;
     }
 
@@ -41,7 +42,7 @@ public sealed class MapDraft
     /// <summary>What to call a file in the pickers.</summary>
     public Func<AssetId, string?>? AssetName { get; set; }
 
-    internal IProjectSession? Session { get; private set; }
+    internal IProjectSession Session { get; private set; }
 
     internal ImmutableArray<MapContent> Maps { get; private set; } = [];
 
@@ -74,12 +75,6 @@ public sealed class MapDraft
             return false;
         }
 
-        if (Session is null)
-        {
-            Report("Open a workspace before editing.");
-            return false;
-        }
-
         try
         {
             Session.ApplyAll(edits, coalesceWithPrevious);
@@ -96,12 +91,6 @@ public sealed class MapDraft
 
     internal bool Apply(WorkspaceEdit edit, bool coalesce)
     {
-        if (Session is null)
-        {
-            Report("Open a workspace before editing.");
-            return false;
-        }
-
         try
         {
             var before = Session.Diff();
@@ -131,22 +120,16 @@ public sealed class MapDraft
 
     internal int IndexOfMap(MapId id) => MapIds.IndexOf(id);
 
+    /// <summary>Follows a session, which replaces the one followed before.</summary>
     internal void Attach(IProjectSession session)
     {
-        if (!ReferenceEquals(Session, session))
-        {
-            Session = session;
-            Session.StateChanged += OnSessionStateChanged;
-        }
-
+        Unsubscribe();
+        Session = session;
+        Session.StateChanged += OnSessionStateChanged;
         Changed?.Invoke();
     }
 
-    internal void Unsubscribe()
-    {
-        Session?.StateChanged -= OnSessionStateChanged;
-        Session = null;
-    }
+    internal void Unsubscribe() => Session.StateChanged -= OnSessionStateChanged;
 
     /// <summary>Drops the maps. The open map stays wanted, so the next snapshot can return to it.</summary>
     internal void Forget()

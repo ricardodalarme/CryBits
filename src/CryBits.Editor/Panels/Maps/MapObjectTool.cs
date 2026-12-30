@@ -276,9 +276,9 @@ public sealed class MapObjectTool : ViewModelBase
     /// <summary>Places the object the form describes.</summary>
     public bool Place(TilePosition tile)
     {
-        if (_draft.Map is null || _draft.Session is null || !_draft.Session.TryGetDraftSnapshot(out var content))
+        if (_draft.Map is null || !_draft.Session.TryGetDraftSnapshot(out var content))
         {
-            _draft.Report("Open a workspace before editing.");
+            _draft.Report("Create a map before editing it.");
             return false;
         }
 
@@ -301,7 +301,6 @@ public sealed class MapObjectTool : ViewModelBase
     /// <summary>Removes the object standing on a tile.</summary>
     public bool Remove(TilePosition tile) =>
         _draft.Map is not null
-        && _draft.Session is not null
         && _draft.Session.TryGetDraftSnapshot(out var content)
         && _draft.ApplySequence(ReadyObjects.Remove(content, _draft.Map.Definition, tile));
 

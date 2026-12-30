@@ -99,11 +99,12 @@ public sealed class StarterGameEditingTests : IDisposable
             );
             services.AddSingleton<IEditorDialogs>(dialogs);
             using var provider = services.BuildServiceProvider();
-            var shell = provider.GetRequiredService<ShellViewModel>();
+            var editor = provider.GetRequiredService<EditorViewModel>();
             var window = provider.GetRequiredService<ShellWindow>();
             window.Show();
 
-            await shell.Projects.OpenProjectAsync(_game, ct);
+            await editor.OpenProjectAsync(_game, ct);
+            var shell = editor.Workspace!;
             AvaloniaTestHost.Pump();
 
             Assert.Empty(dialogs.Errors);

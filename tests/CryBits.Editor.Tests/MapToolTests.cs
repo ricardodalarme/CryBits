@@ -387,8 +387,7 @@ public sealed class MapToolTests
     {
         var gateway = new FakeContentStore();
         using var session = new ProjectSession(MapTestData.TwoMapBase(), gateway);
-        using var module = new MapEditorViewModel();
-        module.AttachSession(session);
+        using var module = new MapEditorViewModel(session);
 
         module.Spawn.Kind = SpawnKind.Event;
         module.Spawn.Facing = Direction.Left;
@@ -423,8 +422,7 @@ public sealed class MapToolTests
     {
         var gateway = new FakeContentStore();
         using var session = new ProjectSession(MapTestData.TwoMapBase(), gateway);
-        using var module = new MapEditorViewModel();
-        module.AttachSession(session);
+        using var module = new MapEditorViewModel(session);
         module.ActiveTool = MapToolKind.Warp;
 
         Assert.True(module.Canvas.ApplyToolAt(32 * 5 + 1, 32 * 5 + 1, beginStroke: true));
@@ -541,9 +539,9 @@ public sealed class MapToolTests
     public async Task Shell_MergesMapEditorDiagnosticsIntoTheDiagnosticsPanel()
     {
         var gateway = new FakeContentStore { BaseSnapshot = MapTestData.ValidationBase() };
-        using var shell = new ShellViewModel(new FakeEditorDialogs(), EditorTestData.Options());
+        using var editor = new EditorViewModel(new FakeEditorDialogs(), EditorTestData.Options());
 
-        await shell.ShowAsync(
+        var shell = await editor.ShowAsync(
             new ProjectSession(gateway.BaseSnapshot, gateway),
             "test",
             TestContext.Current.CancellationToken
@@ -630,8 +628,7 @@ public sealed class MapToolTests
     {
         var gateway = new FakeContentStore();
         using var session = new ProjectSession(MapTestData.TwoMapBase(), gateway);
-        using var module = new MapEditorViewModel();
-        module.AttachSession(session);
+        using var module = new MapEditorViewModel(session);
 
         Assert.Equal(EditorTestData.MapId, module.Draft.Map!.Definition.Id);
         Assert.Contains(module.EditorDiagnostics, diagnostic =>
@@ -671,8 +668,7 @@ public sealed class MapToolTests
     {
         var gateway = new FakeContentStore();
         using var session = new ProjectSession(MapTestData.TwoMapBase(), gateway);
-        using var module = new MapEditorViewModel();
-        module.AttachSession(session);
+        using var module = new MapEditorViewModel(session);
 
         _ = module.Canvas.BuildFrame(640, 480);
         Assert.Equal(1, module.Canvas.CachedChunkCount);
@@ -918,8 +914,7 @@ public sealed class MapToolTests
 
     private static MapEditorViewModel Module(ProjectSession session)
     {
-        var module = new MapEditorViewModel();
-        module.AttachSession(session);
+        var module = new MapEditorViewModel(session);
         module.Brush.SelectedIndex = 1;
         return module;
     }

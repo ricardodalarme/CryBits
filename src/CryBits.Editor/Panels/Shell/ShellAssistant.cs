@@ -8,16 +8,17 @@ public sealed class ShellAssistant : ViewModelBase, IDisposable
 {
     private readonly ShellViewModel _shell;
     private readonly IEditorDialogs _dialogs;
-    private ShellWindow? _window;
+    private readonly EditorViewModel _editor;
     private EditorLiveAgentBridge? _bridge;
     private IDisposable? _undoGroup;
     private string _client = "AI assistant";
 
-    internal ShellAssistant(ShellViewModel shell, IEditorDialogs dialogs)
+    internal ShellAssistant(ShellViewModel shell, EditorViewModel editor)
     {
         _shell = shell;
-        _dialogs = dialogs;
-        ToggleAssistantCommand = new RelayCommand(ToggleAssistant, () => _shell.IsWorkspaceOpen && _window is not null);
+        _editor = editor;
+        _dialogs = editor.Dialogs;
+        ToggleAssistantCommand = new RelayCommand(ToggleAssistant, () => _editor.Window is not null);
         StopAssistantCommand = new RelayCommand(StopAssistant, () => IsAssistantListening || IsAssistantConnected);
     }
 
@@ -65,13 +66,6 @@ public sealed class ShellAssistant : ViewModelBase, IDisposable
         private set => SetProperty(ref field, value);
     } = string.Empty;
 
-    /// <summary>Records the shell window hosting this view model so the Assistant button can start the bridge.</summary>
-    /// <param name="window">The hosting window.</param>
-    public void AttachWindow(ShellWindow window)
-    {
-        _window = window;
-    }
-
     /// <summary>Starts listening for a local AI assistant on the open project.</summary>
     /// <param name="window">The shell window to drive, or <see langword="null"/> to use the attached window.</param>
     /// <param name="headless">Whether the window runs on the Avalonia headless platform (tests).</param>
@@ -79,12 +73,12 @@ public sealed class ShellAssistant : ViewModelBase, IDisposable
     public EditorLiveAgentBridge Enable(ShellWindow? window = null, bool headless = false)
     {
         ObjectDisposedException.ThrowIf(_shell.IsDisposed, _shell);
-        var host = window ?? _window ?? throw new InvalidOperationException("No editor window is attached.");
+        var host = window ?? _editor.Window ?? throw new InvalidOperationException("No editor window is attached.");
         var project = _shell.Projects.ProjectPath
-            ?? throw new InvalidOperationException("Open a project before allowing an AI assistant.");
+            ?? throw new InvalidOperationException("This project has no folder, so no assistant can join it.");
 
         StopAssistant();
-        _bridge = new EditorLiveAgentBridge(host, _shell, project, headless);
+        _bridge = new EditorLiveAgentBridge(host, _editor, _shell, project, headless);
         IsAssistantListening = true;
         AssistantActivity = "Assistant ready. Waiting for connection (you will be asked to confirm).";
         _shell.StatusMessage = "Assistant access enabled for this project.";
@@ -149,10 +143,7 @@ public sealed class ShellAssistant : ViewModelBase, IDisposable
     /// <summary>Updates what the activity banner shows for the assistant.</summary>
     internal void SetActivity(string activity)
     {
-        if (_undoGroup is null && _shell.Session is not null)
-        {
-            _undoGroup = _shell.Session.BeginUndoGroup();
-        }
+        _undoGroup ??= _shell.Session.BeginUndoGroup();
 
         AssistantActivity = $"{_client}: {activity}";
         _shell.StatusMessage = AssistantActivity;
@@ -162,11 +153,7 @@ public sealed class ShellAssistant : ViewModelBase, IDisposable
     internal void BeginUndoGroup(string? label = null)
     {
         EndUndoGroup();
-        if (_shell.Session is not null)
-        {
-            _undoGroup = _shell.Session.BeginUndoGroup();
-        }
-
+        _undoGroup = _shell.Session.BeginUndoGroup();
         AssistantActivity = string.IsNullOrWhiteSpace(label) ? $"{_client}: working" : $"{_client}: {label}";
     }
 

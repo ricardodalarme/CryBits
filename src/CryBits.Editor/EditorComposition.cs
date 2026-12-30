@@ -16,7 +16,7 @@ namespace CryBits.Editor;
 /// <remarks>
 /// Registration is explicit and constructor based. There is no service locator: a view model receives
 /// its ports through its constructor, and the only objects the application resolves are the shell
-/// window and the shell view model.
+/// window and the editor view model.
 /// </remarks>
 public static class EditorComposition
 {
@@ -48,7 +48,7 @@ public static class EditorComposition
         ));
         services.TryAddSingleton<IAudioOutput, OpenAlOutput>();
         DefinitionKindCatalog.Register(services);
-        services.AddSingleton<ShellViewModel>();
+        services.AddSingleton<EditorViewModel>();
         services.AddSingleton<ShellWindow>();
 
         return services;

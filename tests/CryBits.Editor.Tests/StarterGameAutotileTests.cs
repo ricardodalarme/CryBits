@@ -39,8 +39,7 @@ public sealed class StarterGameAutotileTests : IDisposable
         var folder = EditorProjects.Open(_game);
         var store = new FakeContentStore();
         using var session = new ProjectSession(folder.Snapshot, store);
-        using var module = new MapEditorViewModel();
-        module.AttachSession(session);
+        using var module = new MapEditorViewModel(session);
         module.Explorer.SelectedEntry = module.Explorer.FilteredMaps.Single(static entry =>
             entry.Name == "Clearing village"
         );
@@ -115,8 +114,7 @@ public sealed class StarterGameAutotileTests : IDisposable
     {
         var folder = EditorProjects.Open(_game);
         using var session = new ProjectSession(folder.Snapshot, new FakeContentStore());
-        using var module = new TilesetEditorViewModel(EditorAssetImageSource.Empty);
-        module.AttachSession(session);
+        using var module = new TilesetEditorViewModel(session, EditorAssetImageSource.Empty);
 
         var entry = module.Tilesets.Single(static candidate => candidate.Label == "Water");
         module.SelectedTileset = entry;

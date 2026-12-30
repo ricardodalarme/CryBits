@@ -19,8 +19,7 @@ public sealed class QuestGoalTests : IDisposable
     {
         var folder = EditorProjects.Open(_game);
         using var session = new ProjectSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
-        using var module = new DefinitionEditorViewModel();
-        module.AttachSession(session);
+        using var module = new DefinitionEditorViewModel(session);
         module.SelectedKind = ContentType.Of<QuestDefinition>();
         var quest = folder.Snapshot.Definitions.Get<QuestDefinition>().Items[0];
         module.SelectedDefinition = module.Definitions.First(entry => entry.Id == quest.Id.Value);

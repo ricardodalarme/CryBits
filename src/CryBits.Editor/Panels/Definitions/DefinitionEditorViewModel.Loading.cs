@@ -66,7 +66,7 @@ public sealed partial class DefinitionEditorViewModel
 
     private void Reload(bool reloadForm)
     {
-        _draft = _session is not null && _session.TryGetDraftSnapshot(out var snapshot) ? snapshot : null;
+        _draft = _session.TryGetDraftSnapshot(out var snapshot) ? snapshot : null;
 
         SynchronizeModuleKinds();
         var applying = Current.IsApplying;

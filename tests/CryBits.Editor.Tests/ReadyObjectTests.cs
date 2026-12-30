@@ -118,8 +118,7 @@ public sealed class ReadyObjectTests : IDisposable
     {
         var folder = EditorProjects.Open(_game);
         using var session = new ProjectSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
-        using var editor = new MapEditorViewModel();
-        editor.AttachSession(session);
+        using var editor = new MapEditorViewModel(session);
 
         // Step 1: pick Pickup, choose the key item (item 0), place it at (2, 2).
         editor.ActiveTool = MapToolKind.Object;
@@ -165,8 +164,7 @@ public sealed class ReadyObjectTests : IDisposable
     {
         var folder = EditorProjects.Open(_game);
         using var session = new ProjectSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
-        using var editor = new MapEditorViewModel();
-        editor.AttachSession(session);
+        using var editor = new MapEditorViewModel(session);
 
         editor.Objects.KindIndex = (int)ReadyObjectKind.Sign;
         Assert.False(editor.Objects.ShowsItem);
@@ -263,8 +261,7 @@ public sealed class ReadyObjectTests : IDisposable
     {
         var folder = EditorProjects.Open(_game);
         using var session = new ProjectSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
-        using var editor = new MapEditorViewModel();
-        editor.AttachSession(session);
+        using var editor = new MapEditorViewModel(session);
         _ = editor.Canvas.BuildFrame(640, 480);
         editor.ActiveTool = MapToolKind.Object;
         editor.Objects.KindIndex = (int)ReadyObjectKind.Sign;
@@ -330,8 +327,7 @@ public sealed class ReadyObjectTests : IDisposable
     {
         var folder = EditorProjects.Open(_game);
         using var session = new ProjectSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
-        using var editor = new MapEditorViewModel();
-        editor.AttachSession(session);
+        using var editor = new MapEditorViewModel(session);
         _ = editor.Canvas.BuildFrame(640, 480);
 
         editor.ActiveTool = MapToolKind.Object;

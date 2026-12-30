@@ -34,12 +34,11 @@ public sealed class DefinitionFormsTests
         {
             var baseSnapshot = EditorTestData.DefinitionBase();
             using var session = new ProjectSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
-            using var module = new DefinitionEditorViewModel(assetName: id =>
+            using var module = new DefinitionEditorViewModel(session, assetName: id =>
                 id == EditorTestData.IconId ? "icon.png" : "tiles.png"
             );
             var dialogs = new FakeEditorDialogs();
             module.Dialogs = dialogs;
-            module.AttachSession(session);
             module.SelectedKind = ContentType.Of<ItemDefinition>();
             var view = new DefinitionModuleView { DataContext = module };
             var window = new Window
@@ -123,10 +122,9 @@ public sealed class DefinitionFormsTests
         {
             var baseSnapshot = EditorTestData.DefinitionBase();
             using var session = new ProjectSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
-            using var module = new DefinitionEditorViewModel();
+            using var module = new DefinitionEditorViewModel(session);
             var dialogs = new FakeEditorDialogs();
             module.Dialogs = dialogs;
-            module.AttachSession(session);
             module.SelectedKind = ContentType.Of<DialogueDefinition>();
             module.StartNew();
             var dialogueId = module.DialogueForm.Id;
@@ -237,10 +235,11 @@ public sealed class DefinitionFormsTests
                 );
                 services.AddSingleton<IEditorDialogs>(dialogs);
                 using var provider = services.BuildServiceProvider();
-                var shell = provider.GetRequiredService<ShellViewModel>();
+                var editor = provider.GetRequiredService<EditorViewModel>();
                 var window = provider.GetRequiredService<ShellWindow>();
                 window.Show();
-                await shell.Projects.OpenProjectAsync(game, ct);
+                await editor.OpenProjectAsync(game, ct);
+                var shell = editor.Workspace!;
                 AvaloniaTestHost.Pump();
                 Assert.Empty(dialogs.Errors);
 
