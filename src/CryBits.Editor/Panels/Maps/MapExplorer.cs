@@ -5,6 +5,7 @@ using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Editor.Panels.Definitions;
+using CryBits.Editor.Panels.Maps.Thumbnails;
 using CryBits.Editor.Ui.Dialogs;
 
 namespace CryBits.Editor.Panels.Maps;
@@ -37,6 +38,9 @@ public sealed class MapExplorer : ViewModelBase
     private MapExplorerEntry? _selectedMapEntry;
     private HashSet<Guid> _errors = [];
     private string _mapFilter = string.Empty;
+
+    /// <summary>The pictures of the listed maps.</summary>
+    public MapThumbnails? Thumbnails { get; internal init; }
 
     /// <summary>The map names offered where a map is a target, such as a warp.</summary>
     public IReadOnlyList<string> Choices => _mapChoices;
@@ -280,7 +284,9 @@ public sealed class MapExplorer : ViewModelBase
         foreach (var (map, name) in _draft.Maps.Zip(names))
         {
             var id = map.Definition.Id.Value;
-            _allMapEntries.Add(new MapExplorerEntry(map.Definition.Id, name, dirty.Contains(id), _errors.Contains(id)));
+            _allMapEntries.Add(
+                new MapExplorerEntry(map.Definition.Id, name, dirty.Contains(id), _errors.Contains(id), map, Thumbnails)
+            );
         }
 
         if (!names.SequenceEqual(_mapChoices, StringComparer.Ordinal))

@@ -4,6 +4,7 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:maps="using:CryBits.Editor.Panels.Maps"
   xmlns:nox="using:Nox.Avalonia"
+  xmlns:thumbs="using:CryBits.Editor.Panels.Maps.Thumbnails"
   xmlns:lists="using:CryBits.Editor.Ui.Lists"
   x:DataType="maps:MapEditorViewModel"
 >
@@ -46,7 +47,19 @@
                 IsVisible="{Binding HasError}"
               />
             </Panel>
-            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+            <thumbs:MapThumbnailView
+              Width="40"
+              Height="30"
+              Margin="0,0,6,0"
+              DockPanel.Dock="Left"
+              Thumbnails="{Binding Thumbnails}"
+              Map="{Binding Map}"
+            />
+            <TextBlock
+              VerticalAlignment="Center"
+              Text="{Binding Name}"
+              TextTrimming="CharacterEllipsis"
+            />
           </DockPanel>
         </DataTemplate>
       </lists:SearchListPane.ItemTemplate>

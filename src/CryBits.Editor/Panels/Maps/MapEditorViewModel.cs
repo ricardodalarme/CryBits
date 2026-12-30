@@ -4,6 +4,7 @@ using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Editor.Panels.Maps.Thumbnails;
 using CryBits.Editor.Rendering;
 using CryBits.Rendering.Assets;
 
@@ -57,7 +58,10 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IDisposa
         Spot = new MapSpotPanel(Draft, Inspector, Npcs, Placements);
         Objects = new MapObjectTool(Draft, Inspector);
         Targets = new MapTargetPicker(Draft, Warp, Objects, tool => ActiveTool = tool);
-        Explorer = new MapExplorer(Draft, Canvas);
+        Explorer = new MapExplorer(Draft, Canvas)
+        {
+            Thumbnails = new MapThumbnails(assetImages, () => Canvas.TileSize),
+        };
         Rules = new MapPlayRules(Draft);
         Areas = new MapAreaPanel(Draft, Warp);
         Properties = new MapPropertiesPanel(Draft, assetImages);
