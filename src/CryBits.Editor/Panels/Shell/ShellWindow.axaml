@@ -10,8 +10,7 @@
   Icon="avares://CryBits.Editor/Assets/crybits-editor.ico"
   Width="1440"
   Height="900"
-  MinWidth="1024"
-  MinHeight="640"
+  WindowStartupLocation="CenterScreen"
   RenderOptions.BitmapInterpolationMode="None"
 >
   <!-- game art stays crisp pixel art: every picture in the window inherits the sampling above -->

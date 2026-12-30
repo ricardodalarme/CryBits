@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -44,9 +45,18 @@ public sealed class StartScreenTests : IDisposable
 
             var game = NewGame();
             _dialogs.Folder = game;
+            AssertStartWindow(window);
             await editor.Start.OpenFolderCommand.ExecuteAsync();
+            AvaloniaTestHost.Pump();
 
             Assert.Equal(game, editor.Workspace!.Projects.ProjectPath);
+            Assert.Equal(new Size(1440, 900), window.ClientSize);
+            Assert.True(window.CanResize);
+            Assert.Equal(1024, window.MinWidth);
+
+            await editor.CloseProjectAsync();
+            AvaloniaTestHost.Pump();
+            AssertStartWindow(window);
             window.Close();
         });
 
@@ -264,11 +274,15 @@ public sealed class StartScreenTests : IDisposable
         ];
     }
 
+    private static void AssertStartWindow(ShellWindow window)
+    {
+        Assert.Equal(new Size(720, 478), window.ClientSize);
+        Assert.False(window.CanResize);
+    }
+
     private static ShellWindow Show(ServiceProvider provider)
     {
         var window = provider.GetRequiredService<ShellWindow>();
-        window.Width = 1440;
-        window.Height = 900;
         window.Show();
         AvaloniaTestHost.Pump();
         return window;

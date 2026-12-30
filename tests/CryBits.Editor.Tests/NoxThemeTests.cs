@@ -101,11 +101,11 @@ public sealed partial class NoxThemeTests
             using var provider = EditorComposition.Build(EditorTestData.Options());
             var editor = provider.GetRequiredService<EditorViewModel>();
             var window = provider.GetRequiredService<ShellWindow>();
-            window.Width = width;
-            window.Height = height;
             window.Show();
             AvaloniaTestHost.Pump();
             var shell = await editor.ShowAsync(EditorTestData.Folder(), session, ct);
+            window.Width = width;
+            window.Height = height;
             AvaloniaTestHost.Pump();
 
             Logger.Sink = new Collector();

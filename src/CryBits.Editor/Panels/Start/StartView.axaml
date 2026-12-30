@@ -6,7 +6,7 @@
   xmlns:ui="using:CryBits.Editor.Ui.Controls"
   xmlns:vm="using:CryBits.Editor.Panels.Start"
   x:DataType="vm:StartViewModel"
-  Background="{DynamicResource NoxSurface0Brush}"
+  Background="{DynamicResource NoxSurface1Brush}"
 >
   <UserControl.Styles>
     <Style Selector="ListBox.projects">
@@ -23,212 +23,202 @@
     </Style>
   </UserControl.Styles>
 
-  <Border
-    Width="720"
-    Height="476"
-    HorizontalAlignment="Center"
-    VerticalAlignment="Center"
-    Background="{DynamicResource NoxSurface1Brush}"
-    BorderBrush="{DynamicResource NoxBorderBrush}"
-    BorderThickness="1"
-  >
-    <DockPanel>
-      <TextBlock
-        DockPanel.Dock="Bottom"
-        Margin="12,6"
-        Classes="severity error"
-        Foreground="{DynamicResource NoxErrorBrush}"
-        TextWrapping="Wrap"
-        MaxLines="4"
-        TextTrimming="CharacterEllipsis"
-        ToolTip.Tip="{Binding Error}"
-        AutomationProperties.Name="Project error"
-        IsVisible="{Binding HasError}"
-        Text="{Binding Error}"
-      />
-      <ContentControl
-        Content="{Binding Body}"
-        HorizontalContentAlignment="Stretch"
-        VerticalContentAlignment="Stretch"
-      >
-        <ContentControl.DataTemplates>
-          <DataTemplate x:DataType="vm:FirstRunBody">
-            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12">
-              <vm:CryBitsLogo Width="183" Height="60" Margin="0,0,0,20" />
-              <TextBlock
-                HorizontalAlignment="Center"
-                FontSize="15"
-                FontWeight="SemiBold"
-                Text="No projects yet"
-              />
-              <TextBlock
-                HorizontalAlignment="Center"
-                Classes="caption"
-                Text="Create a new game project, or open a folder that already has one."
-              />
-              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
-                <Button
-                  Classes="primary"
-                  AutomationProperties.Name="New project"
-                  Command="{Binding Start.NewProjectCommand}"
-                >
-                  <ui:IconLabel Icon="{DynamicResource NoxIconNew}" Text="New project" />
-                </Button>
-                <Button
-                  AutomationProperties.Name="Open folder"
-                  Command="{Binding Start.OpenFolderCommand}"
-                >
-                  <ui:IconLabel Icon="{DynamicResource NoxIconOpen}" Text="Open folder..." />
-                </Button>
-              </StackPanel>
+  <DockPanel>
+    <TextBlock
+      DockPanel.Dock="Bottom"
+      Margin="12,6"
+      Classes="severity error"
+      Foreground="{DynamicResource NoxErrorBrush}"
+      TextWrapping="Wrap"
+      MaxLines="4"
+      TextTrimming="CharacterEllipsis"
+      ToolTip.Tip="{Binding Error}"
+      AutomationProperties.Name="Project error"
+      IsVisible="{Binding HasError}"
+      Text="{Binding Error}"
+    />
+    <ContentControl
+      Content="{Binding Body}"
+      HorizontalContentAlignment="Stretch"
+      VerticalContentAlignment="Stretch"
+    >
+      <ContentControl.DataTemplates>
+        <DataTemplate x:DataType="vm:FirstRunBody">
+          <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12">
+            <vm:CryBitsLogo Width="183" Height="60" Margin="0,0,0,20" />
+            <TextBlock
+              HorizontalAlignment="Center"
+              FontSize="15"
+              FontWeight="SemiBold"
+              Text="No projects yet"
+            />
+            <TextBlock
+              HorizontalAlignment="Center"
+              Classes="caption"
+              Text="Create a new game project, or open a folder that already has one."
+            />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
+              <Button
+                Classes="primary"
+                AutomationProperties.Name="New project"
+                Command="{Binding Start.NewProjectCommand}"
+              >
+                <ui:IconLabel Icon="{DynamicResource NoxIconNew}" Text="New project" />
+              </Button>
+              <Button
+                AutomationProperties.Name="Open folder"
+                Command="{Binding Start.OpenFolderCommand}"
+              >
+                <ui:IconLabel Icon="{DynamicResource NoxIconOpen}" Text="Open folder..." />
+              </Button>
             </StackPanel>
-          </DataTemplate>
-          <DataTemplate x:DataType="vm:RecentBody">
-            <DockPanel>
-              <Border
-                DockPanel.Dock="Top"
-                Height="73"
-                Padding="12,0"
-                BorderBrush="{DynamicResource NoxBorderSubtleBrush}"
-                BorderThickness="0,0,0,1"
-              >
-                <DockPanel>
-                  <StackPanel
-                    DockPanel.Dock="Right"
-                    Orientation="Horizontal"
-                    VerticalAlignment="Center"
-                    Spacing="8"
+          </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:RecentBody">
+          <DockPanel>
+            <Border
+              DockPanel.Dock="Top"
+              Height="73"
+              Padding="12,0"
+              BorderBrush="{DynamicResource NoxBorderSubtleBrush}"
+              BorderThickness="0,0,0,1"
+            >
+              <DockPanel>
+                <StackPanel
+                  DockPanel.Dock="Right"
+                  Orientation="Horizontal"
+                  VerticalAlignment="Center"
+                  Spacing="8"
+                >
+                  <Button
+                    Classes="primary"
+                    AutomationProperties.Name="New project"
+                    Command="{Binding Start.NewProjectCommand}"
                   >
-                    <Button
-                      Classes="primary"
-                      AutomationProperties.Name="New project"
-                      Command="{Binding Start.NewProjectCommand}"
-                    >
-                      <ui:IconLabel Icon="{DynamicResource NoxIconNew}" Text="New project" />
-                    </Button>
-                    <Button
-                      AutomationProperties.Name="Open folder"
-                      Command="{Binding Start.OpenFolderCommand}"
-                    >
-                      <ui:IconLabel Icon="{DynamicResource NoxIconOpen}" Text="Open folder..." />
-                    </Button>
-                  </StackPanel>
-                  <vm:CryBitsLogo
-                    Width="134"
-                    Height="44"
-                    HorizontalAlignment="Left"
-                    VerticalAlignment="Center"
-                  />
-                </DockPanel>
-              </Border>
-              <Border
-                DockPanel.Dock="Top"
-                Padding="12,8"
-                BorderBrush="{DynamicResource NoxBorderSubtleBrush}"
-                BorderThickness="0,0,0,1"
-              >
-                <TextBox
-                  Name="SearchBox"
-                  AutomationProperties.Name="Search projects"
-                  PlaceholderText="Search projects"
-                  Text="{Binding Start.Search, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                    <ui:IconLabel Icon="{DynamicResource NoxIconNew}" Text="New project" />
+                  </Button>
+                  <Button
+                    AutomationProperties.Name="Open folder"
+                    Command="{Binding Start.OpenFolderCommand}"
+                  >
+                    <ui:IconLabel Icon="{DynamicResource NoxIconOpen}" Text="Open folder..." />
+                  </Button>
+                </StackPanel>
+                <vm:CryBitsLogo
+                  Width="134"
+                  Height="44"
+                  HorizontalAlignment="Left"
+                  VerticalAlignment="Center"
                 />
-              </Border>
-              <Border
-                DockPanel.Dock="Bottom"
-                Height="37"
-                Padding="12,0"
-                BorderBrush="{DynamicResource NoxBorderSubtleBrush}"
-                BorderThickness="0,1,0,0"
-              >
-                <DockPanel>
-                  <TextBlock
-                    DockPanel.Dock="Right"
-                    VerticalAlignment="Center"
-                    Classes="caption"
-                    Text="Enter opens the selected project"
-                  />
-                  <CheckBox
-                    VerticalAlignment="Center"
-                    Content="Open last project on startup"
-                    AutomationProperties.Name="Open last project on startup"
-                    IsChecked="{Binding Start.OpenLastProject, Mode=TwoWay}"
-                  />
-                </DockPanel>
-              </Border>
-              <ListBox
-                Name="ProjectList"
-                Classes="projects"
-                AutomationProperties.Name="Projects"
-                ItemsSource="{Binding Start.Projects}"
-                SelectedItem="{Binding Start.Selected, Mode=TwoWay}"
-              >
-                <ListBox.ItemTemplate>
-                  <DataTemplate x:DataType="vm:RecentProjectRow">
-                    <DockPanel Background="Transparent">
-                      <StackPanel
-                        DockPanel.Dock="Right"
-                        Orientation="Horizontal"
-                        Spacing="6"
-                        VerticalAlignment="Center"
-                        IsVisible="{Binding IsMissing}"
-                      >
-                        <Button
-                          Content="Locate..."
-                          AutomationProperties.Name="{Binding LocateName}"
-                          Command="{Binding Locate}"
-                        />
-                        <Button
-                          Content="Remove"
-                          AutomationProperties.Name="{Binding RemoveName}"
-                          Command="{Binding Remove}"
-                        />
+              </DockPanel>
+            </Border>
+            <Border
+              DockPanel.Dock="Top"
+              Padding="12,8"
+              BorderBrush="{DynamicResource NoxBorderSubtleBrush}"
+              BorderThickness="0,0,0,1"
+            >
+              <TextBox
+                Name="SearchBox"
+                AutomationProperties.Name="Search projects"
+                PlaceholderText="Search projects"
+                Text="{Binding Start.Search, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+              />
+            </Border>
+            <Border
+              DockPanel.Dock="Bottom"
+              Height="37"
+              Padding="12,0"
+              BorderBrush="{DynamicResource NoxBorderSubtleBrush}"
+              BorderThickness="0,1,0,0"
+            >
+              <DockPanel>
+                <TextBlock
+                  DockPanel.Dock="Right"
+                  VerticalAlignment="Center"
+                  Classes="caption"
+                  Text="Enter opens the selected project"
+                />
+                <CheckBox
+                  VerticalAlignment="Center"
+                  Content="Open last project on startup"
+                  AutomationProperties.Name="Open last project on startup"
+                  IsChecked="{Binding Start.OpenLastProject, Mode=TwoWay}"
+                />
+              </DockPanel>
+            </Border>
+            <ListBox
+              Name="ProjectList"
+              Classes="projects"
+              AutomationProperties.Name="Projects"
+              ItemsSource="{Binding Start.Projects}"
+              SelectedItem="{Binding Start.Selected, Mode=TwoWay}"
+            >
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:RecentProjectRow">
+                  <DockPanel Background="Transparent">
+                    <StackPanel
+                      DockPanel.Dock="Right"
+                      Orientation="Horizontal"
+                      Spacing="6"
+                      VerticalAlignment="Center"
+                      IsVisible="{Binding IsMissing}"
+                    >
+                      <Button
+                        Content="Locate..."
+                        AutomationProperties.Name="{Binding LocateName}"
+                        Command="{Binding Locate}"
+                      />
+                      <Button
+                        Content="Remove"
+                        AutomationProperties.Name="{Binding RemoveName}"
+                        Command="{Binding Remove}"
+                      />
+                    </StackPanel>
+                    <TextBlock
+                      DockPanel.Dock="Right"
+                      Classes="caption"
+                      VerticalAlignment="Center"
+                      Margin="8,0,0,0"
+                      IsVisible="{Binding IsFound}"
+                      Text="{Binding Opened}"
+                    />
+                    <StackPanel VerticalAlignment="Center">
+                      <StackPanel Orientation="Horizontal" Spacing="12">
+                        <TextBlock FontSize="13" FontWeight="SemiBold" Text="{Binding Name}" />
+                        <StackPanel
+                          Orientation="Horizontal"
+                          Spacing="4"
+                          IsVisible="{Binding IsMissing}"
+                        >
+                          <nox:Icon
+                            Size="11"
+                            VerticalAlignment="Center"
+                            Foreground="{DynamicResource NoxWarningBrush}"
+                            Data="{DynamicResource NoxIconWarning}"
+                          />
+                          <TextBlock
+                            FontSize="13"
+                            FontWeight="SemiBold"
+                            Foreground="{DynamicResource NoxWarningBrush}"
+                            Text="Folder not found"
+                          />
+                        </StackPanel>
                       </StackPanel>
                       <TextBlock
-                        DockPanel.Dock="Right"
                         Classes="caption"
-                        VerticalAlignment="Center"
-                        Margin="8,0,0,0"
-                        IsVisible="{Binding IsFound}"
-                        Text="{Binding Opened}"
+                        FontFamily="Consolas,Menlo,monospace"
+                        TextTrimming="CharacterEllipsis"
+                        Text="{Binding Path}"
                       />
-                      <StackPanel VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal" Spacing="12">
-                          <TextBlock FontSize="13" FontWeight="SemiBold" Text="{Binding Name}" />
-                          <StackPanel
-                            Orientation="Horizontal"
-                            Spacing="4"
-                            IsVisible="{Binding IsMissing}"
-                          >
-                            <nox:Icon
-                              Size="11"
-                              VerticalAlignment="Center"
-                              Foreground="{DynamicResource NoxWarningBrush}"
-                              Data="{DynamicResource NoxIconWarning}"
-                            />
-                            <TextBlock
-                              FontSize="13"
-                              FontWeight="SemiBold"
-                              Foreground="{DynamicResource NoxWarningBrush}"
-                              Text="Folder not found"
-                            />
-                          </StackPanel>
-                        </StackPanel>
-                        <TextBlock
-                          Classes="caption"
-                          FontFamily="Consolas,Menlo,monospace"
-                          TextTrimming="CharacterEllipsis"
-                          Text="{Binding Path}"
-                        />
-                      </StackPanel>
-                    </DockPanel>
-                  </DataTemplate>
-                </ListBox.ItemTemplate>
-              </ListBox>
-            </DockPanel>
-          </DataTemplate>
-        </ContentControl.DataTemplates>
-      </ContentControl>
-    </DockPanel>
-  </Border>
+                    </StackPanel>
+                  </DockPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+        </DataTemplate>
+      </ContentControl.DataTemplates>
+    </ContentControl>
+  </DockPanel>
 </UserControl>
