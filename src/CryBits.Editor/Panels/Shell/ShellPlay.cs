@@ -172,8 +172,14 @@ public sealed class ShellPlay : ViewModelBase, IDisposable
 
     private void RefreshPlayState()
     {
+        var wasPlaying = IsPlaying;
         IsPlaying = _play.IsActive;
         PlayStatus = _play.Status;
+        // "Playing. Press Stop to end." must not stay once it has ended, by Stop or by closing the game.
+        if (wasPlaying && !IsPlaying)
+        {
+            _shell.StatusMessage = PlayStatus;
+        }
         PlayOutput = string.Join(Environment.NewLine, _play.OutputLines);
         PlayCommand.RaiseCanExecuteChanged();
         StopPlayCommand.RaiseCanExecuteChanged();

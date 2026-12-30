@@ -40,6 +40,7 @@ public sealed class PlayShellTests
 
                 Assert.Equal(1, play.StopCalls);
                 Assert.False(shell.Playing.IsPlaying);
+                Assert.Equal(shell.Playing.PlayStatus, shell.StatusMessage);
             }
             finally
             {
