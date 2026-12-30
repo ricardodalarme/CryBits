@@ -72,6 +72,10 @@ public sealed class EditorAgentTests
                 await agent.TypeAsync("12", "New map width", commit: true, ct);
                 await agent.TypeAsync("9", "New map height", commit: true, ct);
                 await agent.ClickAsync("Create", ct);
+                var projects = await agent.ClickAsync("Open project", ct);
+                Assert.Contains(projects.Controls, static c => c.Name == "Browse..." && c.Kind == "Button");
+                Assert.Contains(projects.Controls, static c => c.Name == "Open" && c.Text == "Open");
+                await agent.ClickAsync("Cancel", ct);
 
                 Assert.False(dialogs.Host.IsOpen);
                 Assert.Equal(count + 1, maps.Explorer.FilteredMaps.Count);

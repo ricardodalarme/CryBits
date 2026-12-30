@@ -669,7 +669,14 @@ public sealed class EditorAgent
         // Recycled list containers follow the item they now show; other controls keep their name.
         foreach (var control in ordered)
         {
-            if (!_names.TryGetValue(control, out var current) || control is not (ListBoxItem or TabItem))
+            // A dialog's footer buttons are reused by the next dialog, under other words.
+            if (
+                !_names.TryGetValue(control, out var current)
+                || (
+                    control is not (ListBoxItem or TabItem)
+                    && control.Name?.StartsWith("PART_", StringComparison.Ordinal) != true
+                )
+            )
             {
                 continue;
             }
@@ -815,7 +822,9 @@ public sealed class EditorAgent
             // A dialog's footer buttons are template parts, known by what they say.
             Button { Name: { } part, Content: string text } when part.StartsWith("PART_", StringComparison.Ordinal) =>
                 text,
+            Button { Content: string text } => text,
             TabItem tab => Header(tab),
+            ListBoxItem { DataContext: RecentProjectRow row } => row.Name,
             ListBoxItem item => string.IsNullOrWhiteSpace(FirstText(item))
                 ? DataLabel(item.DataContext)
                 : FirstText(item),
@@ -864,6 +873,7 @@ public sealed class EditorAgent
             EditorModuleViewModel module => module.Title,
             MapPaletteEntry entry => entry.DisplayText,
             PickerItem item => item.Name,
+            RecentProjectRow row => row.Name,
             string text => text,
             ContentControl { Content: string content } => content,
             Control control => FirstText(control),
