@@ -49,8 +49,6 @@ internal static class AtlasPacker
         int pageHeight
     )
     {
-        ArgumentNullException.ThrowIfNull(items);
-
         var placements = ImmutableArray.CreateBuilder<AtlasPlacement<T>>(items.Count);
         var page = 0;
         var x = 0;

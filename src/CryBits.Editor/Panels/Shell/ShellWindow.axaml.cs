@@ -34,7 +34,6 @@ public sealed partial class ShellWindow : Window
     public ShellWindow(ShellViewModel viewModel)
         : this()
     {
-        ArgumentNullException.ThrowIfNull(viewModel);
         DataContext = viewModel;
         viewModel.AttachWindow(this);
     }

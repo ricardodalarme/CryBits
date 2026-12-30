@@ -26,16 +26,15 @@ public sealed class PartyObserverPort : IPartyObservers
     /// <param name="logger">The server logger.</param>
     public PartyObserverPort(ObserverDirectory observers, EventRouter router, IWorldRuntime world, ILogger logger)
     {
-        _observers = observers ?? throw new ArgumentNullException(nameof(observers));
-        _router = router ?? throw new ArgumentNullException(nameof(router));
-        _world = world ?? throw new ArgumentNullException(nameof(world));
-        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _observers = observers;
+        _router = router;
+        _world = world;
+        _logger = logger;
     }
 
     /// <inheritdoc />
     public void Collect(ICollection<PartyObserver> observers)
     {
-        ArgumentNullException.ThrowIfNull(observers);
         foreach (var entry in _observers.Values)
         {
             if (entry.Observer is not null && !entry.CharacterKey.IsEmpty)

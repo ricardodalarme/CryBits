@@ -27,26 +27,18 @@ internal static class UiDocumentLoader
     internal readonly record struct UiDocument(Guid Id, byte[] Payload);
 
     /// <summary>Loads one UI document file.</summary>
-    /// <param name="root">The authoring root.</param>
     /// <param name="path">The absolute file path.</param>
     /// <param name="relativePath">The root-relative path with forward slashes.</param>
     /// <param name="codepoints">The font codepoint set to extend.</param>
     /// <param name="diagnostics">The compile diagnostic bag.</param>
     /// <returns>The document, or <see langword="null"/> when it cannot be loaded.</returns>
     internal static UiDocument? Load(
-        string root,
         string path,
         string relativePath,
         HashSet<int> codepoints,
         CompileDiagnosticBag diagnostics
     )
     {
-        ArgumentNullException.ThrowIfNull(root);
-        ArgumentNullException.ThrowIfNull(path);
-        ArgumentNullException.ThrowIfNull(relativePath);
-        ArgumentNullException.ThrowIfNull(codepoints);
-        ArgumentNullException.ThrowIfNull(diagnostics);
-
         var source = CompileSources.Document(relativePath);
         byte[] bytes;
         try

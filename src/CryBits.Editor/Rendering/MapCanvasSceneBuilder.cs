@@ -60,8 +60,6 @@ public sealed class MapCanvasSceneBuilder
     /// <exception cref="ArgumentNullException"><paramref name="assets"/> is <see langword="null"/>.</exception>
     public MapCanvasSceneBuilder(AssetCatalog assets, int tileSize = MapViewport.TilePixels)
     {
-        ArgumentNullException.ThrowIfNull(assets);
-
         Chunks = new MapSceneBuilder(assets, tileSize);
     }
 
@@ -86,7 +84,6 @@ public sealed class MapCanvasSceneBuilder
         IEnumerable<DrawCommand>? overlay = null
     )
     {
-        ArgumentNullException.ThrowIfNull(map);
         ValidateCamera(camera);
 
         var requested = ImmutableArray.CreateBuilder<ChunkCoord>();

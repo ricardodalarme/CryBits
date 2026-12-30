@@ -36,9 +36,6 @@ internal static class LocalizationMapper
         CompileDiagnosticBag diagnostics
     )
     {
-        ArgumentNullException.ThrowIfNull(documents);
-        ArgumentNullException.ThrowIfNull(diagnostics);
-
         var locales = new Dictionary<string, Dictionary<LocalizationKey, string>>(StringComparer.Ordinal);
         var codepoints = new HashSet<int>();
 

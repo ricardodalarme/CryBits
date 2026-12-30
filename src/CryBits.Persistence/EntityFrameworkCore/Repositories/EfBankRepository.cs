@@ -12,7 +12,6 @@ internal sealed class EfBankRepository(CryBitsDbContext context) : IBankReposito
         CancellationToken cancellationToken = default
     )
     {
-        ArgumentNullException.ThrowIfNull(owners);
         return await context
             .Banks.AsNoTracking()
             .Where(row => owners.Contains(row.Owner))
@@ -23,7 +22,6 @@ internal sealed class EfBankRepository(CryBitsDbContext context) : IBankReposito
 
     public async Task SaveAsync(BankRecord record, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(record);
         var row = await context
             .Banks.FirstOrDefaultAsync(
                 found => found.Owner == record.Owner && found.BankId == record.BankId,

@@ -37,8 +37,8 @@ public sealed class BackupScheduler : IHostedService, IAsyncDisposable
         TimeProvider? timeProvider
     )
     {
-        _backups = backups ?? throw new ArgumentNullException(nameof(backups));
-        _options = options ?? throw new ArgumentNullException(nameof(options));
+        _backups = backups;
+        _options = options;
         _logger = logger ?? NullLogger<BackupScheduler>.Instance;
         _timeProvider = timeProvider ?? TimeProvider.System;
     }

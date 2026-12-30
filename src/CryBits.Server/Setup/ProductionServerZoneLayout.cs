@@ -161,8 +161,6 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
         IReadOnlyList<ICharacterSaveState>? characterStates = null
     )
     {
-        ArgumentNullException.ThrowIfNull(zones);
-        ArgumentNullException.ThrowIfNull(saveSink);
         ArgumentOutOfRangeException.ThrowIfNegative(groundItemDespawnTicks);
 
         var ids = new List<ZoneId>();
@@ -448,8 +446,6 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
         IReadOnlyList<ICharacterSaveState>? characterStates = null
     )
     {
-        ArgumentNullException.ThrowIfNull(options);
-
         var configured = options.ZoneIds;
         var zones = new List<ZoneId>(configured.Length == 0 ? 1 : configured.Length);
 
@@ -517,7 +513,6 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
     /// </remarks>
     public static void RegisterComponents(Simulation.Ecs.World world)
     {
-        ArgumentNullException.ThrowIfNull(world);
         world.Components.RegisterBuiltInComponents();
     }
 

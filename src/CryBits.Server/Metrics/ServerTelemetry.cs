@@ -42,7 +42,6 @@ public sealed class ServerTelemetry : IDisposable
     /// <exception cref="ArgumentNullException"><paramref name="options"/> is <see langword="null"/>.</exception>
     public ServerTelemetry(ServerTelemetryOptions options)
     {
-        ArgumentNullException.ThrowIfNull(options);
         Enabled = options.Enabled;
         if (!Enabled)
         {

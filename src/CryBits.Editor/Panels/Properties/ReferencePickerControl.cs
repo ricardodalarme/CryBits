@@ -51,7 +51,6 @@ public sealed class ReferencePickerControl : UserControl
     )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
-        ArgumentNullException.ThrowIfNull(choices);
 
         _choices = choices;
         var column = new Grid { ColumnDefinitions = [with("*,Auto")], ColumnSpacing = 4 };

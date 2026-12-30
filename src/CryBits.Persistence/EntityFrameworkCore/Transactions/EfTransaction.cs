@@ -24,8 +24,6 @@ internal sealed class EfTransaction : ITransaction
     /// <param name="completed">Releases the owning unit of work when the transaction completes.</param>
     public EfTransaction(IDbContextTransaction transaction, Action completed)
     {
-        ArgumentNullException.ThrowIfNull(transaction);
-        ArgumentNullException.ThrowIfNull(completed);
         _transaction = transaction;
         _completed = completed;
     }

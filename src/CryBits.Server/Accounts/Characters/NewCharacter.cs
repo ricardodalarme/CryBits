@@ -31,7 +31,6 @@ public static class NewCharacter
         out CreateCharacterRequest? request
     )
     {
-        ArgumentNullException.ThrowIfNull(content);
         request = null;
 
         ClassDefinition? chosen = null;

@@ -28,7 +28,6 @@ public sealed class DefinitionListControl : UserControl
     )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
-        ArgumentNullException.ThrowIfNull(columns);
 
         _displayName = displayName;
         _columns = columns;

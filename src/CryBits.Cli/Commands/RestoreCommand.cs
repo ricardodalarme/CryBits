@@ -21,7 +21,6 @@ public sealed class RestoreCommand : AsyncCommand<RestoreSettings>
     /// <param name="console">The output console.</param>
     public RestoreCommand(IAnsiConsole console)
     {
-        ArgumentNullException.ThrowIfNull(console);
         _console = console;
         // Paths and JSON lines must stay on one line; console word-wrapping breaks scripts and pipes.
         _console.Profile.Width = int.MaxValue;

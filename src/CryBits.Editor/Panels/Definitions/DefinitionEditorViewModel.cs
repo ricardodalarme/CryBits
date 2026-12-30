@@ -357,7 +357,6 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     /// <summary>Attaches a workspace session and loads the draft.</summary>
     public void AttachSession(IProjectSession session)
     {
-        ArgumentNullException.ThrowIfNull(session);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         if (ReferenceEquals(_session, session))

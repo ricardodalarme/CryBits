@@ -24,15 +24,11 @@ public sealed class ImmutableRecordAdapter : ICustomTypeDescriptor
     /// <exception cref="ArgumentException">A field name is blank or repeated.</exception>
     public ImmutableRecordAdapter(object value, IEnumerable<PropertyGridField> fields)
     {
-        ArgumentNullException.ThrowIfNull(value);
-        ArgumentNullException.ThrowIfNull(fields);
-
         Value = value;
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var descriptors = new List<PropertyDescriptor>();
         foreach (var field in fields)
         {
-            ArgumentNullException.ThrowIfNull(field);
             ArgumentException.ThrowIfNullOrWhiteSpace(field.Name);
             if (!seen.Add(field.Name))
             {
@@ -56,7 +52,6 @@ public sealed class ImmutableRecordAdapter : ICustomTypeDescriptor
     /// <exception cref="ArgumentNullException"><paramref name="value"/> is <see langword="null"/>.</exception>
     public void UpdateValue(object value)
     {
-        ArgumentNullException.ThrowIfNull(value);
         Value = value;
     }
 

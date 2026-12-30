@@ -36,9 +36,6 @@ public static class EditorComposition
         IEditorDialogs? dialogs
     )
     {
-        ArgumentNullException.ThrowIfNull(services);
-        ArgumentNullException.ThrowIfNull(options);
-
         services.AddSingleton(options);
         services.AddSingleton(dialogs ?? new AvaloniaEditorDialogs());
         services.AddSingleton<IEditorPlayService>(provider => new EditorPlayService(

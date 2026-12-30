@@ -46,8 +46,6 @@ public sealed record ServerBackupOptions
     /// <returns>The absolute backup folder.</returns>
     public string ResolveFolder(ServerOptions server)
     {
-        ArgumentNullException.ThrowIfNull(server);
-
         if (!string.IsNullOrWhiteSpace(Folder))
         {
             return Path.GetFullPath(Folder);

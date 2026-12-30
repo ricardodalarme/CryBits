@@ -41,10 +41,6 @@ internal sealed class EditorAgentCommands
         bool allowOpen = false
     )
     {
-        ArgumentNullException.ThrowIfNull(agent);
-        ArgumentNullException.ThrowIfNull(shell);
-        ArgumentNullException.ThrowIfNull(dialogs);
-
         _agent = agent;
         _shell = shell;
         _dialogs = dialogs;

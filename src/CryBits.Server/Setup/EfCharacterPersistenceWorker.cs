@@ -28,8 +28,6 @@ public sealed class EfCharacterPersistenceWorker : ICharacterPersistenceWorker, 
         ILogger<EfCharacterPersistenceWorker>? logger = null
     )
     {
-        ArgumentNullException.ThrowIfNull(options);
-
         var gateway = EfCharacterPersistenceGateway.For(
             options.Persistence.Provider,
             options.ResolveConnectionString()

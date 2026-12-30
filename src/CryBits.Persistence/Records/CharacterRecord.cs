@@ -164,7 +164,6 @@ public sealed record CharacterRecord(
 
     private static ContentId<ClassDefinition> RequireClassId(ContentId<ClassDefinition> value, CharacterState state)
     {
-        ArgumentNullException.ThrowIfNull(state);
         var classId = RequireClassId(value);
         return state.ClassId == classId
             ? classId
@@ -173,7 +172,6 @@ public sealed record CharacterRecord(
 
     private static string ValidateDisplayName(string value, CharacterState state)
     {
-        ArgumentNullException.ThrowIfNull(state);
         var name = ModelValidation.RequireText(value, nameof(NameDisplay));
         return string.Equals(state.DisplayName, name, StringComparison.Ordinal)
             ? name

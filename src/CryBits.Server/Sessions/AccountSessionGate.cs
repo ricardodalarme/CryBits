@@ -35,8 +35,6 @@ public sealed class AccountSessionGate
     /// <exception cref="ArgumentNullException"><paramref name="publish"/> is <see langword="null"/>.</exception>
     public bool TryEstablish(Guid accountId, long credentialVersion, Action publish)
     {
-        ArgumentNullException.ThrowIfNull(publish);
-
         if (accountId == Guid.Empty)
         {
             publish();
@@ -65,8 +63,6 @@ public sealed class AccountSessionGate
     /// <exception cref="ArgumentNullException"><paramref name="terminate"/> is <see langword="null"/>.</exception>
     public void Terminate(Guid accountId, long credentialVersion, Action terminate)
     {
-        ArgumentNullException.ThrowIfNull(terminate);
-
         if (accountId == Guid.Empty)
         {
             terminate();

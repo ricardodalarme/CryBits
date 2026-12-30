@@ -71,8 +71,6 @@ public sealed class ObserverInterest
         int aliasCapacity
     )
     {
-        ArgumentNullException.ThrowIfNull(zone);
-
         Session = session;
         LocalPlayerHandle = localPlayer;
         Position = position;
@@ -297,8 +295,6 @@ public sealed class ObserverInterest
     /// <exception cref="ArgumentNullException"><paramref name="policy"/> is <see langword="null"/>.</exception>
     internal void SetPolicy(InterestPolicy policy)
     {
-        ArgumentNullException.ThrowIfNull(policy);
-
         if (Policy == policy)
         {
             return;
@@ -396,8 +392,6 @@ public sealed class ObserverInterest
     /// </remarks>
     internal void Reset(ZoneInterest zone, in Position position)
     {
-        ArgumentNullException.ThrowIfNull(zone);
-
         _zone = zone;
         Zone = zone.Zone;
         Position = position;
@@ -453,8 +447,6 @@ public sealed class ObserverInterest
     /// <exception cref="ArgumentNullException"><paramref name="zone"/> is <see langword="null"/>.</exception>
     internal void RecomputeChunks(ZoneInterest zone)
     {
-        ArgumentNullException.ThrowIfNull(zone);
-
         _zone = zone;
         var revision = zone.ContentRevision;
         var revisionChanged = revision != ContentRevision;
@@ -492,8 +484,6 @@ public sealed class ObserverInterest
     /// </remarks>
     internal void ResolveParty(ZoneInterest zone)
     {
-        ArgumentNullException.ThrowIfNull(zone);
-
         PartyHandles.Clear();
         if (_partyKeys.Count == 0)
         {

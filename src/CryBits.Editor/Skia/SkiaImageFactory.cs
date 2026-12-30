@@ -16,8 +16,6 @@ public sealed class SkiaImageFactory : ISkiaImageFactory
     /// <inheritdoc />
     public ISkiaImageHandle Create(AssetImage image)
     {
-        ArgumentNullException.ThrowIfNull(image);
-
         var pixels = image.Pixels.Span;
         if (image.Format == AssetImageFormat.Alpha8)
         {

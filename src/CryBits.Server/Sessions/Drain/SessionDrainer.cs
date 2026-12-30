@@ -86,15 +86,14 @@ public sealed class SessionDrainer : ISessionDrainSteps
         Metrics.ServerMetrics? metrics = null
     )
     {
-        _characters = characters ?? throw new ArgumentNullException(nameof(characters));
-        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _characters = characters;
+        _logger = logger;
         _metrics = metrics;
     }
 
     /// <inheritdoc />
     public ValueTask StopCommandsAsync(SessionDrainContext context, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(context);
         return ValueTask.CompletedTask;
     }
 
@@ -104,8 +103,6 @@ public sealed class SessionDrainer : ISessionDrainSteps
         CancellationToken cancellationToken = default
     )
     {
-        ArgumentNullException.ThrowIfNull(context);
-
         if (context.Character is null)
         {
             return;
@@ -126,7 +123,6 @@ public sealed class SessionDrainer : ISessionDrainSteps
     /// <inheritdoc />
     public ValueTask ReleaseAliasesAsync(SessionDrainContext context, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(context);
         context.Observer.Release();
         return ValueTask.CompletedTask;
     }

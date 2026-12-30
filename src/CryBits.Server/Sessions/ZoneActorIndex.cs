@@ -47,8 +47,6 @@ internal sealed class ZoneActorIndex
     /// <returns><see langword="true"/> when the entity is alive in the zone.</returns>
     public bool TryResolve(Simulation.Zones.ZoneState zone, Tick tick, EntityKey key, out EntityHandle handle)
     {
-        ArgumentNullException.ThrowIfNull(zone);
-
         if (!_zones.TryGetValue(zone.Id, out var cached) || cached.Tick != tick)
         {
             cached = new ZoneHandles(tick, Build(zone.World));

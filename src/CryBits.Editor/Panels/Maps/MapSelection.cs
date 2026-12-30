@@ -103,8 +103,6 @@ public sealed record MapSelection(
     /// <exception cref="ArgumentNullException"><paramref name="map"/> is <see langword="null"/>.</exception>
     public static MapSelection Read(MapContent map, TilePosition position, MapTileLayer layer)
     {
-        ArgumentNullException.ThrowIfNull(map);
-
         var definition = map.Definition;
         var coord = TileGeometry.ChunkOf(position);
         var localIndex = TileGeometry.LocalIndex(position);

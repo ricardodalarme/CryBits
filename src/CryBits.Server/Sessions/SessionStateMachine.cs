@@ -27,7 +27,7 @@ public sealed class SessionStateMachine
     /// <exception cref="ArgumentNullException"><paramref name="timeouts"/> is <see langword="null"/>.</exception>
     public SessionStateMachine(SessionTimeoutOptions timeouts)
     {
-        _timeouts = timeouts ?? throw new ArgumentNullException(nameof(timeouts));
+        _timeouts = timeouts;
         State = SessionState.Connecting;
         Deadline = long.MaxValue;
     }

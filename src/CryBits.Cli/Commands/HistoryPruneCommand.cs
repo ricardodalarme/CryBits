@@ -28,7 +28,6 @@ public sealed class HistoryPruneCommand : AsyncCommand<HistoryPruneSettings>
     /// <param name="console">The output console.</param>
     public HistoryPruneCommand(IAnsiConsole console)
     {
-        ArgumentNullException.ThrowIfNull(console);
         _console = console;
         _console.Profile.Width = int.MaxValue;
     }

@@ -19,9 +19,6 @@ internal static class WorkspaceDiffBuilder
     /// <returns>The stable diff.</returns>
     internal static WorkspaceDiff Build(DocumentSet baseDocuments, IReadOnlyDictionary<DocumentPath, object?> overlay)
     {
-        ArgumentNullException.ThrowIfNull(baseDocuments);
-        ArgumentNullException.ThrowIfNull(overlay);
-
         if (overlay.Count == 0)
         {
             return WorkspaceDiff.Empty;

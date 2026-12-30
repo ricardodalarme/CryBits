@@ -15,8 +15,6 @@ public static class AdminCompositionExtensions
     /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/>.</exception>
     public static IServiceCollection AddCryBitsAdmin(this IServiceCollection services)
     {
-        ArgumentNullException.ThrowIfNull(services);
-
         services.TryAddSingleton<IAdminAuthorization, RoleAdminAuthorization>();
         services.TryAddSingleton<AdminPlayers>();
         services.TryAddSingleton<ReportBoard>();

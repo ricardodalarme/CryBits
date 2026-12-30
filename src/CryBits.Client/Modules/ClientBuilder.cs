@@ -187,7 +187,6 @@ internal sealed class CommandBinding<TCommand>(
 
     public override void Run(in InputContext input, ICommandSink sink)
     {
-        ArgumentNullException.ThrowIfNull(sink);
         sink.Send(create(input));
     }
 }

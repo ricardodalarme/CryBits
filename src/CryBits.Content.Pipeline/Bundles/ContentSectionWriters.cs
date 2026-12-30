@@ -37,8 +37,6 @@ internal static class ContentSectionWriters
     /// <summary>Writes the definitions section: a header, then the records as JSON.</summary>
     internal static byte[] WriteDefinitions(DefinitionSet definitions, ContentVocabulary? effects = null)
     {
-        ArgumentNullException.ThrowIfNull(definitions);
-
         var output = new ArrayBufferWriter<byte>(64 * 1024);
         BinaryPrimitives.WriteUInt32LittleEndian(output.GetSpan(4), DefinitionsMagic);
         output.Advance(4);
@@ -60,8 +58,6 @@ internal static class ContentSectionWriters
     /// <returns>The canonical payload.</returns>
     internal static byte[] WriteLocalization(LocalizationSet localization)
     {
-        ArgumentNullException.ThrowIfNull(localization);
-
         var writer = new SectionWriter(1024);
         writer.WriteUInt32(LocalizationMagic);
         writer.WriteUInt16(1);
@@ -89,8 +85,6 @@ internal static class ContentSectionWriters
     /// <returns>The canonical payload.</returns>
     internal static byte[] WriteUiDocuments(IEnumerable<Authoring.UiDocumentLoader.UiDocument> documents)
     {
-        ArgumentNullException.ThrowIfNull(documents);
-
         var ordered = new List<Authoring.UiDocumentLoader.UiDocument>(documents);
         ordered.Sort(static (left, right) => left.Id.CompareTo(right.Id));
 
@@ -114,8 +108,6 @@ internal static class ContentSectionWriters
     /// <returns>The canonical payload with files in ascending path order.</returns>
     internal static byte[] WriteUiFiles(IEnumerable<Authoring.UiProjectLoader.UiFile> files)
     {
-        ArgumentNullException.ThrowIfNull(files);
-
         var ordered = new List<Authoring.UiProjectLoader.UiFile>(files);
         ordered.Sort(static (left, right) => string.CompareOrdinal(left.Path, right.Path));
 

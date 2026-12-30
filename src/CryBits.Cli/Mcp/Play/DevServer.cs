@@ -53,7 +53,6 @@ public sealed class DevServer : IDisposable
     /// <returns>The running server.</returns>
     public static Task<DevServer> StartAsync(Repository repository, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(repository);
         return StartAsync(repository, Path.Combine(repository.Root, "samples", "StarterGame"), cancellationToken);
     }
 
@@ -70,7 +69,6 @@ public sealed class DevServer : IDisposable
         string module = ""
     )
     {
-        ArgumentNullException.ThrowIfNull(repository);
         return StartAsync(
             repository,
             Path.Combine(repository.Root, "samples", "StarterGame"),

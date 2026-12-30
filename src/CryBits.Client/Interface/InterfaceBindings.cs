@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 
@@ -205,7 +206,7 @@ public sealed class InterfaceBindings
     /// <param name="name">The name the screen uses.</param>
     /// <param name="value">The bound function when found.</param>
     /// <returns><see langword="true"/> when the name exists.</returns>
-    public bool TryGetValue(string name, out Func<string> value)
+    public bool TryGetValue(string name, [NotNullWhen(true)] out Func<string>? value)
     {
         if (Values.TryGetValue(name, out var fixedValue))
         {
@@ -219,7 +220,7 @@ public sealed class InterfaceBindings
             return true;
         }
 
-        value = null!;
+        value = null;
         return false;
     }
 
@@ -227,7 +228,7 @@ public sealed class InterfaceBindings
     /// <param name="name">The name the screen uses.</param>
     /// <param name="value">The bound function when found.</param>
     /// <returns><see langword="true"/> when the name exists.</returns>
-    public bool TryGetPercent(string name, out Func<double> value)
+    public bool TryGetPercent(string name, [NotNullWhen(true)] out Func<double>? value)
     {
         if (Percents.TryGetValue(name, out var fixedValue))
         {
@@ -241,7 +242,7 @@ public sealed class InterfaceBindings
             return true;
         }
 
-        value = null!;
+        value = null;
         return false;
     }
 
@@ -249,7 +250,7 @@ public sealed class InterfaceBindings
     /// <param name="name">The name the screen uses.</param>
     /// <param name="value">The bound function when found.</param>
     /// <returns><see langword="true"/> when the name exists.</returns>
-    public bool TryGetFlag(string name, out Func<bool> value)
+    public bool TryGetFlag(string name, [NotNullWhen(true)] out Func<bool>? value)
     {
         if (Flags.TryGetValue(name, out var fixedValue))
         {
@@ -263,7 +264,7 @@ public sealed class InterfaceBindings
             return true;
         }
 
-        value = null!;
+        value = null;
         return false;
     }
 
@@ -271,7 +272,7 @@ public sealed class InterfaceBindings
     /// <param name="name">The name the screen uses.</param>
     /// <param name="action">The bound action when found.</param>
     /// <returns><see langword="true"/> when the name exists.</returns>
-    public bool TryGetAction(string name, out Action action)
+    public bool TryGetAction(string name, [NotNullWhen(true)] out Action? action)
     {
         if (Actions.TryGetValue(name, out var fixedAction))
         {
@@ -285,7 +286,7 @@ public sealed class InterfaceBindings
             return true;
         }
 
-        action = null!;
+        action = null;
         return false;
     }
 

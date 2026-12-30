@@ -16,7 +16,6 @@ public sealed class RelayCommand : ICommand
     /// <exception cref="ArgumentNullException"><paramref name="execute"/> is <see langword="null"/>.</exception>
     public RelayCommand(Action execute, Func<bool>? canExecute = null)
     {
-        ArgumentNullException.ThrowIfNull(execute);
         _execute = execute;
         _canExecute = canExecute;
     }
@@ -50,7 +49,6 @@ public sealed class AsyncRelayCommand : ICommand
     /// <exception cref="ArgumentNullException"><paramref name="execute"/> is <see langword="null"/>.</exception>
     public AsyncRelayCommand(Func<Task> execute, Func<bool>? canExecute = null, Action<Exception>? onFault = null)
     {
-        ArgumentNullException.ThrowIfNull(execute);
         _execute = execute;
         _canExecute = canExecute;
         _onFault = onFault;

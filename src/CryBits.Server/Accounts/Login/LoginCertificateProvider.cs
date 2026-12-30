@@ -37,9 +37,6 @@ public static class LoginCertificateProvider
         ILogger? logger = null
     )
     {
-        ArgumentNullException.ThrowIfNull(network);
-        ArgumentNullException.ThrowIfNull(timeProvider);
-
         var tls = network.LoginTls;
         var configured = tls.HasConfiguredCertificate;
         var mode = tls.Mode ?? (configured ? LoginCertificateMode.Ca : LoginCertificateMode.Pinned);
@@ -126,7 +123,6 @@ public static class LoginCertificateProvider
     /// <returns>The host name or IP literal.</returns>
     public static string? ResolvePublicLoginHost(ServerNetworkOptions network)
     {
-        ArgumentNullException.ThrowIfNull(network);
         if (!string.IsNullOrWhiteSpace(network.LoginTls.PublicLoginHost))
         {
             return network.LoginTls.PublicLoginHost.Trim();

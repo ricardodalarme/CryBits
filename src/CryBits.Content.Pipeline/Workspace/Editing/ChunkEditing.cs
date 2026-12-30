@@ -47,8 +47,6 @@ internal static class ChunkEditing
     /// <returns>A chunk whose stored hash matches its encoded content.</returns>
     internal static MapChunk Canonicalize(MapChunk chunk, int revision)
     {
-        ArgumentNullException.ThrowIfNull(chunk);
-
         var hash = ContentHash.From(
             MapChunkCodec.Encode(chunk.Coord, revision, chunk.Ground, chunk.Fringe, chunk.Collision, chunk.Attributes)
         );

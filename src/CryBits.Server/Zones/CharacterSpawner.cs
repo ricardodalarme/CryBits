@@ -94,10 +94,6 @@ public sealed class CharacterSpawner : ICharacterSpawner
         Tick tick = default
     )
     {
-        ArgumentNullException.ThrowIfNull(zone);
-        ArgumentNullException.ThrowIfNull(content);
-        ArgumentNullException.ThrowIfNull(spawn);
-
         if (!content.Definitions.Classes.TryGet(spawn.State.ClassId, out var classDefinition))
         {
             return Result<EntityHandle>.Fail(

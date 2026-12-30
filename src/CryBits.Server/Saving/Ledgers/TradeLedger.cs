@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Trade;
@@ -193,12 +194,12 @@ public sealed class TradeLedger : ITradeJournal, IZoneStagedLedger
         EntityKey key,
         InventoryState inventory,
         EquipmentState? equipment,
-        out CharacterRecord record
+        [NotNullWhen(true)] out CharacterRecord? record
     )
     {
         if (!_roster.ByKey.TryGetValue(key, out var entryState))
         {
-            record = null!;
+            record = null;
             return false;
         }
 

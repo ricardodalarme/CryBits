@@ -66,9 +66,6 @@ internal static class FontAtlasBuilder
         CompileDiagnosticBag diagnostics
     )
     {
-        ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(diagnostics);
-
         var source = CompileSources.CompiledAsset(request.Id.Value);
 
         byte[] bytes;

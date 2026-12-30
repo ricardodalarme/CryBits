@@ -82,8 +82,6 @@ public sealed class InterestManager
     /// </exception>
     public ZoneInterest RegisterZone(ZoneState zone)
     {
-        ArgumentNullException.ThrowIfNull(zone);
-
         if (_zones.TryGetValue(zone.Id, out var existing))
         {
             if (!ReferenceEquals(existing.World, zone.World) || !ReferenceEquals(existing.Spatial, zone.Spatial))
@@ -113,9 +111,6 @@ public sealed class InterestManager
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     public ZoneInterest RegisterZone(ZoneId zone, Simulation.Ecs.World world, ZoneSpatialIndex spatial)
     {
-        ArgumentNullException.ThrowIfNull(world);
-        ArgumentNullException.ThrowIfNull(spatial);
-
         if (_zones.TryGetValue(zone, out var existing))
         {
             if (!ReferenceEquals(existing.World, world) || !ReferenceEquals(existing.Spatial, spatial))
@@ -256,8 +251,6 @@ public sealed class InterestManager
     /// </remarks>
     public bool SyncFrom(SessionId session, ObserverState state, in Position position)
     {
-        ArgumentNullException.ThrowIfNull(state);
-
         var observer = GetObserver(session);
         if (state.Zone.IsEmpty)
         {
@@ -375,8 +368,6 @@ public sealed class InterestManager
     /// </remarks>
     public void SetPolicy(InterestPolicy policy)
     {
-        ArgumentNullException.ThrowIfNull(policy);
-
         Policy = policy;
         foreach (var zone in _zones.Values)
         {
@@ -400,8 +391,6 @@ public sealed class InterestManager
     /// </remarks>
     public void SetZonePolicy(ZoneId zone, InterestPolicy policy)
     {
-        ArgumentNullException.ThrowIfNull(policy);
-
         if (!_zones.TryGetValue(zone, out var interest))
         {
             throw new ArgumentException($"The zone {zone} is not registered.", nameof(zone));
@@ -450,8 +439,6 @@ public sealed class InterestManager
 #pragma warning disable CA1002 // The query reuses the caller's list buffer; no allocation per tick.
     public int Query(SessionId session, List<EntityHandle> results)
     {
-        ArgumentNullException.ThrowIfNull(results);
-
         if (!_observers.TryGetValue(session, out var observer) || !_zones.TryGetValue(observer.Zone, out var zone))
         {
             results.Clear();

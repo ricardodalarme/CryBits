@@ -117,8 +117,6 @@ public sealed class CharacterRoster
             throw new ArgumentException("A character binding must name a real entity key.", nameof(key));
         }
 
-        ArgumentNullException.ThrowIfNull(record);
-
         lock (Gate)
         {
             ByCharacter.TryGetValue(record.Id, out var entry);
@@ -136,7 +134,7 @@ public sealed class CharacterRoster
 
             if (entry is null)
             {
-                entry = new CharacterEntry(record.Id, key);
+                entry = new CharacterEntry(record.Id, key, record);
                 ByCharacter[record.Id] = entry;
             }
             else if (!entry.Key.Equals(key))
@@ -276,8 +274,6 @@ public sealed class CharacterRoster
     /// <returns><see langword="true"/> when the character was released and may leave the world.</returns>
     public bool TryReleaseLingering(EntityKey key, Func<Guid, bool> isClaimed)
     {
-        ArgumentNullException.ThrowIfNull(isClaimed);
-
         // Decided under the gate a claim reads through, so a claim sees either the character or its last save.
         lock (Gate)
         {

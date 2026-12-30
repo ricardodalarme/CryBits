@@ -22,8 +22,6 @@ public static class CliOutput
     /// <returns>The output text.</returns>
     public static string Format(ContentBuildOutcome outcome, bool json)
     {
-        ArgumentNullException.ThrowIfNull(outcome);
-
         if (json)
         {
             return JsonSerializer.Serialize(

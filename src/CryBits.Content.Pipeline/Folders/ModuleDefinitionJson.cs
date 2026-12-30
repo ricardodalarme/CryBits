@@ -83,7 +83,6 @@ internal static class ModuleDefinitionJson
     /// <summary>Returns the authoring JSON object of a definition.</summary>
     internal static JsonObject ToJsonObject(object definition)
     {
-        ArgumentNullException.ThrowIfNull(definition);
         return JsonSerializer.SerializeToNode(definition, definition.GetType(), WriteOptions) as JsonObject
             ?? throw new InvalidOperationException(
                 FormattableString.Invariant($"'{definition.GetType().Name}' did not serialize to a JSON object.")

@@ -37,11 +37,6 @@ internal static class AuthoringJson
     )
         where T : class
     {
-        ArgumentNullException.ThrowIfNull(path);
-        ArgumentNullException.ThrowIfNull(relativePath);
-        ArgumentNullException.ThrowIfNull(typeInfo);
-        ArgumentNullException.ThrowIfNull(diagnostics);
-
         return ReadBytes(path, relativePath, diagnostics) is { } bytes
             ? Read(bytes, relativePath, typeInfo, diagnostics)
             : null;
@@ -73,11 +68,6 @@ internal static class AuthoringJson
     )
         where T : class
     {
-        ArgumentNullException.ThrowIfNull(bytes);
-        ArgumentNullException.ThrowIfNull(relativePath);
-        ArgumentNullException.ThrowIfNull(typeInfo);
-        ArgumentNullException.ThrowIfNull(diagnostics);
-
         var source = CompileSources.Document(relativePath);
         if (!HasValidSyntax(bytes, source, diagnostics))
         {

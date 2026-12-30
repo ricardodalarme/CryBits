@@ -977,7 +977,6 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     /// <param name="player">The joined player.</param>
     public void Adopt(Player player)
     {
-        ArgumentNullException.ThrowIfNull(player);
         lock (_lock)
         {
             _players[player.Name] = player;

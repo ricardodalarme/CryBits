@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using CryBits.Content.Definitions;
 using CryBits.Content.Definitions.Tilesets;
@@ -187,7 +188,7 @@ public static class MapChunkCodec
     /// <param name="chunk">The decoded chunk when successful.</param>
     /// <param name="error">The failure description when unsuccessful.</param>
     /// <returns><see langword="true"/> when the payload decoded.</returns>
-    public static bool TryDecode(ReadOnlySpan<byte> payload, out MapChunk chunk, out string? error)
+    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out MapChunk? chunk, out string? error)
     {
         try
         {
@@ -197,7 +198,7 @@ public static class MapChunkCodec
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            chunk = null!;
+            chunk = null;
             error = exception.Message;
             return false;
         }

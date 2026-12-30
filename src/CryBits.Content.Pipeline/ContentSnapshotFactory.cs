@@ -41,9 +41,6 @@ internal static class ContentSnapshotFactory
         CompileDiagnosticBag diagnostics
     )
     {
-        ArgumentNullException.ThrowIfNull(authoring);
-        ArgumentNullException.ThrowIfNull(diagnostics);
-
         var definitions = DefinitionSet.Empty;
         foreach (var list in ContentType.BuiltIn)
         {

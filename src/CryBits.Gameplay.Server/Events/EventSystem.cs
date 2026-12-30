@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -898,13 +899,13 @@ public sealed class EventSystem : IDescribedSystem
     private static bool TryPage(
         in SystemContext context,
         in EventRun run,
-        out EventDefinition definition,
-        out EventPage page
+        [NotNullWhen(true)] out EventDefinition? definition,
+        [NotNullWhen(true)] out EventPage? page
     )
     {
-        page = null!;
+        page = null;
         if (
-            !context.Content.Definitions.Events.TryGet(new ContentId<EventDefinition>(run.Event), out definition!)
+            !context.Content.Definitions.Events.TryGet(new ContentId<EventDefinition>(run.Event), out definition)
             || run.Page < 0
             || run.Page >= definition.Pages.Length
         )

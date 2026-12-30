@@ -25,7 +25,6 @@ public sealed class HistoryDayCommand : AsyncCommand<HistoryDaySettings>
     /// <param name="console">The output console.</param>
     public HistoryDayCommand(IAnsiConsole console)
     {
-        ArgumentNullException.ThrowIfNull(console);
         _console = console;
         _console.Profile.Width = int.MaxValue;
     }

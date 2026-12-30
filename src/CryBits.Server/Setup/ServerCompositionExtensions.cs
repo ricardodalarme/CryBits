@@ -62,12 +62,8 @@ public static class ServerCompositionExtensions
     /// <param name="services">The service collection.</param>
     /// <param name="configuration">The configuration root.</param>
     /// <returns>The same collection for chaining.</returns>
-    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     public static IServiceCollection AddCryBitsServer(this IServiceCollection services, IConfiguration configuration)
     {
-        ArgumentNullException.ThrowIfNull(services);
-        ArgumentNullException.ThrowIfNull(configuration);
-
         services
             .AddOptions<ServerOptions>()
             .Bind(configuration.GetSection(ServerOptions.SectionName))

@@ -62,7 +62,6 @@ public static class Walking
         int floor = Floors.Ground
     )
     {
-        ArgumentNullException.ThrowIfNull(content);
         if (from == goal)
         {
             return goal;

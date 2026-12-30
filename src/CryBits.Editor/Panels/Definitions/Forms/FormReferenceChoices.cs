@@ -226,7 +226,12 @@ internal sealed class FormReferenceChoices
 
     private static string ShortId(string id) => id.Length > 8 ? id[..8] : id;
 
-    internal static object ReferenceToTarget(Type targetType, ReferenceChoice choice, bool optional, string displayName)
+    internal static object? ReferenceToTarget(
+        Type targetType,
+        ReferenceChoice choice,
+        bool optional,
+        string displayName
+    )
     {
         var nullable = Nullable.GetUnderlyingType(targetType);
         var effective = nullable ?? targetType;
@@ -237,7 +242,7 @@ internal sealed class FormReferenceChoices
                 throw new ArgumentException(FormattableString.Invariant($"Choose a value for {displayName}."));
             }
 
-            return nullable is not null ? null! : EmptyIdentity(effective);
+            return nullable is not null ? null : EmptyIdentity(effective);
         }
 
         var id = Guid.Parse(choice.Id!);

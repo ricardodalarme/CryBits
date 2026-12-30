@@ -81,7 +81,6 @@ public sealed class ServerItemHistoryJournal : IItemHistoryJournal
     /// <returns>How many facts were taken.</returns>
     public int Drain(ICollection<ItemHistoryFact> destination, int maximum)
     {
-        ArgumentNullException.ThrowIfNull(destination);
         var taken = 0;
         while (taken < maximum && _queue.TryDequeue(out var entry))
         {
@@ -96,7 +95,6 @@ public sealed class ServerItemHistoryJournal : IItemHistoryJournal
     /// <summary>Drains up to a bounded number of facts with their pre-assigned causal traces.</summary>
     internal int DrainTraced(ICollection<TracedFact> destination, int maximum)
     {
-        ArgumentNullException.ThrowIfNull(destination);
         var taken = 0;
         while (taken < maximum && _queue.TryDequeue(out var entry))
         {

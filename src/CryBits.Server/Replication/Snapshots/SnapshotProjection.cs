@@ -79,7 +79,6 @@ public sealed class SnapshotProjection
     /// </param>
     public SnapshotProjection(ServerModel game)
     {
-        ArgumentNullException.ThrowIfNull(game);
         Game = game.Game;
         _components = SentComponent.Of(Game);
         _views = game.Registry<ClientViews>();
@@ -95,7 +94,6 @@ public sealed class SnapshotProjection
     /// <returns><see langword="true"/> when the entity has a replication kind.</returns>
     public bool TryClassify(ZoneState zone, EntityHandle handle, out EntityKind kind)
     {
-        ArgumentNullException.ThrowIfNull(zone);
         return TryClassify(Game, zone.World, handle, out kind);
     }
 
@@ -107,9 +105,6 @@ public sealed class SnapshotProjection
     /// <returns><see langword="true"/> when the entity has a replication kind.</returns>
     internal static bool TryClassify(GameModel game, World world, EntityHandle handle, out EntityKind kind)
     {
-        ArgumentNullException.ThrowIfNull(game);
-        ArgumentNullException.ThrowIfNull(world);
-
         foreach (var rule in game.EntityKinds)
         {
             if (Has(world, handle, rule.Marker))
@@ -130,8 +125,6 @@ public sealed class SnapshotProjection
     /// <returns>The projected spawn set, or an invariant failure.</returns>
     public ProjectionResult ProjectSpawn(ZoneState zone, EntityHandle handle, bool isOwner)
     {
-        ArgumentNullException.ThrowIfNull(zone);
-
         if (!TryClassify(zone, handle, out var kind))
         {
             return new ProjectionResult(
@@ -209,8 +202,6 @@ public sealed class SnapshotProjection
         ISentBaselines? baselines
     )
     {
-        ArgumentNullException.ThrowIfNull(zone);
-
         _writer.Reset();
         _sent.Clear();
 

@@ -49,7 +49,6 @@ internal sealed class EntityVisual<TComponent>(string name, string module, Actio
 
     public override bool TryDraw(IComponentSource source, in EntityVisualContext context)
     {
-        ArgumentNullException.ThrowIfNull(source);
         if (!source.TryGet<TComponent>(out var component))
         {
             return false;

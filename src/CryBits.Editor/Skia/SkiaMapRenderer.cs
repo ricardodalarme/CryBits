@@ -46,9 +46,6 @@ public sealed class SkiaMapRenderer
     /// </exception>
     public SkiaMapRenderer(ISkiaImageCache images, FontAtlasCatalog fonts)
     {
-        ArgumentNullException.ThrowIfNull(images);
-        ArgumentNullException.ThrowIfNull(fonts);
-
         _images = images;
         _fonts = fonts;
     }
@@ -66,8 +63,6 @@ public sealed class SkiaMapRenderer
     /// </exception>
     public void Draw(SceneFrame frame, ISkiaCanvas canvas, RectI bounds)
     {
-        ArgumentNullException.ThrowIfNull(frame);
-        ArgumentNullException.ThrowIfNull(canvas);
         ValidateBounds(frame.Camera, bounds);
 
         if (_images.Revision != frame.Revision)
@@ -91,8 +86,6 @@ public sealed class SkiaMapRenderer
     /// </exception>
     public void Draw(DrawList drawList, CameraView camera, ISkiaCanvas canvas, RectI bounds)
     {
-        ArgumentNullException.ThrowIfNull(drawList);
-        ArgumentNullException.ThrowIfNull(canvas);
         ValidateBounds(camera, bounds);
 
         canvas.Save();

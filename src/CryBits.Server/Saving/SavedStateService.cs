@@ -40,9 +40,9 @@ public sealed class SavedStateService : IHostedService, IAsyncDisposable
         TimeProvider? clock = null
     )
     {
-        _states = states ?? throw new ArgumentNullException(nameof(states));
-        _stores = stores ?? throw new ArgumentNullException(nameof(stores));
-        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _states = states;
+        _stores = stores;
+        _logger = logger;
         _flushInterval = flushInterval ?? DefaultFlushInterval;
         _clock = clock ?? TimeProvider.System;
     }

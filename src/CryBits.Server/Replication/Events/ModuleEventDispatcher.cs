@@ -30,10 +30,8 @@ public sealed class ModuleEventDispatcher
 
     /// <summary>Builds the dispatcher from every event the game registers.</summary>
     /// <param name="model">The frozen game model.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="model"/> is <see langword="null"/>.</exception>
     public ModuleEventDispatcher(GameModel model)
     {
-        ArgumentNullException.ThrowIfNull(model);
         var visitor = new Visitor(this);
         model.VisitEvents(visitor);
         model.FindPart<ServerModel>()?.VisitDeliveries(visitor);
@@ -45,10 +43,8 @@ public sealed class ModuleEventDispatcher
 
     /// <summary>Registers every event type with a zone's accumulator.</summary>
     /// <param name="accumulator">The zone's whole-tick event accumulator.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="accumulator"/> is <see langword="null"/>.</exception>
     public void RegisterCaptures(TickEventAccumulator accumulator)
     {
-        ArgumentNullException.ThrowIfNull(accumulator);
         foreach (var capture in _captures)
         {
             capture(accumulator);
@@ -62,7 +58,6 @@ public sealed class ModuleEventDispatcher
     /// <param name="tick">The authoritative tick.</param>
     /// <param name="send">Frames one event for the observer.</param>
     /// <param name="character">The durable character the observer plays; empty hears nothing addressed.</param>
-    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <returns>How many facts this observer was not told: not its audience, or about what it cannot see.</returns>
     public int Dispatch(
         ObserverInterest observer,
@@ -73,10 +68,6 @@ public sealed class ModuleEventDispatcher
         EntityKey character = default
     )
     {
-        ArgumentNullException.ThrowIfNull(observer);
-        ArgumentNullException.ThrowIfNull(batch);
-        ArgumentNullException.ThrowIfNull(send);
-
         _viewer.Set(observer, localPlayer, character);
         _skipped = 0;
         foreach (var emit in _events.Values)
@@ -105,8 +96,6 @@ public sealed class ModuleEventDispatcher
     )
         where TFact : struct
     {
-        ArgumentNullException.ThrowIfNull(observer);
-        ArgumentNullException.ThrowIfNull(send);
         if (_direct.TryGetValue(typeof(TFact), out var offer))
         {
             _viewer.Set(observer, localPlayer, character);
@@ -232,7 +221,11 @@ public sealed class ModuleEventDispatcher
 
     private sealed class Viewer : IEventViewer
     {
-        public ObserverInterest Observer { get; private set; } = null!;
+        public ObserverInterest Observer
+        {
+            get => field ?? throw new InvalidOperationException("Viewer is not bound.");
+            private set;
+        }
 
         public EntityHandle Player { get; private set; }
 

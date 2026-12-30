@@ -157,7 +157,6 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
     /// <exception cref="InvalidOperationException">A recorded state cannot be read.</exception>
     public void RestoreRecordedStates(IEnumerable<RecordingEvent> events)
     {
-        ArgumentNullException.ThrowIfNull(events);
         foreach (var state in events.OfType<RecordedState>())
         {
             if (!_persistence.States.TryRead(state.Key, state.Data))

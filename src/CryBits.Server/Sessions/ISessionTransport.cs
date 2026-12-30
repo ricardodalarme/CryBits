@@ -52,7 +52,7 @@ public sealed class SessionChannelTransport : ISessionTransport
     /// <exception cref="ArgumentNullException"><paramref name="channel"/> is <see langword="null"/>.</exception>
     public SessionChannelTransport(ISessionChannel channel)
     {
-        _channel = channel ?? throw new ArgumentNullException(nameof(channel));
+        _channel = channel;
     }
 
     /// <inheritdoc />

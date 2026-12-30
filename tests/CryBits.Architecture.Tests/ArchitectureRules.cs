@@ -903,6 +903,84 @@ public sealed class ArchitectureRules
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }
 
+    [Fact]
+    public void ProductCode_DoesNotUseNullForgivingLiteral()
+    {
+        var root = FindRepositoryRoot();
+        var src = Path.Combine(root, "src");
+        var failures = new List<string>();
+        var pattern = new Regex(@"\bnull!", RegexOptions.CultureInvariant);
+
+        foreach (var file in Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories))
+        {
+            var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
+            if (
+                relative.Contains("/obj/", StringComparison.Ordinal)
+                || relative.Contains("/bin/", StringComparison.Ordinal)
+                || relative.Contains("/Migrations/", StringComparison.Ordinal)
+            )
+            {
+                continue;
+            }
+
+            var lines = File.ReadAllLines(file);
+            for (var index = 0; index < lines.Length; index++)
+            {
+                var line = lines[index];
+                var code = StripTrailingCommentAndStrings(line);
+                if (pattern.IsMatch(code))
+                {
+                    failures.Add($"{relative}:{index + 1}: {line.TrimStart()}");
+                }
+            }
+        }
+
+        Assert.True(
+            failures.Count == 0,
+            "Product code must not use `null!`; use nullable types, [NotNullWhen], or constructor initialization:"
+                + Environment.NewLine
+                + string.Join(Environment.NewLine, failures)
+        );
+    }
+
+    private static string StripTrailingCommentAndStrings(string line)
+    {
+        var chars = line.ToCharArray();
+        var inString = false;
+        var escaped = false;
+        for (var i = 0; i < chars.Length; i++)
+        {
+            if (inString)
+            {
+                var c = chars[i];
+                chars[i] = ' ';
+                if (escaped)
+                {
+                    escaped = false;
+                }
+                else if (c == '\\')
+                {
+                    escaped = true;
+                }
+                else if (c == '"')
+                {
+                    inString = false;
+                }
+            }
+            else if (chars[i] == '"')
+            {
+                inString = true;
+                chars[i] = ' ';
+            }
+            else if (chars[i] == '/' && i + 1 < chars.Length && chars[i + 1] == '/')
+            {
+                return new string(chars, 0, i);
+            }
+        }
+
+        return new string(chars);
+    }
+
     private static bool ContainsSamplesPath(string value)
     {
         var normalized = value.Replace('\\', '/');

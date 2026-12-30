@@ -39,10 +39,6 @@ internal static class AssetManifestLoader
         CompileDiagnosticBag diagnostics
     )
     {
-        ArgumentNullException.ThrowIfNull(authoringRoot);
-        ArgumentNullException.ThrowIfNull(assetRoot);
-        ArgumentNullException.ThrowIfNull(diagnostics);
-
         var path = Path.Combine(authoringRoot, ManifestFileName);
         if (!File.Exists(path))
         {

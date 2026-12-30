@@ -28,7 +28,6 @@ public sealed class ContentHost : IContentReadiness
     /// <param name="snapshot">The immutable snapshot.</param>
     public void Publish(ContentSnapshot snapshot)
     {
-        ArgumentNullException.ThrowIfNull(snapshot);
         Volatile.Write(ref _snapshot, snapshot);
     }
 
@@ -36,7 +35,6 @@ public sealed class ContentHost : IContentReadiness
     /// <param name="snapshot">The immutable, validated snapshot.</param>
     public void Change(ContentSnapshot snapshot)
     {
-        ArgumentNullException.ThrowIfNull(snapshot);
         Volatile.Write(ref _next, snapshot);
     }
 

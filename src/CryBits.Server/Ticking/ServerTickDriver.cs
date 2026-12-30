@@ -99,8 +99,8 @@ public sealed class ServerTickDriver : ITickHealth, ITickControl, IAsyncDisposab
         int? maxCatchUp = null
     )
     {
-        _step = step ?? throw new ArgumentNullException(nameof(step));
-        _clock = clock ?? throw new ArgumentNullException(nameof(clock));
+        _step = step;
+        _clock = clock;
         _metrics = metrics;
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<ServerTickDriver>.Instance;
         Scheduler = new FixedTickScheduler(

@@ -211,15 +211,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             );
         }
 
-        _state = new HandshakeState(
-            sessionId,
-            clock ?? throw new ArgumentNullException(nameof(clock)),
-            timeouts ?? throw new ArgumentNullException(nameof(timeouts)),
-            options ?? throw new ArgumentNullException(nameof(options)),
-            content ?? throw new ArgumentNullException(nameof(content)),
-            game
-        );
-        _characters = characters ?? throw new ArgumentNullException(nameof(characters));
+        _state = new HandshakeState(sessionId, clock, timeouts, options, content, game);
+        _characters = characters;
         _login = new TokenLogin(bans, stores, _characters, remoteAddress, secureClaims);
         _changes = new CharacterChanges(_characters);
         _entering = new EnteringWorld(world, entryGate);

@@ -47,9 +47,6 @@ internal static class ContentMaterializer
         ContentRevision revision
     )
     {
-        ArgumentNullException.ThrowIfNull(baseSnapshot);
-        ArgumentNullException.ThrowIfNull(overlay);
-
         return new ContentSnapshot(
             revision,
             baseSnapshot.SchemaVersion,

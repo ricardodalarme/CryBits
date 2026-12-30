@@ -32,9 +32,6 @@ internal static class MapCompiler
     /// <returns>The compiled map, or <see langword="null"/> when it cannot be represented.</returns>
     internal static MapContent? Compile(MapSource draft, CompileDiagnosticBag diagnostics)
     {
-        ArgumentNullException.ThrowIfNull(draft);
-        ArgumentNullException.ThrowIfNull(diagnostics);
-
         var definition = draft.Definition;
         var mapSource = CompileSources.Map(definition.Id.Value);
         var chunks = ImmutableDictionary.CreateBuilder<ChunkCoord, MapChunk>();

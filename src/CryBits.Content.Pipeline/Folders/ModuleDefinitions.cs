@@ -38,9 +38,6 @@ internal static class ModuleDefinitions
     /// <returns>The definitions per type and every problem met.</returns>
     internal static ReadResult Read(IReadOnlyList<string> roots, IReadOnlyList<Type> types)
     {
-        ArgumentNullException.ThrowIfNull(roots);
-        ArgumentNullException.ThrowIfNull(types);
-
         var errors = ImmutableArray.CreateBuilder<ReadError>();
         var result = ImmutableArray.CreateBuilder<TypeFiles>();
         var names = new HashSet<string>(StringComparer.Ordinal);

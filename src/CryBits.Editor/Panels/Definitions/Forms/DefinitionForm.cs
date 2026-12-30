@@ -39,7 +39,6 @@ public sealed class DefinitionForm : ViewModelBase
         Func<AssetId, string?>? assetThumbnail = null
     )
     {
-        ArgumentNullException.ThrowIfNull(definitionType);
         DefinitionType = definitionType;
         _registry = registry ?? DefinitionFormRegistry.Default;
         Schema = _registry.SchemaFor(definitionType);
@@ -115,7 +114,6 @@ public sealed class DefinitionForm : ViewModelBase
     /// <summary>Loads an existing definition into the form.</summary>
     public void LoadExisting(object definition)
     {
-        ArgumentNullException.ThrowIfNull(definition);
         if (!DefinitionType.IsInstanceOfType(definition))
         {
             throw new ArgumentException(

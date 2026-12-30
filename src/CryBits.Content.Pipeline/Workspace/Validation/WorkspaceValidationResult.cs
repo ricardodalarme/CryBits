@@ -40,7 +40,6 @@ public sealed record WorkspaceValidationResult
     /// <returns>A result whose diagnostics are the report's diagnostics.</returns>
     internal static WorkspaceValidationResult FromReport(ValidationReport report)
     {
-        ArgumentNullException.ThrowIfNull(report);
         return new WorkspaceValidationResult(report, [.. report.Diagnostics]);
     }
 

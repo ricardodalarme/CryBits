@@ -29,7 +29,6 @@ internal sealed class ContentProjectRules
 
     public ContentEditResult ChangeRules(JsonObject changes)
     {
-        ArgumentNullException.ThrowIfNull(changes);
         ContentDocumentCodec.RequireKnownRulesPatch(changes);
 
         var snapshot = _project.Snapshot;
@@ -98,7 +97,6 @@ internal sealed class ContentProjectRules
     {
         RequireLocale(locale);
         var localizationKey = RequireLocalizationKey(key);
-        ArgumentNullException.ThrowIfNull(text);
         return _project.ApplyEdits([new SetLocalizationEdit(locale, localizationKey, text)]);
     }
 

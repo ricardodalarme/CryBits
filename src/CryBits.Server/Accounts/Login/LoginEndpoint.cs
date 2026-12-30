@@ -88,14 +88,14 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
         ILogger<LoginEndpoint>? logger = null
     )
     {
-        _options = options ?? throw new ArgumentNullException(nameof(options));
-        _authority = authority ?? throw new ArgumentNullException(nameof(authority));
-        _authentication = authentication ?? throw new ArgumentNullException(nameof(authentication));
+        _options = options;
+        _authority = authority;
+        _authentication = authentication;
         _registration = registration;
         _recovery = recovery;
         _bans = bans;
         _game = game;
-        _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
+        _timeProvider = timeProvider;
         _logger = logger ?? NullLogger<LoginEndpoint>.Instance;
 
         var network = options.Network;

@@ -42,9 +42,6 @@ public sealed class EditorAgent
     /// <param name="headless">Whether the window runs on the Avalonia headless platform.</param>
     public EditorAgent(ShellWindow window, ShellViewModel shell, EditorAgentDialogs dialogs, bool headless = true)
     {
-        ArgumentNullException.ThrowIfNull(window);
-        ArgumentNullException.ThrowIfNull(shell);
-        ArgumentNullException.ThrowIfNull(dialogs);
         _window = window;
         _shell = shell;
         _dialogs = dialogs;

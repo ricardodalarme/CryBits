@@ -39,7 +39,6 @@ public sealed class DefinitionFormRegistry
     /// <summary>Returns the schema of a definition type, generating one reflectively when absent.</summary>
     public DefinitionFormSchema SchemaFor(Type definitionType)
     {
-        ArgumentNullException.ThrowIfNull(definitionType);
         return _schemas.TryGetValue(definitionType, out var schema)
             ? schema
             : DefinitionFormSchema.Auto(definitionType, _vocabulary);
@@ -53,7 +52,6 @@ public sealed class DefinitionFormRegistry
     public DefinitionFormRegistry RegisterForm<T>(DefinitionFormSchema schema)
         where T : Definition<T>
     {
-        ArgumentNullException.ThrowIfNull(schema);
         if (schema.DefinitionType != typeof(T))
         {
             throw new ArgumentException(
@@ -73,7 +71,6 @@ public sealed class DefinitionFormRegistry
         where T : Definition<T>
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(existingName);
-        ArgumentNullException.ThrowIfNull(replacement);
         var schema = SchemaFor<T>();
         var fields = schema.Fields.ToList();
         var index = fields.FindIndex(field => string.Equals(field.Name, existingName, StringComparison.Ordinal));
@@ -94,7 +91,6 @@ public sealed class DefinitionFormRegistry
     public DefinitionFormRegistry AddField<T>(DefinitionFieldSpec field)
         where T : Definition<T>
     {
-        ArgumentNullException.ThrowIfNull(field);
         _schemas[typeof(T)] = SchemaFor<T>().WithField(field);
         return this;
     }

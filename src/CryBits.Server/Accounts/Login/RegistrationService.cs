@@ -88,8 +88,8 @@ public sealed class RegistrationService : IRegistrationService
         ISessionBans? bans = null
     )
     {
-        _storeFactory = storeFactory ?? throw new ArgumentNullException(nameof(storeFactory));
-        _passwordHasher = passwordHasher ?? throw new ArgumentNullException(nameof(passwordHasher));
+        _storeFactory = storeFactory;
+        _passwordHasher = passwordHasher;
         _open = open;
         _time = timeProvider ?? TimeProvider.System;
         _logger = logger ?? NullLogger<RegistrationService>.Instance;

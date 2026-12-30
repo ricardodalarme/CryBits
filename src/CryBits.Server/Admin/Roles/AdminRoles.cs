@@ -141,7 +141,6 @@ public static class AdminPermissions
     /// <returns>The requester's permission flags.</returns>
     public static AdminPermission RightsOf(AdminCommand command)
     {
-        ArgumentNullException.ThrowIfNull(command);
         return command.ResolvedRights ?? ForRole(RoleFor(command.AccessLevel));
     }
 }
@@ -167,8 +166,6 @@ public sealed class RoleAdminAuthorization : IAdminAuthorization
     /// <inheritdoc />
     public Result Authorize(AdminCommand command, AdminPermission required)
     {
-        ArgumentNullException.ThrowIfNull(command);
-
         if (string.Equals(command.RequestedBy, HostAdminAuthorization.HostRequester, StringComparison.Ordinal))
         {
             return Result.Ok();

@@ -13,7 +13,7 @@ public sealed class PartySessionPresence : ISessionPresenceSink
     /// <exception cref="ArgumentNullException"><paramref name="parties"/> is <see langword="null"/>.</exception>
     public PartySessionPresence(PartyRegistry parties)
     {
-        Parties = parties ?? throw new ArgumentNullException(nameof(parties));
+        Parties = parties;
     }
 
     /// <summary>The registry this seam reports to.</summary>

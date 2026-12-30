@@ -63,7 +63,7 @@ public sealed class CharacterService : ICharacterService, IDisposable
         _deleted = deletedCharacters;
         _banks = banks;
         _logger = logger ?? NullLogger<CharacterService>.Instance;
-        _storeFactory = storeFactory ?? throw new ArgumentNullException(nameof(storeFactory));
+        _storeFactory = storeFactory;
         _timeProvider = timeProvider ?? TimeProvider.System;
         _claims = claims ?? new CharacterClaims();
         _moderation = moderation;
@@ -120,8 +120,6 @@ public sealed class CharacterService : ICharacterService, IDisposable
         CancellationToken cancellationToken = default
     )
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (accountId == Guid.Empty)
         {
             return Result<CharacterRecord>.Fail(
@@ -330,8 +328,6 @@ public sealed class CharacterService : ICharacterService, IDisposable
         CancellationToken cancellationToken = default
     )
     {
-        ArgumentNullException.ThrowIfNull(snapshot);
-
         var now = _timeProvider.GetUtcNow();
         var updated = snapshot.Record.WithState(snapshot.State, snapshot.Record.ContentRevision, now, now);
 

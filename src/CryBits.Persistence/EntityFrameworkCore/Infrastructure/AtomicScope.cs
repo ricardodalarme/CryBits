@@ -36,9 +36,6 @@ internal static class AtomicScope
         CancellationToken cancellationToken
     )
     {
-        ArgumentNullException.ThrowIfNull(context);
-        ArgumentNullException.ThrowIfNull(action);
-
         if (context.Database.CurrentTransaction is { } ambient)
         {
             return await RunInAmbientTransactionAsync(ambient, action, cancellationToken).ConfigureAwait(false);

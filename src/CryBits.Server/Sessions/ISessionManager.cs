@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using CryBits.Networking.Abstractions;
 
 namespace CryBits.Server.Sessions;
@@ -64,7 +65,7 @@ public interface ISessionManager
     /// <param name="frames">The session's framed seam when it is still accepted.</param>
     /// <returns><see langword="true"/> when the session is live.</returns>
     /// <remarks>W7-D/E use this to send handshake replies and replication frames.</remarks>
-    bool TryGetFrames(SessionId id, out ISessionFrames frames);
+    bool TryGetFrames(SessionId id, [NotNullWhen(true)] out ISessionFrames? frames);
 
     /// <summary>Accepts sessions until the token is cancelled.</summary>
     /// <param name="listener">The transport listener.</param>

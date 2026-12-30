@@ -64,8 +64,6 @@ internal static class DocumentFingerprint
     /// <returns>The canonical digest.</returns>
     internal static ContentHash Of(object value)
     {
-        ArgumentNullException.ThrowIfNull(value);
-
         var builder = new StringBuilder();
         Write(builder, value, depth: 0);
         return ContentHash.FromUtf8(builder.ToString());

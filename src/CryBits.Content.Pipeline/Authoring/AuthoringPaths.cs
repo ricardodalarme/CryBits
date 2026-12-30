@@ -81,8 +81,6 @@ internal static class AuthoringPaths
     /// <returns>The absolute paths in deterministic order.</returns>
     internal static string[] JsonFiles(string root, string directory, CompileDiagnosticBag diagnostics)
     {
-        ArgumentNullException.ThrowIfNull(diagnostics);
-
         var path = Combine(root, directory);
         try
         {

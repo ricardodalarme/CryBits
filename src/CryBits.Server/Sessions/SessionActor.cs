@@ -117,7 +117,6 @@ public sealed class SessionActor : IAsyncDisposable
     /// The per-session ingress budget the administrative frame guard applies, or <see langword="null"/> for
     /// the same defaults <see cref="ServerIngress"/> uses.
     /// </param>
-    /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="inboxCapacity"/> is not positive.</exception>
     // One session owns its transport, drain and handshake seams; they are passed once at creation.
     public SessionActor(
@@ -146,17 +145,15 @@ public sealed class SessionActor : IAsyncDisposable
         }
 
         Id = id;
-        _clock = clock ?? throw new ArgumentNullException(nameof(clock));
-        Frames = frames ?? throw new ArgumentNullException(nameof(frames));
-        ArgumentNullException.ThrowIfNull(drainSteps);
-        _commands = commands ?? throw new ArgumentNullException(nameof(commands));
-        ArgumentNullException.ThrowIfNull(entryGate);
+        _clock = clock;
+        Frames = frames;
+        _commands = commands;
         _logger = logger ?? NullLogger<SessionActor>.Instance;
         Snapshots = snapshots;
         _handshake = handshake;
         RemoteAddress = remoteAddress;
         _inbox = new SessionInbox(inboxCapacity);
-        _machine = new SessionStateMachine(timeouts ?? throw new ArgumentNullException(nameof(timeouts)));
+        _machine = new SessionStateMachine(timeouts);
         _closer = new SessionCloser(id, clock, frames, _logger, metrics, handshake, _inbox, _machine, reason =>
             Disconnected?.Invoke(this, reason)
         );
@@ -308,10 +305,8 @@ public sealed class SessionActor : IAsyncDisposable
     /// <summary>Attempts to enqueue one immutable message without blocking.</summary>
     /// <param name="message">The message.</param>
     /// <returns><see langword="false"/> when the session is closed or the inbox is full.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="message"/> is <see langword="null"/>.</exception>
     public bool TryEnqueue(SessionMessage message)
     {
-        ArgumentNullException.ThrowIfNull(message);
         return State != SessionState.Closed
             && Volatile.Read(ref _abortReason) == (int)SessionCloseReason.None
             && _inbox.TryEnqueue(message);
@@ -341,14 +336,11 @@ public sealed class SessionActor : IAsyncDisposable
     /// <param name="cancellationToken">Cancels the wait for the actor gate.</param>
     /// <returns><see langword="false"/> when a character is already attached, the state is wrong, or the
     /// session is draining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="spawn"/> is <see langword="null"/>.</exception>
     public async ValueTask<bool> AttachCharacterAsync(
         CharacterSpawnRequest spawn,
         CancellationToken cancellationToken = default
     )
     {
-        ArgumentNullException.ThrowIfNull(spawn);
-
         await _processGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -378,7 +370,6 @@ public sealed class SessionActor : IAsyncDisposable
     /// <param name="state">The state read from the simulation after a tick.</param>
     /// <param name="cancellationToken">Cancels the wait for the actor gate.</param>
     /// <returns><see langword="false"/> when no character is attached or the session is draining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="state"/> is <see langword="null"/>.</exception>
     /// <remarks>
     /// W7-D calls this after applying simulation results. The drain persists whatever the last projection
     /// wrote, so position, vitals, and inventory are the state the player left, not selection-time state.
@@ -388,8 +379,6 @@ public sealed class SessionActor : IAsyncDisposable
         CancellationToken cancellationToken = default
     )
     {
-        ArgumentNullException.ThrowIfNull(state);
-
         await _processGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {

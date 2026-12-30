@@ -21,7 +21,6 @@ public sealed class HistoryFollowCommand : AsyncCommand<HistoryFollowSettings>
     /// <param name="console">The output console.</param>
     public HistoryFollowCommand(IAnsiConsole console)
     {
-        ArgumentNullException.ThrowIfNull(console);
         _console = console;
         _console.Profile.Width = int.MaxValue;
     }

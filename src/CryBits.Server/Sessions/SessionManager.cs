@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using CryBits.Networking.Abstractions;
 using CryBits.Server.Accounts.Login;
 using CryBits.Server.Metrics;
@@ -65,7 +66,7 @@ public sealed class SessionManager : ISessionManager, IAccountSessionTerminator
         AccountSessionGate? accountGate = null
     )
     {
-        _factory = factory ?? throw new ArgumentNullException(nameof(factory));
+        _factory = factory;
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxSessions);
         _maxSessions = maxSessions;
         _logger = logger ?? NullLogger<SessionManager>.Instance;
@@ -123,7 +124,7 @@ public sealed class SessionManager : ISessionManager, IAccountSessionTerminator
     public bool TryGet(SessionId id, out SessionActor actor) => _sessions.TryGetValue(id, out actor!);
 
     /// <inheritdoc />
-    public bool TryGetFrames(SessionId id, out ISessionFrames frames)
+    public bool TryGetFrames(SessionId id, [NotNullWhen(true)] out ISessionFrames? frames)
     {
         if (_sessions.TryGetValue(id, out var actor))
         {
@@ -131,15 +132,13 @@ public sealed class SessionManager : ISessionManager, IAccountSessionTerminator
             return true;
         }
 
-        frames = null!;
+        frames = null;
         return false;
     }
 
     /// <inheritdoc />
     public Task RunAsync(ITransportListener listener, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(listener);
-
         _acceptLifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _ingressLifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _acceptLoop = AcceptLoopAsync(listener, _acceptLifetime.Token, _ingressLifetime.Token);

@@ -14,8 +14,6 @@ public sealed class ValidateCommand : AsyncCommand<ValidateSettings>
     /// <param name="console">The output console.</param>
     public ValidateCommand(ContentBuildService builds, IAnsiConsole console)
     {
-        ArgumentNullException.ThrowIfNull(builds);
-        ArgumentNullException.ThrowIfNull(console);
         _builds = builds;
         _console = console;
     }

@@ -53,8 +53,6 @@ internal sealed class ContentBundlePlan
     /// <exception cref="ArgumentException">The bundle exceeds the maximum bundle length.</exception>
     internal static ContentBundlePlan Create(ContentBundle bundle)
     {
-        ArgumentNullException.ThrowIfNull(bundle);
-
         var ordered = bundle.Sections.AsSpan();
         var planned = new PlannedSection[ordered.Length];
         var hashes = new ContentHash[ordered.Length];

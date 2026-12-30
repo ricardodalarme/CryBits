@@ -25,8 +25,6 @@ internal static class ContentDocumentCodec
         string source
     )
     {
-        ArgumentNullException.ThrowIfNull(fields);
-        ArgumentNullException.ThrowIfNull(effects);
         var list = kind;
         RequireKnownNames(list, fields, effects);
         var diagnostics = new CompileDiagnosticBag();
@@ -47,8 +45,6 @@ internal static class ContentDocumentCodec
 
     internal static JsonObject WriteDefinition(object definition, ContentVocabulary effects)
     {
-        ArgumentNullException.ThrowIfNull(definition);
-        ArgumentNullException.ThrowIfNull(effects);
         return DefinitionJson.WriteOne(definition, effects);
     }
 
@@ -80,7 +76,6 @@ internal static class ContentDocumentCodec
 
     internal static GameRules ParseRules(JsonObject fields, string source)
     {
-        ArgumentNullException.ThrowIfNull(fields);
         var diagnostics = new CompileDiagnosticBag();
         var content = RulesDocument.Read(fields, source, diagnostics);
         return diagnostics.HasErrors ? throw Invalid(diagnostics) : content.Rules;
@@ -93,9 +88,6 @@ internal static class ContentDocumentCodec
 
     internal static void ApplyPatch(JsonObject target, JsonObject changes)
     {
-        ArgumentNullException.ThrowIfNull(target);
-        ArgumentNullException.ThrowIfNull(changes);
-
         foreach (var pair in changes)
         {
             if (pair.Value is null)
@@ -119,7 +111,6 @@ internal static class ContentDocumentCodec
     /// <param name="changes">The patch to validate.</param>
     internal static void RequireKnownPatch(ContentType kind, JsonObject changes)
     {
-        ArgumentNullException.ThrowIfNull(changes);
         RequireKnownNames(kind, changes);
     }
 
@@ -127,7 +118,6 @@ internal static class ContentDocumentCodec
     /// <param name="fields">The patch to validate.</param>
     internal static void RequireKnownRulesPatch(JsonObject fields)
     {
-        ArgumentNullException.ThrowIfNull(fields);
         RequireKnownRules(typeof(GameRules), fields, string.Empty);
     }
 
@@ -165,7 +155,6 @@ internal static class ContentDocumentCodec
     /// <returns>The tool exception with readable lines.</returns>
     internal static ContentToolException Invalid(CompileDiagnosticBag diagnostics)
     {
-        ArgumentNullException.ThrowIfNull(diagnostics);
         var lines = diagnostics
             .ToImmutableSorted()
             .Where(static diagnostic => diagnostic.Severity == Core.Diagnostics.DiagnosticSeverity.Error)

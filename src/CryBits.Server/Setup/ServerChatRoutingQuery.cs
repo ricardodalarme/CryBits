@@ -43,8 +43,8 @@ public sealed class ServerChatRoutingQuery : IChatRoutingQuery
     public ServerChatRoutingQuery(IPartyQuery parties, TradeRegistry trades, OnlinePlayers? online)
     {
         _online = online;
-        _parties = parties ?? throw new ArgumentNullException(nameof(parties));
-        _trades = trades ?? throw new ArgumentNullException(nameof(trades));
+        _parties = parties;
+        _trades = trades;
     }
 
     /// <inheritdoc />

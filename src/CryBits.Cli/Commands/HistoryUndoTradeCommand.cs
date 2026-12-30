@@ -30,7 +30,6 @@ public sealed class HistoryUndoTradeCommand : AsyncCommand<HistoryUndoTradeSetti
     /// <param name="console">The output console.</param>
     public HistoryUndoTradeCommand(IAnsiConsole console)
     {
-        ArgumentNullException.ThrowIfNull(console);
         _console = console;
         _console.Profile.Width = int.MaxValue;
     }

@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Diagnostics.CodeAnalysis;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Framing;
@@ -24,20 +25,16 @@ public sealed class SessionReceiveRouter
 
     /// <summary>Creates the router.</summary>
     /// <param name="logger">The logger.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="logger"/> is <see langword="null"/>.</exception>
     public SessionReceiveRouter(ILogger logger)
     {
-        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _logger = logger;
     }
 
     /// <summary>Handles one receive result without blocking on session work.</summary>
     /// <param name="actor">The session that received the result.</param>
     /// <param name="received">The transport result.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="actor"/> is <see langword="null"/>.</exception>
     public void OnReceived(SessionActor actor, in TransportReceiveResult received)
     {
-        ArgumentNullException.ThrowIfNull(actor);
-
         if (!received.Success)
         {
             EnqueueOrAbort(
@@ -64,10 +61,10 @@ public sealed class SessionReceiveRouter
 
     private static bool TryReadSnapshotAck(
         ReadOnlyMemory<byte> payload,
-        out SessionMessage.SnapshotAcknowledged acknowledged
+        [NotNullWhen(true)] out SessionMessage.SnapshotAcknowledged? acknowledged
     )
     {
-        acknowledged = null!;
+        acknowledged = null;
 
         var frame = FrameCodec.Read(new ReadOnlySequence<byte>(payload));
         if (

@@ -36,7 +36,6 @@ public sealed class HostAdminAuthorization : IAdminAuthorization
     /// <inheritdoc />
     public Result Authorize(AdminCommand command, AdminPermission required)
     {
-        ArgumentNullException.ThrowIfNull(command);
         return string.Equals(command.RequestedBy, HostRequester, StringComparison.Ordinal)
             ? Result.Ok()
             : Result.Fail(AdminErrors.UnauthorizedError(command.Name));

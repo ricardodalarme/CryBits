@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
@@ -30,10 +31,10 @@ public sealed class MapObserverPort : IMapObservers
         IContentReadiness content
     )
     {
-        _observers = observers ?? throw new ArgumentNullException(nameof(observers));
-        _router = router ?? throw new ArgumentNullException(nameof(router));
-        _world = world ?? throw new ArgumentNullException(nameof(world));
-        _content = content ?? throw new ArgumentNullException(nameof(content));
+        _observers = observers;
+        _router = router;
+        _world = world;
+        _content = content;
     }
 
     /// <inheritdoc />
@@ -42,7 +43,6 @@ public sealed class MapObserverPort : IMapObservers
     /// <inheritdoc />
     public void Collect(ICollection<MapObserver> observers)
     {
-        ArgumentNullException.ThrowIfNull(observers);
         observers.Clear();
         foreach (var entry in _observers.Values)
         {
@@ -67,7 +67,7 @@ public sealed class MapObserverPort : IMapObservers
     }
 
     /// <inheritdoc />
-    public bool TryFindZone(ZoneId zone, out World world)
+    public bool TryFindZone(ZoneId zone, [NotNullWhen(true)] out World? world)
     {
         if (_world.FindZone(zone) is { } found)
         {
@@ -75,7 +75,7 @@ public sealed class MapObserverPort : IMapObservers
             return true;
         }
 
-        world = null!;
+        world = null;
         return false;
     }
 

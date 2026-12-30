@@ -34,8 +34,6 @@ public static class NameRules
     /// <returns>The trimmed, compatibility-normalized, diacritic-free upper-case form.</returns>
     public static string Normalize(string name)
     {
-        ArgumentNullException.ThrowIfNull(name);
-
         var decomposed = name.Trim().Normalize(NormalizationForm.FormKC).Normalize(NormalizationForm.FormD);
         var builder = new StringBuilder(decomposed.Length);
         foreach (var character in decomposed)
@@ -102,8 +100,6 @@ public static class NameRules
     /// <returns>Whether the name is allowed.</returns>
     public static bool IsValidCharacterName(string name)
     {
-        ArgumentNullException.ThrowIfNull(name);
-
         return name.Length is >= MinNameLength and <= MaxCharacterNameLength
             && name == name.Trim()
             && !name.Contains("  ", StringComparison.Ordinal)

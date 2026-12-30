@@ -219,13 +219,10 @@ public sealed class DefinitionFormSchema
     /// <summary>Creates a schema from explicit fields.</summary>
     public static DefinitionFormSchema Create(Type definitionType, IEnumerable<DefinitionFieldSpec> fields)
     {
-        ArgumentNullException.ThrowIfNull(definitionType);
-        ArgumentNullException.ThrowIfNull(fields);
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var list = new List<DefinitionFieldSpec>();
         foreach (var field in fields)
         {
-            ArgumentNullException.ThrowIfNull(field);
             if (!seen.Add(field.Name))
             {
                 throw new ArgumentException(
@@ -243,7 +240,6 @@ public sealed class DefinitionFormSchema
     /// <summary>Replaces one field in the schema.</summary>
     public DefinitionFormSchema WithField(DefinitionFieldSpec field)
     {
-        ArgumentNullException.ThrowIfNull(field);
         var list = Fields.ToList();
         var index = list.FindIndex(existing => string.Equals(existing.Name, field.Name, StringComparison.Ordinal));
         if (index >= 0)
@@ -270,7 +266,6 @@ public sealed class DefinitionFormSchema
     /// <param name="vocabulary">The vocabulary supplying rule kinds; defaults to built-in kinds.</param>
     public static DefinitionFormSchema Auto(Type definitionType, ContentVocabulary? vocabulary = null)
     {
-        ArgumentNullException.ThrowIfNull(definitionType);
         return new DefinitionFormSchema(definitionType, RecordFields.Of(definitionType, vocabulary));
     }
 

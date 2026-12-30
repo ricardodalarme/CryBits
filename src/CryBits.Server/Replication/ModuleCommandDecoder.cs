@@ -32,7 +32,6 @@ public sealed class ModuleCommandDecoder : IContractVisitor
     /// <exception cref="ArgumentNullException"><paramref name="model"/> is <see langword="null"/>.</exception>
     public ModuleCommandDecoder(GameModel model)
     {
-        ArgumentNullException.ThrowIfNull(model);
         model.VisitCommands(this);
     }
 
@@ -70,7 +69,6 @@ public sealed class ModuleCommandDecoder : IContractVisitor
         out bool unresolvedTarget
     )
     {
-        ArgumentNullException.ThrowIfNull(destination);
         unresolvedTarget = false;
         return _commands.TryGetValue(number, out var decode)
             && decode(payload, actor, sequence, entities, destination, out unresolvedTarget);

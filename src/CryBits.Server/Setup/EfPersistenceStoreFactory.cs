@@ -20,7 +20,7 @@ public sealed class EfPersistenceStoreFactory : IPersistenceStoreFactory
     /// <exception cref="ArgumentNullException"><paramref name="factory"/> is <see langword="null"/>.</exception>
     public EfPersistenceStoreFactory(Func<EfPersistenceStore> factory)
     {
-        _factory = factory ?? throw new ArgumentNullException(nameof(factory));
+        _factory = factory;
     }
 
     /// <summary>Creates a factory over server options.</summary>
@@ -29,7 +29,6 @@ public sealed class EfPersistenceStoreFactory : IPersistenceStoreFactory
     /// <exception cref="ArgumentNullException"><paramref name="options"/> is <see langword="null"/>.</exception>
     public static EfPersistenceStoreFactory FromOptions(ServerOptions options)
     {
-        ArgumentNullException.ThrowIfNull(options);
         var provider = options.Persistence.Provider;
         var connectionString = options.ResolveConnectionString();
         return new EfPersistenceStoreFactory(() => EfPersistenceStore.Create(provider, connectionString));

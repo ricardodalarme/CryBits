@@ -27,8 +27,6 @@ public sealed class SkiaCanvas : ISkiaCanvas
     /// <exception cref="ArgumentNullException"><paramref name="canvas"/> is <see langword="null"/>.</exception>
     public SkiaCanvas(SKCanvas canvas)
     {
-        ArgumentNullException.ThrowIfNull(canvas);
-
         _canvas = canvas;
     }
 
@@ -70,8 +68,6 @@ public sealed class SkiaCanvas : ISkiaCanvas
         int rotation = 0
     )
     {
-        ArgumentNullException.ThrowIfNull(image);
-
         if (image is not SkiaImageHandle handle)
         {
             throw new ArgumentException("The image was not created by this backend.", nameof(image));

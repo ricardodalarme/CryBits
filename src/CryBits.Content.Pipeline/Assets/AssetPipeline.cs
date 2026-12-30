@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using System.Text;
 using CryBits.Content.Assets;
@@ -44,8 +45,6 @@ internal static class AssetPipeline
         CompileDiagnosticBag diagnostics
     )
     {
-        ArgumentNullException.ThrowIfNull(diagnostics);
-
         if (requests.IsDefaultOrEmpty)
         {
             return AssetSection.Empty;
@@ -360,7 +359,12 @@ internal static class AssetPipeline
     /// <param name="diagnostics">The compile diagnostic bag.</param>
     /// <param name="value">The step result when it completed.</param>
     /// <returns><see langword="true"/> when the step completed without an unexpected exception.</returns>
-    private static bool TryGuard<T>(AssetId id, Func<T> action, CompileDiagnosticBag diagnostics, out T value)
+    private static bool TryGuard<T>(
+        AssetId id,
+        Func<T> action,
+        CompileDiagnosticBag diagnostics,
+        [MaybeNullWhen(false)] out T value
+    )
     {
         try
         {
@@ -375,7 +379,7 @@ internal static class AssetPipeline
                 CompileSources.CompiledAsset(id.Value),
                 "Correct the asset file or its manifest metadata and recompile."
             );
-            value = default!;
+            value = default;
             return false;
         }
     }

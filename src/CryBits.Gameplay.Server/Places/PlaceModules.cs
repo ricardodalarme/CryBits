@@ -78,7 +78,6 @@ public sealed class PlaceRegistry
     /// <param name="handler">The handler to add.</param>
     internal void Add(IPlaceHandler handler)
     {
-        ArgumentNullException.ThrowIfNull(handler);
         ArgumentException.ThrowIfNullOrWhiteSpace(handler.Name);
         if (!_byName.TryAdd(handler.Name, handler))
         {

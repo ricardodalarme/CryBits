@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
@@ -32,7 +33,7 @@ public interface IMapObservers
     /// <param name="zone">The zone identity.</param>
     /// <param name="world">The world when the zone is simulated.</param>
     /// <returns><see langword="true"/> when the zone is simulated.</returns>
-    bool TryFindZone(ZoneId zone, out World world);
+    bool TryFindZone(ZoneId zone, [NotNullWhen(true)] out World? world);
 
     /// <summary>Offers one fact to one session through the game's event route.</summary>
     /// <typeparam name="TFact">The registered event type.</typeparam>

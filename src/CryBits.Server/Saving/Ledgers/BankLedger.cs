@@ -99,9 +99,6 @@ public sealed class BankLedger : IBankVaults, IZoneStagedLedger
         CancellationToken cancellationToken = default
     )
     {
-        ArgumentNullException.ThrowIfNull(banks);
-        ArgumentNullException.ThrowIfNull(character);
-
         string[] allOwners = [BankRecord.CharacterOwner(character.Id), BankRecord.AccountOwner(character.AccountId)];
         string[] toFetch;
         Dictionary<string, long>? snapshotGen = null;

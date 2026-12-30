@@ -45,8 +45,8 @@ public sealed class SnapshotSender
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     public SnapshotSender(ISessionFrames frames, ISessionTransport snapshots)
     {
-        _frames = frames ?? throw new ArgumentNullException(nameof(frames));
-        _snapshots = snapshots ?? throw new ArgumentNullException(nameof(snapshots));
+        _frames = frames;
+        _snapshots = snapshots;
     }
 
     /// <summary>Sends one built snapshot when it carries a payload.</summary>

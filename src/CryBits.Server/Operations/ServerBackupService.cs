@@ -34,7 +34,7 @@ public sealed class ServerBackupService
         TimeProvider? timeProvider = null
     )
     {
-        _options = options ?? throw new ArgumentNullException(nameof(options));
+        _options = options;
         _status = status;
         _logger = logger ?? NullLogger<ServerBackupService>.Instance;
         _timeProvider = timeProvider ?? TimeProvider.System;

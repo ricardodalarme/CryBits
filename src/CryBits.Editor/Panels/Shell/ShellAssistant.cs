@@ -73,7 +73,6 @@ public sealed class ShellAssistant : ViewModelBase, IDisposable
     /// <param name="window">The hosting window.</param>
     public void AttachWindow(ShellWindow window)
     {
-        ArgumentNullException.ThrowIfNull(window);
         _window = window;
     }
 

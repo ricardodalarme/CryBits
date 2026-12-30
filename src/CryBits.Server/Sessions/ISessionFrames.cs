@@ -81,7 +81,7 @@ public sealed class SessionFrames : ISessionFrames
     /// <exception cref="ArgumentNullException"><paramref name="transport"/> is <see langword="null"/>.</exception>
     public SessionFrames(ISessionTransport transport)
     {
-        _transport = transport ?? throw new ArgumentNullException(nameof(transport));
+        _transport = transport;
     }
 
     /// <inheritdoc />

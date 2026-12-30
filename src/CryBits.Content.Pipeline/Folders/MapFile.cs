@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -91,7 +92,7 @@ internal static class MapFile
             document["zone"] = own.DeepClone();
         }
 
-        if (!TryRead(document, source, diagnostics, vocabulary, out MapDefinition definition))
+        if (!TryRead(document, source, diagnostics, vocabulary, out MapDefinition? definition))
         {
             return null;
         }
@@ -137,9 +138,9 @@ internal static class MapFile
         string source,
         CompileDiagnosticBag diagnostics,
         Definitions.ContentVocabulary vocabulary,
-        out T value
+        [NotNullWhen(true)] out T? value
     )
-        where T : notnull
+        where T : class
     {
         using var element = JsonDocument.Parse(node?.ToJsonString() ?? "null");
         if (DefinitionJson.ReadValue(element.RootElement, typeof(T), source, vocabulary, diagnostics) is T read)
@@ -148,7 +149,7 @@ internal static class MapFile
             return true;
         }
 
-        value = default!;
+        value = null;
         return false;
     }
 
@@ -159,7 +160,7 @@ internal static class MapFile
         Definitions.ContentVocabulary vocabulary
     )
     {
-        if (!TryRead(node, source, diagnostics, vocabulary, out ChunkText chunk))
+        if (!TryRead(node, source, diagnostics, vocabulary, out ChunkText? chunk))
         {
             return null;
         }
@@ -181,7 +182,7 @@ internal static class MapFile
                 fields.Remove("x");
                 fields.Remove("y");
                 var index = TileGeometry.LocalIndex(x, y);
-                if (TryRead(fields, source, diagnostics, vocabulary, out TileAttribute attribute))
+                if (TryRead(fields, source, diagnostics, vocabulary, out TileAttribute? attribute))
                 {
                     attributes[index] = attribute;
                 }

@@ -66,7 +66,6 @@ public sealed class ScreenContext
     /// <param name="state">The fresh instance.</param>
     internal void AddState(Type type, object state)
     {
-        ArgumentNullException.ThrowIfNull(state);
         _states.Add(type, state);
     }
 

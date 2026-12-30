@@ -29,10 +29,6 @@ internal static class TextureLoader
     /// <returns>The decoded texture, or <see langword="null"/> when it cannot be decoded.</returns>
     internal static LoadedTexture? Load(string path, string source, CompileDiagnosticBag diagnostics)
     {
-        ArgumentNullException.ThrowIfNull(path);
-        ArgumentNullException.ThrowIfNull(source);
-        ArgumentNullException.ThrowIfNull(diagnostics);
-
         byte[] bytes;
         try
         {

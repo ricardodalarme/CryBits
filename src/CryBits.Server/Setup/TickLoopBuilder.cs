@@ -36,38 +36,33 @@ public static class TickLoopBuilder
         TickWorldServices world
     )
     {
-        ArgumentNullException.ThrowIfNull(core);
-        ArgumentNullException.ThrowIfNull(replication);
-        ArgumentNullException.ThrowIfNull(persistence);
-        ArgumentNullException.ThrowIfNull(world);
-
-        var sessions = core.Sessions ?? throw new ArgumentNullException(nameof(core));
-        var worldRuntime = core.World ?? throw new ArgumentNullException(nameof(core));
-        var content = core.Content ?? throw new ArgumentNullException(nameof(core));
-        var layout = core.Layout ?? throw new ArgumentNullException(nameof(core));
-        var clock = core.Clock ?? throw new ArgumentNullException(nameof(core));
-        var metrics = core.Metrics ?? throw new ArgumentNullException(nameof(core));
-        var tickMetrics = core.TickMetrics ?? throw new ArgumentNullException(nameof(core));
-        var server = core.Options?.Value ?? throw new ArgumentNullException(nameof(core));
-        var loggerFactory = core.LoggerFactory ?? throw new ArgumentNullException(nameof(core));
+        var sessions = core.Sessions;
+        var worldRuntime = core.World;
+        var content = core.Content;
+        var layout = core.Layout;
+        var clock = core.Clock;
+        var metrics = core.Metrics;
+        var tickMetrics = core.TickMetrics;
+        var server = core.Options.Value;
+        var loggerFactory = core.LoggerFactory;
         var tuning = core.Tuning ?? new TickTuning();
 
-        var interest = replication.Interest ?? throw new ArgumentNullException(nameof(replication));
-        var commands = replication.Commands ?? throw new ArgumentNullException(nameof(replication));
-        var decoder = replication.Decoder ?? throw new ArgumentNullException(nameof(replication));
-        var snapshots = replication.Snapshots ?? throw new ArgumentNullException(nameof(replication));
-        var moduleEvents = replication.ModuleEvents ?? throw new ArgumentNullException(nameof(replication));
-        var game = replication.Game?.Server() ?? throw new ArgumentNullException(nameof(replication));
+        var interest = replication.Interest;
+        var commands = replication.Commands;
+        var decoder = replication.Decoder;
+        var snapshots = replication.Snapshots;
+        var moduleEvents = replication.ModuleEvents;
+        var game = replication.Game.Server();
 
-        var characterPersistence = persistence.Persistence ?? throw new ArgumentNullException(nameof(persistence));
-        var states = persistence.States ?? throw new ArgumentNullException(nameof(persistence));
+        var characterPersistence = persistence.Persistence;
+        var states = persistence.States;
         IReadOnlyList<ICharacterSaveState>? characterStates = persistence.CharacterStates is null
             ? null
             : [.. persistence.CharacterStates];
 
-        var spawnRequests = world.SpawnRequests ?? throw new ArgumentNullException(nameof(world));
-        var spawner = world.Spawner ?? throw new ArgumentNullException(nameof(world));
-        var adminTeleports = world.AdminTeleports ?? throw new ArgumentNullException(nameof(world));
+        var spawnRequests = world.SpawnRequests;
+        var spawner = world.Spawner;
+        var adminTeleports = world.AdminTeleports;
 
         ILogger logger = loggerFactory.CreateLogger<TickLoop>();
 

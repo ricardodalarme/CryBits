@@ -33,8 +33,6 @@ public sealed class AssetsViewModel : EditorModuleViewModel
     )
         : base("assets", "Images and sounds", "Copy images and sounds into the game folder.")
     {
-        ArgumentNullException.ThrowIfNull(images);
-        ArgumentNullException.ThrowIfNull(import);
         _images = images;
         _import = import;
         RemoveCommand = new AsyncRelayCommand(

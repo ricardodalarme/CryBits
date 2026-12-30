@@ -75,7 +75,6 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     public TilesetEditorViewModel(EditorAssetImageSource images)
         : base("tilesets", "Tilesets", "Cut images into tiles and see where each asset is used.")
     {
-        ArgumentNullException.ThrowIfNull(images);
         _images = images;
 
         GenerateGridCommand = new RelayCommand(GenerateGrid, () => PageSize.Width > 0 && PageSize.Height > 0);
@@ -269,7 +268,6 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     /// <exception cref="ArgumentNullException"><paramref name="session"/> is <see langword="null"/>.</exception>
     public void AttachSession(IProjectSession session)
     {
-        ArgumentNullException.ThrowIfNull(session);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         if (ReferenceEquals(_session, session))

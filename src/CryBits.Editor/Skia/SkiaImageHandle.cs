@@ -18,8 +18,6 @@ public sealed class SkiaImageHandle : ISkiaImageHandle
     /// <exception cref="ArgumentNullException"><paramref name="image"/> is <see langword="null"/>.</exception>
     public SkiaImageHandle(SKImage image)
     {
-        ArgumentNullException.ThrowIfNull(image);
-
         Image = image;
     }
 

@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace CryBits.Client.Events;
 
 /// <summary>
@@ -46,7 +48,7 @@ public sealed class ClientEventReader
     /// <summary>Consumes the next event.</summary>
     /// <param name="clientEvent">The next event, in publication order.</param>
     /// <returns><see langword="false"/> when no unconsumed event is available.</returns>
-    public bool TryRead(out ClientEvent clientEvent)
+    public bool TryRead([NotNullWhen(true)] out ClientEvent? clientEvent)
     {
         var oldest = _stream.OldestAvailableSequence;
         if (Position < oldest)
@@ -57,7 +59,7 @@ public sealed class ClientEventReader
 
         if (Position >= _stream.PublishedEvents)
         {
-            clientEvent = null!;
+            clientEvent = null;
             return false;
         }
 

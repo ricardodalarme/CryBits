@@ -46,9 +46,6 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
     /// <param name="play">The Play service, or <see langword="null"/> to create the real one.</param>
     public ShellViewModel(IEditorDialogs dialogs, EditorShellOptions options, IEditorPlayService? play = null)
     {
-        ArgumentNullException.ThrowIfNull(dialogs);
-        ArgumentNullException.ThrowIfNull(options);
-
         Projects = new ShellProjects(this, dialogs, options, _images);
         MapModule = new MapEditorViewModel(_images)
         {
@@ -275,7 +272,6 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
     /// <param name="ct">The cancellation token.</param>
     public async Task ShowAsync(IProjectSession session, string title, CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(session);
         ObjectDisposedException.ThrowIf(IsDisposed, this);
         Projects.ClearFolder();
         _images.Open(null);
@@ -310,7 +306,6 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
     /// </param>
     public void ApplyEdit(WorkspaceEdit edit, bool coalesceWithPrevious = false)
     {
-        ArgumentNullException.ThrowIfNull(edit);
         if (Session is null)
         {
             StatusMessage = "Open a workspace before editing.";

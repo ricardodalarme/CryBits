@@ -16,7 +16,6 @@ internal static class ContentReferenceFinder
         string target
     )
     {
-        ArgumentNullException.ThrowIfNull(target);
         var references = new List<ReferenceUsage>();
 
         if (ContentType.Find(kind, moduleTypes) is { } type)

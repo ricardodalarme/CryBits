@@ -23,7 +23,6 @@ internal static class RecordMapping
     /// <returns>A new row.</returns>
     public static AccountEntity ToEntity(AccountRecord record)
     {
-        ArgumentNullException.ThrowIfNull(record);
         return new AccountEntity
         {
             Id = record.Id,
@@ -50,7 +49,6 @@ internal static class RecordMapping
     /// <returns>The account record.</returns>
     public static AccountRecord ToRecord(AccountEntity entity)
     {
-        ArgumentNullException.ThrowIfNull(entity);
         return new AccountRecord(
             entity.Id,
             entity.UsernameNormalized,
@@ -76,8 +74,6 @@ internal static class RecordMapping
     /// <returns>A new row.</returns>
     public static CharacterEntity ToEntity(CharacterRecord record)
     {
-        ArgumentNullException.ThrowIfNull(record);
-
         var saved = CharacterStateJson.ToSaved(record.State);
         return new CharacterEntity
         {
@@ -112,8 +108,6 @@ internal static class RecordMapping
     /// <returns>The character record, or <c>persistence.invalid_state</c> when the row is unreadable.</returns>
     public static Result<CharacterRecord> ToRecord(CharacterEntity entity)
     {
-        ArgumentNullException.ThrowIfNull(entity);
-
         return CharacterStateJson.Read(() =>
         {
             var state = CharacterStateJson.FromSaved(
@@ -154,8 +148,6 @@ internal static class RecordMapping
     /// <returns>The revision record, or <c>persistence.invalid_state</c> when the row is corrupt.</returns>
     public static Result<ContentRevisionRecord> ToRecord(ContentRevisionEntity entity)
     {
-        ArgumentNullException.ThrowIfNull(entity);
-
         try
         {
             return Result<ContentRevisionRecord>.Ok(
@@ -187,7 +179,6 @@ internal static class RecordMapping
     /// <returns>The outbox message.</returns>
     public static Outbox.OutboxMessage ToRecord(OutboxMessageEntity entity)
     {
-        ArgumentNullException.ThrowIfNull(entity);
         return new Outbox.OutboxMessage(
             entity.Id,
             entity.Type,
@@ -206,7 +197,6 @@ internal static class RecordMapping
     /// <returns>A new row.</returns>
     public static OutboxMessageEntity ToEntity(Outbox.OutboxMessage message)
     {
-        ArgumentNullException.ThrowIfNull(message);
         return new OutboxMessageEntity
         {
             Id = message.Id,

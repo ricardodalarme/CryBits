@@ -46,8 +46,6 @@ internal sealed class GumScreenLoader
         Func<Portrait, Texture2D?>? portraits
     )
     {
-        ArgumentNullException.ThrowIfNull(files);
-
         _windowSize = windowSize;
         _savedWindowPosition = savedWindowPosition;
         _windowMoved = windowMoved;

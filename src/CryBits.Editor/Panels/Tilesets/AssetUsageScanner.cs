@@ -56,8 +56,6 @@ public sealed class AssetUsageIndex
     /// <exception cref="ArgumentNullException"><paramref name="snapshot"/> is <see langword="null"/>.</exception>
     public static AssetUsageIndex Build(ContentSnapshot snapshot)
     {
-        ArgumentNullException.ThrowIfNull(snapshot);
-
         var usages = ImmutableArray.CreateBuilder<AssetUsage>();
         foreach (var catalog in snapshot.Definitions.Catalogs)
         {
@@ -142,8 +140,6 @@ public static class AssetRemovalPolicy
     /// <exception cref="ArgumentNullException"><paramref name="index"/> is <see langword="null"/>.</exception>
     public static AssetRemovalDecision Evaluate(AssetId asset, AssetUsageIndex index)
     {
-        ArgumentNullException.ThrowIfNull(index);
-
         if (asset.IsEmpty)
         {
             return new AssetRemovalDecision(false, false, "An empty asset identity is not a removable manifest entry.");

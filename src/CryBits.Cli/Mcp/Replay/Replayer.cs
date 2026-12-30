@@ -65,8 +65,6 @@ public static class Replayer
         CancellationToken cancellationToken
     )
     {
-        ArgumentNullException.ThrowIfNull(repository);
-        ArgumentNullException.ThrowIfNull(recording);
         var folder = Directory.CreateTempSubdirectory("crybits-replay-");
         try
         {
@@ -411,7 +409,6 @@ public static class Replayer
     /// <returns>The player, whether the text must be there, and the text.</returns>
     public static (string Player, bool Has, string Text) Parse(string check)
     {
-        ArgumentNullException.ThrowIfNull(check);
         var parts = check.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries);
         return parts is [var name, var verb and ("has" or "lacks"), var text]
             ? (name, verb == "has", text)

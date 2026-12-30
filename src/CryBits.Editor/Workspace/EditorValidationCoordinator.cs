@@ -44,7 +44,6 @@ public sealed class EditorValidationCoordinator : IDisposable
         CancellationToken ct = default
     )
     {
-        ArgumentNullException.ThrowIfNull(validate);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         var generation = Interlocked.Increment(ref _generation);

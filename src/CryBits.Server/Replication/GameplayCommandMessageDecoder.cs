@@ -30,7 +30,7 @@ public sealed class GameplayCommandMessageDecoder : ICommandMessageDecoder
     /// <exception cref="ArgumentNullException"><paramref name="interest"/> is <see langword="null"/>.</exception>
     public GameplayCommandMessageDecoder(InterestManager interest, ModuleCommandDecoder? modules = null)
     {
-        Interest = interest ?? throw new ArgumentNullException(nameof(interest));
+        Interest = interest;
         _modules = modules ?? new ModuleCommandDecoder(RpgShared.Model);
     }
 
@@ -49,8 +49,6 @@ public sealed class GameplayCommandMessageDecoder : ICommandMessageDecoder
     /// <exception cref="CommandValidationException">The frame cannot become a command.</exception>
     public CommandDecodeStatus Decode(in CommandFrame frame, CommandBuffer destination)
     {
-        ArgumentNullException.ThrowIfNull(destination);
-
         if (frame.MessageId is not (MessageIds.ModuleCommand or MessageIds.Move))
         {
             return CommandDecodeStatus.UnknownMessage;

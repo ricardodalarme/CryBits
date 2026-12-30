@@ -476,8 +476,6 @@ public sealed class ItemLedger : IItemCustodyJournal, IZoneStagedLedger
     /// <exception cref="ArgumentNullException"><paramref name="spawn"/> is <see langword="null"/>.</exception>
     public CharacterSpawnRequest ReturnPending(CharacterSpawnRequest spawn)
     {
-        ArgumentNullException.ThrowIfNull(spawn);
-
         lock (_roster.Gate)
         {
             // A retained entry knows about pickups made after the record was loaded.

@@ -13,7 +13,7 @@ public sealed class CharacterChanges
     /// <param name="characters">The off-tick character lifecycle service.</param>
     public CharacterChanges(ICharacterService characters)
     {
-        _characters = characters ?? throw new ArgumentNullException(nameof(characters));
+        _characters = characters;
     }
 
     /// <summary>Lists an account's characters and builds their wire rows.</summary>

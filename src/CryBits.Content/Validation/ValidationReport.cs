@@ -24,11 +24,8 @@ public sealed class ValidationReport
 
     /// <summary>Creates a report from a validation bag and sorts its diagnostics canonically.</summary>
     /// <param name="bag">The bag filled by one validation pass.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="bag"/> is <see langword="null"/>.</exception>
     internal ValidationReport(DiagnosticBag bag)
     {
-        ArgumentNullException.ThrowIfNull(bag);
-
         var ordered = new Diagnostic[bag.Count];
         var index = 0;
         foreach (var diagnostic in bag.Items)

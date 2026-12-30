@@ -94,7 +94,6 @@ public sealed class FlagsFieldControl : StackPanel
     /// <param name="value">The initial value.</param>
     public FlagsFieldControl(Type enumType, string displayName, object? value)
     {
-        ArgumentNullException.ThrowIfNull(enumType);
         _enumType = enumType;
         Value = Enum.ToObject(enumType, 0);
         Orientation = Orientation.Vertical;

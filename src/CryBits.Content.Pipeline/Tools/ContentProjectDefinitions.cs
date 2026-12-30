@@ -94,7 +94,6 @@ internal sealed class ContentProjectDefinitions
 
     public ContentDefinitionChange Add(ContentType kind, JsonObject fields, Guid? id = null)
     {
-        ArgumentNullException.ThrowIfNull(fields);
         var copy = (JsonObject)fields.DeepClone();
         if (copy["id"] is { } existingNode)
         {
@@ -142,7 +141,6 @@ internal sealed class ContentProjectDefinitions
 
     public ContentEditResult Change(ContentType kind, Guid id, JsonObject changes)
     {
-        ArgumentNullException.ThrowIfNull(changes);
         ContentDocumentCodec.RequireKnownPatch(kind, changes);
         if (changes["id"] is { } idNode)
         {

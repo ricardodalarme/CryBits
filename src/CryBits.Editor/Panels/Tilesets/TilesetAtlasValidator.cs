@@ -98,8 +98,6 @@ public static class TilesetAtlasValidator
     /// <exception cref="ArgumentNullException"><paramref name="tileset"/> is <see langword="null"/>.</exception>
     public static ImmutableArray<Diagnostic> Validate(TilesetDefinition tileset, ImageSize imageSize)
     {
-        ArgumentNullException.ThrowIfNull(tileset);
-
         var diagnostics = ImmutableArray.CreateBuilder<Diagnostic>();
         var source = Source(tileset.Id);
 

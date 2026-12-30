@@ -183,7 +183,6 @@ public sealed class AdminService : IAdminService
         StaffCommandDispatcher? staffCommands = null
     )
     {
-        ArgumentNullException.ThrowIfNull(commands);
         _authorization = authorization ?? new RoleAdminAuthorization(content);
         _logger = logger ?? NullLogger<AdminService>.Instance;
         _telemetry = telemetry;
@@ -202,8 +201,6 @@ public sealed class AdminService : IAdminService
         CancellationToken cancellationToken = default
     )
     {
-        ArgumentNullException.ThrowIfNull(command);
-
         var name = command.Name?.Trim() ?? string.Empty;
         var role = HostAdminAuthorization.IsHost(command.RequestedBy)
             ? RoleAdminAuthorization.HostRole

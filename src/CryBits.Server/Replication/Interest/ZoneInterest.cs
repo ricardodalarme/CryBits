@@ -57,9 +57,6 @@ public sealed class ZoneInterest
             throw new ArgumentException("A zone identity must not be empty.", nameof(zone));
         }
 
-        ArgumentNullException.ThrowIfNull(world);
-        ArgumentNullException.ThrowIfNull(spatial);
-
         Zone = zone;
         World = world;
         Spatial = spatial;
@@ -72,7 +69,7 @@ public sealed class ZoneInterest
     /// <param name="policy">The zone's interest policy; <see cref="InterestPolicy.Default"/> when omitted.</param>
     /// <exception cref="ArgumentNullException"><paramref name="zone"/> is <see langword="null"/>.</exception>
     public ZoneInterest(ZoneState zone, InterestPolicy? policy = null)
-        : this((zone ?? throw new ArgumentNullException(nameof(zone))).Id, zone.World, zone.Spatial, policy)
+        : this(zone.Id, zone.World, zone.Spatial, policy)
     {
         _zoneState = zone;
     }
@@ -110,7 +107,6 @@ public sealed class ZoneInterest
     /// </remarks>
     public void SetPolicy(InterestPolicy policy)
     {
-        ArgumentNullException.ThrowIfNull(policy);
         Policy = policy;
     }
 
@@ -169,7 +165,6 @@ public sealed class ZoneInterest
 #pragma warning disable CA1002 // The query reuses the caller's list buffer; no allocation per tick.
     public int QueryChunks(MapId map, ReadOnlySpan<ChunkCoord> chunks, List<EntityHandle> results)
     {
-        ArgumentNullException.ThrowIfNull(results);
         results.Clear();
 
         for (var i = 0; i < chunks.Length; i++)

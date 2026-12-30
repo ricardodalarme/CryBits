@@ -87,7 +87,6 @@ public sealed class EditorConnection : IAsyncDisposable
     /// <returns>The running editor connection.</returns>
     public static async Task<EditorConnection> StartAsync(Repository repository, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(repository);
         var program = await repository.BuildAsync("CryBits.Editor", ct).ConfigureAwait(false);
         var start = new ProcessStartInfo("dotnet")
         {
@@ -204,7 +203,6 @@ public sealed class EditorConnection : IAsyncDisposable
     /// <exception cref="InvalidOperationException">The editor refused the request or stopped.</exception>
     public async Task<JsonNode> RequestAsync(JsonObject request, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(request);
         await _turn.WaitAsync(ct).ConfigureAwait(false);
         try
         {

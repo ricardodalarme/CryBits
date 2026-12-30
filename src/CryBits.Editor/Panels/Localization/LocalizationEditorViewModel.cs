@@ -274,7 +274,6 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
     /// <exception cref="ArgumentNullException"><paramref name="session"/> is <see langword="null"/>.</exception>
     public void AttachSession(IProjectSession session)
     {
-        ArgumentNullException.ThrowIfNull(session);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         if (ReferenceEquals(_session, session))

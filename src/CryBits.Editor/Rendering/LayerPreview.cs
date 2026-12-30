@@ -34,7 +34,6 @@ public static class LayerPreview
     /// <param name="worn">What the worn items add and hide.</param>
     public static IReadOnlyList<LookLayer> Dress(AssetId chosen, LookDefinition? look, IEnumerable<ItemAppearance> worn)
     {
-        ArgumentNullException.ThrowIfNull(worn);
         var layers = look?.Layers.ToList() ?? [];
         if (!layers.Exists(layer => layer.Sheet == chosen))
         {
@@ -118,9 +117,6 @@ public static class LayerPreview
         Func<AssetDescriptor, SpriteSheetAnimation, int, int> pictureOf
     )
     {
-        ArgumentNullException.ThrowIfNull(body);
-        ArgumentNullException.ThrowIfNull(layers);
-        ArgumentNullException.ThrowIfNull(pictureOf);
         var sheet = body.SpriteSheet!;
         if (!sheet.TryGetAnimation(animation, out var clip))
         {
@@ -190,8 +186,6 @@ public static class LayerPreview
     /// <summary>What does not match between a sheet and one worn with it, in words.</summary>
     public static IEnumerable<string> Mismatches(AssetDescriptor body, AssetDescriptor layer)
     {
-        ArgumentNullException.ThrowIfNull(body);
-        ArgumentNullException.ThrowIfNull(layer);
         if (body.SpriteSheet is not { } mine || layer.SpriteSheet is not { } theirs)
         {
             yield break;

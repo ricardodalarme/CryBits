@@ -5,7 +5,7 @@ using CryBits.Persistence.Records;
 namespace CryBits.Server.Saving;
 
 /// <summary>One character while bound, projected, owning custody, or having a pending pair.</summary>
-internal sealed class CharacterEntry(Guid characterId, EntityKey key)
+internal sealed class CharacterEntry(Guid characterId, EntityKey key, CharacterRecord raw)
 {
     /// <summary>The durable character identity.</summary>
     internal Guid CharacterId { get; } = characterId;
@@ -14,7 +14,7 @@ internal sealed class CharacterEntry(Guid characterId, EntityKey key)
     internal EntityKey Key { get; set; } = key;
 
     /// <summary>The latest durable record; it holds exactly the simulated inventory.</summary>
-    internal CharacterRecord Raw { get; set; } = null!;
+    internal CharacterRecord Raw { get; set; } = raw;
 
     /// <summary>The authoritative tick the raw record was captured at.</summary>
     internal long RawTick { get; set; }

@@ -17,8 +17,8 @@ internal sealed class EnteringWorld
     /// <summary>Creates the world entry step.</summary>
     public EnteringWorld(IWorldRuntime world, IWorldEntryGate entryGate)
     {
-        _world = world ?? throw new ArgumentNullException(nameof(world));
-        _entryGate = entryGate ?? throw new ArgumentNullException(nameof(entryGate));
+        _world = world;
+        _entryGate = entryGate;
     }
 
     /// <summary>
@@ -29,7 +29,6 @@ internal sealed class EnteringWorld
     /// <returns>The entry zone.</returns>
     public static ZoneId EntryZone(CharacterSpawnRequest selected, ContentSnapshot? content)
     {
-        ArgumentNullException.ThrowIfNull(selected);
         var state = selected.State;
         if (content is not null)
         {

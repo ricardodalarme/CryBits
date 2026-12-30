@@ -18,7 +18,8 @@ public sealed class ClientGraph : IAsyncDisposable
         ClientCompositionOptions options,
         IClientConnectionFactory connections,
         GameFolder game,
-        ClientModuleHost modules
+        ClientModuleHost modules,
+        ContentCache cache
     )
     {
         _options = options;
@@ -28,6 +29,23 @@ public sealed class ClientGraph : IAsyncDisposable
         World = new ReplicaWorld();
         Player = new ClientUiLocalPlayer();
         Content = new ActiveContent();
+        var events = new Events.ClientEventStream();
+        Runtime = new ClientRuntime(
+            new ReplicaSynchronizer(World, ZoneId.Empty, components: new ReplicaComponentReader(Modules.Model)),
+            prediction: null,
+            events,
+            content: () => Content.Snapshot ?? Game.Snapshot
+        );
+        Session = new ServerConnection(
+            _connections,
+            Game,
+            Runtime,
+            Player,
+            _options,
+            cache: cache,
+            activeContent: Content,
+            modules: Modules
+        );
     }
 
     /// <summary>The compiled game.</summary>
@@ -46,10 +64,10 @@ public sealed class ClientGraph : IAsyncDisposable
     public ActiveContent Content { get; }
 
     /// <summary>The client runtime.</summary>
-    public ClientRuntime Runtime { get; private set; } = null!;
+    public ClientRuntime Runtime { get; }
 
     /// <summary>The live session.</summary>
-    public ServerConnection Session { get; private set; } = null!;
+    public ServerConnection Session { get; }
 
     /// <summary>
     /// Reads the game folder and prepares a session. Nothing connects yet. The game window and the tools
@@ -66,14 +84,13 @@ public sealed class ClientGraph : IAsyncDisposable
 
         var cache = new ContentCache();
         var modules = LoadModules(gameFolder);
-        var graph = new ClientGraph(
+        return new ClientGraph(
             composition,
             new UdpClientConnectionFactory(composition.Connection),
             GameFolder.Open(gameFolder, cache, modules.Model),
-            modules
+            modules,
+            cache
         );
-        graph.Start(cache);
-        return graph;
     }
 
     /// <inheritdoc />
@@ -90,26 +107,5 @@ public sealed class ClientGraph : IAsyncDisposable
             // The client programs know nothing of the module contracts.
             throw new InvalidOperationException(exception.Message, exception);
         }
-    }
-
-    private void Start(ContentCache cache)
-    {
-        var events = new Events.ClientEventStream();
-        Runtime = new ClientRuntime(
-            new ReplicaSynchronizer(World, ZoneId.Empty, components: new ReplicaComponentReader(Modules.Model)),
-            prediction: null,
-            events,
-            content: () => Content.Snapshot ?? Game.Snapshot
-        );
-        Session = new ServerConnection(
-            _connections,
-            Game,
-            Runtime,
-            Player,
-            _options,
-            cache: cache,
-            activeContent: Content,
-            modules: Modules
-        );
     }
 }

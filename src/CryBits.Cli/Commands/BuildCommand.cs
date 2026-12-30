@@ -14,8 +14,6 @@ public sealed class BuildCommand : AsyncCommand<BuildSettings>
     /// <param name="console">The output console.</param>
     public BuildCommand(ContentBuildService builds, IAnsiConsole console)
     {
-        ArgumentNullException.ThrowIfNull(builds);
-        ArgumentNullException.ThrowIfNull(console);
         _builds = builds;
         _console = console;
     }

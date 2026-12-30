@@ -22,27 +22,34 @@ public sealed class Player : IAsyncDisposable
     /// <summary>The password of every account these tools create.</summary>
     public const string Password = "agent-password-1";
 
-    private ClientEventReader _events = null!;
+    private readonly ClientEventReader _events;
 
-    private Player(string name)
+    private Player(string name, string account, ClientGraph client)
     {
         Name = name;
+        Account = account;
+        Content = client.Content;
+        Session = client.Session;
+        Screens = new ScreenList(client.Session, client.Runtime, client.World, client.Player, () =>
+            client.Content.Snapshot ?? client.Game.Snapshot
+        );
+        _events = client.Runtime.Events.Subscribe();
     }
 
     /// <summary>The character name, also used to name the account.</summary>
     public string Name { get; }
 
     /// <summary>The account name.</summary>
-    public string Account { get; private init; } = string.Empty;
+    public string Account { get; }
 
     /// <summary>The live session.</summary>
-    public ServerConnection Session { get; private set; } = null!;
+    public ServerConnection Session { get; }
 
     /// <summary>The headless client screen model: the dialogue, shop and quest views of this player.</summary>
-    public ScreenList Screens { get; private set; } = null!;
+    public ScreenList Screens { get; }
 
     /// <summary>The content the server announced.</summary>
-    public ActiveContent Content { get; private set; } = null!;
+    public ActiveContent Content { get; }
 
     /// <summary>The ground items already announced in <see cref="Messages"/>.</summary>
     public HashSet<EntityKey> SeenDrops { get; } = [];
@@ -118,7 +125,6 @@ public sealed class Player : IAsyncDisposable
         string? pin = null
     )
     {
-        var player = new Player(name) { Account = account };
         var options = new ClientCompositionOptions
         {
             Connection = new ClientConnectionOptions
@@ -132,12 +138,7 @@ public sealed class Player : IAsyncDisposable
             },
         };
         var client = ClientGraph.Create(options, folder);
-        player.Content = client.Content;
-        player.Session = client.Session;
-        player.Screens = new ScreenList(client.Session, client.Runtime, client.World, client.Player, () =>
-            client.Content.Snapshot ?? client.Game.Snapshot
-        );
-        player._events = client.Runtime.Events.Subscribe();
+        var player = new Player(name, account, client);
 
         try
         {

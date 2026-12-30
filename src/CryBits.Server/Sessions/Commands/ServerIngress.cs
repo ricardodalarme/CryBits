@@ -136,11 +136,11 @@ public sealed class ServerIngress : ICommandIngressStep
         IProtocolErrorSink? protocolErrors = null
     )
     {
-        _source = source ?? throw new ArgumentNullException(nameof(source));
-        _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
-        _zones = zones ?? throw new ArgumentNullException(nameof(zones));
-        _decoder = decoder ?? throw new ArgumentNullException(nameof(decoder));
-        _rejections = rejections ?? throw new ArgumentNullException(nameof(rejections));
+        _source = source;
+        _sessions = sessions;
+        _zones = zones;
+        _decoder = decoder;
+        _rejections = rejections;
         _keyframes = keyframes ?? DiscardingKeyframeRequestSink.Instance;
         _protocolErrors = protocolErrors ?? DiscardingProtocolErrorSink.Instance;
 

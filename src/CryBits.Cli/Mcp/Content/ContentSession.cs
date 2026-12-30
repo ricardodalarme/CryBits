@@ -37,7 +37,6 @@ public sealed class ContentSession
         CancellationToken cancellationToken = default
     )
     {
-        ArgumentNullException.ThrowIfNull(action);
         var (key, entry) = Entry(path);
         await entry.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -64,7 +63,6 @@ public sealed class ContentSession
         CancellationToken cancellationToken = default
     )
     {
-        ArgumentNullException.ThrowIfNull(action);
         var (key, entry) = Entry(path);
         await entry.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -96,7 +94,6 @@ public sealed class ContentSession
         CancellationToken cancellationToken = default
     )
     {
-        ArgumentNullException.ThrowIfNull(action);
         var (key, entry) = Entry(path);
         await entry.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try

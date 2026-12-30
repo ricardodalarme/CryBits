@@ -77,7 +77,6 @@ public static class EffectScene
     /// <param name="playAs">How it plays.</param>
     public static int LengthMs(VisualEffectDefinition effect, EffectPlayAs playAs)
     {
-        ArgumentNullException.ThrowIfNull(effect);
         var own = Math.Max(effect.DurationMs, Math.Max(effect.HitStopMs, effect.VictimFlashMs));
         return Math.Max(
             500,
@@ -112,10 +111,6 @@ public static class EffectScene
         MapSceneBuilder? maps = null
     )
     {
-        ArgumentNullException.ThrowIfNull(content);
-        ArgumentNullException.ThrowIfNull(effect);
-        ArgumentNullException.ThrowIfNull(options);
-
         var tile = WorldUnits.PerTile;
         var pixel = Math.Max(1, tile / Math.Max(1, content.Rules.TileSize));
         var (across, down) = options.Facing switch

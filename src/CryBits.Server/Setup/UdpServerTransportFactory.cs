@@ -44,9 +44,9 @@ public sealed class UdpServerTransportFactory : IServerTransportFactory
         Func<long>? monotonicMilliseconds = null
     )
     {
-        _network = network ?? throw new ArgumentNullException(nameof(network));
+        _network = network;
         _maxSessions = maxSessions;
-        _authority = authority ?? throw new ArgumentNullException(nameof(authority));
+        _authority = authority;
         _timeProvider = timeProvider ?? TimeProvider.System;
         _monotonicMilliseconds = monotonicMilliseconds;
     }

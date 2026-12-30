@@ -33,7 +33,6 @@ public sealed class HistoryReportCommand : AsyncCommand<HistoryReportSettings>
     /// <param name="console">The output console.</param>
     public HistoryReportCommand(IAnsiConsole console)
     {
-        ArgumentNullException.ThrowIfNull(console);
         _console = console;
         _console.Profile.Width = int.MaxValue;
     }

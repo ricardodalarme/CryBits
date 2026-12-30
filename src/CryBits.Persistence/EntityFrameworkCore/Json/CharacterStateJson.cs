@@ -29,7 +29,6 @@ public static class CharacterStateJson
 
     internal static SavedCharacter ToSaved(CharacterState state)
     {
-        ArgumentNullException.ThrowIfNull(state);
         return new SavedCharacter(
             state.Zone.Value,
             state.Map.Value,

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 
@@ -347,7 +348,7 @@ public sealed class ContentCache
     /// if a stamp is ever reused. Eviction is therefore deterministic for a given operation sequence, not
     /// dependent on dictionary ordering.
     /// </remarks>
-    private bool TryEvictOne(out Blob evicted)
+    private bool TryEvictOne([NotNullWhen(true)] out Blob? evicted)
     {
         Blob? candidate = null;
         foreach (var blob in _blobs.Values)
@@ -365,7 +366,7 @@ public sealed class ContentCache
 
         if (candidate is null)
         {
-            evicted = null!;
+            evicted = null;
             return false;
         }
 

@@ -57,8 +57,6 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IDisposable
     public MapEditorViewModel(IAssetImageSource assetImages)
         : base("maps", "Maps", "Paint tiles, mask collision, author attributes, spawns, NPCs, and warps.")
     {
-        ArgumentNullException.ThrowIfNull(assetImages);
-
         Draft = new MapDraft(message => Status = message);
         Canvas = new MapCanvasView(Draft, this, assetImages);
         Brush = new MapBrush(Draft, assetImages);
@@ -261,7 +259,6 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IDisposable
     /// <exception cref="ArgumentNullException"><paramref name="session"/> is <see langword="null"/>.</exception>
     public void AttachSession(IProjectSession session)
     {
-        ArgumentNullException.ThrowIfNull(session);
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (!ReferenceEquals(Draft.Session, session))
         {

@@ -123,7 +123,6 @@ internal sealed class CodecWire<T> : ClientWire<T>
 
     public override void Write(IBufferWriter<byte> writer, in T value, ulong parts)
     {
-        ArgumentNullException.ThrowIfNull(writer);
         T.Write(writer, in value, parts);
     }
 

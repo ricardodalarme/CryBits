@@ -209,7 +209,6 @@ public sealed class ConditionHandlerRegistry
     internal void Add<TCondition>(IConditionHandler<TCondition> handler)
         where TCondition : Condition
     {
-        ArgumentNullException.ThrowIfNull(handler);
         _handlers.Add(typeof(TCondition), new TypedConditionHandlerEntry<TCondition>(handler));
     }
 

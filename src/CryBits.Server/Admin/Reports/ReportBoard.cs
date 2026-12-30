@@ -74,7 +74,7 @@ internal sealed class ReportBoard
         string reportedBy,
         Guid reportedByAccountId,
         DateTimeOffset now,
-        out StaffReport report
+        out StaffReport? report
     )
     {
         lock (_gate)
@@ -105,13 +105,13 @@ internal sealed class ReportBoard
 
             if (hasLast && now - last < Cooldown)
             {
-                report = null!;
+                report = null;
                 return ReportAdmission.Cooldown;
             }
 
             if (recent >= MaxPerReporter)
             {
-                report = null!;
+                report = null;
                 return ReportAdmission.LimitReached;
             }
 

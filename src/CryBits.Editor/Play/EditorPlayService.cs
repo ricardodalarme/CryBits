@@ -79,10 +79,6 @@ public sealed class EditorPlayService : IEditorPlayService
     /// <param name="builder">Compiles the saved project into a game folder.</param>
     public EditorPlayService(EditorPlayOptions options, IProcessRunner processes, IPlayGameBuilder builder)
     {
-        ArgumentNullException.ThrowIfNull(options);
-        ArgumentNullException.ThrowIfNull(processes);
-        ArgumentNullException.ThrowIfNull(builder);
-
         _options = options;
         _processes = processes;
         _builder = builder;
@@ -134,7 +130,6 @@ public sealed class EditorPlayService : IEditorPlayService
     /// <inheritdoc />
     public async Task<EditorPlayOutcome> StartAsync(EditorPlayRequest request, CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(request);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         StopCore(newStatus: null, notify: false);

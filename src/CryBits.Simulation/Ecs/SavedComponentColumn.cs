@@ -67,7 +67,6 @@ internal sealed class SavedComponentColumn<T> : ISavedComponentColumn
 
     public ModuleSaveSection? Capture(World world, EntityHandle handle, in SaveScope scope)
     {
-        ArgumentNullException.ThrowIfNull(world);
         if (!_column.Has(handle))
         {
             return null;
@@ -104,8 +103,6 @@ internal sealed class SavedComponentColumn<T> : ISavedComponentColumn
 
     public bool TryRestore(World world, EntityHandle handle, in SaveScope scope, ModuleSaveSection section)
     {
-        ArgumentNullException.ThrowIfNull(world);
-        ArgumentNullException.ThrowIfNull(section);
         if (section.Version > _version || (section.Version < _version && _upgrade is null))
         {
             return false;

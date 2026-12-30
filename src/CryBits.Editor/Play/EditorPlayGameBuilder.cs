@@ -57,7 +57,6 @@ public sealed class EditorPlayGameBuilder : IPlayGameBuilder
     /// <inheritdoc />
     public Task<PlayBuildResult> BuildAsync(PlayBuildRequest request, CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(request);
         return Task.Run(() => BuildAsyncCore(request, ct), ct);
     }
 

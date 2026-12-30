@@ -46,7 +46,6 @@ public sealed class StaffCommandDispatcher : IStaffCommands
     /// <exception cref="ArgumentNullException"><paramref name="target"/> is <see langword="null"/>.</exception>
     public void Bind(IStaffCommands target)
     {
-        ArgumentNullException.ThrowIfNull(target);
         Volatile.Write(ref _target, target);
     }
 

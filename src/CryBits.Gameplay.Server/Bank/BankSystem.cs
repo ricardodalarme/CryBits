@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Definitions.Items;
@@ -190,12 +191,12 @@ public sealed class BankSystem(IBankVaults vaults, IInventoryReservationQuery? r
         in SystemContext context,
         EntityHandle actor,
         out BankSession session,
-        out BankDefinition bank
+        [NotNullWhen(true)] out BankDefinition? bank
     )
     {
         var world = context.World;
         session = default;
-        bank = null!;
+        bank = null;
         if (!world.Entities.IsAlive(actor) || !world.Has<BankSession>(actor))
         {
             return false;

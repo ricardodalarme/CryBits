@@ -95,8 +95,6 @@ public sealed class CharacterSpawnQueue : ICharacterSpawnRequestSink
     /// <inheritdoc />
     public bool TryEnqueue(CharacterSpawnTicket ticket)
     {
-        ArgumentNullException.ThrowIfNull(ticket);
-
         lock (_sync)
         {
             if (_queue.Count >= Capacity)
@@ -115,7 +113,6 @@ public sealed class CharacterSpawnQueue : ICharacterSpawnRequestSink
     /// <exception cref="ArgumentNullException"><paramref name="destination"/> is <see langword="null"/>.</exception>
     public int Drain(ICollection<CharacterSpawnTicket> destination)
     {
-        ArgumentNullException.ThrowIfNull(destination);
         destination.Clear();
 
         lock (_sync)

@@ -70,9 +70,6 @@ internal static class UiProjectLoader
         ContentVocabulary? vocabulary = null
     )
     {
-        ArgumentNullException.ThrowIfNull(authoringRoot);
-        ArgumentNullException.ThrowIfNull(diagnostics);
-
         var uiRoot = Path.Combine(authoringRoot, "ui");
         if (!Directory.Exists(uiRoot))
         {

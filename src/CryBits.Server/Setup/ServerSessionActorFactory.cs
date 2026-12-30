@@ -94,24 +94,22 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
         _claims = claims;
         _game = game;
         _accountGate = accountGate ?? new AccountSessionGate();
-        _clock = clock ?? throw new ArgumentNullException(nameof(clock));
-        _drainSteps = drainSteps ?? throw new ArgumentNullException(nameof(drainSteps));
-        _commands = commands ?? throw new ArgumentNullException(nameof(commands));
-        _entryGate = entryGate ?? throw new ArgumentNullException(nameof(entryGate));
-        _characters = characters ?? throw new ArgumentNullException(nameof(characters));
-        _world = world ?? throw new ArgumentNullException(nameof(world));
-        _content = content ?? throw new ArgumentNullException(nameof(content));
-        _spawnRequests = spawnRequests ?? throw new ArgumentNullException(nameof(spawnRequests));
-        _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
-        _loggerFactory = loggerFactory ?? throw new ArgumentNullException(nameof(loggerFactory));
-        _metrics = metrics ?? throw new ArgumentNullException(nameof(metrics));
+        _clock = clock;
+        _drainSteps = drainSteps;
+        _commands = commands;
+        _entryGate = entryGate;
+        _characters = characters;
+        _world = world;
+        _content = content;
+        _spawnRequests = spawnRequests;
+        _options = options.Value;
+        _loggerFactory = loggerFactory;
+        _metrics = metrics;
     }
 
     /// <inheritdoc />
     public SessionActor Create(ISessionChannel channel)
     {
-        ArgumentNullException.ThrowIfNull(channel);
-
         var transport = new SessionChannelTransport(channel);
         var handshake = new SessionHandshakePipeline(
             channel.Id,

@@ -25,8 +25,6 @@ public sealed class EditorTools
     /// <param name="sessions">The shared editor sessions.</param>
     public EditorTools(Repository repository, EditorSessionRegistry sessions)
     {
-        ArgumentNullException.ThrowIfNull(repository);
-        ArgumentNullException.ThrowIfNull(sessions);
         _ = repository;
         _sessions = sessions;
     }

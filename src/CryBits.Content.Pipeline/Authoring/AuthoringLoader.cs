@@ -79,9 +79,6 @@ internal static class AuthoringLoader
         IReadOnlyList<string>? overlays = null
     )
     {
-        ArgumentNullException.ThrowIfNull(authoringRoot);
-        ArgumentNullException.ThrowIfNull(assetRoot);
-        ArgumentNullException.ThrowIfNull(diagnostics);
         var registry = effects ?? ContentVocabulary.BuiltIn;
 
         if (!Directory.Exists(authoringRoot))
@@ -127,7 +124,7 @@ internal static class AuthoringLoader
         foreach (var file in AuthoringPaths.JsonFiles(authoringRoot, UiDirectory, diagnostics))
         {
             var relative = AuthoringPaths.Relative(authoringRoot, file);
-            var document = UiDocumentLoader.Load(authoringRoot, file, relative, textCodepoints, diagnostics);
+            var document = UiDocumentLoader.Load(file, relative, textCodepoints, diagnostics);
             if (document is not { } loaded)
             {
                 continue;

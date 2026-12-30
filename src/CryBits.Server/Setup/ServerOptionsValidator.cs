@@ -18,8 +18,6 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
     /// <inheritdoc />
     public ValidateOptionsResult Validate(string? name, ServerOptions options)
     {
-        ArgumentNullException.ThrowIfNull(options);
-
         var failures = new List<string>();
 
         ValidateRate(failures, nameof(ServerOptions.TickRate), options.TickRate);
@@ -111,8 +109,6 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
 
     private static void ValidateNetwork(List<string> failures, ServerNetworkOptions network)
     {
-        ArgumentNullException.ThrowIfNull(network);
-
         if (string.IsNullOrWhiteSpace(network.ListenHost))
         {
             failures.Add($"{nameof(ServerNetworkOptions.ListenHost)} must not be blank.");
@@ -274,8 +270,6 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
 
     private static void ValidatePersistence(List<string> failures, ServerPersistenceOptions persistence)
     {
-        ArgumentNullException.ThrowIfNull(persistence);
-
         if (!Enum.IsDefined(persistence.Provider))
         {
             failures.Add($"{nameof(ServerPersistenceOptions.Provider)} is not a recognized provider.");
@@ -304,8 +298,6 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
 
     private static void ValidateBackup(List<string> failures, ServerBackupOptions backup)
     {
-        ArgumentNullException.ThrowIfNull(backup);
-
         if (!backup.Enabled)
         {
             return;
@@ -329,8 +321,6 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
 
     private static void ValidateTimeouts(List<string> failures, SessionTimeoutOptions timeouts)
     {
-        ArgumentNullException.ThrowIfNull(timeouts);
-
         ValidateTimeout(
             failures,
             nameof(SessionTimeoutOptions.ConnectingMilliseconds),
@@ -374,8 +364,6 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
 
     private static void ValidatePasswordHashing(List<string> failures, PasswordHashingOptions hashing)
     {
-        ArgumentNullException.ThrowIfNull(hashing);
-
         // Argon2 needs four blocks of 1 KiB per lane, or the first login fails.
         if (hashing.MemorySizeKb < Math.Max(8, 4L * hashing.Parallelism))
         {

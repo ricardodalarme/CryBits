@@ -50,25 +50,58 @@ internal sealed class CryBitsGame : Microsoft.Xna.Framework.Game, IScriptTarget
         Justification = "Shared with DesktopWindow and the MonoGame game lifetime."
     )]
     private readonly GraphicsDeviceManager _graphics;
-    private InputState _inputState = null!;
-    private ScreenKeys _keys = null!;
-    private GameInput _input = null!;
-    private ScreenList _screens = null!;
-    private GumInterface _interface = null!;
+    private InputState InputState
+    {
+        get => field ?? throw NotInitialized();
+        set;
+    }
 
-    [SuppressMessage(
-        "Usage",
-        "CA2213:Disposable fields should be disposed",
-        Justification = "Disposed in CryBitsGame.UnloadContent."
-    )]
-    private InterfaceIconCache _icons = null!;
+    private ScreenKeys Keys
+    {
+        get => field ?? throw NotInitialized();
+        set;
+    }
 
-    [SuppressMessage(
-        "Usage",
-        "CA2213:Disposable fields should be disposed",
-        Justification = "Disposed in CryBitsGame.UnloadContent."
-    )]
-    private WorldView _world = null!;
+    private GameInput? _input;
+
+    private GameInput Input
+    {
+        get => _input ?? throw NotInitialized();
+        set => _input = value;
+    }
+
+    private ScreenList Screens
+    {
+        get => field ?? throw NotInitialized();
+        set;
+    }
+
+    private GumInterface Interface
+    {
+        get => field ?? throw NotInitialized();
+        set;
+    }
+
+    private InterfaceIconCache Icons
+    {
+        get => field ?? throw NotInitialized();
+        set;
+    }
+
+    private WorldView World
+    {
+        get => field ?? throw NotInitialized();
+        set;
+    }
+
+    private GameSounds Sounds
+    {
+        get => field ?? throw NotInitialized();
+        set;
+    }
+
+    private static InvalidOperationException NotInitialized() => new("Game is not initialized.");
+
     private double _elapsed;
     private bool _entered;
     private bool _captured;
@@ -97,7 +130,7 @@ internal sealed class CryBitsGame : Microsoft.Xna.Framework.Game, IScriptTarget
         var optionsPath = Path.Combine(_graph.Game.Root, "user-options.txt");
         var hasOptions = File.Exists(optionsPath);
         var optionsStore = new ClientOptionsStore(optionsPath);
-        _screens = new ScreenList(
+        Screens = new ScreenList(
             _graph.Session,
             _graph.Runtime,
             _graph.World,
@@ -106,10 +139,10 @@ internal sealed class CryBitsGame : Microsoft.Xna.Framework.Game, IScriptTarget
             optionsStore,
             _graph.Modules.Client
         );
-        _inputState = new InputState(_screens.Preferences.Current.Bindings);
+        InputState = new InputState(Screens.Preferences.Current.Bindings);
         if (!hasOptions && _options.Volume != ClientOptions.DefaultMasterVolume)
         {
-            _screens.Get<SettingsWindow>().SetMasterVolume(_options.Volume);
+            Screens.Get<SettingsWindow>().SetMasterVolume(_options.Volume);
         }
 
         // The compiled bundle carries the game's interface; a game without one loads loose files from its folder.
@@ -118,21 +151,21 @@ internal sealed class CryBitsGame : Microsoft.Xna.Framework.Game, IScriptTarget
             ? InterfaceFiles.FromFolder(Directory.Exists(ownUi) ? ownUi : Path.Combine(AppContext.BaseDirectory, "ui"))
             : InterfaceFiles.FromBundle(_graph.Game.UiFiles, _graph.Game.Snapshot.Revision);
         interfaceFiles.Mount();
-        _icons = new InterfaceIconCache(GraphicsDevice, id => _graph.Game.TryGet(id, out var image) ? image : null);
-        _interface = new GumInterface(
+        Icons = new InterfaceIconCache(GraphicsDevice, id => _graph.Game.TryGet(id, out var image) ? image : null);
+        Interface = new GumInterface(
             this,
             interfaceFiles,
-            _screens.Bindings,
-            _icons.Icon,
+            Screens.Bindings,
+            Icons.Icon,
             _script,
             () => (GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height),
-            _screens.Preferences.WindowPositionFor,
-            _screens.Preferences.RememberWindowPosition,
-            portrait => _world.Picture(portrait)
+            Screens.Preferences.WindowPositionFor,
+            Screens.Preferences.RememberWindowPosition,
+            portrait => World.Picture(portrait)
         );
-        _keys = new ScreenKeys(_interface, _inputState);
-        _input = new GameInput(_graph, _screens, _keys);
-        _world = new WorldView(
+        Keys = new ScreenKeys(Interface, InputState);
+        Input = new GameInput(_graph, Screens, Keys);
+        World = new WorldView(
             GraphicsDevice,
             _graph.Game,
             _graph.Game.Snapshot,
@@ -143,17 +176,17 @@ internal sealed class CryBitsGame : Microsoft.Xna.Framework.Game, IScriptTarget
         )
         {
             Modules = _graph.Modules.Bridge,
-            Target = () => (_screens.State<PlayerTarget>().Key, _screens.State<PlayerTarget>().Friendly),
-            QuestMark = _screens.Get<QuestsWindow>().MarkFor,
+            Target = () => (Screens.State<PlayerTarget>().Key, Screens.State<PlayerTarget>().Friendly),
+            QuestMark = Screens.Get<QuestsWindow>().MarkFor,
         };
         StartSound();
-        _screens.Preferences.Changed += ApplyOptions;
-        ApplyOptions(_screens.Preferences.Current);
-        _interface.Clicked = () => _sounds.Click();
-        Show(_screens.Screen);
+        Screens.Preferences.Changed += ApplyOptions;
+        ApplyOptions(Screens.Preferences.Current);
+        Interface.Clicked = () => Sounds.Click();
+        Show(Screens.Screen);
         if (_options.User is { } user && _options.Password is { } password)
         {
-            _screens.Get<MenusWindow>().LogIn(user, password);
+            Screens.Get<MenusWindow>().LogIn(user, password);
         }
 
         StartAgent();
@@ -162,101 +195,101 @@ internal sealed class CryBitsGame : Microsoft.Xna.Framework.Game, IScriptTarget
 
     private void ApplyOptions(ClientOptions options)
     {
-        _sounds.ApplyVolumes(
+        Sounds.ApplyVolumes(
             options.MasterVolume,
             options.MusicVolume,
             options.SoundVolume,
             options.AmbientVolume,
             options.Mute
         );
-        _inputState.SetMap(options.Bindings);
-        _world.ReduceFlashing = options.ReduceFlashing;
-        _world.LessWeather = options.LessWeather;
-        _world.LessEffects = options.LessEffects;
-        _world.ScreenShake = !options.NoScreenShake;
-        _world.HideSmallNumbers = options.HideSmallNumbers;
-        _world.Words = _screens.Context.Texts.Local;
+        InputState.SetMap(options.Bindings);
+        World.ReduceFlashing = options.ReduceFlashing;
+        World.LessWeather = options.LessWeather;
+        World.LessEffects = options.LessEffects;
+        World.ScreenShake = !options.NoScreenShake;
+        World.HideSmallNumbers = options.HideSmallNumbers;
+        World.Words = Screens.Context.Texts.Local;
     }
 
     protected override void Update(GameTime gameTime)
     {
         _elapsed += gameTime.ElapsedGameTime.TotalSeconds;
         _graph.Session.Pump();
-        _screens.Update();
+        Screens.Update();
         ShowScreen();
 
-        if (!_entered && _screens.Screen == ClientScreen.Characters && _options.Character is { } character)
+        if (!_entered && Screens.Screen == ClientScreen.Characters && _options.Character is { } character)
         {
             _entered = true;
-            _screens.Get<MenusWindow>().Play(character);
+            Screens.Get<MenusWindow>().Play(character);
         }
 
         FitInterface();
         ServeAgent(gameTime.ElapsedGameTime.TotalSeconds);
         PlayScript(gameTime.ElapsedGameTime.TotalSeconds);
         GumService.Default.Update(gameTime);
-        _interface.Update();
+        Interface.Update();
 
         var keyboard = _script?.Keyboard ?? Keyboard.GetState();
         var pad = GamePad.GetState(PlayerIndex.One);
-        _inputState.Sample(MonoGameInput.Sample(keyboard, pad));
-        _keys.Begin(keyboard, pad);
-        if (_window.SwitchFullScreen(_keys.Pressed, _keys.Keyboard.IsKeyDown))
+        InputState.Sample(MonoGameInput.Sample(keyboard, pad));
+        Keys.Begin(keyboard, pad);
+        if (_window.SwitchFullScreen(Keys.Pressed, Keys.Keyboard.IsKeyDown))
         {
-            _keys.End();
+            Keys.End();
             base.Update(gameTime);
             return;
         }
 
-        if (_screens.Screen == ClientScreen.Hud && (IsActive || _script is not null))
+        if (Screens.Screen == ClientScreen.Hud && (IsActive || _script is not null))
         {
-            _world.Update(gameTime.ElapsedGameTime.TotalSeconds, _graph.Player.Key);
-            _screens.Get<HudWindow>().WatchDanger(CurrentMap());
+            World.Update(gameTime.ElapsedGameTime.TotalSeconds, _graph.Player.Key);
+            Screens.Get<HudWindow>().WatchDanger(CurrentMap());
             if (GumInterface.WorldClick is { } click)
             {
                 var parameters = GraphicsDevice.PresentationParameters;
-                _input.Click(_world.At(click.X, click.Y, parameters.BackBufferWidth, parameters.BackBufferHeight));
+                Input.Click(World.At(click.X, click.Y, parameters.BackBufferWidth, parameters.BackBufferHeight));
             }
 
-            _input.ReadPlayKeys(gameTime.ElapsedGameTime.TotalSeconds);
+            Input.ReadPlayKeys(gameTime.ElapsedGameTime.TotalSeconds);
         }
-        else if (_screens.Screen == ClientScreen.Hud)
+        else if (Screens.Screen == ClientScreen.Hud)
         {
-            _world.Update(gameTime.ElapsedGameTime.TotalSeconds, _graph.Player.Key);
+            World.Update(gameTime.ElapsedGameTime.TotalSeconds, _graph.Player.Key);
         }
         else
         {
-            _input.ReadMenuKeys();
+            Input.ReadMenuKeys();
         }
 
-        if (_screens.Screen == ClientScreen.Hud && CurrentMap() is { } sky)
+        if (Screens.Screen == ClientScreen.Hud && CurrentMap() is { } sky)
         {
-            _world.ClockOffset = _graph.Session.Link.ClockOffset;
-            _world.TickRate = _graph.Session.Link.TickRate;
-            _world.UpdateSky(gameTime.ElapsedGameTime.TotalSeconds, sky, _graph.Runtime.ServerTick);
-            _screens.Get<HudWindow>().TellTime(_world.MinuteOfDay);
+            World.ClockOffset = _graph.Session.Link.ClockOffset;
+            World.TickRate = _graph.Session.Link.TickRate;
+            World.UpdateSky(gameTime.ElapsedGameTime.TotalSeconds, sky, _graph.Runtime.ServerTick);
+            Screens.Get<HudWindow>().TellTime(World.MinuteOfDay);
         }
 
         var elapsed = (float)gameTime.ElapsedGameTime.TotalSeconds;
-        var activeMap = _screens.Screen == ClientScreen.Hud ? CurrentMap() : null;
-        _sounds.Update(
+        var activeMap = Screens.Screen == ClientScreen.Hud ? CurrentMap() : null;
+        Sounds.Update(
             elapsed,
             activeMap,
             _graph.Player.Key,
             TryLocalPlayerPosition(_graph.Player.Key),
             IsActive,
-            _screens.Screen == ClientScreen.Hud
+            Screens.Screen == ClientScreen.Hud
         );
-        if (_screens.Screen == ClientScreen.Hud)
+        if (Screens.Screen == ClientScreen.Hud)
         {
-            _input.ReadSoundKeys(
-                (cue, varyPitch) => _sounds.PlayInputCue(cue, varyPitch),
-                _sounds.PlayInputAsset,
-                visual => _world.ShowSwing(_graph.Player.Key, visual)
+            Input.ReadSoundKeys(
+                (cue, varyPitch) => Sounds.PlayInputCue(cue, varyPitch),
+                Sounds.PlayInputAsset,
+                visual => World.ShowSwing(_graph.Player.Key, visual)
             );
         }
 
-        _keys.End();
+        Keys.End();
         base.Update(gameTime);
     }
 
@@ -268,22 +301,20 @@ internal sealed class CryBitsGame : Microsoft.Xna.Framework.Game, IScriptTarget
             return;
         }
 
-        var activeMap = _screens.Screen == ClientScreen.Hud ? CurrentMap() : null;
-        var minimap = _screens.Get<MinimapWindow>();
+        var activeMap = Screens.Screen == ClientScreen.Hud ? CurrentMap() : null;
+        var minimap = Screens.Get<MinimapWindow>();
         minimap.AttachTexture(
-            activeMap is not null ? _world.RenderMinimap(activeMap, _graph.Player.Key, minimap, InterfaceScale) : null
+            activeMap is not null ? World.RenderMinimap(activeMap, _graph.Player.Key, minimap, InterfaceScale) : null
         );
-        var mapWindow = _screens.Get<MapWindow>();
+        var mapWindow = Screens.Get<MapWindow>();
         mapWindow.AttachTexture(
-            activeMap is not null
-                ? _world.RenderWholeMap(activeMap, _graph.Player.Key, mapWindow, InterfaceScale)
-                : null
+            activeMap is not null ? World.RenderWholeMap(activeMap, _graph.Player.Key, mapWindow, InterfaceScale) : null
         );
 
         GraphicsDevice.Clear(new Color(14, 16, 22));
         if (activeMap is { } map)
         {
-            _world.Draw(map, _graph.Player.Key, GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height);
+            World.Draw(map, _graph.Player.Key, GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height);
         }
 
         GumService.Default.Draw();
@@ -302,14 +333,14 @@ internal sealed class CryBitsGame : Microsoft.Xna.Framework.Game, IScriptTarget
 
     private void Show(ClientScreen screen)
     {
-        _interface.Show(screen.ToString());
-        _screens.Shown(screen.ToString(), _interface);
+        Interface.Show(screen.ToString());
+        Screens.Shown(screen.ToString(), Interface);
         if (screen == ClientScreen.Hud)
         {
-            _input.Reset();
+            Input.Reset();
             foreach (var window in _options.Open?.Split(',') ?? [])
             {
-                if (_screens.Bindings.Actions.TryGetValue("rpg.toggle_" + window, out var toggle))
+                if (Screens.Bindings.Actions.TryGetValue("rpg.toggle_" + window, out var toggle))
                 {
                     toggle();
                 }
@@ -321,32 +352,32 @@ internal sealed class CryBitsGame : Microsoft.Xna.Framework.Game, IScriptTarget
     // without one keeps what it shows.
     private void ShowScreen()
     {
-        var scene = _screens.Get<CutsceneWindow>();
-        var line = _world.SceneLine;
-        scene.Speaker = line is { Speaker.IsEmpty: false } ? _world.SceneWords(line.Speaker) : string.Empty;
-        scene.Line = line is null ? string.Empty : _world.SceneWords(line.Text);
+        var scene = Screens.Get<CutsceneWindow>();
+        var line = World.SceneLine;
+        scene.Speaker = line is { Speaker.IsEmpty: false } ? World.SceneWords(line.Speaker) : string.Empty;
+        scene.Line = line is null ? string.Empty : World.SceneWords(line.Text);
         var wanted =
-            _screens.Screen == ClientScreen.Hud && scene.IsOpen && _interface.Has(CutsceneScreen)
+            Screens.Screen == ClientScreen.Hud && scene.IsOpen && Interface.Has(CutsceneScreen)
                 ? CutsceneScreen
-                : _screens.Screen.ToString();
-        if (_interface.ScreenName == wanted)
+                : Screens.Screen.ToString();
+        if (Interface.ScreenName == wanted)
         {
             return;
         }
 
         if (wanted == CutsceneScreen)
         {
-            _interface.Show(CutsceneScreen);
+            Interface.Show(CutsceneScreen);
         }
-        else if (_interface.ScreenName == CutsceneScreen && _screens.Screen == ClientScreen.Hud)
+        else if (Interface.ScreenName == CutsceneScreen && Screens.Screen == ClientScreen.Hud)
         {
             // Back from the scene: the windows are as they were.
-            _interface.Show(wanted);
-            _screens.Shown(wanted, _interface);
+            Interface.Show(wanted);
+            Screens.Shown(wanted, Interface);
         }
         else
         {
-            Show(_screens.Screen);
+            Show(Screens.Screen);
         }
     }
 
@@ -455,9 +486,9 @@ internal sealed class CryBitsGame : Microsoft.Xna.Framework.Game, IScriptTarget
     {
         var width = GraphicsDevice.Viewport.Width;
         var height = GraphicsDevice.Viewport.Height;
-        var nodes = _interface.Inspect(InterfaceScale);
+        var nodes = Interface.Inspect(InterfaceScale);
         var text = new StringBuilder();
-        text.Append(CultureInfo.InvariantCulture, $"screen {_interface.ScreenName}, window {width}x{height}")
+        text.Append(CultureInfo.InvariantCulture, $"screen {Interface.ScreenName}, window {width}x{height}")
             .AppendLine();
         DescribeWorld(text);
         text.AppendLine("interface:").Append(UiReport.Describe(nodes));
@@ -478,7 +509,7 @@ internal sealed class CryBitsGame : Microsoft.Xna.Framework.Game, IScriptTarget
 
     private void DescribeWorld(StringBuilder text)
     {
-        if (_screens.Screen != ClientScreen.Hud || _screens.Player is not { } self)
+        if (Screens.Screen != ClientScreen.Hud || Screens.Player is not { } self)
         {
             return;
         }
@@ -515,28 +546,21 @@ internal sealed class CryBitsGame : Microsoft.Xna.Framework.Game, IScriptTarget
 
     protected override void UnloadContent()
     {
-        _icons.Dispose();
-        _sounds.Dispose();
-        _world.Dispose();
+        Icons.Dispose();
+        Sounds.Dispose();
+        World.Dispose();
         base.UnloadContent();
     }
-
-    [SuppressMessage(
-        "Usage",
-        "CA2213:Disposable fields should be disposed",
-        Justification = "Disposed in CryBitsGame.UnloadContent."
-    )]
-    private GameSounds _sounds = null!;
 
     private void StartSound()
     {
         var own = Path.Combine(_graph.Game.Root, "audio");
-        _sounds = new GameSounds(
+        Sounds = new GameSounds(
             Directory.Exists(own) ? own : Path.Combine(AppContext.BaseDirectory, "audio"),
             _options.Volume,
             id => _graph.Game.TryGetAudio(id, out var bytes) ? bytes : null,
             _graph.Runtime.Events,
-            _world,
+            World,
             _graph.World,
             () => _graph.Game.Snapshot,
             _graph.Modules.Client.Cue
@@ -583,14 +607,14 @@ internal sealed class CryBitsGame : Microsoft.Xna.Framework.Game, IScriptTarget
         Display.InterfaceScale(
             GraphicsDevice.Viewport.Width,
             GraphicsDevice.Viewport.Height,
-            _screens.Preferences.Current.InterfaceScale
+            Screens.Preferences.Current.InterfaceScale
         );
 
-    string IScriptTarget.ScreenName => _interface.ScreenName;
+    string IScriptTarget.ScreenName => Interface.ScreenName;
 
     Point? IScriptTarget.Locate(string name, int? index)
     {
-        if (_interface.Find(name, index) is not { } element)
+        if (Interface.Find(name, index) is not { } element)
         {
             return null;
         }
@@ -602,7 +626,7 @@ internal sealed class CryBitsGame : Microsoft.Xna.Framework.Game, IScriptTarget
         );
     }
 
-    string? IScriptTarget.TextOf(string name) => _interface.TextOf(name);
+    string? IScriptTarget.TextOf(string name) => Interface.TextOf(name);
 
     void IScriptTarget.Screenshot(string path) => _scriptShot = path;
 
@@ -639,7 +663,7 @@ internal sealed class CryBitsGame : Microsoft.Xna.Framework.Game, IScriptTarget
     {
         var viewportWidth = GraphicsDevice.Viewport.Width;
         var viewportHeight = GraphicsDevice.Viewport.Height;
-        var scale = Display.InterfaceScale(viewportWidth, viewportHeight, _screens.Preferences.Current.InterfaceScale);
+        var scale = Display.InterfaceScale(viewportWidth, viewportHeight, Screens.Preferences.Current.InterfaceScale);
         var canvasWidth = viewportWidth / scale;
         var canvasHeight = viewportHeight / scale;
         GumService.Default.Renderer.Camera.Zoom = scale;
@@ -650,7 +674,7 @@ internal sealed class CryBitsGame : Microsoft.Xna.Framework.Game, IScriptTarget
             _lastCanvasWidth = canvasWidth;
             _lastCanvasHeight = canvasHeight;
             _lastInterfaceScale = scale;
-            _interface.RefreshLayout();
+            Interface.RefreshLayout();
         }
     }
 }

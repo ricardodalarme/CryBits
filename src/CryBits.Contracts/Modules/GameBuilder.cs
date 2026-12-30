@@ -503,7 +503,11 @@ public sealed class GameBuilder
 public abstract class GamePartBuilder
 {
     /// <summary>The builder this part belongs to.</summary>
-    public GameBuilder Game { get; internal set; } = null!;
+    public GameBuilder Game
+    {
+        get => field ?? throw new InvalidOperationException("Part is not attached to a GameBuilder.");
+        internal set;
+    }
 
     /// <summary>Checks the registrations against the frozen game and returns the frozen part.</summary>
     public abstract object Complete(GameModel model);

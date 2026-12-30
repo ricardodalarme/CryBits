@@ -19,7 +19,6 @@ public sealed class AnimationsViewModel : EditorModuleViewModel
     public AnimationsViewModel(EditorAssetImageSource images)
         : base("animations", "Animations", "Cut character sheets into animations and watch them.")
     {
-        ArgumentNullException.ThrowIfNull(images);
         Images = images;
         Cutter = new AnimationSheetCutter(this, images);
         ClipEditor = new AnimationClipEditor(this);
@@ -407,7 +406,6 @@ public sealed class AnimationsViewModel : EditorModuleViewModel
     /// <param name="notes">What the maker should know.</param>
     public void Choose(AssetId sheet, IReadOnlyList<string> notes)
     {
-        ArgumentNullException.ThrowIfNull(notes);
         if (Cutter.Sheets.FirstOrDefault(entry => entry.Id == sheet) is { } entry)
         {
             SelectedSheet = entry;
@@ -418,7 +416,6 @@ public sealed class AnimationsViewModel : EditorModuleViewModel
     /// <summary>Follows a newly opened game.</summary>
     public void AttachSession(IProjectSession session)
     {
-        ArgumentNullException.ThrowIfNull(session);
         DetachSession();
         Session = session;
         Session.StateChanged += OnSessionStateChanged;

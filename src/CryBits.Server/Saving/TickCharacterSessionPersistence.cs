@@ -27,13 +27,12 @@ public sealed class TickCharacterSessionPersistence : ICharacterSessionPersisten
     /// <exception cref="ArgumentNullException"><paramref name="persistence"/> is <see langword="null"/>.</exception>
     public TickCharacterSessionPersistence(TickCharacterPersistence persistence)
     {
-        _persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
+        _persistence = persistence;
     }
 
     /// <inheritdoc />
     public ValueTask<Result> EnqueueAsync(SessionCharacter snapshot, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(snapshot);
         cancellationToken.ThrowIfCancellationRequested();
 
         if (_persistence.RequestSave(snapshot, CharacterSavePriority.Disconnect))

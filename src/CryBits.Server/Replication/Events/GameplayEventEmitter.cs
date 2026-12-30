@@ -17,7 +17,7 @@ public sealed class GameplayEventEmitter
     /// <exception cref="ArgumentNullException"><paramref name="frames"/> is <see langword="null"/>.</exception>
     public GameplayEventEmitter(ISessionFrames frames)
     {
-        _frames = frames ?? throw new ArgumentNullException(nameof(frames));
+        _frames = frames;
     }
 
     /// <summary>Emits one module event envelope for this observer.</summary>

@@ -225,14 +225,14 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         SavedStateService? savedStates = null
     )
     {
-        _transportFactory = transportFactory ?? throw new ArgumentNullException(nameof(transportFactory));
-        _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
-        _world = world ?? throw new ArgumentNullException(nameof(world));
-        _persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
-        Admin = admin ?? throw new ArgumentNullException(nameof(admin));
-        _metrics = metrics ?? throw new ArgumentNullException(nameof(metrics));
-        _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
-        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _transportFactory = transportFactory;
+        _sessions = sessions;
+        _world = world;
+        _persistence = persistence;
+        Admin = admin;
+        _metrics = metrics;
+        _options = options.Value;
+        _logger = logger;
         _tickHealth = tickHealth;
         _tick = tick;
         _commandIngress = commandIngress;

@@ -83,7 +83,7 @@ internal sealed class ReportCommand : AdminCommandHandler
             now,
             out var report
         );
-        if (admission != ReportAdmission.Accepted)
+        if (admission != ReportAdmission.Accepted || report is null)
         {
             return Task.FromResult(
                 Result<AdminResult>.Fail(

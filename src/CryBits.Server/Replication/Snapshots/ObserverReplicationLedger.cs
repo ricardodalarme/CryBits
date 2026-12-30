@@ -232,8 +232,6 @@ public sealed class ObserverReplicationLedger : ISentBaselines
     /// <returns><see langword="true"/> when a keyframe is required.</returns>
     internal bool Reconcile(ObserverInterest observer)
     {
-        ArgumentNullException.ThrowIfNull(observer);
-
         var acked = observer.LastAckedSnapshot;
 
         if (acked == 0)
@@ -336,8 +334,6 @@ public sealed class ObserverReplicationLedger : ISentBaselines
     /// <returns><see langword="true"/> when a keyframe is required.</returns>
     internal bool RequiresKeyframe(ObserverInterest observer)
     {
-        ArgumentNullException.ThrowIfNull(observer);
-
         return _resyncRequired
             || !HasBaseline
             || observer.RequiresKeyframe

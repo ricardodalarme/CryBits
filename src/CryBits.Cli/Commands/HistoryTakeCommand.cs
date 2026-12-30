@@ -15,7 +15,6 @@ public sealed class HistoryTakeCommand : AsyncCommand<HistoryTakeSettings>
     /// <param name="console">The output console.</param>
     public HistoryTakeCommand(IAnsiConsole console)
     {
-        ArgumentNullException.ThrowIfNull(console);
         _console = console;
         _console.Profile.Width = int.MaxValue;
     }

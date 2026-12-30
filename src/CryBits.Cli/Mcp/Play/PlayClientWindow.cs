@@ -78,7 +78,6 @@ public sealed class PlayClientWindow : IDisposable
     /// <param name="step">The command line.</param>
     public static string? Refusal(string step)
     {
-        ArgumentNullException.ThrowIfNull(step);
         if (step.AsSpan().IndexOfAny('\r', '\n') >= 0)
         {
             return "A step is one line; send several steps instead.";
@@ -103,7 +102,6 @@ public sealed class PlayClientWindow : IDisposable
         CancellationToken cancellationToken
     )
     {
-        ArgumentNullException.ThrowIfNull(steps);
         if (steps.Select(Refusal).FirstOrDefault(static refusal => refusal is not null) is { } refused)
         {
             throw new InvalidOperationException(refused);

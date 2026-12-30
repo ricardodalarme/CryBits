@@ -9,7 +9,7 @@ namespace CryBits.Client.Desktop;
 /// <param name="height">The height of the window at start.</param>
 public sealed class DesktopWindow(int width, int height) : IGameWindow
 {
-    private GraphicsDeviceManager _graphics = null!;
+    private GraphicsDeviceManager? _graphics;
     private (int Width, int Height) _windowed;
 
     /// <inheritdoc />
@@ -37,18 +37,23 @@ public sealed class DesktopWindow(int width, int height) : IGameWindow
             return false;
         }
 
-        if (!_graphics.IsFullScreen)
+        if (_graphics is not { } graphics)
         {
-            var viewport = _graphics.GraphicsDevice.Viewport;
+            return false;
+        }
+
+        if (!graphics.IsFullScreen)
+        {
+            var viewport = graphics.GraphicsDevice.Viewport;
             _windowed = (viewport.Width, viewport.Height);
         }
 
-        _graphics.ToggleFullScreen();
-        if (!_graphics.IsFullScreen)
+        graphics.ToggleFullScreen();
+        if (!graphics.IsFullScreen)
         {
-            _graphics.PreferredBackBufferWidth = _windowed.Width;
-            _graphics.PreferredBackBufferHeight = _windowed.Height;
-            _graphics.ApplyChanges();
+            graphics.PreferredBackBufferWidth = _windowed.Width;
+            graphics.PreferredBackBufferHeight = _windowed.Height;
+            graphics.ApplyChanges();
         }
 
         return true;

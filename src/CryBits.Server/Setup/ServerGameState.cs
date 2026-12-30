@@ -58,7 +58,6 @@ public sealed class ServerGameState
     public static GameModel LoadModules(string gameFolder, ContentSnapshot content, out DefinitionSet definitions)
     {
         ArgumentException.ThrowIfNullOrEmpty(gameFolder);
-        ArgumentNullException.ThrowIfNull(content);
 
         var model = LoadModel(gameFolder);
         definitions = model.LoadDefinitions(gameFolder, content.Definitions);

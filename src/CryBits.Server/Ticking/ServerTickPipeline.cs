@@ -143,11 +143,11 @@ public sealed class ServerTickPipeline : ITickStep
     )
     {
         _shared = shared;
-        _ingress = ingress ?? throw new ArgumentNullException(nameof(ingress));
-        _zones = zones ?? throw new ArgumentNullException(nameof(zones));
-        _snapshots = snapshots ?? throw new ArgumentNullException(nameof(snapshots));
-        _content = content ?? throw new ArgumentNullException(nameof(content));
-        _persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
+        _ingress = ingress;
+        _zones = zones;
+        _snapshots = snapshots;
+        _content = content;
+        _persistence = persistence;
         _staging = persistence as IZoneEffects;
         _replication = replication ?? NoReplicationTickStep.Instance;
         _fanOut = fanOut ?? NoEventFanOutStep.Instance;

@@ -117,8 +117,8 @@ public sealed class SnapshotBuilder
     {
         ArgumentOutOfRangeException.ThrowIfNegative(maxKeyframeResponseBytes);
 
-        _zone = zone ?? throw new ArgumentNullException(nameof(zone));
-        Projection = projection ?? throw new ArgumentNullException(nameof(projection));
+        _zone = zone;
+        Projection = projection;
         CodecOptions = codecOptions ?? SnapshotCodecOptions.For(Projection.Game);
         FlowPolicy = flowPolicy ?? SnapshotClientFlowPolicy.Default;
         FlowPolicy.Validate();
@@ -191,7 +191,6 @@ public sealed class SnapshotBuilder
     /// <exception cref="ArgumentException">The observer does not observe this builder's zone.</exception>
     public KeyframeResponseResult BuildKeyframeResponse(ObserverInterest observer, ReadOnlySpan<byte> requestPayload)
     {
-        ArgumentNullException.ThrowIfNull(observer);
         ThrowIfForeignObserver(observer);
         ThrowIfTickOpen();
 
@@ -336,7 +335,6 @@ public sealed class SnapshotBuilder
 
     private SnapshotBuildResult BuildCore(ObserverInterest observer, bool forceKeyframe, bool reliableKeyframe = false)
     {
-        ArgumentNullException.ThrowIfNull(observer);
         ThrowIfForeignObserver(observer);
         ThrowIfTickOpen();
 

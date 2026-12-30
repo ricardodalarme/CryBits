@@ -141,7 +141,6 @@ public sealed class MapAreaPanel : ViewModelBase
     /// <returns><see langword="true"/> when the area was staged.</returns>
     public bool Add(MapArea area)
     {
-        ArgumentNullException.ThrowIfNull(area);
         if (_draft.Map is null)
         {
             _draft.Report("Open a workspace before editing.");

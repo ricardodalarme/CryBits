@@ -89,7 +89,7 @@ public sealed class ServerModel
                                 $"{s.Module}: {s.Type.Name} needs zone services and none were given."
                             )
                     )
-                    : s.Create(null!);
+                    : s.Create(null);
                 return instance is IDescribedSystem described
                     ? described.CreateDescriptor(enforceWrites: true, s.Name, s.Stage, s.After)
                     : SystemDescriptor.FromInstance(instance, s.Name, s.Stage, enforceWrites: true, s.After);

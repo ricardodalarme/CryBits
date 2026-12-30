@@ -19,7 +19,6 @@ public static class PersistenceBootstrapper
     /// <returns>The lock, or <see langword="null"/> when another server or a repair holds the database.</returns>
     public static IDisposable? TryLockDatabase(ServerOptions options)
     {
-        ArgumentNullException.ThrowIfNull(options);
         return ServerDatabaseLock.TryAcquire(options.ResolveConnectionString(), options.Persistence.Provider);
     }
 
@@ -30,7 +29,6 @@ public static class PersistenceBootstrapper
     /// <exception cref="ArgumentNullException"><paramref name="options"/> is <see langword="null"/>.</exception>
     public static Task ApplyMigrationsAsync(ServerOptions options, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(options);
         return EfPersistenceSchema.ApplyMigrationsAsync(
             options.Persistence.Provider,
             options.ResolveConnectionString(),
@@ -44,7 +42,6 @@ public static class PersistenceBootstrapper
     /// <returns>A task that completes when a new database is ready.</returns>
     public static Task CreateIfMissingAsync(ServerOptions options, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(options);
         return EfPersistenceSchema.CreateIfMissingAsync(
             options.Persistence.Provider,
             options.ResolveConnectionString(),
@@ -59,7 +56,6 @@ public static class PersistenceBootstrapper
     /// <exception cref="ArgumentNullException"><paramref name="options"/> is <see langword="null"/>.</exception>
     public static Task<Result> VerifyAsync(ServerOptions options, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(options);
         return EfPersistenceSchema.VerifyAsync(
             options.Persistence.Provider,
             options.ResolveConnectionString(),

@@ -113,8 +113,8 @@ public sealed class AuthenticationService : IAuthenticationService
         ISessionBans? bans = null
     )
     {
-        _storeFactory = storeFactory ?? throw new ArgumentNullException(nameof(storeFactory));
-        _passwordHasher = passwordHasher ?? throw new ArgumentNullException(nameof(passwordHasher));
+        _storeFactory = storeFactory;
+        _passwordHasher = passwordHasher;
         _timeProvider = timeProvider ?? TimeProvider.System;
         _bans = bans;
         _failures = new AttemptLimiter(MaxFailuresPerMinute, TimeSpan.FromMinutes(1), _timeProvider);

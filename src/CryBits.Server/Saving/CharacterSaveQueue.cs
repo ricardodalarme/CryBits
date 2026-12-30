@@ -88,8 +88,6 @@ public sealed class CharacterSaveQueue
     /// <exception cref="ArgumentNullException"><paramref name="record"/> is <see langword="null"/>.</exception>
     public bool TryEnqueue(CharacterRecord record, CharacterSavePriority priority, Tick tick)
     {
-        ArgumentNullException.ThrowIfNull(record);
-
         var dueTick = DueTick(priority, tick);
 
         return TryAppend(new Entry(record, priority, dueTick), priority);
@@ -106,7 +104,6 @@ public sealed class CharacterSaveQueue
     /// </remarks>
     public void Requeue(CharacterRecord record, CharacterSavePriority priority)
     {
-        ArgumentNullException.ThrowIfNull(record);
         lock (_sync)
         {
             if (_pending.TryGetValue(record.Id, out var newer))

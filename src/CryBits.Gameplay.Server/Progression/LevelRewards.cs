@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Commands;
 using CryBits.Core.Ids;
@@ -76,9 +77,14 @@ internal static class LevelRewards
         Set(context, handle, default);
     }
 
-    private static bool TryFindNext(ClassDefinition definition, int from, int to, out LevelRewardDefinition reward)
+    private static bool TryFindNext(
+        ClassDefinition definition,
+        int from,
+        int to,
+        [NotNullWhen(true)] out LevelRewardDefinition? reward
+    )
     {
-        reward = null!;
+        reward = null;
         foreach (var candidate in definition.LevelRewards)
         {
             if (candidate.Level >= from && candidate.Level <= to && (reward is null || candidate.Level < reward.Level))

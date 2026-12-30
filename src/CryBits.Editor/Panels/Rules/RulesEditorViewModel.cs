@@ -525,7 +525,6 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
     /// <summary>Reads the rules of a workspace and edits them through it.</summary>
     public void AttachSession(IProjectSession session)
     {
-        ArgumentNullException.ThrowIfNull(session);
         _session?.StateChanged -= OnStateChanged;
 
         _session = session;

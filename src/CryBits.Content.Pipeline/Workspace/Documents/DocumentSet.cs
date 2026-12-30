@@ -39,8 +39,6 @@ internal sealed class DocumentSet
     /// <returns>A document set sharing the snapshot's instances.</returns>
     internal static DocumentSet FromSnapshot(ContentSnapshot snapshot)
     {
-        ArgumentNullException.ThrowIfNull(snapshot);
-
         var documents = new Dictionary<DocumentPath, object?>();
 
         foreach (var map in snapshot.Maps.Items)

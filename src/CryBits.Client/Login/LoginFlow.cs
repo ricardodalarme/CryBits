@@ -400,9 +400,6 @@ public sealed class LoginFlow
 
     private string? CheckNewAccountText(string user, string password, string again)
     {
-        ArgumentNullException.ThrowIfNull(user);
-        ArgumentNullException.ThrowIfNull(password);
-
         return NewAccountProblemFor(user, password, again) switch
         {
             NewAccountProblem.UserName => _host.Local(

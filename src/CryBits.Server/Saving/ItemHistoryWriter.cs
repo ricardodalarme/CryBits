@@ -67,8 +67,8 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
         int coalesceTicks = DefaultCoalesceTicks
     )
     {
-        _journal = journal ?? throw new ArgumentNullException(nameof(journal));
-        _stores = stores ?? throw new ArgumentNullException(nameof(stores));
+        _journal = journal;
+        _stores = stores;
         _timeProvider = timeProvider ?? TimeProvider.System;
         _logger = logger ?? NullLogger<ItemHistoryWriter>.Instance;
         CoalesceTicks = Math.Max(0, coalesceTicks);

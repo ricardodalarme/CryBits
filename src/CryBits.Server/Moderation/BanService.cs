@@ -17,7 +17,7 @@ public sealed class BanService : IBanService
     /// <exception cref="ArgumentNullException"><paramref name="storeFactory"/> is <see langword="null"/>.</exception>
     public BanService(IPersistenceStoreFactory storeFactory, TimeProvider? timeProvider = null)
     {
-        _storeFactory = storeFactory ?? throw new ArgumentNullException(nameof(storeFactory));
+        _storeFactory = storeFactory;
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
 

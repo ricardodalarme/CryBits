@@ -102,8 +102,6 @@ public sealed class SheetPreviewControl : Control
     /// </summary>
     public static long Elapsed(AssetDescriptor asset, SpriteSheetAnimation clip, long tick)
     {
-        ArgumentNullException.ThrowIfNull(asset);
-        ArgumentNullException.ThrowIfNull(clip);
         var total = 0L;
         for (var step = 0; step < clip.FramesPerDirection(asset.SpriteSheet!.Directions); step++)
         {

@@ -28,9 +28,6 @@ public sealed class SkiaImageCache : ISkiaImageCache
     /// </exception>
     public SkiaImageCache(IAssetImageSource source, ISkiaImageFactory factory)
     {
-        ArgumentNullException.ThrowIfNull(source);
-        ArgumentNullException.ThrowIfNull(factory);
-
         _source = source;
         _factory = factory;
     }

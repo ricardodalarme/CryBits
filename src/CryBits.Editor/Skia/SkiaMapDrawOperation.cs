@@ -48,9 +48,6 @@ public sealed class SkiaMapDrawOperation : ICustomDrawOperation
     /// </exception>
     public SkiaMapDrawOperation(SkiaMapRenderer renderer, DrawList drawList, CameraView camera, RectI bounds)
     {
-        ArgumentNullException.ThrowIfNull(renderer);
-        ArgumentNullException.ThrowIfNull(drawList);
-
         if (bounds.Width <= 0 || bounds.Height <= 0)
         {
             throw new ArgumentException("A Skia draw operation needs a positive size.", nameof(bounds));
@@ -89,8 +86,6 @@ public sealed class SkiaMapDrawOperation : ICustomDrawOperation
     /// <inheritdoc />
     public void Render(ImmediateDrawingContext context)
     {
-        ArgumentNullException.ThrowIfNull(context);
-
         if (!context.TryGetFeature<ISkiaSharpApiLeaseFeature>(out var feature))
         {
             return;

@@ -100,7 +100,7 @@ public sealed class AnimationPreview : ViewModelBase
     public IReadOnlyList<MapPick> MapPicks => _mapPicks;
 
     /// <summary>The character on the chosen map.</summary>
-    public AnimationMapPreview MapPreview { get; private set; } = null!;
+    public AnimationMapPreview MapPreview { get; }
 
     /// <summary>Whether the map shows.</summary>
     public bool ShowOnMap

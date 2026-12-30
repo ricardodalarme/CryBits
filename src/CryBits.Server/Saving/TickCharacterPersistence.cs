@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Saving;
@@ -165,7 +166,6 @@ public sealed class TickCharacterPersistence
     /// <param name="metrics">The metrics recorder, or <see langword="null"/> when none is configured.</param>
     /// <param name="logger">The logger, or <see langword="null"/> for a null logger.</param>
     /// <param name="history">The history writer, to store a trade's history with the trade, or <see langword="null"/>.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="worker"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The rate or the options are out of range.</exception>
     public TickCharacterPersistence(
         ICharacterPersistenceWorker worker,
@@ -177,7 +177,6 @@ public sealed class TickCharacterPersistence
         ItemHistoryWriter? history = null
     )
     {
-        ArgumentNullException.ThrowIfNull(worker);
         _timeProvider = timeProvider ?? TimeProvider.System;
         _metrics = metrics;
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<TickCharacterPersistence>.Instance;
@@ -256,7 +255,6 @@ public sealed class TickCharacterPersistence
     /// <param name="snapshot">The runtime snapshot the session loaded and last projected.</param>
     /// <param name="priority">The urgency; a disconnect or a shutdown bypasses the debounce window.</param>
     /// <returns><see langword="true"/> when the snapshot is queued.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="snapshot"/> is <see langword="null"/>.</exception>
     /// <remarks>
     /// <para>
     /// The drain path does not pass through the simulation's persistence phase, so it calls this overload
@@ -280,8 +278,6 @@ public sealed class TickCharacterPersistence
     /// </remarks>
     public bool RequestSave(SessionCharacter snapshot, CharacterSavePriority priority)
     {
-        ArgumentNullException.ThrowIfNull(snapshot);
-
         // The gate is held across the non-blocking queue enqueue (lock order Roster.Gate -> queue) so a
         // pickup or trade cannot land between reading the raw record and consuming the projection.
         lock (Roster.Gate)
@@ -365,8 +361,6 @@ public sealed class TickCharacterPersistence
     /// </remarks>
     public bool RequestSaveAll(SessionCharacter snapshot)
     {
-        ArgumentNullException.ThrowIfNull(snapshot);
-
         lock (Roster.Gate)
         {
             Roster.ByKey.TryGetValue(snapshot.Key, out var entry);
@@ -402,11 +396,8 @@ public sealed class TickCharacterPersistence
     /// <param name="record">The record to write.</param>
     /// <param name="priority">The urgency; a disconnect and a shutdown bypass the debounce window.</param>
     /// <returns><see langword="true"/> when the snapshot is queued.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="record"/> is <see langword="null"/>.</exception>
     public bool RequestSave(CharacterRecord record, CharacterSavePriority priority)
     {
-        ArgumentNullException.ThrowIfNull(record);
-
         if (!Scheduler.TryEnqueue(record, priority))
         {
             return false;
@@ -454,7 +445,11 @@ public sealed class TickCharacterPersistence
     }
 
     /// <summary>Validates a snapshot and projects it onto the bound raw record.</summary>
-    private bool TryProjectSnapshot(in CharacterSave snapshot, out CharacterRecord record, out Tick tick)
+    private bool TryProjectSnapshot(
+        in CharacterSave snapshot,
+        [NotNullWhen(true)] out CharacterRecord? record,
+        out Tick tick
+    )
     {
         CharacterRecord? baseline = null;
         long playedTicks = 0;
@@ -484,7 +479,7 @@ public sealed class TickCharacterPersistence
                 "A character snapshot for entity {EntityKey} was refused because no durable record is bound to it.",
                 snapshot.Key
             );
-            record = null!;
+            record = null;
             tick = snapshot.Tick;
             return false;
         }
@@ -504,7 +499,7 @@ public sealed class TickCharacterPersistence
                 baseline.Id,
                 error
             );
-            record = null!;
+            record = null;
             tick = snapshot.Tick;
             return false;
         }
@@ -555,12 +550,11 @@ public sealed class TickCharacterPersistence
 
             if (entry is null)
             {
-                entry = new CharacterEntry(record.Id, key);
+                entry = new CharacterEntry(record.Id, key, record);
                 Roster.ByKey[key] = entry;
                 Roster.ByCharacter[entry.CharacterId] = entry;
             }
-
-            if (entry.Raw is not null)
+            else
             {
                 // Custody alone owns the pending returns: a projection's baseline may predate a drop or a pickup.
                 record = PendingReturns.With(record, PendingReturns.Read(entry.Raw));
@@ -863,8 +857,6 @@ public sealed class TickCharacterPersistence
         CancellationToken cancellationToken = default
     )
     {
-        ArgumentNullException.ThrowIfNull(snapshots);
-
         var ids = new HashSet<Guid>();
         var requested = 0;
         var rejected = 0;

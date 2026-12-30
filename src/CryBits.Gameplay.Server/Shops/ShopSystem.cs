@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions.Items;
 using CryBits.Content.Definitions.Shops;
@@ -603,10 +604,10 @@ public sealed class ShopSystem : ISystem
         World world,
         EntityHandle actor,
         ContentId<ShopDefinition> requested,
-        out ShopDefinition shop
+        [NotNullWhen(true)] out ShopDefinition? shop
     )
     {
-        shop = null!;
+        shop = null;
 
         if (!world.Has<ShopSession>(actor))
         {

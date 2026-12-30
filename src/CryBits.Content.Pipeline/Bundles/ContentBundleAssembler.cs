@@ -48,10 +48,6 @@ internal static class ContentBundleAssembler
         ContentVocabulary? effects = null
     )
     {
-        ArgumentNullException.ThrowIfNull(snapshot);
-        ArgumentNullException.ThrowIfNull(assets);
-        ArgumentNullException.ThrowIfNull(authoring);
-
         var metadata = new BundleMetadata(
             snapshot.SchemaVersion.Value,
             ContentBundleFormat.CurrentVersion,

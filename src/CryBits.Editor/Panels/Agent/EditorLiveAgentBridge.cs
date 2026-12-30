@@ -45,8 +45,6 @@ public sealed class EditorLiveAgentBridge : IDisposable
     /// <param name="headless">Whether the window runs on the Avalonia headless platform (tests).</param>
     public EditorLiveAgentBridge(ShellWindow window, ShellViewModel shell, string project, bool headless = false)
     {
-        ArgumentNullException.ThrowIfNull(window);
-        ArgumentNullException.ThrowIfNull(shell);
         ArgumentException.ThrowIfNullOrWhiteSpace(project);
 
         _shell = shell;

@@ -21,10 +21,10 @@ internal sealed class MovementIngress(
     IngressMetrics? metrics
 )
 {
-    private readonly ServerIngress _ingress = ingress ?? throw new ArgumentNullException(nameof(ingress));
-    private readonly IZoneTickSource _zones = zones ?? throw new ArgumentNullException(nameof(zones));
-    private readonly ICommandMessageDecoder _decoder = decoder ?? throw new ArgumentNullException(nameof(decoder));
-    private readonly ZoneActorIndex _actors = actors ?? throw new ArgumentNullException(nameof(actors));
+    private readonly ServerIngress _ingress = ingress;
+    private readonly IZoneTickSource _zones = zones;
+    private readonly ICommandMessageDecoder _decoder = decoder;
+    private readonly ZoneActorIndex _actors = actors;
     private readonly IngressMetrics? _metrics = metrics;
     private const int MaxPendingMoveInputs = 8;
 

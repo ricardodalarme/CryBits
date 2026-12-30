@@ -50,7 +50,6 @@ public sealed class TypeResolver : ITypeResolver
     /// <param name="registrations">The registration table.</param>
     public TypeResolver(Dictionary<Type, Func<object>> registrations)
     {
-        ArgumentNullException.ThrowIfNull(registrations);
         _registrations = registrations;
     }
 

@@ -29,8 +29,6 @@ public static class ServerHealthPolicy
     /// <returns>The verdict and a human-readable description.</returns>
     public static (ServerHealth Status, string Description) Evaluate(ServerRuntimeStatus status)
     {
-        ArgumentNullException.ThrowIfNull(status);
-
         if (status.IsStopping)
         {
             return (ServerHealth.Unhealthy, "The server is shutting down.");

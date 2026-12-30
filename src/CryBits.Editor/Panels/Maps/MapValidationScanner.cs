@@ -49,8 +49,6 @@ public static class MapValidationScanner
         int tileSize = MapSceneBuilder.TilePixels
     )
     {
-        ArgumentNullException.ThrowIfNull(map);
-
         return Scan([map], assets, tileSize);
     }
 
@@ -70,14 +68,9 @@ public static class MapValidationScanner
         int tileSize = MapSceneBuilder.TilePixels
     )
     {
-        ArgumentNullException.ThrowIfNull(maps);
-        ArgumentNullException.ThrowIfNull(assets);
-
         var diagnostics = ImmutableArray.CreateBuilder<Diagnostic>();
         foreach (var map in maps)
         {
-            ArgumentNullException.ThrowIfNull(map);
-
             ScanPalette(map.Definition, diagnostics);
             ScanChunks(map, assets, tileSize, diagnostics);
         }

@@ -835,7 +835,6 @@ public sealed partial class EventEditorForm : ViewModelBase
     /// <summary>Shows an event of the project.</summary>
     public void Load(EventDefinition definition, ContentSnapshot draft)
     {
-        ArgumentNullException.ThrowIfNull(definition);
         UpdateDraft(draft);
         if (Definition?.Id != definition.Id)
         {

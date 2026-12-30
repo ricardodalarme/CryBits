@@ -113,9 +113,6 @@ public sealed class DialogueEditorForm : ViewModelBase
     /// <summary>Loads an existing dialogue into the editable rows.</summary>
     public void LoadExisting(DialogueDefinition dialogue, ContentSnapshot draft)
     {
-        ArgumentNullException.ThrowIfNull(dialogue);
-        ArgumentNullException.ThrowIfNull(draft);
-
         _loading = true;
         try
         {
@@ -147,7 +144,6 @@ public sealed class DialogueEditorForm : ViewModelBase
     /// <summary>Starts a new dialogue with one starting node.</summary>
     public void StartNew(ContentSnapshot draft)
     {
-        ArgumentNullException.ThrowIfNull(draft);
         _loading = true;
         try
         {

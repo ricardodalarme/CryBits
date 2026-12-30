@@ -29,8 +29,6 @@ internal static class CryBitsModel
     /// <param name="provider">The provider that will execute the model.</param>
     public static void Configure(ModelBuilder modelBuilder, PersistenceProvider provider)
     {
-        ArgumentNullException.ThrowIfNull(modelBuilder);
-
         var types = new ColumnTypes(provider);
         ConfigureAccounts(modelBuilder, types);
         ConfigureStaffRoles(modelBuilder, types);

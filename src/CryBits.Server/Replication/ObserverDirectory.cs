@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
 using CryBits.Server.Replication.Events;
@@ -25,7 +26,7 @@ public sealed class ObserverDirectory
     /// <param name="session">The session identity.</param>
     /// <param name="emitter">The emitter when the session is replicated.</param>
     /// <returns><see langword="true"/> when the session has an observer.</returns>
-    public bool TryGetEmitter(SessionId session, out GameplayEventEmitter emitter)
+    public bool TryGetEmitter(SessionId session, [NotNullWhen(true)] out GameplayEventEmitter? emitter)
     {
         if (_bySession.TryGetValue(session, out var entry))
         {
@@ -33,7 +34,7 @@ public sealed class ObserverDirectory
             return true;
         }
 
-        emitter = null!;
+        emitter = null;
         return false;
     }
 
@@ -65,7 +66,7 @@ public sealed class ObserverDirectory
     /// <param name="member">The durable identity to find.</param>
     /// <param name="entry">The observer entry when one exists.</param>
     /// <returns><see langword="true"/> when the character is observed by a live session.</returns>
-    internal bool TryFind(EntityKey member, out ServerObserverReplication entry)
+    internal bool TryFind(EntityKey member, [NotNullWhen(true)] out ServerObserverReplication? entry)
     {
         if (_byKey.TryGetValue(member, out var candidate) && candidate.Observer is not null)
         {
@@ -73,7 +74,7 @@ public sealed class ObserverDirectory
             return true;
         }
 
-        entry = null!;
+        entry = null;
         return false;
     }
 

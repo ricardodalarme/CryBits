@@ -285,8 +285,8 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
     )
     {
         _deleted = deletedCharacters;
-        _storeFactory = storeFactory ?? throw new ArgumentNullException(nameof(storeFactory));
-        _passwordHasher = passwordHasher ?? throw new ArgumentNullException(nameof(passwordHasher));
+        _storeFactory = storeFactory;
+        _passwordHasher = passwordHasher;
         _sessions = sessions;
         _time = timeProvider ?? TimeProvider.System;
         _resetTokenLifetime = resetTokenLifetime ?? DefaultResetTokenLifetime;

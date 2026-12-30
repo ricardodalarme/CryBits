@@ -47,10 +47,6 @@ internal static class AudioProcessor
         CompileDiagnosticBag diagnostics
     )
     {
-        ArgumentNullException.ThrowIfNull(path);
-        ArgumentNullException.ThrowIfNull(source);
-        ArgumentNullException.ThrowIfNull(diagnostics);
-
         var extension = Path.GetExtension(path);
         if (string.Equals(extension, ".wav", StringComparison.OrdinalIgnoreCase))
         {

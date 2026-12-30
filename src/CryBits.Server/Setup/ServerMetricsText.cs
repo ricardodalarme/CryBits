@@ -18,8 +18,6 @@ public static class ServerMetricsText
     /// <exception cref="ArgumentNullException"><paramref name="status"/> is <see langword="null"/>.</exception>
     public static string Render(ServerRuntimeStatus status)
     {
-        ArgumentNullException.ThrowIfNull(status);
-
         var invariant = CultureInfo.InvariantCulture;
         return string.Join(
             '\n',

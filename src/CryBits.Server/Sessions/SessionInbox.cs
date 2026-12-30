@@ -53,7 +53,6 @@ public sealed class SessionInbox
     /// <exception cref="ArgumentNullException"><paramref name="message"/> is <see langword="null"/>.</exception>
     public bool TryEnqueue(SessionMessage message)
     {
-        ArgumentNullException.ThrowIfNull(message);
         return _channel.Writer.TryWrite(message);
     }
 

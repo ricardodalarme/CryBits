@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using CryBits.Content.Definitions;
 using CryBits.Content.Definitions.Npcs;
 using CryBits.Content.Definitions.Statuses;
@@ -318,7 +319,7 @@ public sealed class ReplicaEntity : IRenderActor
         return new InventoryView(slots.MoveToImmutable());
     }
 
-    private bool Shown<TComponent, TView>(Func<TComponent, TView> show, out TView view)
+    private bool Shown<TComponent, TView>(Func<TComponent, TView> show, [MaybeNullWhen(false)] out TView view)
         where TComponent : unmanaged
     {
         if (_shown.TryGetValue(typeof(TComponent), out var cached))
@@ -329,7 +330,7 @@ public sealed class ReplicaEntity : IRenderActor
 
         if (!TryGet(out TComponent component))
         {
-            view = default!;
+            view = default;
             return false;
         }
 

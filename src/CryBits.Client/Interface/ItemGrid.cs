@@ -66,7 +66,6 @@ internal sealed class ItemGrid
         Func<bool>? waiting
     )
     {
-        ArgumentNullException.ThrowIfNull(container);
         ArgumentException.ThrowIfNullOrEmpty(name);
 
         _container = container;

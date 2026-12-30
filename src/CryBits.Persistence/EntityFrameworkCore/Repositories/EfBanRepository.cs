@@ -139,7 +139,6 @@ public sealed class EfBanRepository : IBanRepository
 
     private static string Normalize(BanKind kind, string target)
     {
-        ArgumentNullException.ThrowIfNull(target);
         var trimmed = target.Trim();
         if (trimmed.Length == 0)
         {

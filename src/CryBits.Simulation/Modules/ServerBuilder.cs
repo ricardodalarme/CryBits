@@ -129,7 +129,7 @@ public sealed class ServerBuilder : GamePartBuilder
         string? name = null,
         string? stage = null
     )
-        where TSystem : ISystem => Add(typeof(TSystem), services => create(services), true, name, stage);
+        where TSystem : ISystem => Add(typeof(TSystem), services => create(services!), true, name, stage);
 
     /// <summary>The registry of one feature, made on first use.</summary>
     /// <typeparam name="T">The registry type.</typeparam>
@@ -264,7 +264,7 @@ public sealed class ServerBuilder : GamePartBuilder
 
     private ServerBuilder Add(
         Type type,
-        Func<IServiceProvider, ISystem> create,
+        Func<IServiceProvider?, ISystem> create,
         bool needsServices,
         string? name,
         string? stage
@@ -296,7 +296,7 @@ internal sealed record SystemRegistration(
     string Name,
     string? Stage,
     string Module,
-    Func<IServiceProvider, ISystem> Create,
+    Func<IServiceProvider?, ISystem> Create,
     bool NeedsServices
 )
 {

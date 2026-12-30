@@ -52,8 +52,6 @@ public sealed class BackupStatusTracker : IBackupStatusSource
     /// <param name="result">The backup result.</param>
     public void RecordSuccess(BackupResult result)
     {
-        ArgumentNullException.ThrowIfNull(result);
-
         lock (_gate)
         {
             _lastBackupAt = result.Verification.Manifest.CreatedAt;
@@ -77,8 +75,6 @@ public sealed class BackupStatusTracker : IBackupStatusSource
     /// <param name="result">The newest existing backup result.</param>
     public void Seed(BackupResult result)
     {
-        ArgumentNullException.ThrowIfNull(result);
-
         lock (_gate)
         {
             if (_lastBackupAt is { } existing && existing >= result.Verification.Manifest.CreatedAt)

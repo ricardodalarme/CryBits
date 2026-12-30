@@ -228,8 +228,6 @@ internal static class BackupPackage
     /// <returns>The manifest, or an invalid-format failure.</returns>
     public static Result<BackupManifest> ReadManifest(ZipArchive archive)
     {
-        ArgumentNullException.ThrowIfNull(archive);
-
         var entry = archive.GetEntry(BackupFormat.ManifestEntry);
         if (entry is null)
         {
@@ -306,7 +304,6 @@ internal static class BackupPackage
     /// <returns>The lowercase hex digest.</returns>
     public static string HashStream(Stream stream)
     {
-        ArgumentNullException.ThrowIfNull(stream);
         return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
     }
 
@@ -331,7 +328,6 @@ internal static class BackupPackage
     /// <returns>Success, or a corrupt-backup failure naming the offending entry.</returns>
     public static Result ExtractTo(ZipArchive archive, string target)
     {
-        ArgumentNullException.ThrowIfNull(archive);
         ArgumentException.ThrowIfNullOrWhiteSpace(target);
 
         var root = Path.GetFullPath(target);

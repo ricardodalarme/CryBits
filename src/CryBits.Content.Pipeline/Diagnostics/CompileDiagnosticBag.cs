@@ -99,7 +99,6 @@ internal sealed class CompileDiagnosticBag
     /// <param name="diagnostics">The diagnostics to merge.</param>
     internal void AddRange(IEnumerable<Diagnostic> diagnostics)
     {
-        ArgumentNullException.ThrowIfNull(diagnostics);
         _items.AddRange(diagnostics);
     }
 

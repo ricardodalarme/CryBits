@@ -13,7 +13,7 @@ internal sealed class EfWorldVariableRepository : IWorldVariableRepository
     /// <summary>Creates the repository over <paramref name="context"/>.</summary>
     public EfWorldVariableRepository(CryBitsDbContext context)
     {
-        _context = context ?? throw new ArgumentNullException(nameof(context));
+        _context = context;
     }
 
     /// <inheritdoc />
@@ -42,7 +42,6 @@ internal sealed class EfWorldVariableRepository : IWorldVariableRepository
     )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(scopeKey);
-        ArgumentNullException.ThrowIfNull(stateJson);
 
         var existing = await _context
             .WorldVariables.FirstOrDefaultAsync(row => row.ScopeKey == scopeKey, cancellationToken)
