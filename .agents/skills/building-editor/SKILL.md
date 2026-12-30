@@ -27,9 +27,11 @@ never have written code.
 - Long work runs in the background, can be cancelled and shows progress.
 - Maps are drawn with Skia from the shared draw list. Draw only what is visible.
 
-## Property grid
+## Forms and the property grid
 
-Show immutable records through one `ICustomTypeDescriptor` adapter:
+Definition forms render `[Form]` fields with the view models in `Panels/Definitions/Fields`; a
+kind is registered in `Panels/Definitions/Kinds` (ADR-085). Map settings use the property grid.
+Both show immutable records through one `ICustomTypeDescriptor` adapter:
 
 - `GetValue` reads the current record. `SetValue` creates a `WorkspaceEdit`. The record is
   never changed in place.
