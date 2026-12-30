@@ -12,6 +12,7 @@
   xmlns:animations="using:CryBits.Editor.Panels.Animations"
   xmlns:nox="clr-namespace:Nox.Avalonia;assembly=Nox.Avalonia"
   xmlns:noxpg="clr-namespace:Nox.Avalonia.PropertyGrid;assembly=Nox.Avalonia.PropertyGrid"
+  xmlns:noxcp="clr-namespace:Nox.Avalonia.ColorPicker;assembly=Nox.Avalonia.ColorPicker"
   RequestedThemeVariant="Dark"
 >
   <Application.Resources>
@@ -76,6 +77,7 @@
   <Application.Styles>
     <nox:NoxTheme />
     <noxpg:NoxPropertyGridTheme />
+    <noxcp:NoxColorPickerTheme />
     <StyleInclude Source="avares://Nox.Avalonia.Graph/NoxGraphTheme.axaml" />
     <StyleInclude Source="/Ui/Styles.axaml" />
   </Application.Styles>

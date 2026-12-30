@@ -16,6 +16,7 @@
     <PackageReference Include="Avalonia.Headless" />
     <PackageReference Include="Avalonia.Fonts.Inter" />
     <PackageReference Include="Nox.Avalonia" />
+    <PackageReference Include="Nox.Avalonia.ColorPicker" />
     <PackageReference Include="Nox.Avalonia.Graph" />
     <PackageReference Include="Nox.Avalonia.PropertyGrid" />
     <PackageReference Include="bodong.Avalonia.PropertyGrid" />

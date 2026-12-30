@@ -44,10 +44,10 @@
       },
       "Avalonia.Controls.ColorPicker": {
         "type": "Transitive",
-        "resolved": "12.2.1",
-        "contentHash": "g0eRlSTcq4fufsVP19ING5vJvCQfABHNx3A+/oMkprrQciTywl6KfTfLEyPNep+KsKznZ2MvDfDzYSqTpIdGVQ==",
+        "resolved": "12.2.2",
+        "contentHash": "Fu+cBdj139V3eI/5yVJDKaCE3VnMp4fSjDePEDts1CbWo2Tl7UgwOvabF5O0UonF0yxDrU/K/AeHUJ4EuwWSAg==",
         "dependencies": {
-          "Avalonia": "12.2.1"
+          "Avalonia": "12.2.2"
         }
       },
       "Avalonia.FreeDesktop": {
@@ -354,9 +354,10 @@
           "CryBits.Processes": "[0.8.0, )",
           "CryBits.Rendering": "[0.8.0, )",
           "Microsoft.Extensions.DependencyInjection": "[11.0.1, )",
-          "Nox.Avalonia": "[2.0.0, )",
-          "Nox.Avalonia.Graph": "[2.0.0, )",
-          "Nox.Avalonia.PropertyGrid": "[2.0.0, )",
+          "Nox.Avalonia": "[2.1.0, )",
+          "Nox.Avalonia.ColorPicker": "[2.1.0, )",
+          "Nox.Avalonia.Graph": "[2.1.0, )",
+          "Nox.Avalonia.PropertyGrid": "[2.1.0, )",
           "SkiaSharp": "[3.119.4, )",
           "bodong.Avalonia.PropertyGrid": "[12.2.1, )"
         }
@@ -486,33 +487,45 @@
       },
       "Nox.Avalonia": {
         "type": "CentralTransitive",
-        "requested": "[2.0.0, )",
-        "resolved": "2.0.0",
-        "contentHash": "46Y0B2CwesxFJCmMdpDo+OzoW/SgULpfxhjWo2AE5SwW8UrqjbKGvn0eItW9cKimR9UjqPmsnpOGNyxR6rrY0Q==",
+        "requested": "[2.1.0, )",
+        "resolved": "2.1.0",
+        "contentHash": "0BytbjKUrUQOrWVS8X39MbNlpMzce676MmilnFOPeCwoh4S5vKg33y38G4/J4xwuafCTeHe6uVhfyH9+dPTWjg==",
         "dependencies": {
           "Avalonia": "12.2.2",
           "Avalonia.Fonts.Inter": "12.2.2",
           "Avalonia.Themes.Simple": "12.2.2"
         }
       },
-      "Nox.Avalonia.Graph": {
+      "Nox.Avalonia.ColorPicker": {
         "type": "CentralTransitive",
-        "requested": "[2.0.0, )",
-        "resolved": "2.0.0",
-        "contentHash": "/QpDxzhOAs5iJ6mZjywDM8zuZbTuoeGAIgRb4HLkFMf+dUtwUsTdwNi80pgxePNVL38+PZqG8Gck/yWQbOsx6g==",
+        "requested": "[2.1.0, )",
+        "resolved": "2.1.0",
+        "contentHash": "ljIuFg2q452ehtIDq5JH5br2fXRI9/2FzCiOGK4GB01a3GRKwWQbt5CbY9MP9WhfeawKyr+0O2+6AzxomjC4Yg==",
         "dependencies": {
           "Avalonia": "12.2.2",
-          "Nox.Avalonia": "2.0.0"
+          "Avalonia.Controls.ColorPicker": "12.2.2",
+          "Nox.Avalonia": "2.1.0"
+        }
+      },
+      "Nox.Avalonia.Graph": {
+        "type": "CentralTransitive",
+        "requested": "[2.1.0, )",
+        "resolved": "2.1.0",
+        "contentHash": "+SrIBj3J0ZwAgdcsXMdWxwV0e2WOA9Xb0XsM99EpYpgwdxmKNnT5RcwNuKYKiPYFHfZn0Fyo6NyA9SVaJDxybQ==",
+        "dependencies": {
+          "Avalonia": "12.2.2",
+          "Nox.Avalonia": "2.1.0"
         }
       },
       "Nox.Avalonia.PropertyGrid": {
         "type": "CentralTransitive",
-        "requested": "[2.0.0, )",
-        "resolved": "2.0.0",
-        "contentHash": "fNwaEI0c25zn92WZwGh1JdtHQUoKAAGC9fT3UoXGuEHO3Ge0YDsd6qgbV6twNYtqEEeCJWHYNk06II/W9Xrqqw==",
+        "requested": "[2.1.0, )",
+        "resolved": "2.1.0",
+        "contentHash": "O1jZRIHYA1wMWSPbuX6jlyqj5QORFTXG8tIWNxN6StVvlJytL0AepM/77IuV02HidbJD+xrF6TDymxwsjpQewQ==",
         "dependencies": {
           "Avalonia": "12.2.2",
-          "Nox.Avalonia": "2.0.0",
+          "Nox.Avalonia": "2.1.0",
+          "Nox.Avalonia.ColorPicker": "2.1.0",
           "bodong.Avalonia.PropertyGrid": "12.2.1",
           "bodong.PropertyModels": "12.0.0"
         }

@@ -4,7 +4,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -38,7 +37,6 @@ public sealed class ReferencePickerControl : UserControl
 
     private ReferenceChoice _value = ReferenceChoice.None;
     private bool _updating;
-    private TopLevel? _keyRoot;
 
     /// <summary>Creates the picker.</summary>
     /// <param name="displayName">The row name used for automation and clear-button text.</param>
@@ -132,32 +130,9 @@ public sealed class ReferencePickerControl : UserControl
         }
     }
 
-    /// <inheritdoc />
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnAttachedToVisualTree(e);
-        // Nox's property grid tunnels Up, Down and Escape away from any text box below it, popups included.
-        // Only a handler above the grid runs first.
-        _keyRoot = TopLevel.GetTopLevel(this);
-        _keyRoot?.AddHandler(KeyDownEvent, OnSearchKey, RoutingStrategies.Tunnel);
-    }
-
-    /// <inheritdoc />
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        _keyRoot?.RemoveHandler(KeyDownEvent, OnSearchKey);
-        _keyRoot = null;
-        base.OnDetachedFromVisualTree(e);
-    }
-
     // The keys stay in the search box: arrows move the highlight, Enter chooses, Escape gives up.
     private void OnSearchKey(object? sender, KeyEventArgs e)
     {
-        if (e.Source != _search)
-        {
-            return;
-        }
-
         switch (e.Key)
         {
             case Key.Down or Key.Up when _list.ItemCount > 0:
