@@ -14,7 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace CryBits.Editor.Tests;
 
-/// <summary>The Images and sounds screen over the sample game.</summary>
+/// <summary>The Assets screen over the sample game.</summary>
 public sealed class AssetScreenTests : IDisposable
 {
     private readonly string _game = StarterGameCopy.Create();

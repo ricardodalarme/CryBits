@@ -33,10 +33,7 @@ public sealed partial class ImportAssetsDialogView : UserControl
                     AllowMultiple = true,
                     FileTypeFilter =
                     [
-                        new FilePickerFileType("Images and sounds")
-                        {
-                            Patterns = ["*.png", "*.jpg", "*.jpeg", "*.wav", "*.ogg"],
-                        },
+                        new FilePickerFileType("Assets") { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.wav", "*.ogg"] },
                     ],
                 }
             )

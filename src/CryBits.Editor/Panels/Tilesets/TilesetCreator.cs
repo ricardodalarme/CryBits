@@ -50,7 +50,7 @@ public sealed class TilesetCreator : ViewModelBase
 
         if (NewName.Trim().Length == 0 || NewImage is not { } image)
         {
-            _module.Report("Type a name and pick an image. Images are imported under Images and sounds.");
+            _module.Report("Type a name and pick an image. Images are imported under Assets.");
             return false;
         }
 

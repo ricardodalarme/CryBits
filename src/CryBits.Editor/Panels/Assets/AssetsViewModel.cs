@@ -8,7 +8,7 @@ using CryBits.Editor.Ui.Controls;
 
 namespace CryBits.Editor.Panels.Assets;
 
-/// <summary>Lists the images and sounds of the game, imports new ones and says where each is used.</summary>
+/// <summary>The Assets module: lists the images and sounds of the game, imports new ones and says where each is used.</summary>
 public sealed class AssetsViewModel : EditorModuleViewModel, IDisposable
 {
     private readonly EditorAssetImageSource _images;
@@ -23,7 +23,7 @@ public sealed class AssetsViewModel : EditorModuleViewModel, IDisposable
         Func<string, AssetUse, Task> import,
         Func<AssetId, Task> remove
     )
-        : base("assets", "Images and sounds", "Copy images and sounds into the game folder.")
+        : base("assets", "Assets", "Copy images and sounds into the game folder.")
     {
         _images = images;
         _import = import;
@@ -140,7 +140,7 @@ public sealed class AssetsViewModel : EditorModuleViewModel, IDisposable
         Browser.Load(_rows);
         Selected = _rows.FirstOrDefault(row => row.Id == chosen);
         Status = draft is null
-            ? "Open a game folder to see its images and sounds."
+            ? "Open a game folder to see its assets."
             : FormattableString.Invariant($"{_rows.Length} files.");
     }
 
