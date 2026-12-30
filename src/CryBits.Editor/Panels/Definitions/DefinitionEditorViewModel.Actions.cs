@@ -1,5 +1,6 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions.Items;
+using CryBits.Content.Pipeline;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
@@ -195,8 +196,15 @@ public sealed partial class DefinitionEditorViewModel
 
         try
         {
-            var edit = DefinitionEdit.Remove(_kind, selection.Id);
-            _session.Apply(edit);
+            if (_session.TryGetDraftSnapshot(out var content))
+            {
+                _session.ApplyAll(ContentReferences.Removal(content, _kind, selection.Id));
+            }
+            else
+            {
+                _session.Apply(DefinitionEdit.Remove(_kind, selection.Id));
+            }
+
             Status = FormattableString.Invariant($"Staged removal of {selection.Label}.");
             RaiseEditStaged();
         }

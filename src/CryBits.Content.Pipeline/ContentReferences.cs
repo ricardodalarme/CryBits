@@ -1,6 +1,8 @@
+using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
+using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 
 namespace CryBits.Content.Pipeline;
@@ -33,6 +35,57 @@ public static class ContentReferences
         }
 
         return [.. references.DistinctBy(static usage => (usage.Kind, usage.Id))];
+    }
+
+    /// <summary>
+    /// Removes a definition together with the words only it used, so no translation is left without an owner.
+    /// </summary>
+    /// <param name="snapshot">The content that holds the definition.</param>
+    /// <param name="kind">The kind of the definition.</param>
+    /// <param name="id">The definition to remove.</param>
+    /// <returns>The edits that make one step to undo.</returns>
+    public static ImmutableArray<WorkspaceEdit> Removal(ContentSnapshot snapshot, ContentType kind, Guid id)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(kind);
+        var edits = ImmutableArray.CreateBuilder<WorkspaceEdit>();
+        edits.Add(DefinitionEdit.Remove(kind, id));
+        var removed = kind.Items(snapshot.Definitions).FirstOrDefault(definition => kind.IdOf(definition) == id);
+        if (removed is null)
+        {
+            return edits.ToImmutable();
+        }
+
+        var keys = new HashSet<LocalizationKey>();
+        ContentWalk.Visit(removed, site =>
+        {
+            if (site.Value is LocalizationKey key && !key.IsEmpty)
+            {
+                keys.Add(key);
+                return false;
+            }
+
+            return true;
+        });
+
+        var owner = id.ToString("D");
+        foreach (var key in keys.Order())
+        {
+            if (UsesOfLocalizationKey(snapshot, key).Any(use => use.Id != owner))
+            {
+                continue;
+            }
+
+            foreach (var locale in snapshot.Localization.SortedLocales)
+            {
+                if (snapshot.Localization.Locales[locale].Entries.ContainsKey(key))
+                {
+                    edits.Add(new SetLocalizationEdit(locale, key, null));
+                }
+            }
+        }
+
+        return edits.ToImmutable();
     }
 
     /// <summary>Finds every built-in definition of a snapshot that names one definition.</summary>
