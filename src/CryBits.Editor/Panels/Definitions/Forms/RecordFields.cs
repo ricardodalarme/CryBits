@@ -5,6 +5,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Npcs;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 
@@ -165,6 +166,17 @@ internal static class RecordFields
         }
     }
 
+    // The colours whose transparency the client and renderer draw; the others are drawn opaque.
+    private static bool DrawsAlpha(PropertyInfo property)
+    {
+        var owner = property.DeclaringType;
+        return owner == typeof(NpcDefinition)
+            || owner == typeof(VisualEffectPicture)
+            || owner == typeof(VisualEffectParticles)
+            || owner == typeof(WeatherDefinition)
+            || owner == typeof(VisualEffectDefinition) && property.Name == nameof(VisualEffectDefinition.LightColor);
+    }
+
     private static DefinitionFieldSpec Field(in Member member, DefinitionFieldKind kind, Type valueType, string help) =>
         new()
         {
@@ -243,6 +255,7 @@ internal static class RecordFields
                                 ?? (nullable ? null : blank ?? throw new ArgumentException($"{label} needs a colour."))
                         ),
                     IsRequired = !nullable && form is null,
+                    ColorAlpha = DrawsAlpha(property),
                 }
             );
         }
@@ -587,6 +600,7 @@ internal static class RecordFields
             {
                 Kind = DefinitionFieldKind.Text,
                 ValueType = typeof(string),
+                ColorAlpha = DrawsAlpha(property),
                 Optional = true,
                 DefaultValue = LookFormFields.FormatTint(start),
                 Getter = row => LookFormFields.FormatTint((LookTint?)property.GetValue(row)),

@@ -1,0 +1,99 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Data;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Nox.Avalonia.ColorPicker;
+
+namespace CryBits.Editor.Ui.Controls;
+
+/// <summary>
+/// Nox's colour field as the editor uses it: the hex box carries <see cref="Label"/> as its automation
+/// name, a shortcut such as save takes what is typed, and <see cref="Value"/> changes once per choice
+/// rather than on every step of a drag in the picker.
+/// </summary>
+public sealed class EditorColorField : ColorField
+{
+    /// <summary>The automation name.</summary>
+    public static readonly StyledProperty<string?> LabelProperty = AvaloniaProperty.Register<EditorColorField, string?>(
+        nameof(Label)
+    );
+
+    /// <summary>The finished colour as hex, or empty.</summary>
+    public static readonly StyledProperty<string?> ValueProperty = AvaloniaProperty.Register<EditorColorField, string?>(
+        nameof(Value),
+        defaultBindingMode: BindingMode.TwoWay
+    );
+
+    private TextBox? _text;
+    private bool _picking;
+
+    /// <summary>The automation name.</summary>
+    public string? Label
+    {
+        get => GetValue(LabelProperty);
+        set => SetValue(LabelProperty, value);
+    }
+
+    /// <summary>The finished colour as hex, or empty.</summary>
+    public string? Value
+    {
+        get => GetValue(ValueProperty);
+        set => SetValue(ValueProperty, value);
+    }
+
+    /// <inheritdoc />
+    protected override Type StyleKeyOverride => typeof(ColorField);
+
+    /// <inheritdoc />
+    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
+    {
+        base.OnApplyTemplate(e);
+        _text = e.NameScope.Find<TextBox>("PART_Text");
+        _text?.AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
+        SetName(_text, Label);
+        if (e.NameScope.Find<Button>("PART_Swatch") is { Flyout: { } flyout } swatch)
+        {
+            SetName(swatch, $"Pick {Label}");
+            flyout.Opened += (_, _) => _picking = true;
+            flyout.Closed += (_, _) =>
+            {
+                _picking = false;
+                SetCurrentValue(ValueProperty, Text);
+            };
+        }
+    }
+
+    /// <inheritdoc />
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == ValueProperty && !string.Equals(Value, Text, StringComparison.Ordinal))
+        {
+            SetCurrentValue(TextProperty, Value);
+        }
+        else if (change.Property == TextProperty && !_picking && !string.Equals(Value, Text, StringComparison.Ordinal))
+        {
+            SetCurrentValue(ValueProperty, Text);
+        }
+    }
+
+    private static void SetName(Control? control, string? name)
+    {
+        if (control is not null && name is not null)
+        {
+            AutomationProperties.SetName(control, name);
+        }
+    }
+
+    // The window saves before the box is left, so the typed colour is taken on the way down.
+    private void OnShortcut(object? sender, KeyEventArgs e)
+    {
+        if ((e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0)
+        {
+            _text!.RaiseEvent(new FocusChangedEventArgs(LostFocusEvent) { OldFocusedElement = _text });
+        }
+    }
+}

@@ -1,0 +1,14 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Definitions.Fields.ColorFieldView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:fields="using:CryBits.Editor.Panels.Definitions.Fields"
+  xmlns:controls="using:CryBits.Editor.Ui.Controls"
+  x:DataType="fields:ColorFieldViewModel"
+>
+  <controls:EditorColorField
+    Label="{Binding Name}"
+    IsAlphaEnabled="{Binding IsAlphaEnabled}"
+    Value="{Binding Text}"
+  />
+</UserControl>

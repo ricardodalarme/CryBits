@@ -99,6 +99,7 @@ internal static class LookFormFields
             new DefinitionListColumn
             {
                 Name = "Tint",
+                ColorAlpha = true,
                 DisplayName = "Tint",
                 ValueType = typeof(string),
                 Kind = DefinitionFieldKind.Text,

@@ -57,7 +57,7 @@ internal sealed class DefinitionFormFields
                     }
 
                     return spec.Setter(current, text);
-                });
+                }) with { ColorAlpha = spec.ColorAlpha };
 
             case DefinitionFieldKind.Integer:
             case DefinitionFieldKind.LongInteger:
@@ -524,6 +524,7 @@ internal sealed class DefinitionFormFields
                     Name = column.Name,
                     DisplayName = column.DisplayName,
                     ValueType = typeof(string),
+                    ColorAlpha = column.ColorAlpha,
                     DefaultValue = column.DefaultValue as string ?? string.Empty,
                 };
         }

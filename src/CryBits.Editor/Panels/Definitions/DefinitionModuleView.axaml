@@ -22,6 +22,9 @@
     <DataTemplate DataType="fields:TextFieldViewModel">
       <fields:TextFieldView />
     </DataTemplate>
+    <DataTemplate DataType="fields:ColorFieldViewModel">
+      <fields:ColorFieldView />
+    </DataTemplate>
     <DataTemplate DataType="fields:FlagFieldViewModel">
       <fields:FlagFieldView />
     </DataTemplate>

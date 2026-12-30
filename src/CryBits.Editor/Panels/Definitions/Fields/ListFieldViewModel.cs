@@ -345,6 +345,7 @@ internal sealed class ListFieldViewModel : FieldViewModel
             Minimum = description.Minimum is { } minimum ? (decimal)Math.Clamp(minimum, -1e28, 1e28) : null,
             Maximum = description.Maximum is { } maximum ? (decimal)Math.Clamp(maximum, -1e28, 1e28) : null,
             IsAsset = description.IsAsset,
+            ColorAlpha = description.ColorAlpha,
             Read = () =>
                 row < Count && column < _value.Rows[row].Values.Length
                     ? _value.Rows[row].Values[column]

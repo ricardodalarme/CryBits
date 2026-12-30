@@ -105,6 +105,9 @@ public sealed record DefinitionListColumn
     /// <summary>The files an asset takes when <see cref="AssetKind"/> names no single kind.</summary>
     public AssetFamily Assets { get; init; }
 
+    /// <summary>Set for a colour: whether the game draws its transparency.</summary>
+    public bool? ColorAlpha { get; init; }
+
     /// <summary>Whether the value may be empty.</summary>
     public bool Optional { get; init; } = true;
 
@@ -172,6 +175,9 @@ public sealed record DefinitionFieldSpec
 
     /// <summary>Validation and editor metadata attributes.</summary>
     public IReadOnlyList<Attribute> Attributes { get; init; } = [];
+
+    /// <summary>Set for a colour: whether the game draws its transparency.</summary>
+    public bool? ColorAlpha { get; init; }
 
     /// <summary>The catalog a reference field points at.</summary>
     public DefinitionReferenceKind ReferenceKind { get; init; }

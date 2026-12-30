@@ -33,6 +33,9 @@ internal sealed record FieldBinding
 
     public bool CanClear { get; init; } = true;
 
+    /// <summary>Set for a colour: whether the game draws its transparency.</summary>
+    public bool? ColorAlpha { get; init; }
+
     /// <summary>Whether a reference picks a picture or sound rather than a definition.</summary>
     public bool IsAsset { get; init; }
 }

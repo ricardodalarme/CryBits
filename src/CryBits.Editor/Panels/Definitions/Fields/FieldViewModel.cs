@@ -107,6 +107,7 @@ internal abstract class FieldViewModel(FieldBinding binding) : ViewModelBase
             : type.IsEnum ? new FlagsFieldViewModel(binding)
             : type == typeof(bool) ? new FlagFieldViewModel(binding)
             : type == typeof(int) || type == typeof(long) ? new NumberFieldViewModel(binding)
+            : binding.ColorAlpha is not null ? new ColorFieldViewModel(binding)
             : new TextFieldViewModel(binding);
         field.Refresh();
         return field;

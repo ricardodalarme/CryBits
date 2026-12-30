@@ -46,6 +46,9 @@ public sealed record PropertyGridField
     /// <summary>Whether the reference picker offers a clear button.</summary>
     public bool CanClear { get; init; } = true;
 
+    /// <summary>Set for a colour: whether the game draws its transparency.</summary>
+    public bool? ColorAlpha { get; init; }
+
     /// <summary>Whether the choices are pictures or sounds.</summary>
     public bool IsAsset { get; init; }
 

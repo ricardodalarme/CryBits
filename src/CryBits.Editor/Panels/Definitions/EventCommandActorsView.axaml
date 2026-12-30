@@ -4,6 +4,7 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:def="using:CryBits.Editor.Panels.Definitions"
   xmlns:fields="using:CryBits.Editor.Panels.Definitions.Fields"
+  xmlns:controls="using:CryBits.Editor.Ui.Controls"
   x:DataType="def:EventEditorForm"
 >
   <StackPanel Spacing="6">
@@ -66,11 +67,11 @@
       ItemsSource="{Binding QuestChoices}"
       SelectedIndex="{Binding QuestIndex, Mode=TwoWay}"
     />
-    <TextBox
-      AutomationProperties.Name="Name colour"
+    <controls:EditorColorField
+      Label="Name colour"
       PlaceholderText="#RRGGBB, empty for the usual colour"
       IsVisible="{Binding HasColor}"
-      Text="{Binding NameColor, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+      Value="{Binding NameColor, Mode=TwoWay}"
     />
     <Grid ColumnDefinitions="*,*" ColumnSpacing="6" IsVisible="{Binding HasVisual}">
       <ComboBox

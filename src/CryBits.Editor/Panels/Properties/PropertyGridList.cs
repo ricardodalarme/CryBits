@@ -14,6 +14,9 @@ public sealed record PropertyGridListColumn
     /// <summary>The CLR type the editor produces.</summary>
     public required Type ValueType { get; init; }
 
+    /// <summary>Set for a colour: whether the game draws its transparency.</summary>
+    public bool? ColorAlpha { get; init; }
+
     /// <summary>The options of an enum column, or <see langword="null"/>.</summary>
     public IReadOnlyList<object>? Options { get; init; }
 
