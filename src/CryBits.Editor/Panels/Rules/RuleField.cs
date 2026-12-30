@@ -26,6 +26,12 @@ public abstract class RuleField : ViewModelBase
         _spec = spec;
     }
 
+    /// <summary>The smallest number the rule takes.</summary>
+    public int Minimum { get; private set; } = int.MinValue;
+
+    /// <summary>The largest number the rule takes.</summary>
+    public int Maximum { get; private set; } = int.MaxValue;
+
     /// <summary>The part of the game the number belongs to.</summary>
     public string Group { get; private set; } = string.Empty;
 
@@ -56,6 +62,13 @@ public abstract class RuleField : ViewModelBase
 
     /// <inheritdoc />
     public override string ToString() => Label;
+
+    /// <summary>Limits the number, so the field refuses what the rules would.</summary>
+    internal RuleField Range(int minimum, int maximum = int.MaxValue)
+    {
+        (Minimum, Maximum) = (minimum, maximum);
+        return this;
+    }
 
     internal void Attach(string group, RuleWriter writer)
     {

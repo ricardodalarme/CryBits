@@ -39,7 +39,7 @@ internal static class ChatFields
         );
         yield return new NumberRuleField(
             Spec("seconds between lines", c => c.WaitSeconds, (c, v) => c with { WaitSeconds = v }, "s", "0 is off")
-        );
+        ).Range(0, ChatChannelRules.MaxWaitSeconds);
         yield return new FlagRuleField(
             Spec(
                 "allow web addresses",
@@ -49,6 +49,6 @@ internal static class ChatFields
         );
         yield return new NumberRuleField(
             Spec("minimum level to write", c => c.MinLevel, (c, v) => c with { MinLevel = v }, hint: "0 is none")
-        );
+        ).Range(0);
     }
 }

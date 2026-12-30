@@ -7,7 +7,10 @@ internal static class ScreenFields
 {
     public static IReadOnlyList<RuleField> All() =>
         [
-            new NumberRuleField(new("Tile size", r => r.TileSize, (r, v) => r with { TileSize = v }, "px")),
+            new NumberRuleField(new("Tile size", r => r.TileSize, (r, v) => r with { TileSize = v }, "px")).Range(
+                GameRules.MinTileSize,
+                GameRules.MaxTileSize
+            ),
             new FlagRuleField(
                 new(
                     "Mark nearby monsters on the minimap",

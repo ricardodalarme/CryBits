@@ -8,21 +8,23 @@ internal static class ClockFields
     public static IReadOnlyList<RuleField> All() =>
         [
             Number(
-                "Day length",
-                c => c.DayMinutes,
-                (c, v) => c with { DayMinutes = Within(v, ClockRules.MaxDayMinutes) },
-                "min",
-                "Real minutes, 0 is no clock"
-            ),
-            Number("Start hour", c => c.StartHour, (c, v) => c with { StartHour = Within(v, 23) }, "h"),
-            Number("Night ends at", c => c.DawnHour, (c, v) => c with { DawnHour = Within(v, 23) }, "h"),
-            Number("Night begins at", c => c.DuskHour, (c, v) => c with { DuskHour = Within(v, 23) }, "h"),
+                    "Day length",
+                    c => c.DayMinutes,
+                    (c, v) => c with { DayMinutes = Within(v, ClockRules.MaxDayMinutes) },
+                    "min",
+                    "Real minutes, 0 is no clock"
+                )
+                .Range(0, ClockRules.MaxDayMinutes),
+            Number("Start hour", c => c.StartHour, (c, v) => c with { StartHour = Within(v, 23) }, "h").Range(0, 23),
+            Number("Night ends at", c => c.DawnHour, (c, v) => c with { DawnHour = Within(v, 23) }, "h").Range(0, 23),
+            Number("Night begins at", c => c.DuskHour, (c, v) => c with { DuskHour = Within(v, 23) }, "h").Range(0, 23),
             Number(
-                "Night darkness",
-                c => c.NightDarkness,
-                (c, v) => c with { NightDarkness = Within(v, 100) },
-                hint: "0 to 100"
-            ),
+                    "Night darkness",
+                    c => c.NightDarkness,
+                    (c, v) => c with { NightDarkness = Within(v, 100) },
+                    hint: "0 to 100"
+                )
+                .Range(0, 100),
         ];
 
     private static NumberRuleField Number(

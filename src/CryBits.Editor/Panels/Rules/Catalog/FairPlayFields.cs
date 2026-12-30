@@ -10,56 +10,64 @@ internal static class FairPlayFields
             Toggle("Players can fight", f => f.PlayersCanFight, (f, v) => f with { PlayersCanFight = v }),
             Toggle("Party members can hurt each other", f => f.PartyCanHurt, (f, v) => f with { PartyCanHurt = v }),
             Number(
-                "No player combat below level",
-                f => f.ProtectedBelowLevel,
-                (f, v) => f with { ProtectedBelowLevel = v },
-                hint: "0 is off"
-            ),
+                    "No player combat below level",
+                    f => f.ProtectedBelowLevel,
+                    (f, v) => f with { ProtectedBelowLevel = v },
+                    hint: "0 is off"
+                )
+                .Range(0),
             Number(
-                "Protection after respawn or map change",
-                f => f.ProtectionSeconds,
-                (f, v) => f with { ProtectionSeconds = v },
-                "s"
-            ),
+                    "Protection after respawn or map change",
+                    f => f.ProtectionSeconds,
+                    (f, v) => f with { ProtectionSeconds = v },
+                    "s"
+                )
+                .Range(0, 3600),
             Number(
-                "In combat with monsters for",
-                f => f.CombatSeconds,
-                (f, v) => f with { CombatSeconds = v },
-                "s",
-                "0 is off"
-            ),
+                    "In combat with monsters for",
+                    f => f.CombatSeconds,
+                    (f, v) => f with { CombatSeconds = v },
+                    "s",
+                    "0 is off"
+                )
+                .Range(0, 3600),
             Number(
-                "Monster loot belongs to the killer",
-                f => f.LootOwnerSeconds,
-                (f, v) => f with { LootOwnerSeconds = v },
-                "s",
-                "0 is free"
-            ),
+                    "Monster loot belongs to the killer",
+                    f => f.LootOwnerSeconds,
+                    (f, v) => f with { LootOwnerSeconds = v },
+                    "s",
+                    "0 is free"
+                )
+                .Range(0, 86400),
             Number(
-                "Dropped items stay yours",
-                f => f.DropOwnerSeconds,
-                (f, v) => f with { DropOwnerSeconds = v },
-                "s",
-                "0 is free"
-            ),
+                    "Dropped items stay yours",
+                    f => f.DropOwnerSeconds,
+                    (f, v) => f with { DropOwnerSeconds = v },
+                    "s",
+                    "0 is free"
+                )
+                .Range(0, 86400),
             Number(
-                "Items disappear from the ground after",
-                f => f.GroundSeconds,
-                (f, v) => f with { GroundSeconds = v },
-                "s"
-            ),
+                    "Items disappear from the ground after",
+                    f => f.GroundSeconds,
+                    (f, v) => f with { GroundSeconds = v },
+                    "s"
+                )
+                .Range(10, 86400),
             Number(
-                "Most item stacks on the ground per zone",
-                f => f.MaxGroundItems,
-                (f, v) => f with { MaxGroundItems = v }
-            ),
+                    "Most item stacks on the ground per zone",
+                    f => f.MaxGroundItems,
+                    (f, v) => f with { MaxGroundItems = v }
+                )
+                .Range(1, 10000),
             Number(
-                "In combat with players for",
-                f => f.PlayerCombatSeconds,
-                (f, v) => f with { PlayerCombatSeconds = v },
-                "s",
-                "0 is off"
-            ),
+                    "In combat with players for",
+                    f => f.PlayerCombatSeconds,
+                    (f, v) => f with { PlayerCombatSeconds = v },
+                    "s",
+                    "0 is off"
+                )
+                .Range(0, 3600),
             Toggle(
                 "A character in combat stays in the world",
                 f => f.LingerInCombat,
@@ -75,17 +83,19 @@ internal static class FairPlayFields
             ),
             Toggle("Regenerate while in combat", f => f.RegenInCombat, (f, v) => f with { RegenInCombat = v }),
             Number(
-                "Largest level gap for player combat",
-                f => f.MaxLevelDifference,
-                (f, v) => f with { MaxLevelDifference = v },
-                hint: "0 is any"
-            ),
+                    "Largest level gap for player combat",
+                    f => f.MaxLevelDifference,
+                    (f, v) => f with { MaxLevelDifference = v },
+                    hint: "0 is any"
+                )
+                .Range(0),
             Number(
-                "Damage between players",
-                f => f.PlayerDamagePercent,
-                (f, v) => f with { PlayerDamagePercent = v },
-                "%"
-            ),
+                    "Damage between players",
+                    f => f.PlayerDamagePercent,
+                    (f, v) => f with { PlayerDamagePercent = v },
+                    "%"
+                )
+                .Range(0, 1000),
             Toggle(
                 "Protect players who are talking or shopping",
                 f => f.ProtectWhileBusy,

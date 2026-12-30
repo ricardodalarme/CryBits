@@ -7,19 +7,22 @@ internal static class DeathFields
     public static IReadOnlyList<RuleField> All() =>
         [
             Number(
-                "Experience lost",
-                d => d.ExperiencePercent,
-                (d, v) => d with { ExperiencePercent = v },
-                "%",
-                "Of the level"
-            ),
-            Number("Respawn after", d => d.RespawnSeconds, (d, v) => d with { RespawnSeconds = v }, "s"),
+                    "Experience lost",
+                    d => d.ExperiencePercent,
+                    (d, v) => d with { ExperiencePercent = v },
+                    "%",
+                    "Of the level"
+                )
+                .Range(0, 100),
+            Number("Respawn after", d => d.RespawnSeconds, (d, v) => d with { RespawnSeconds = v }, "s")
+                .Range(0, DeathRules.MaxRespawnSeconds),
             Number(
-                "Nothing lost below level",
-                d => d.ProtectedBelowLevel,
-                (d, v) => d with { ProtectedBelowLevel = v },
-                hint: "0 is off"
-            ),
+                    "Nothing lost below level",
+                    d => d.ProtectedBelowLevel,
+                    (d, v) => d with { ProtectedBelowLevel = v },
+                    hint: "0 is off"
+                )
+                .Range(0),
         ];
 
     private static NumberRuleField Number(

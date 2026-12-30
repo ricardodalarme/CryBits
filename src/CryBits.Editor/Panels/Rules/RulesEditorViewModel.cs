@@ -110,7 +110,9 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
         }
         catch (ArgumentException exception)
         {
-            Status = $"{field.Label}: {exception.Message}";
+            // The message of a range exception goes on to name the parameter and print the value.
+            var reason = exception.Message.Split(" (Parameter", 2)[0].Split('\n', 2)[0].Trim();
+            Status = $"{field.Label}: {reason}";
             field.Load(_rules);
         }
     }

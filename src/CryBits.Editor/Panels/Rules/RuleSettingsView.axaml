@@ -26,6 +26,8 @@
           MinWidth="0"
           VerticalAlignment="Center"
           AutomationProperties.Name="{Binding Label}"
+          Minimum="{Binding Minimum}"
+          Maximum="{Binding Maximum}"
           Value="{Binding Value, Mode=TwoWay}"
         />
         <TextBlock

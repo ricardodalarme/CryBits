@@ -5,6 +5,10 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
+using CryBits.Content.Definitions;
+using CryBits.Editor.Panels.Definitions.Forms;
+using CryBits.Editor.Panels.Shell;
 using Nox.Avalonia.ColorPicker;
 
 namespace CryBits.Editor.Ui.Controls;
@@ -53,6 +57,8 @@ public sealed class EditorColorField : ColorField
         base.OnApplyTemplate(e);
         _text = e.NameScope.Find<TextBox>("PART_Text");
         _text?.AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
+        _text?.AddHandler(KeyDownEvent, OnEnter, RoutingStrategies.Tunnel);
+        _text?.AddHandler(LostFocusEvent, OnLeft, RoutingStrategies.Tunnel);
         SetName(_text, Label);
         if (e.NameScope.Find<Button>("PART_Swatch") is { Flyout: { } flyout } swatch)
         {
@@ -85,6 +91,47 @@ public sealed class EditorColorField : ColorField
         if (control is not null && name is not null)
         {
             AutomationProperties.SetName(control, name);
+        }
+    }
+
+    private void OnEnter(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            ReportRefusal();
+        }
+    }
+
+    private void OnLeft(object? sender, RoutedEventArgs e) => ReportRefusal();
+
+    // Nox puts the last colour back when the typed one is not a colour, without a word.
+    private void ReportRefusal()
+    {
+        var typed = _text?.Text;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (
+                !string.Equals(typed, Text, StringComparison.OrdinalIgnoreCase)
+                && (!TryRead(typed, out var wanted) || !TryRead(Text, out var kept) || wanted != kept)
+                && TopLevel.GetTopLevel(this)?.DataContext is ShellViewModel shell
+            )
+            {
+                shell.StatusMessage = $"{Label}: Not saved. Use a colour like #FFC85A.";
+            }
+        });
+    }
+
+    private static bool TryRead(string? text, out LookTint? tint)
+    {
+        try
+        {
+            tint = LookFormFields.ParseTint(text);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            tint = null;
+            return false;
         }
     }
 

@@ -67,10 +67,13 @@ public sealed class WholeNumberField : NumericUpDown
             );
         if (rejected)
         {
-            var message = string.Create(
-                CultureInfo.InvariantCulture,
-                $"Not saved. Enter a whole number from {Minimum} to {Maximum}."
-            );
+            var range = (Minimum > int.MinValue, Maximum < int.MaxValue) switch
+            {
+                (true, true) => FormattableString.Invariant($" from {Minimum} to {Maximum}"),
+                (true, false) => FormattableString.Invariant($", {Minimum} or more"),
+                _ => string.Empty,
+            };
+            var message = $"Not saved. Enter a whole number{range}.";
             var error = new DataValidationException(message);
             DataValidationErrors.SetError(this, error);
 

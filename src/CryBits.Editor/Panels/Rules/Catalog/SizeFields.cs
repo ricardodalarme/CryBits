@@ -6,9 +6,11 @@ internal static class SizeFields
 {
     public static IReadOnlyList<RuleField> All() =>
         [
-            Number("Bag slots", s => s.BagSlots, (s, v) => s with { BagSlots = v }),
-            Number("Hotbar slots", s => s.HotbarSlots, (s, v) => s with { HotbarSlots = v }),
-            Number("Quest log slots", s => s.QuestSlots, (s, v) => s with { QuestSlots = v }),
+            Number("Bag slots", s => s.BagSlots, (s, v) => s with { BagSlots = v }).Range(1, SizeRules.MaxBagSlots),
+            Number("Hotbar slots", s => s.HotbarSlots, (s, v) => s with { HotbarSlots = v })
+                .Range(1, SizeRules.MaxHotbarSlots),
+            Number("Quest log slots", s => s.QuestSlots, (s, v) => s with { QuestSlots = v })
+                .Range(1, SizeRules.MaxQuestSlots),
         ];
 
     private static NumberRuleField Number(
