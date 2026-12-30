@@ -163,6 +163,13 @@ public sealed class AnimationClipList : ViewModelBase
     private string? FreeName()
     {
         var name = NewName.Trim().ToLowerInvariant();
+        // A player starts an animation by typing its name in the chat.
+        if (name.Any(static letter => !char.IsAsciiLetterOrDigit(letter) && letter is not ('-' or '_')))
+        {
+            _owner.SetStatus("Name an animation with letters, digits, - or _, without spaces.");
+            return null;
+        }
+
         if (!_clips.Contains(name))
         {
             return name;
