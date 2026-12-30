@@ -1,6 +1,7 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions.Events;
 using CryBits.Content.Pipeline.Session;
+using CryBits.Editor.Panels.Definitions.Side;
 
 namespace CryBits.Editor.Panels.Definitions.Kinds;
 
@@ -12,7 +13,10 @@ internal sealed class EventDefinitionEditor : DefinitionEditor
     {
         Form = new EventEditorForm(context.AssetName);
         Form.EditStaged += OnEditStaged;
+        _inspector = new EventInspectorViewModel(Form, new UsedByPanelViewModel(context, Kind, () => Form.Id));
     }
+
+    private readonly EventInspectorViewModel _inspector;
 
     public EventEditorForm Form { get; }
 
@@ -21,6 +25,12 @@ internal sealed class EventDefinitionEditor : DefinitionEditor
     public override bool IsNew => Form.IsNew;
 
     public override object Body => Form;
+
+    public override object Inspector => _inspector;
+
+    public override double InspectorWidth => 320;
+
+    public override void Refresh(ContentSnapshot draft) => _inspector.UsedBy.Refresh(Form.Definition, draft);
 
     public override void Attach(IProjectSession? session) => Form.AttachSession(session);
 
@@ -39,6 +49,7 @@ internal sealed class EventDefinitionEditor : DefinitionEditor
     public override void Dispose()
     {
         Form.EditStaged -= OnEditStaged;
+        _inspector.UsedBy.Dispose();
         base.Dispose();
     }
 

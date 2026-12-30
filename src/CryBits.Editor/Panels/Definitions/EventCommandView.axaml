@@ -1,0 +1,40 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Definitions.EventCommandView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:def="using:CryBits.Editor.Panels.Definitions"
+  xmlns:fields="using:CryBits.Editor.Panels.Definitions.Fields"
+  x:DataType="def:EventEditorForm"
+>
+  <StackPanel Spacing="6" Margin="8" IsVisible="{Binding HasDefinition}">
+    <def:EventCommandReferencesView />
+    <def:EventCommandActorsView />
+    <StackPanel Spacing="4" IsVisible="{Binding HasEffects}">
+      <DockPanel>
+        <fields:ListAddView DockPanel.Dock="Right" DataContext="{Binding EffectsField}" />
+        <TextBlock Classes="heading" VerticalAlignment="Center" Text="Effects" />
+      </DockPanel>
+      <ContentControl Content="{Binding EffectsField}" />
+    </StackPanel>
+    <StackPanel Spacing="4" IsVisible="{Binding HasConditions}">
+      <DockPanel>
+        <fields:ListAddView DockPanel.Dock="Right" DataContext="{Binding ConditionsField}" />
+        <TextBlock Classes="heading" VerticalAlignment="Center" Text="Conditions" />
+      </DockPanel>
+      <ContentControl Content="{Binding ConditionsField}" />
+    </StackPanel>
+    <ItemsControl IsVisible="{Binding HasCustomFields}" ItemsSource="{Binding CustomFields}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="def:CustomCommandField">
+          <StackPanel Spacing="2" Margin="0,2">
+            <TextBlock Text="{Binding Label}" FontSize="11" Opacity="0.8" />
+            <TextBox
+              AutomationProperties.Name="{Binding Label}"
+              Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+            />
+          </StackPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>

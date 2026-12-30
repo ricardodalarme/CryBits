@@ -58,10 +58,12 @@ public sealed partial class ShellWindow : Window
         }
 
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-        var command = e.Key switch
+        System.Windows.Input.ICommand? command = e.Key switch
         {
             Key.Z when !shift => shell.UndoCommand,
             Key.Z or Key.Y => shell.RedoCommand,
+            // Event text boxes write on focus loss, so the save keys leave the box first too.
+            Key.S when !shift => shell.Projects.SaveCommand,
             _ => null,
         };
         if (command is null)

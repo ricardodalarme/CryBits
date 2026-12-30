@@ -142,6 +142,44 @@ public sealed class DialogueGraphTests : IDisposable
     }
 
     [Fact]
+    public Task The_save_keys_keep_the_text_of_a_focused_event_box() =>
+        AvaloniaTestHost.RunAsync(async () =>
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var dialogs = new EditorAgentDialogs();
+            using var provider = EditorComposition.Build(
+                new EditorShellOptions { ValidationDebounce = TimeSpan.FromMilliseconds(20) },
+                dialogs
+            );
+            var shell = provider.GetRequiredService<ShellViewModel>();
+            var window = provider.GetRequiredService<ShellWindow>();
+            window.Width = 1440;
+            window.Height = 900;
+            window.Show();
+            AvaloniaTestHost.Pump();
+            var id = WriteBranchingEvent();
+            var agent = new EditorAgent(window, shell, dialogs);
+            await agent.OpenAsync(_game, ct);
+            await agent.ChooseAsync("Modules", "Definitions", ct);
+            await agent.ClickAsync("Events", ct);
+            var module = shell.Modules.OfType<DefinitionEditorViewModel>().Single();
+            module.SelectedDefinition = module.Definitions.Single(entry => entry.Id == id);
+            AvaloniaTestHost.Pump();
+            var box = DefinitionScreen.Named<TextBox>(window, "Event name");
+            box.Focus();
+            box.Text = "Kept by the save keys";
+            AvaloniaTestHost.Pump();
+
+            await agent.PressAsync("S", "Meta", ct);
+            AvaloniaTestHost.Pump();
+
+            Assert.Equal("Kept by the save keys", module.EventForm.Name);
+            Assert.False(shell.Checking.IsDirty);
+            window.Close();
+            AvaloniaTestHost.Pump();
+        });
+
+    [Fact]
     public Task A_maker_draws_the_links_with_the_mouse() =>
         AvaloniaTestHost.RunAsync(async () =>
         {
@@ -344,7 +382,8 @@ public sealed class DialogueGraphTests : IDisposable
             Assert.Equal(after.Id, ask.Ports[1].Target);
             Assert.Equal(1, module.EventForm.Lines.Count(line => line.Text.Contains("Then", StringComparison.Ordinal)));
 
-            // A click on a box selects the command, whose fields are below the graph.
+            // A click on a box selects the command, whose fields are beside the graph.
+            await agent.ClickAsync("Fit commands", ct);
             await agent.ClickAsync($"Line {after.Id}", ct);
             Assert.Equal(
                 int.Parse(after.Id, System.Globalization.CultureInfo.InvariantCulture),

@@ -47,7 +47,10 @@
       <def:DialogueEditorView />
     </DataTemplate>
     <DataTemplate DataType="def:EventEditorForm">
-      <def:EventEditorView Margin="8" />
+      <def:EventEditorView />
+    </DataTemplate>
+    <DataTemplate DataType="def:EventInspectorViewModel">
+      <def:EventInspectorView />
     </DataTemplate>
     <DataTemplate DataType="side:SideStackViewModel">
       <side:SideStackView />

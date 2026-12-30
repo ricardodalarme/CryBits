@@ -1,0 +1,48 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Definitions.EventCommandBarView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:def="using:CryBits.Editor.Panels.Definitions"
+  xmlns:controls="using:CryBits.Editor.Ui.Controls"
+  x:DataType="def:EventEditorForm"
+>
+  <Border Classes="sectionHeader">
+    <WrapPanel ItemSpacing="4" LineSpacing="4">
+      <RadioButton
+        GroupName="CommandView"
+        Content="List"
+        AutomationProperties.Name="Command list view"
+        IsChecked="{Binding IsListShown, Mode=TwoWay}"
+      />
+      <RadioButton
+        Margin="0,0,8,0"
+        GroupName="CommandView"
+        Content="Graph"
+        AutomationProperties.Name="Command graph view"
+        IsChecked="{Binding IsGraphShown, Mode=TwoWay}"
+      />
+      <controls:AddMenuView DataContext="{Binding AddCommandMenu}" />
+      <Button
+        Content="Up"
+        AutomationProperties.Name="Move command up"
+        Command="{Binding MoveLineUpCommand}"
+      />
+      <Button
+        Content="Down"
+        AutomationProperties.Name="Move command down"
+        Command="{Binding MoveLineDownCommand}"
+      />
+      <Button
+        Content="Remove"
+        AutomationProperties.Name="Remove command"
+        Command="{Binding RemoveLineCommand}"
+      />
+      <Button
+        Content="Add answer"
+        AutomationProperties.Name="Add answer"
+        Command="{Binding AddChoiceCommand}"
+        IsVisible="{Binding CanAddChoice}"
+      />
+    </WrapPanel>
+  </Border>
+</UserControl>

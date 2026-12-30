@@ -921,13 +921,13 @@ public sealed class EditorAgent
 
     private Point Center(Control control, string name)
     {
-        var topLeft = control.TranslatePoint(default, _window);
-        if (topLeft is not { } origin)
+        // The middle is translated, not added to the corner: a control in a zoomed canvas is drawn smaller.
+        var middle = new Point(control.Bounds.Width / 2, control.Bounds.Height / 2);
+        if (control.TranslatePoint(middle, _window) is not { } point)
         {
             throw new InvalidOperationException($"hidden: '{name}' is not in the window.");
         }
 
-        var point = new Point(origin.X + (control.Bounds.Width / 2), origin.Y + (control.Bounds.Height / 2));
         if (point.X < 0 || point.Y < 0 || point.X > _window.Bounds.Width || point.Y > _window.Bounds.Height)
         {
             throw new InvalidOperationException($"hidden: '{name}' is off screen; scroll it into view first.");
