@@ -28,7 +28,7 @@ maximum that drops lowers the current value; a maximum that grows does not heal 
 The content editor authors class modifiers and item modifiers with `percent` and `perLevel` flags. The
 published class and item modifiers feed the same `StatPipeline` the simulation uses; status effects,
 passives and variables pass their changes with their own `StatChangeSource`. The class and item tools
-are available in the definition forms and in `definitions/*.json`.
+are available in the definition forms and in `definitions/<kind>/*.json`.
 
 ## Defining a vital
 

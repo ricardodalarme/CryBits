@@ -2,7 +2,7 @@
 
 A ground area is a persistent shape left behind by a spell, effect, script or module. It warns
 before it acts, pulses its effects, and can grow, move or follow its caster. Areas are content: make them in the editor's
-**Areas** tab or in a `definitions/areas.json` file with an `areas` array.
+**Areas** tab or in a `definitions/areas/*.json` file with an `areas` array.
 
 ## What an area has
 
@@ -25,7 +25,7 @@ kill-credit rules through the shared effect path. Areas are transient and are no
 
 A summon is a temporary creature, turret or totem called by a `summon` effect. It appears as a normal
 NPC for rendering, collision, movement and replication, with a server-only owner binding. Make a
-summon in the editor's **Summons** tab or in `definitions/summons.json` with a `summons` array:
+summon in the editor's **Summons** tab or in `definitions/summons/*.json` with a `summons` array:
 
 | Field | Meaning |
 |---|---|
@@ -156,6 +156,6 @@ the remaining areas draw with the hostile `!` style rather than failing to draw.
 
 ## Example
 
-`samples/StarterGame/definitions/areas.json` defines **Ground slam**, a two-tile warning circle used
+`samples/StarterGame/definitions/areas/areas.json` defines **Ground slam**, a two-tile warning circle used
 by the cyclops boss through the `cyclops_slam` spell. The boss casts it in its second phase; the
 radius, warning and damage are all content fields.

@@ -5,7 +5,7 @@
 ```text
 MyGame/
   rules.json                stats, vitals, start map and other rules
-  definitions/              classes.json, items-equipment.json, npcs-bat.json, ...
+  definitions/              one folder per kind: items/consumables.json, npcs/bat.json, ...
   maps/                     one folder per map
   localization/             en.json, pt-BR.json
   assets.json, assets/      tilesets, sprites, audio, fonts
@@ -19,11 +19,13 @@ break references.
 
 ## The record is the format
 
-A definition file is `{ "items": [ ... ] }`, and each entry is the C# record itself: the same
-names in camel case, ids as GUIDs, colours as `"#RRGGBB"`, flags as a list of names. A field at
-its default is not written, and an unknown field is an error that names it. Bundles hold the same
-JSON. So a new field is added to the record only; `ContentJson` reads and writes it. The game
-rules are a record too: `rules.json` is `GameRules` plus the fallback locale. A map file is its
+A definition file lies in the folder of its kind, which has the name of the list
+(`definitions/items/`, `definitions/lootTables/`), and is `{ "items": [ ... ] }`. It holds one entry
+or several and its name is free; the editor names a new one by its id. Each entry is the C# record
+itself: the same names in camel case, ids as GUIDs, colours as `"#RRGGBB"`, flags as a list of names.
+A field at its default is not written, and an unknown field is an error that names it. Bundles hold
+the same JSON. So a new field is added to the record only; `ContentJson` reads and writes it. The
+game rules are a record too: `rules.json` is `GameRules` plus the fallback locale. A map file is its
 `MapDefinition` record plus its painted chunks, one line of text per tile row; a bundle holds the
 same record JSON, and only the tile chunks are binary.
 

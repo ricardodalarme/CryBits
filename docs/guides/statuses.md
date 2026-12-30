@@ -4,7 +4,7 @@ Status effects let game makers build poisons, stuns, slows, haste buffs, shields
 
 ## Authoring a status
 
-Open **Definitions -> Statuses** in the CryBits Editor (or edit `definitions/statuses.json`).
+Open **Definitions -> Statuses** in the CryBits Editor (or edit `definitions/statuses/statuses.json`).
 
 | Field | Purpose |
 |---|---|

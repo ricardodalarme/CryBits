@@ -41,7 +41,7 @@ boolean groups (`all`, `any`, `none`). Every condition supports optional `failur
 
 ## Variables and switches
 
-Define named variables in the editor under **Definitions -> Variables** (saved in `definitions/variables.json`):
+Define named variables in the editor under **Definitions -> Variables** (saved in `definitions/variables/variables.json`):
 
 - **Type**: `switch` (on/off), `number` (64-bit integer with optional `minValue`/`maxValue`), or `text`.
 - **Owner scope**: `character` (saved with each character across relogs and restarts), `world` (shared by all players and persisted in the database across server restarts), plus `account`, `party`, `guild`, `mapCopy`, and `event`.

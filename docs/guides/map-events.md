@@ -5,7 +5,7 @@ it from data, with no code. The sample village has one of each.
 
 ## The two parts
 
-1. The **event** (`definitions/events.json`) says what it does. It has a name and one or more pages.
+1. The **event** (`definitions/events/*.json`) says what it does. It has a name and one or more pages.
 2. A **placement** (in the map file) says where it is. The same event can be placed many times.
 
 ## Pages
@@ -210,7 +210,7 @@ something of it keeps its wait.
 
 ## Ready examples
 
-Look at `samples/StarterGame/definitions/events.json`: a chest, a garden gate, a lever, spikes, a
+Look at `samples/StarterGame/definitions/events/events.json`: a chest, a garden gate, a lever, spikes, a
 sign and a fence.
 
 ## Place one

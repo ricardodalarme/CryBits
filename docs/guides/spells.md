@@ -1,6 +1,6 @@
 # Spells
 
-A spell is content: it is authored in the editor's **Spells** tab, or in a `definitions/*.json`
+A spell is content: it is authored in the editor's **Spells** tab, or in a `definitions/spells/*.json`
 file with a `spells` array. No code is needed.
 
 ## What a spell has
@@ -38,5 +38,5 @@ Give it `maxMp` if the spells cost mana.
 `B` opens the spell book. Click a spell to choose it, click again to cast, or press a number to put
 it on the hotbar. Keys 1 to 0 use the hotbar. Agents use the `cast` tool of `crybits mcp`.
 
-The sample has four spells in `samples/StarterGame/definitions/spells.json`: Firebolt and Mend at
+The sample has four spells in `samples/StarterGame/definitions/spells/spells.json`: Firebolt and Mend at
 level 1, Dash at level 2, and Whirlwind from a tome or the elder.
