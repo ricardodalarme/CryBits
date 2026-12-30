@@ -1,0 +1,50 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Maps.MapWarpToolView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:maps="using:CryBits.Editor.Panels.Maps"
+  xmlns:nox="using:Nox.Avalonia"
+  x:DataType="maps:MapEditorViewModel"
+>
+  <nox:Pane Header="Warp tool" Classes="form">
+    <StackPanel Spacing="6">
+      <nox:FormRow Label="Map">
+        <ComboBox
+          HorizontalAlignment="Stretch"
+          AutomationProperties.Name="Warp map"
+          ItemsSource="{Binding Explorer.Choices}"
+          SelectedIndex="{Binding Warp.TargetMapIndex, Mode=TwoWay}"
+        />
+      </nox:FormRow>
+      <nox:FormRow Label="Tile">
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
+          <TextBox
+            AutomationProperties.Name="Warp X"
+            PlaceholderText="X"
+            Text="{Binding Warp.TargetX, Mode=TwoWay}"
+          />
+          <TextBox
+            Grid.Column="1"
+            AutomationProperties.Name="Warp Y"
+            PlaceholderText="Y"
+            Text="{Binding Warp.TargetY, Mode=TwoWay}"
+          />
+        </Grid>
+      </nox:FormRow>
+      <nox:FormRow Label="Facing">
+        <ComboBox
+          HorizontalAlignment="Stretch"
+          AutomationProperties.Name="Warp facing"
+          ItemsSource="{Binding Warp.DirectionOptions}"
+          SelectedIndex="{Binding Warp.FacingIndex, Mode=TwoWay}"
+        />
+      </nox:FormRow>
+      <Button
+        Content="Pick warp target on map"
+        AutomationProperties.Name="Pick warp target"
+        Command="{Binding Targets.PickWarpTargetCommand}"
+      />
+      <TextBlock Classes="caption" Text="{Binding Warp.Summary}" TextWrapping="Wrap" />
+    </StackPanel>
+  </nox:Pane>
+</UserControl>

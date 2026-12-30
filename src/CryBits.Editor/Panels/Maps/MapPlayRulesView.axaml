@@ -1,0 +1,58 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Maps.MapPlayRulesView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:maps="using:CryBits.Editor.Panels.Maps"
+  xmlns:nox="using:Nox.Avalonia"
+  x:DataType="maps:MapEditorViewModel"
+>
+  <nox:Pane Header="Rules" Classes="form">
+    <StackPanel Spacing="4">
+      <TextBlock Classes="caption" Text="Players fighting on this map" />
+      <ComboBox
+        HorizontalAlignment="Stretch"
+        AutomationProperties.Name="Player combat rule"
+        ItemsSource="{Binding Rules.FightRuleOptions}"
+        SelectedIndex="{Binding Rules.FightRuleIndex, Mode=TwoWay}"
+      />
+      <TextBlock Classes="caption" Text="Who shares this map" />
+      <ComboBox
+        HorizontalAlignment="Stretch"
+        AutomationProperties.Name="Who shares this map"
+        ItemsSource="{Binding Rules.CopyOptions}"
+        SelectedIndex="{Binding Rules.CopyIndex, Mode=TwoWay}"
+      />
+      <TextBox
+        AutomationProperties.Name="Seconds before an empty copy resets"
+        PlaceholderText="Seconds before an empty copy resets (empty: 60)"
+        IsVisible="{Binding Rules.HasCopies}"
+        Text="{Binding Rules.CopyResetText, Mode=TwoWay}"
+      />
+      <TextBlock Classes="caption" Text="Dying on this map" />
+      <TextBox
+        AutomationProperties.Name="Experience lost here"
+        PlaceholderText="Experience lost, % (empty: the game's rule)"
+        Text="{Binding Rules.DeathPercentText, Mode=TwoWay}"
+      />
+      <ComboBox
+        HorizontalAlignment="Stretch"
+        AutomationProperties.Name="Return map"
+        ItemsSource="{Binding Rules.ReturnMapOptions}"
+        SelectedIndex="{Binding Rules.ReturnMapIndex, Mode=TwoWay}"
+      />
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
+        <TextBox
+          AutomationProperties.Name="Return X"
+          PlaceholderText="Tile X"
+          Text="{Binding Rules.ReturnX, Mode=TwoWay}"
+        />
+        <TextBox
+          Grid.Column="1"
+          AutomationProperties.Name="Return Y"
+          PlaceholderText="Tile Y"
+          Text="{Binding Rules.ReturnY, Mode=TwoWay}"
+        />
+      </Grid>
+    </StackPanel>
+  </nox:Pane>
+</UserControl>

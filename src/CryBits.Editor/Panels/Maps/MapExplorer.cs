@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CryBits.Content.Maps;
+using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -34,6 +35,7 @@ public sealed class MapExplorer : ViewModelBase
     private readonly ObservableCollection<MapExplorerEntry> _allMapEntries = [];
     private readonly ObservableCollection<MapExplorerEntry> _filteredMaps = [];
     private MapExplorerEntry? _selectedMapEntry;
+    private HashSet<Guid> _errors = [];
     private string _mapFilter = string.Empty;
 
     /// <summary>The map names offered where a map is a target, such as a warp.</summary>
@@ -254,13 +256,31 @@ public sealed class MapExplorer : ViewModelBase
         return false;
     }
 
+    internal void ShowErrors(IReadOnlyList<DocumentPath> documents)
+    {
+        var errors = documents
+            .Where(static path => path.Kind is DocumentKind.Map or DocumentKind.MapChunk)
+            .Select(static path => path.Id)
+            .ToHashSet();
+        if (!errors.SetEquals(_errors))
+        {
+            _errors = errors;
+            Rebuild();
+        }
+    }
+
     internal void Rebuild()
     {
+        var dirty = (_draft.Session?.DirtyDocuments ?? [])
+            .Where(static path => path.Kind is DocumentKind.Map or DocumentKind.MapChunk)
+            .Select(static path => path.Id)
+            .ToHashSet();
         string[] names = [.. _draft.Maps.Select(map => _draft.Text(map.Definition.Name))];
         _allMapEntries.Clear();
         foreach (var (map, name) in _draft.Maps.Zip(names))
         {
-            _allMapEntries.Add(new MapExplorerEntry(map.Definition.Id, name));
+            var id = map.Definition.Id.Value;
+            _allMapEntries.Add(new MapExplorerEntry(map.Definition.Id, name, dirty.Contains(id), _errors.Contains(id)));
         }
 
         if (!names.SequenceEqual(_mapChoices, StringComparer.Ordinal))
@@ -284,6 +304,7 @@ public sealed class MapExplorer : ViewModelBase
     internal void Clear()
     {
         _mapChoices.Clear();
+        _errors = [];
         _allMapEntries.Clear();
         _filteredMaps.Clear();
         _selectedMapEntry = null;

@@ -1,0 +1,58 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Maps.MapAttributeToolView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:maps="using:CryBits.Editor.Panels.Maps"
+  xmlns:nox="using:Nox.Avalonia"
+  x:DataType="maps:MapEditorViewModel"
+>
+  <nox:Pane Header="Attribute tool" Classes="form">
+    <StackPanel Spacing="6">
+      <CheckBox Content="Blocked" IsChecked="{Binding Attribute.Blocked, Mode=TwoWay}" />
+      <CheckBox
+        Content="Bridge (walk over and under)"
+        AutomationProperties.Name="Bridge"
+        ToolTip.Tip="A walkway on the raised floor. Paint its picture on the Fringe layer. The Blocked mark and collision of the tile are about the ground below."
+        IsChecked="{Binding Attribute.Bridge, Mode=TwoWay}"
+      />
+      <CheckBox
+        Content="Stairs (up to a bridge)"
+        AutomationProperties.Name="Stairs"
+        ToolTip.Tip="Leads from the ground up to every bridge tile that touches it."
+        IsChecked="{Binding Attribute.Stairs, Mode=TwoWay}"
+      />
+      <nox:FormRow Label="Light">
+        <TextBox
+          AutomationProperties.Name="Attribute light"
+          PlaceholderText="Radius (tiles)"
+          Text="{Binding Attribute.Light, Mode=TwoWay}"
+        />
+      </nox:FormRow>
+      <nox:FormRow Label="Colour">
+        <ComboBox
+          HorizontalAlignment="Stretch"
+          AutomationProperties.Name="Light colour"
+          ItemsSource="{Binding Attribute.LightColorOptions}"
+          SelectedIndex="{Binding Attribute.LightColorIndex, Mode=TwoWay}"
+        />
+      </nox:FormRow>
+      <CheckBox
+        Content="Flickers"
+        AutomationProperties.Name="Light flickers"
+        IsChecked="{Binding Attribute.LightFlickers, Mode=TwoWay}"
+      />
+      <nox:FormRow Label="Trigger">
+        <TextBox
+          AutomationProperties.Name="Attribute trigger"
+          Text="{Binding Attribute.Trigger, Mode=TwoWay}"
+        />
+      </nox:FormRow>
+      <Button
+        Content="Apply attribute"
+        AutomationProperties.Name="Apply attribute"
+        Command="{Binding Attribute.ApplyCommand}"
+      />
+      <TextBlock Classes="caption" Text="{Binding Attribute.Summary}" TextWrapping="Wrap" />
+    </StackPanel>
+  </nox:Pane>
+</UserControl>

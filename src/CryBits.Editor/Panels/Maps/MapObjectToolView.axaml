@@ -1,0 +1,148 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Maps.MapObjectToolView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:maps="using:CryBits.Editor.Panels.Maps"
+  xmlns:nox="using:Nox.Avalonia"
+  x:DataType="maps:MapEditorViewModel"
+>
+  <nox:Pane Header="Object tool" Classes="form">
+    <StackPanel Spacing="6">
+      <ComboBox
+        HorizontalAlignment="Stretch"
+        AutomationProperties.Name="Object kind"
+        ItemsSource="{Binding Objects.Kinds}"
+        SelectedIndex="{Binding Objects.KindIndex, Mode=TwoWay}"
+      />
+      <StackPanel Spacing="3" IsVisible="{Binding Objects.ShowsItem}">
+        <TextBlock Text="{Binding Objects.ItemLabel}" Classes="caption" />
+        <ComboBox
+          HorizontalAlignment="Stretch"
+          AutomationProperties.Name="Object item"
+          ItemsSource="{Binding Objects.ItemChoices}"
+          SelectedIndex="{Binding Objects.ItemIndex, Mode=TwoWay}"
+        />
+      </StackPanel>
+      <StackPanel Spacing="3" IsVisible="{Binding Objects.ShowsKey}">
+        <TextBlock Text="Key to open (optional)" Classes="caption" />
+        <ComboBox
+          HorizontalAlignment="Stretch"
+          AutomationProperties.Name="Object key"
+          ItemsSource="{Binding Objects.KeyChoices}"
+          SelectedIndex="{Binding Objects.KeyIndex, Mode=TwoWay}"
+        />
+      </StackPanel>
+      <StackPanel Spacing="3" IsVisible="{Binding Objects.ShowsAmount}">
+        <TextBlock Text="{Binding Objects.AmountLabel}" Classes="caption" />
+        <NumericUpDown
+          Minimum="1"
+          Maximum="1000000"
+          AutomationProperties.Name="Object amount"
+          Value="{Binding Objects.Amount, Mode=TwoWay}"
+        />
+      </StackPanel>
+      <StackPanel Spacing="3" IsVisible="{Binding Objects.ShowsSeconds}">
+        <TextBlock Text="Seconds before it reappears" Classes="caption" />
+        <NumericUpDown
+          Minimum="1"
+          Maximum="86400"
+          AutomationProperties.Name="Object seconds"
+          Value="{Binding Objects.Seconds, Mode=TwoWay}"
+        />
+      </StackPanel>
+      <StackPanel Spacing="3" IsVisible="{Binding Objects.ShowsQuests}">
+        <TextBlock Text="Quests on the board (the first is needed)" Classes="caption" />
+        <ComboBox
+          HorizontalAlignment="Stretch"
+          AutomationProperties.Name="Object quest"
+          ItemsSource="{Binding Objects.QuestChoices}"
+          SelectedIndex="{Binding Objects.QuestIndex, Mode=TwoWay}"
+        />
+        <ComboBox
+          HorizontalAlignment="Stretch"
+          AutomationProperties.Name="Object second quest"
+          ItemsSource="{Binding Objects.QuestChoices}"
+          SelectedIndex="{Binding Objects.SecondQuestIndex, Mode=TwoWay}"
+        />
+        <ComboBox
+          HorizontalAlignment="Stretch"
+          AutomationProperties.Name="Object third quest"
+          ItemsSource="{Binding Objects.QuestChoices}"
+          SelectedIndex="{Binding Objects.ThirdQuestIndex, Mode=TwoWay}"
+        />
+      </StackPanel>
+      <StackPanel Spacing="3" IsVisible="{Binding Objects.ShowsEvent}">
+        <TextBlock
+          Text="Event to place again; a change to it changes every copy"
+          Classes="caption"
+          TextWrapping="Wrap"
+        />
+        <ComboBox
+          HorizontalAlignment="Stretch"
+          AutomationProperties.Name="Object event"
+          ItemsSource="{Binding Objects.EventChoices}"
+          SelectedIndex="{Binding Objects.EventIndex, Mode=TwoWay}"
+        />
+      </StackPanel>
+      <StackPanel Spacing="3" IsVisible="{Binding Objects.ShowsTarget}">
+        <TextBlock Text="Destination map and tile" Classes="caption" />
+        <ComboBox
+          HorizontalAlignment="Stretch"
+          AutomationProperties.Name="Object target map"
+          ItemsSource="{Binding Explorer.Choices}"
+          SelectedIndex="{Binding Objects.TargetMapIndex, Mode=TwoWay}"
+        />
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
+          <NumericUpDown
+            Minimum="0"
+            Maximum="4096"
+            AutomationProperties.Name="Object target X"
+            Value="{Binding Objects.TargetX, Mode=TwoWay}"
+          />
+          <NumericUpDown
+            Grid.Column="1"
+            Minimum="0"
+            Maximum="4096"
+            AutomationProperties.Name="Object target Y"
+            Value="{Binding Objects.TargetY, Mode=TwoWay}"
+          />
+        </Grid>
+        <Button
+          Content="Pick destination on map"
+          AutomationProperties.Name="Pick object target"
+          Command="{Binding Targets.PickObjectTargetCommand}"
+        />
+      </StackPanel>
+      <TextBox
+        IsVisible="{Binding Objects.ShowsText}"
+        AutomationProperties.Name="Object text"
+        PlaceholderText="{Binding Objects.TextPlaceholder}"
+        Text="{Binding Objects.Text, Mode=TwoWay}"
+      />
+      <TextBox
+        IsVisible="{Binding Objects.ShowsSwitch}"
+        AutomationProperties.Name="Object switch"
+        PlaceholderText="Switch name (lever and gate)"
+        Text="{Binding Objects.Switch, Mode=TwoWay}"
+      />
+      <StackPanel Spacing="3" IsVisible="{Binding Objects.ShowsPicture}">
+        <TextBlock Text="Picture" Classes="caption" />
+        <ComboBox
+          HorizontalAlignment="Stretch"
+          AutomationProperties.Name="Object picture"
+          ItemsSource="{Binding Objects.PictureChoices}"
+          SelectedIndex="{Binding Objects.PictureIndex, Mode=TwoWay}"
+        />
+      </StackPanel>
+      <StackPanel Spacing="3" IsVisible="{Binding Objects.ShowsPictureAfter}">
+        <TextBlock Text="Picture after use" Classes="caption" />
+        <ComboBox
+          HorizontalAlignment="Stretch"
+          AutomationProperties.Name="Object picture after use"
+          ItemsSource="{Binding Objects.PictureChoices}"
+          SelectedIndex="{Binding Objects.PictureAfterIndex, Mode=TwoWay}"
+        />
+      </StackPanel>
+    </StackPanel>
+  </nox:Pane>
+</UserControl>

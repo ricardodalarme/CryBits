@@ -1,0 +1,55 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Maps.MapListView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:maps="using:CryBits.Editor.Panels.Maps"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:lists="using:CryBits.Editor.Ui.Lists"
+  x:DataType="maps:MapEditorViewModel"
+>
+  <nox:Pane Header="Maps">
+    <nox:Pane.Actions>
+      <Button
+        Classes="icon"
+        AutomationProperties.Name="New map"
+        ToolTip.Tip="New map"
+        Command="{Binding Explorer.NewMapCommand}"
+      >
+        <nox:Icon Size="12" Data="{DynamicResource NoxIconAdd}" />
+      </Button>
+      <Button
+        Classes="icon"
+        AutomationProperties.Name="Delete map"
+        ToolTip.Tip="Delete map"
+        Command="{Binding Explorer.DeleteMapCommand}"
+      >
+        <nox:Icon Size="12" Data="{DynamicResource NoxIconRemove}" />
+      </Button>
+    </nox:Pane.Actions>
+    <lists:SearchListPane
+      SearchName="Filter maps"
+      SearchHint="Search maps"
+      ListName="Map Explorer"
+      ItemsSource="{Binding Explorer.FilteredMaps}"
+      SelectedItem="{Binding Explorer.SelectedEntry, Mode=TwoWay}"
+      SearchText="{Binding Explorer.Filter, Mode=TwoWay}"
+    >
+      <lists:SearchListPane.ItemTemplate>
+        <DataTemplate x:DataType="maps:MapExplorerEntry">
+          <DockPanel>
+            <Panel DockPanel.Dock="Right" VerticalAlignment="Center">
+              <nox:Badge Kind="Unsaved" IsVisible="{Binding IsDirty}" />
+              <nox:Icon
+                Size="12"
+                Foreground="{DynamicResource NoxErrorBrush}"
+                Data="{DynamicResource NoxIconError}"
+                IsVisible="{Binding HasError}"
+              />
+            </Panel>
+            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+          </DockPanel>
+        </DataTemplate>
+      </lists:SearchListPane.ItemTemplate>
+    </lists:SearchListPane>
+  </nox:Pane>
+</UserControl>

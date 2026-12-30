@@ -1,0 +1,81 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Maps.MapAreasView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:maps="using:CryBits.Editor.Panels.Maps"
+  xmlns:nox="using:Nox.Avalonia"
+  x:DataType="maps:MapEditorViewModel"
+>
+  <nox:Pane Header="Rectangular areas" Classes="form">
+    <StackPanel Spacing="4">
+      <TextBlock
+        Classes="caption"
+        Text="A warp area leads to the target set on the Warp tool."
+        TextWrapping="Wrap"
+      />
+      <ListBox
+        MaxHeight="80"
+        AutomationProperties.Name="Map areas"
+        ItemsSource="{Binding Areas.Areas}"
+        SelectedItem="{Binding Areas.Selected, Mode=TwoWay}"
+      />
+      <ComboBox
+        HorizontalAlignment="Stretch"
+        AutomationProperties.Name="Area kind"
+        ItemsSource="{Binding Areas.KindOptions}"
+        SelectedIndex="{Binding Areas.KindIndex, Mode=TwoWay}"
+      />
+      <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="4">
+        <TextBox
+          AutomationProperties.Name="Area X"
+          PlaceholderText="X"
+          Text="{Binding Areas.X, Mode=TwoWay}"
+        />
+        <TextBox
+          Grid.Column="1"
+          AutomationProperties.Name="Area Y"
+          PlaceholderText="Y"
+          Text="{Binding Areas.Y, Mode=TwoWay}"
+        />
+        <TextBox
+          Grid.Column="2"
+          AutomationProperties.Name="Area width"
+          PlaceholderText="W"
+          Text="{Binding Areas.Width, Mode=TwoWay}"
+        />
+        <TextBox
+          Grid.Column="3"
+          AutomationProperties.Name="Area height"
+          PlaceholderText="H"
+          Text="{Binding Areas.Height, Mode=TwoWay}"
+        />
+      </Grid>
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
+        <TextBox
+          AutomationProperties.Name="Area name"
+          PlaceholderText="Place name"
+          Text="{Binding Areas.Name, Mode=TwoWay}"
+        />
+        <TextBox
+          Grid.Column="1"
+          AutomationProperties.Name="Area trigger"
+          PlaceholderText="Trigger"
+          Text="{Binding Areas.Trigger, Mode=TwoWay}"
+        />
+      </Grid>
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
+        <Button
+          Content="Add area"
+          AutomationProperties.Name="Add area"
+          Command="{Binding Areas.AddCommand}"
+        />
+        <Button
+          Grid.Column="1"
+          Content="Remove area"
+          AutomationProperties.Name="Remove area"
+          Command="{Binding Areas.RemoveCommand}"
+        />
+      </Grid>
+    </StackPanel>
+  </nox:Pane>
+</UserControl>

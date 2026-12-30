@@ -1,0 +1,39 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Maps.MapToolRailView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:maps="using:CryBits.Editor.Panels.Maps"
+  xmlns:nox="using:Nox.Avalonia"
+  x:DataType="maps:MapEditorViewModel"
+>
+  <Border
+    BorderBrush="{DynamicResource NoxBorderBrush}"
+    BorderThickness="0,0,1,0"
+    Background="{DynamicResource NoxSurface1Brush}"
+    Padding="4"
+  >
+    <ItemsControl ItemsSource="{Binding Tools}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="maps:MapToolButton">
+          <RadioButton
+            Theme="{DynamicResource {x:Type ToggleButton}}"
+            GroupName="MapTools"
+            Width="28"
+            Height="28"
+            Padding="0"
+            Margin="0,0,0,2"
+            HorizontalContentAlignment="Center"
+            AutomationProperties.Name="{Binding Name}"
+            ToolTip.Tip="{Binding Title}"
+            IsChecked="{Binding IsActive, Mode=TwoWay}"
+          >
+            <nox:Icon
+              Size="16"
+              Data="{Binding IconKey, Converter={x:Static maps:MapIconConverter.Instance}}"
+            />
+          </RadioButton>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </Border>
+</UserControl>

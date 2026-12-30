@@ -17,6 +17,8 @@ internal static class MapText
         Direction.Left,
     ];
 
+    public static string Number(int value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
     public static string Short(Guid id) => id.ToString("D")[..8];
 
     public static TilePosition OriginOf(MapDefinition definition) =>

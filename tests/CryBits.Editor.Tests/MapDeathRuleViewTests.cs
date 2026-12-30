@@ -46,9 +46,9 @@ public sealed class MapDeathRuleViewTests : IDisposable
                 .GetVisualDescendants()
                 .OfType<TabControl>()
                 .First(static control =>
-                    control.Items.OfType<TabItem>().Any(static item => item.Header is "Inspector")
+                    control.Items.OfType<TabItem>().Any(static item => item.Header is "Map properties")
                 );
-            tabs.SelectedItem = tabs.Items.OfType<TabItem>().Single(static item => item.Header is "Inspector");
+            tabs.SelectedItem = tabs.Items.OfType<TabItem>().Single(static item => item.Header is "Map properties");
             AvaloniaTestHost.Pump();
 
             foreach (var id in new[] { cave.Id, village.Id, cave.Id })

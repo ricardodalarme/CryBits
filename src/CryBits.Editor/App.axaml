@@ -12,7 +12,6 @@
   xmlns:animations="using:CryBits.Editor.Panels.Animations"
   xmlns:nox="clr-namespace:Nox.Avalonia;assembly=Nox.Avalonia"
   xmlns:noxpg="clr-namespace:Nox.Avalonia.PropertyGrid;assembly=Nox.Avalonia.PropertyGrid"
-  xmlns:conv="using:CryBits.Editor"
   RequestedThemeVariant="Dark"
 >
   <Application.Resources>
@@ -22,7 +21,6 @@
         <ResourceInclude Source="avares://CryBits.Editor/Ui/Layout/ModuleLayout.axaml" />
         <ResourceInclude Source="avares://CryBits.Editor/Ui/Lists/SearchListPane.axaml" />
       </ResourceDictionary.MergedDictionaries>
-      <conv:IndexEqualsConverter x:Key="IndexEqualsConverter" />
     </ResourceDictionary>
   </Application.Resources>
   <Application.DataTemplates>

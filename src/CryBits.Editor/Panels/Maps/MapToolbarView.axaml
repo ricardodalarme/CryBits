@@ -1,0 +1,80 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Maps.MapToolbarView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:maps="using:CryBits.Editor.Panels.Maps"
+  xmlns:nox="using:Nox.Avalonia"
+  x:DataType="maps:MapEditorViewModel"
+>
+  <Border Classes="bar" Padding="8,4">
+    <DockPanel>
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
+        <Button
+          Classes="icon"
+          AutomationProperties.Name="Zoom out"
+          Command="{Binding Canvas.ZoomOutCommand}"
+        >
+          <nox:Icon Size="12" Data="{DynamicResource NoxIconRemove}" />
+        </Button>
+        <TextBlock
+          MinWidth="40"
+          TextAlignment="Center"
+          VerticalAlignment="Center"
+          Text="{Binding Canvas.ZoomText}"
+        />
+        <Button
+          Classes="icon"
+          AutomationProperties.Name="Zoom in"
+          Command="{Binding Canvas.ZoomInCommand}"
+        >
+          <nox:Icon Size="12" Data="{DynamicResource NoxIconAdd}" />
+        </Button>
+      </StackPanel>
+      <WrapPanel ItemSpacing="4" LineSpacing="4">
+        <TextBlock
+          FontWeight="SemiBold"
+          VerticalAlignment="Center"
+          Margin="0,0,6,0"
+          Text="{Binding ActiveToolTitle}"
+        />
+        <Button
+          Content="Fit"
+          AutomationProperties.Name="Fit map"
+          Command="{Binding Canvas.FitMapCommand}"
+        />
+        <ToggleButton
+          Content="Grid"
+          AutomationProperties.Name="Show grid"
+          IsChecked="{Binding Canvas.ShowGrid, Mode=TwoWay}"
+        />
+        <ToggleButton
+          Content="Collision overlay"
+          AutomationProperties.Name="Show collision"
+          IsChecked="{Binding Canvas.ShowCollision, Mode=TwoWay}"
+        />
+        <ToggleButton
+          Content="Snap"
+          AutomationProperties.Name="Snap to grid"
+          IsChecked="{Binding SnapToGrid, Mode=TwoWay}"
+        />
+        <ToggleButton
+          Content="Lighting preview"
+          AutomationProperties.Name="Show lighting"
+          IsChecked="{Binding Canvas.ShowLighting, Mode=TwoWay}"
+        />
+        <TextBlock
+          Classes="caption"
+          VerticalAlignment="Center"
+          Margin="8,0,0,0"
+          Text="Paint flags"
+        />
+        <ComboBox
+          Width="110"
+          AutomationProperties.Name="Paint flags"
+          ItemsSource="{Binding Brush.FlagOptions}"
+          SelectedIndex="{Binding Brush.FlagsIndex, Mode=TwoWay}"
+        />
+      </WrapPanel>
+    </DockPanel>
+  </Border>
+</UserControl>

@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
@@ -33,6 +34,12 @@ public sealed class TilePickerControl : Control
         MapViewport.TilePixels
     );
 
+    /// <summary>Runs after a click chose a tile.</summary>
+    public static readonly StyledProperty<ICommand?> PickedCommandProperty = AvaloniaProperty.Register<
+        TilePickerControl,
+        ICommand?
+    >(nameof(PickedCommand));
+
     private Bitmap? _image;
 
     static TilePickerControl()
@@ -41,8 +48,12 @@ public sealed class TilePickerControl : Control
         AffectsMeasure<TilePickerControl>(ImagePathProperty);
     }
 
-    /// <summary>Raised after a click chose a tile.</summary>
-    public event EventHandler? Picked;
+    /// <inheritdoc cref="PickedCommandProperty" />
+    public ICommand? PickedCommand
+    {
+        get => GetValue(PickedCommandProperty);
+        set => SetValue(PickedCommandProperty, value);
+    }
 
     /// <inheritdoc cref="ImagePathProperty" />
     public string? ImagePath
@@ -123,7 +134,7 @@ public sealed class TilePickerControl : Control
 
         SourceX = (int)point.X / TileSize * TileSize;
         SourceY = (int)point.Y / TileSize * TileSize;
-        Picked?.Invoke(this, EventArgs.Empty);
+        PickedCommand?.Execute(null);
         e.Handled = true;
     }
 }

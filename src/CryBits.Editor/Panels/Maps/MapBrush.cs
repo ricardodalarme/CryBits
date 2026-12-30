@@ -1,5 +1,10 @@
+using System.Collections.Immutable;
 using System.Collections.ObjectModel;
+using Avalonia;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using CryBits.Content.Definitions.Tilesets;
+using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
@@ -35,10 +40,19 @@ public sealed class MapBrush : ViewModelBase
         get => _selectedPaletteIndex;
         set
         {
+            // A combo box writes -1 back while its entries are replaced.
+            if (value < 0)
+            {
+                return;
+            }
+
             if (SetProperty(ref _selectedPaletteIndex, Math.Clamp(value, 0, Math.Max(0, _palette.Count - 1))))
             {
                 Picked?.Invoke();
                 OnPropertyChanged(nameof(Image));
+                OnPropertyChanged(nameof(Summary));
+                OnPropertyChanged(nameof(Preview));
+                OnPropertyChanged(nameof(AutotileName));
             }
         }
     }
@@ -74,6 +88,7 @@ public sealed class MapBrush : ViewModelBase
             {
                 OnPropertyChanged(nameof(Entry));
                 OnPropertyChanged(nameof(Summary));
+                OnPropertyChanged(nameof(Preview));
             }
         }
     }
@@ -88,6 +103,7 @@ public sealed class MapBrush : ViewModelBase
             {
                 OnPropertyChanged(nameof(Entry));
                 OnPropertyChanged(nameof(Summary));
+                OnPropertyChanged(nameof(Preview));
             }
         }
     }
@@ -120,6 +136,74 @@ public sealed class MapBrush : ViewModelBase
         get => Math.Max(0, MapText.IndexOfChoice(FlagChoices, Flags));
         set => Flags = FlagChoices[Math.Clamp(value, 0, FlagChoices.Count - 1)];
     }
+
+    /// <summary>The autotile the brush paints with, or that it is off.</summary>
+    public string AutotileName => Entry?.Autotile?.Name ?? "Off";
+
+    /// <summary>The picture of the tile the brush paints, or <see langword="null"/>.</summary>
+    public IImage? Preview
+    {
+        get
+        {
+            var sheet = Sheet(Image);
+            var area = new PixelRect(SourceX, SourceY, TileSize, TileSize);
+            return sheet is not null && new PixelRect(sheet.PixelSize).Contains(area)
+                ? new CroppedBitmap(sheet, area)
+                : null;
+        }
+    }
+
+    internal int TileSize { get; set; } = MapViewport.TilePixels;
+
+    // A sheet lives until the brush is cleared: the inspector may still show a crop of an earlier one.
+    private readonly Dictionary<string, Bitmap> _sheets = [];
+
+    private Bitmap? Sheet(string? path)
+    {
+        if (path is null || !File.Exists(path))
+        {
+            return null;
+        }
+
+        if (!_sheets.TryGetValue(path, out var sheet))
+        {
+            _sheets[path] = sheet = new Bitmap(path);
+        }
+
+        return sheet;
+    }
+
+    /// <summary>Takes a painted tile as the brush.</summary>
+    /// <returns><see langword="false"/> when the palette offers no image for it.</returns>
+    internal bool Pick(ImmutableArray<AssetId> palette, MapTile tile)
+    {
+        if (tile.AssetIndex >= palette.Length)
+        {
+            return false;
+        }
+
+        var asset = palette[tile.AssetIndex];
+        var autotiled = (tile.Flags & TileFlags.Autotile) != 0;
+        for (var index = 0; index < _palette.Count; index++)
+        {
+            var entry = _palette[index];
+            if (entry.Asset == asset && (autotiled ? Draws(entry, tile) : entry.Autotile is null))
+            {
+                SelectedIndex = index;
+                (SourceX, SourceY) = (tile.SourceX, tile.SourceY);
+                Flags = tile.Flags & ~TileFlags.Autotile;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool Draws(MapPaletteEntry entry, MapTile tile) =>
+        entry is { Tileset: { } tileset, Autotile: { } autotile }
+        && tileset.Tiles.Any(cell =>
+            cell.SourceX == tile.SourceX && cell.SourceY == tile.SourceY && autotile.Tiles.Contains(cell.Index)
+        );
 
     /// <summary>A readable active palette summary.</summary>
     public string Summary =>
@@ -211,12 +295,18 @@ public sealed class MapBrush : ViewModelBase
             }
         }
 
-        _selectedPaletteIndex =
-            kept >= 0 ? kept : Math.Clamp(_selectedPaletteIndex, 0, Math.Max(0, _palette.Count - 1));
+        var chosen = kept >= 0 ? kept : Math.Clamp(_selectedPaletteIndex, 0, Math.Max(0, _palette.Count - 1));
+
+        // The picker lost its choice with the old entries and takes it again only when the value changes.
+        _selectedPaletteIndex = -1;
+        OnPropertyChanged(nameof(SelectedIndex));
+        _selectedPaletteIndex = chosen;
         OnPropertyChanged(nameof(SelectedIndex));
         OnPropertyChanged(nameof(Image));
         OnPropertyChanged(nameof(Entry));
         OnPropertyChanged(nameof(Summary));
+        OnPropertyChanged(nameof(Preview));
+        OnPropertyChanged(nameof(AutotileName));
 
         void AddEntry(int index, AssetId asset)
         {
@@ -231,5 +321,15 @@ public sealed class MapBrush : ViewModelBase
         }
     }
 
-    internal void Clear() => _palette.Clear();
+    internal void Clear()
+    {
+        _palette.Clear();
+        OnPropertyChanged(nameof(Preview));
+        foreach (var sheet in _sheets.Values)
+        {
+            sheet.Dispose();
+        }
+
+        _sheets.Clear();
+    }
 }

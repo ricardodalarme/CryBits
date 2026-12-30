@@ -24,20 +24,8 @@ namespace CryBits.Editor.Panels.Maps;
 /// invalidates the frame exactly once.
 /// </para>
 /// </remarks>
-public sealed class MapEditorViewModel : EditorModuleViewModel, IDisposable
+public sealed partial class MapEditorViewModel : EditorModuleViewModel, IDisposable
 {
-    private readonly ImmutableArray<string> _toolNames =
-    [
-        "Select",
-        "Paint",
-        "Erase",
-        "Collision",
-        "Attribute",
-        "Spawn",
-        "NPC",
-        "Warp",
-        "Object",
-    ];
     private readonly ImmutableArray<string> _layerNames = ["Ground", "Fringe"];
     private ImmutableArray<Diagnostic> _diagnostics = [];
     private bool _strokeHasEdit;
@@ -65,7 +53,7 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IDisposable
         Warp = new MapWarpTool(Draft);
         Placements = new MapPlacements(Draft);
         Npcs = new MapNpcPicker(Draft);
-        Inspector = new MapInspector(Draft, Brush, Attribute, Spawn, Warp, () => ActiveLayer);
+        Inspector = new MapInspector(Draft, Brush, Attribute, () => ActiveLayer);
         Spot = new MapSpotPanel(Draft, Inspector, Npcs, Placements);
         Objects = new MapObjectTool(Draft, Inspector);
         Targets = new MapTargetPicker(Draft, Warp, Objects, tool => ActiveTool = tool);
@@ -73,6 +61,11 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IDisposable
         Rules = new MapPlayRules(Draft);
         Areas = new MapAreaPanel(Draft, Warp);
         Properties = new MapPropertiesPanel(Draft, assetImages);
+
+        Layers = new MapLayers(this, Canvas.Invalidate);
+        string[] titles = ["Select", "Paint", "Erase", "Collision", "Attribute", "Spawn", "NPC", "Warp", "Object"];
+        Tools = [.. titles.Select((title, index) => new MapToolButton(this, (MapToolKind)index, title))];
+        PaintCommand = new RelayCommand(() => ActiveTool = MapToolKind.Paint);
 
         Draft.Changed += Reload;
         Draft.Staged += RaiseEditStaged;
@@ -137,14 +130,17 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IDisposable
     /// <summary>The property grid of the open map.</summary>
     public MapPropertiesPanel Properties { get; }
 
-    /// <summary>The tool picker labels.</summary>
-    public IReadOnlyList<string> ToolNames => _toolNames;
+    /// <summary>The tile layers.</summary>
+    public MapLayers Layers { get; }
 
     /// <summary>The layer list labels.</summary>
     public IReadOnlyList<string> LayerNames => _layerNames;
 
     /// <summary>The editor-only map diagnostics.</summary>
     public override IReadOnlyList<Diagnostic> EditorDiagnostics => _diagnostics;
+
+    /// <inheritdoc />
+    public override void ShowErrors(IReadOnlyList<DocumentPath> documents) => Explorer.ShowErrors(documents);
 
     /// <inheritdoc />
     public override bool Handles(DocumentPath path) => path.Kind is DocumentKind.Map or DocumentKind.MapChunk;
@@ -171,18 +167,11 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IDisposable
             {
                 Targets.Cancel();
                 // The collision tool shows the blocked tiles.
-                OnPropertyChanged(nameof(ActiveToolIndex));
+                OnToolChanged();
                 Canvas.Invalidate();
             }
         }
     } = MapToolKind.Paint;
-
-    /// <summary>The active tool index for the tool picker.</summary>
-    public int ActiveToolIndex
-    {
-        get => (int)ActiveTool;
-        set => ActiveTool = (MapToolKind)Math.Clamp(value, 0, _toolNames.Length - 1);
-    }
 
     /// <summary>The active tile layer.</summary>
     public MapTileLayer ActiveLayer
@@ -193,6 +182,7 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IDisposable
             if (SetProperty(ref field, value))
             {
                 OnPropertyChanged(nameof(ActiveLayerIndex));
+                Layers.Refresh();
                 Inspector.Refresh();
             }
         }

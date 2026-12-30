@@ -1,0 +1,49 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Maps.MapPaletteView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:maps="using:CryBits.Editor.Panels.Maps"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:rendering="using:CryBits.Editor.Rendering"
+  x:DataType="maps:MapEditorViewModel"
+>
+  <DockPanel Margin="8">
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,0,0,6">
+      <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="Tileset" />
+      <ComboBox
+        Grid.Column="1"
+        AutomationProperties.Name="Tileset palette"
+        HorizontalAlignment="Stretch"
+        ItemsSource="{Binding Brush.Entries}"
+        SelectedIndex="{Binding Brush.SelectedIndex, Mode=TwoWay}"
+      >
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="maps:MapPaletteEntry">
+            <TextBlock Text="{Binding DisplayText}" TextTrimming="CharacterEllipsis" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+    </Grid>
+    <TextBlock
+      DockPanel.Dock="Bottom"
+      Classes="caption"
+      Margin="0,4,0,0"
+      Text="{Binding Brush.Summary}"
+      TextTrimming="CharacterEllipsis"
+    />
+    <Border Background="{DynamicResource NoxSurface0Brush}" ClipToBounds="True">
+      <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+        <rendering:TilePickerControl
+          AutomationProperties.Name="Tile"
+          HorizontalAlignment="Left"
+          VerticalAlignment="Top"
+          ImagePath="{Binding Brush.Image}"
+          TileSize="{Binding Canvas.TileSize}"
+          SourceX="{Binding Brush.SourceX, Mode=TwoWay}"
+          SourceY="{Binding Brush.SourceY, Mode=TwoWay}"
+          PickedCommand="{Binding PaintCommand}"
+        />
+      </ScrollViewer>
+    </Border>
+  </DockPanel>
+</UserControl>

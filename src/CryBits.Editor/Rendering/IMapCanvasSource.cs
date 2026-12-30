@@ -41,6 +41,9 @@ public interface IMapCanvasSource
     /// <returns><see langword="true"/> when the tool produced a staged edit.</returns>
     bool ApplyToolAt(int screenX, int screenY, bool beginStroke);
 
+    /// <summary>Takes the tile under a screen point as the brush: a right click that did not drag.</summary>
+    void PickTile(int screenX, int screenY) { }
+
     /// <summary>Pan the viewport by a whole number of screen pixels.</summary>
     /// <param name="deltaX">The horizontal drag distance.</param>
     /// <param name="deltaY">The vertical drag distance.</param>

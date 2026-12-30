@@ -1,0 +1,30 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Maps.MapSpawnToolView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:maps="using:CryBits.Editor.Panels.Maps"
+  xmlns:nox="using:Nox.Avalonia"
+  x:DataType="maps:MapEditorViewModel"
+>
+  <nox:Pane Header="Spawn tool" Classes="form">
+    <StackPanel Spacing="6">
+      <nox:FormRow Label="Kind">
+        <ComboBox
+          HorizontalAlignment="Stretch"
+          AutomationProperties.Name="Spawn kind"
+          ItemsSource="{Binding Spawn.KindOptions}"
+          SelectedIndex="{Binding Spawn.KindIndex, Mode=TwoWay}"
+        />
+      </nox:FormRow>
+      <nox:FormRow Label="Facing">
+        <ComboBox
+          HorizontalAlignment="Stretch"
+          AutomationProperties.Name="Spawn facing"
+          ItemsSource="{Binding Spawn.DirectionOptions}"
+          SelectedIndex="{Binding Spawn.FacingIndex, Mode=TwoWay}"
+        />
+      </nox:FormRow>
+      <TextBlock Classes="caption" Text="{Binding Spawn.Summary}" TextWrapping="Wrap" />
+    </StackPanel>
+  </nox:Pane>
+</UserControl>

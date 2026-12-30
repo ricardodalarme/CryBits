@@ -57,6 +57,10 @@ public abstract class EditorModuleViewModel : ViewModelBase
     /// <param name="session">The session the shell owns.</param>
     public virtual void AttachSession(IProjectSession session) { }
 
+    /// <summary>Takes the documents that have an error in the problems panel, so the module can mark them.</summary>
+    /// <param name="documents">The documents. Do not raise <see cref="DiagnosticsChanged"/> from here.</param>
+    public virtual void ShowErrors(IReadOnlyList<DocumentPath> documents) { }
+
     /// <summary>Finds the document a diagnostic of this module points at.</summary>
     /// <param name="diagnostic">The diagnostic.</param>
     /// <param name="path">The document.</param>

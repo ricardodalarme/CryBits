@@ -1,0 +1,30 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Maps.MapPropertiesView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:maps="using:CryBits.Editor.Panels.Maps"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:pg="clr-namespace:Avalonia.PropertyGrid.Controls;assembly=Avalonia.PropertyGrid"
+  x:DataType="maps:MapEditorViewModel"
+>
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Spacing="4">
+      <pg:PropertyGrid
+        x:Name="MapPropertyGrid"
+        AutomationProperties.Name="Map properties"
+        DataContext="{Binding Properties.Adapter}"
+        IsTitleVisible="False"
+        IsHeaderVisible="False"
+        NameWidth="105"
+      />
+      <TextBlock
+        Classes="caption"
+        Margin="8,0"
+        Text="{Binding Rules.EnvironmentSummary}"
+        TextWrapping="Wrap"
+      />
+      <maps:MapPlayRulesView />
+      <maps:MapAreasView />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

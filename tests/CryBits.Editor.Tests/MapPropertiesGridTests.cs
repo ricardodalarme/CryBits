@@ -225,7 +225,7 @@ public sealed class MapPropertiesGridTests : IDisposable
             window.Show();
             AvaloniaTestHost.Pump();
 
-            var grid = view.FindControl<PropertyGrid>("MapPropertyGrid");
+            var grid = MapGrid(view);
             Assert.NotNull(grid);
             Assert.Equal("Map properties", AutomationProperties.GetName(grid!));
             foreach (
@@ -387,5 +387,16 @@ public sealed class MapPropertiesGridTests : IDisposable
         }
 
         return null;
+    }
+
+    // The grid lives on the second tab of the right panel.
+    private static PropertyGrid MapGrid(MapModuleView view)
+    {
+        view.GetVisualDescendants()
+            .OfType<TabControl>()
+            .Single(static tabs => AutomationProperties.GetName(tabs) == "Map properties and inspector")
+            .SelectedIndex = 1;
+        AvaloniaTestHost.Pump();
+        return view.GetVisualDescendants().OfType<PropertyGrid>().Single();
     }
 }

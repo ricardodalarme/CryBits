@@ -1,0 +1,71 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Maps.MapSelectedCellView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:maps="using:CryBits.Editor.Panels.Maps"
+  xmlns:nox="using:Nox.Avalonia"
+  x:DataType="maps:MapEditorViewModel"
+>
+  <nox:Pane Header="{Binding Inspector.CellTitle}" Classes="form">
+    <StackPanel Spacing="6" AutomationProperties.Name="Tile inspector">
+      <ItemsControl ItemsSource="{Binding Inspector.Rows}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="maps:MapCellRow">
+            <nox:FormRow Label="{Binding Label}">
+              <TextBlock VerticalAlignment="Center" Text="{Binding Value}" TextWrapping="Wrap" />
+            </nox:FormRow>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <StackPanel Spacing="4" IsVisible="{Binding Spot.HasNpcSelection}">
+        <TextBlock Classes="caption" Text="NPC respawn seconds" />
+        <TextBox
+          AutomationProperties.Name="Respawn seconds"
+          PlaceholderText="NPC default"
+          Text="{Binding Spot.SelectedRespawn, Mode=TwoWay}"
+        />
+        <TextBlock Classes="caption" Text="Area: radius, how many, how many at night" />
+        <TextBox
+          AutomationProperties.Name="Spawn radius"
+          PlaceholderText="Radius (this tile)"
+          Text="{Binding Spot.SelectedRadius, Mode=TwoWay}"
+        />
+        <TextBox
+          AutomationProperties.Name="Spawn count"
+          PlaceholderText="Count (1)"
+          Text="{Binding Spot.SelectedCount, Mode=TwoWay}"
+        />
+        <TextBox
+          AutomationProperties.Name="Night count"
+          PlaceholderText="Night count (same)"
+          Text="{Binding Spot.SelectedNightCount, Mode=TwoWay}"
+        />
+        <TextBox
+          AutomationProperties.Name="Night tile"
+          PlaceholderText="Night tile x,y (stays)"
+          Text="{Binding Spot.SelectedNightTile, Mode=TwoWay}"
+        />
+        <Button Content="Set spawning" Command="{Binding Spot.ApplyRespawnCommand}" />
+        <TextBlock Classes="caption" Text="{Binding Spot.SelectedOtherKinds}" TextWrapping="Wrap" />
+        <Button Content="Add picked NPC here" Command="{Binding Spot.AddSpawnKindCommand}" />
+        <Button Content="Only the placed NPC" Command="{Binding Spot.ClearSpawnKindsCommand}" />
+        <Button Content="Remove NPC" Command="{Binding Spot.RemoveSelectedNpcCommand}" />
+      </StackPanel>
+      <Button
+        Content="Remove warp"
+        IsVisible="{Binding Spot.HasWarpSelection}"
+        Command="{Binding Spot.RemoveSelectedWarpCommand}"
+      />
+      <Button
+        Content="Edit object's commands"
+        IsVisible="{Binding Objects.HasSelection}"
+        Command="{Binding Objects.EditSelectedCommand}"
+      />
+      <Button
+        Content="Remove object"
+        IsVisible="{Binding Objects.HasSelection}"
+        Command="{Binding Objects.RemoveSelectedCommand}"
+      />
+    </StackPanel>
+  </nox:Pane>
+</UserControl>

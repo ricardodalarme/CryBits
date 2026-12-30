@@ -285,6 +285,17 @@ public sealed class ShellValidation : ViewModelBase, IDisposable
             var location = target is { } path ? _shell.Navigator.Describe(path) : null;
             Diagnostics.Add(new DiagnosticItemViewModel(diagnostic, target, Navigate, location));
         }
+
+        DocumentPath[] errors =
+        [
+            .. Diagnostics
+                .Where(static item => item.IsError && item.Target is not null)
+                .Select(static item => item.Target!.Value),
+        ];
+        foreach (var module in _shell.Modules)
+        {
+            module.ShowErrors(errors);
+        }
     }
 
     // A module knows the sources of its own editor, which the session does not, so it answers first.

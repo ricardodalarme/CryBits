@@ -1,0 +1,51 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Maps.MapLayersView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:maps="using:CryBits.Editor.Panels.Maps"
+  xmlns:nox="using:Nox.Avalonia"
+  x:DataType="maps:MapEditorViewModel"
+>
+  <nox:Pane Header="Layers">
+    <ListBox
+      Classes="flush"
+      AutomationProperties.Name="Tile layers"
+      ItemsSource="{Binding Layers.Rows}"
+      SelectedItem="{Binding Layers.Selected, Mode=TwoWay}"
+    >
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="maps:MapLayerRow">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+            <ToggleButton
+              Classes="dockToggle"
+              Padding="2"
+              AutomationProperties.Name="{Binding ToggleName}"
+              ToolTip.Tip="{Binding ToggleName}"
+              IsChecked="{Binding IsShown, Mode=TwoWay}"
+            >
+              <Panel>
+                <nox:Icon
+                  Size="14"
+                  Data="{DynamicResource NoxIconEye}"
+                  IsVisible="{Binding IsShown}"
+                />
+                <nox:Icon
+                  Size="14"
+                  Data="{DynamicResource NoxIconEyeOff}"
+                  IsVisible="{Binding !IsShown}"
+                />
+              </Panel>
+            </ToggleButton>
+            <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Name}" />
+            <TextBlock
+              Grid.Column="2"
+              Classes="caption"
+              VerticalAlignment="Center"
+              Text="{Binding Hint}"
+            />
+          </Grid>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </nox:Pane>
+</UserControl>

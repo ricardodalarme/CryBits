@@ -1,0 +1,26 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Maps.MapBrushView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:maps="using:CryBits.Editor.Panels.Maps"
+  xmlns:nox="using:Nox.Avalonia"
+  x:DataType="maps:MapEditorViewModel"
+>
+  <nox:Pane Header="Brush" Classes="form">
+    <StackPanel Spacing="6">
+      <Border
+        Width="48"
+        Height="48"
+        HorizontalAlignment="Left"
+        Background="{DynamicResource NoxSurface0Brush}"
+      >
+        <Image Source="{Binding Brush.Preview}" RenderOptions.BitmapInterpolationMode="None" />
+      </Border>
+      <TextBlock Text="{Binding Brush.Summary}" TextWrapping="Wrap" />
+      <nox:FormRow Label="Autotile">
+        <TextBlock VerticalAlignment="Center" Text="{Binding Brush.AutotileName}" />
+      </nox:FormRow>
+      <TextBlock Classes="caption" Text="Right-click the map to pick a tile." TextWrapping="Wrap" />
+    </StackPanel>
+  </nox:Pane>
+</UserControl>

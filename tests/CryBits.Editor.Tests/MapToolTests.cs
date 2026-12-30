@@ -297,7 +297,7 @@ public sealed class MapToolTests
         Assert.True(attribute.Blocked);
         Assert.Equal(5, attribute.Light);
         Assert.Equal("trap", attribute.Trigger);
-        Assert.Contains("light 5", module.Inspector.AttributeSummary, StringComparison.Ordinal);
+        Assert.Contains(new MapCellRow("Light", "5"), module.Inspector.Rows);
         Assert.Contains("trap", module.Attribute.Summary, StringComparison.Ordinal);
 
         module.Attribute.Blocked = false;
@@ -477,20 +477,18 @@ public sealed class MapToolTests
         Assert.Equal(tile, module.Inspector.SelectedTile);
         Assert.NotNull(module.Inspector.Selection);
         Assert.Equal(1, module.Inspector.Selection!.ActivePaletteIndex);
-        Assert.Contains("palette 1", module.Inspector.GroundSummary, StringComparison.Ordinal);
+        Assert.Contains(module.Inspector.Rows, static row => row.Label == "Ground" && row.Value != "None");
 
         Assert.True(module.Tiles.SetCollision(tile, blocked: true));
-        Assert.Equal("blocked", module.Inspector.CollisionSummary);
+        Assert.Contains(new MapCellRow("Blocked", "Yes"), module.Inspector.Rows);
 
         Assert.True(module.Placements.PlaceSpawn(tile, SpawnKind.Player, Direction.Down));
-        Assert.Contains("spawn 0", module.Inspector.SpawnSummary, StringComparison.Ordinal);
+        Assert.Contains(module.Inspector.Rows, static row => row.Label == "Spawn");
 
         var npcTile = new TilePosition(4, 2);
         Assert.True(module.Placements.PlaceNpc(npcTile, MapTestData.Npc()));
         module.Inspector.SelectTile(npcTile);
-        Assert.Contains("npc", module.Inspector.NpcSummary, StringComparison.Ordinal);
-
-        Assert.Contains(module.Inspector.Lines, line => line.StartsWith("collision:", StringComparison.Ordinal));
+        Assert.Contains(module.Inspector.Rows, static row => row.Label == "NPC");
     }
 
     [Fact]

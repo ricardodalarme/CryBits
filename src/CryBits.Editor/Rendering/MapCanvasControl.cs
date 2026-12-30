@@ -17,7 +17,7 @@ namespace CryBits.Editor.Rendering;
 /// lists; the control never builds geometry and never reads a surface back to the CPU.
 /// </para>
 /// <para>
-/// Left-drag applies the active tool, the middle or right button pans, and the wheel zooms around the
+/// Left-drag applies the active tool, the middle or right button pans, a right click picks a tile, and the wheel zooms around the
 /// pointer. Pan and zoom are viewport intent only: they invalidate the frame and rebuild the draw list
 /// from cached chunk lists rather than rasterizing a zoomed bitmap.
 /// </para>
@@ -35,6 +35,7 @@ public sealed class MapCanvasControl : Control
     private bool _panning;
     private Point _panOrigin;
     private bool _toolStroke;
+    private bool _picking;
 
     /// <summary>Creates the canvas.</summary>
     public MapCanvasControl()
@@ -144,6 +145,7 @@ public sealed class MapCanvasControl : Control
         if (point.Properties.IsMiddleButtonPressed || point.Properties.IsRightButtonPressed)
         {
             _panning = true;
+            _picking = point.Properties.IsRightButtonPressed;
             _panOrigin = position;
             e.Pointer.Capture(this);
             e.Handled = true;
@@ -169,6 +171,7 @@ public sealed class MapCanvasControl : Control
             var deltaY = (int)Math.Round(position.Y - _panOrigin.Y);
             if (deltaX != 0 || deltaY != 0)
             {
+                _picking = false;
                 source.PanByScreen(deltaX, deltaY);
                 _panOrigin = position;
             }
@@ -194,6 +197,13 @@ public sealed class MapCanvasControl : Control
             return;
         }
 
+        if (_panning && _picking && Source is { } source)
+        {
+            var position = e.GetPosition(this);
+            source.PickTile((int)Math.Floor(position.X), (int)Math.Floor(position.Y));
+        }
+
+        _picking = false;
         _panning = false;
         _toolStroke = false;
         e.Pointer.Capture(null);

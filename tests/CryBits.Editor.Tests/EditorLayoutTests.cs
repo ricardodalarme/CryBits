@@ -99,7 +99,7 @@ public sealed class EditorLayoutTests
             var palette = Named<ComboBox>(view, "Tileset palette");
             Assert.Equal(module.Brush.Entries.Count, palette.ItemCount);
             var picker = Assert.Single(view.GetVisualDescendants().OfType<TilePickerControl>());
-            var layers = Named<ListBox>(view, "Layers");
+            var layers = Named<ListBox>(view, "Tile layers");
             Assert.Equal(module.LayerNames.Count, layers.ItemCount);
 
             var paint = Named<ToggleButton>(view, "Tool Paint");
@@ -133,18 +133,30 @@ public sealed class EditorLayoutTests
             Assert.NotNull(Named<Button>(view, "Delete map"));
             Assert.NotNull(filter);
 
-            var grid = Named<PropertyGrid>(view, "Map properties");
-            Assert.Same(module.Properties.Adapter, grid.DataContext);
             var tabs = Named<TabControl>(view, "Map properties and inspector");
             Assert.Equal(
-                ["Properties", "Inspector"],
+                ["Inspector", "Map properties"],
                 tabs.Items.OfType<TabItem>().Select(static tab => tab.Header?.ToString()).ToArray()
             );
+            foreach (
+                var (tool, control) in new[]
+                {
+                    (MapToolKind.Npc, "NPC"),
+                    (MapToolKind.Warp, "Warp map"),
+                    (MapToolKind.Attribute, "Attribute light"),
+                }
+            )
+            {
+                module.ActiveTool = tool;
+                AvaloniaTestHost.Pump();
+                Assert.True(Named<Control>(view, control).IsEffectivelyVisible);
+            }
+
+            module.ActiveTool = MapToolKind.Paint;
             tabs.SelectedIndex = 1;
             AvaloniaTestHost.Pump();
-            Assert.True(Named<ComboBox>(view, "NPC").IsEffectivelyVisible);
-            Assert.True(Named<ComboBox>(view, "Warp map").IsEffectivelyVisible);
-            Assert.True(Named<TextBox>(view, "Attribute light").IsEffectivelyVisible);
+            var grid = Named<PropertyGrid>(view, "Map properties");
+            Assert.Same(module.Properties.Adapter, grid.DataContext);
 
             module.Explorer.Filter = "missing";
             AvaloniaTestHost.Pump();
@@ -155,17 +167,6 @@ public sealed class EditorLayoutTests
             AvaloniaTestHost.Pump();
             Assert.Single(module.Explorer.FilteredMaps);
             Assert.Equal(1, explorer.ItemCount);
-
-            tabs.SelectedIndex = 0;
-            AvaloniaTestHost.Pump();
-            if (Environment.GetEnvironmentVariable("CRYBITS_SCREENSHOTS") is { } folder)
-            {
-                var frame = window.CaptureRenderedFrame();
-                frame?.Save(
-                    Path.Combine(folder, FormattableString.Invariant($"layout-map-{width}x{height}.png")),
-                    new Avalonia.Media.Imaging.PngBitmapEncoderOptions()
-                );
-            }
 
             window.Close();
             AvaloniaTestHost.Pump();
@@ -192,19 +193,17 @@ public sealed class EditorLayoutTests
             var select = Named<ToggleButton>(view, "Tool Select");
             var paint = Named<ToggleButton>(view, "Tool Paint");
 
-            select.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            AvaloniaTestHost.Pump();
+            Click(window, select);
             Assert.Equal(MapToolKind.Select, module.ActiveTool);
             Assert.True(select.IsChecked);
             Assert.False(paint.IsChecked);
 
-            select.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Click(window, select);
             AvaloniaTestHost.Pump();
             Assert.Equal(MapToolKind.Select, module.ActiveTool);
             Assert.True(select.IsChecked);
 
-            paint.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            AvaloniaTestHost.Pump();
+            Click(window, paint);
             Assert.Equal(MapToolKind.Paint, module.ActiveTool);
             Assert.True(paint.IsChecked);
             Assert.False(select.IsChecked);
@@ -250,6 +249,14 @@ public sealed class EditorLayoutTests
         module.Explorer.NewMapCommand.Execute(null);
         Assert.Equal(2, module.Explorer.FilteredMaps.Count);
         Assert.Contains(module.Explorer.FilteredMaps, static entry => entry.Name == "Bonus glade");
+    }
+
+    private static void Click(Window window, Control control)
+    {
+        var at = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(at, Avalonia.Input.MouseButton.Left);
+        window.MouseUp(at, Avalonia.Input.MouseButton.Left);
+        AvaloniaTestHost.Pump();
     }
 
     private static void AssertCommand(Visual root, string automationName, System.Windows.Input.ICommand expected)

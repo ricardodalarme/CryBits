@@ -77,11 +77,15 @@ public sealed class MapCanvasSceneBuilder
     /// <exception cref="ArgumentNullException"><paramref name="map"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">The camera has a non-positive zoom or viewport.</exception>
     /// <param name="overlay">Markers and characters drawn over the tiles.</param>
+    /// <param name="showGround">Whether the ground layer is drawn.</param>
+    /// <param name="showFringe">Whether the fringe layer is drawn.</param>
     public MapCanvasFrame Build(
         MapContent map,
         ContentRevision revision,
         CameraView camera,
-        IEnumerable<DrawCommand>? overlay = null
+        IEnumerable<DrawCommand>? overlay = null,
+        bool showGround = true,
+        bool showFringe = true
     )
     {
         ValidateCamera(camera);
@@ -108,12 +112,12 @@ public sealed class MapCanvasSceneBuilder
             layers.Add(Chunks.GetChunk(map, revision, requested[index]));
         }
 
-        for (var index = 0; index < layers.Count; index++)
+        for (var index = 0; showGround && index < layers.Count; index++)
         {
             builder.AddRange(layers[index].Ground);
         }
 
-        for (var index = 0; index < layers.Count; index++)
+        for (var index = 0; showFringe && index < layers.Count; index++)
         {
             builder.AddRange(layers[index].Fringe);
         }
