@@ -7,7 +7,7 @@
   xmlns:rules="using:CryBits.Editor.Panels.Rules"
   x:DataType="rules:RulesEditorViewModel"
 >
-  <layout:ModuleLayout LeftWidth="180" RightWidth="270">
+  <layout:ModuleLayout LeftWidth="180" RightWidth="270" ShowsRight="{Binding Settings.ShowsCombat}">
     <layout:ModuleLayout.Left>
       <rules:RuleGroupListView />
     </layout:ModuleLayout.Left>
@@ -44,8 +44,8 @@
         <rules:RuleSettingsView />
         <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
           <StackPanel>
-            <rules:DamageFormulaView />
-            <rules:LevelCurvesView />
+            <rules:DamageFormulaView IsVisible="{Binding Settings.ShowsCombat}" />
+            <rules:LevelCurvesView IsVisible="{Binding Settings.ShowsLevels}" />
           </StackPanel>
         </ScrollViewer>
       </Grid>

@@ -13,7 +13,12 @@
       <Grid ColumnDefinitions="*,120,64" ColumnSpacing="6" Margin="0,2">
         <StackPanel VerticalAlignment="Center">
           <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
-          <TextBlock Classes="caption" Text="{Binding Hint}" IsVisible="{Binding HasHint}" />
+          <TextBlock
+            Classes="caption"
+            Text="{Binding Hint}"
+            TextWrapping="Wrap"
+            IsVisible="{Binding HasHint}"
+          />
         </StackPanel>
         <properties:WholeNumberField
           Grid.Column="1"
@@ -52,7 +57,7 @@
     </DataTemplate>
   </UserControl.DataTemplates>
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-    <ItemsControl ItemsSource="{Binding Settings.Shown}">
+    <ItemsControl ItemsSource="{Binding Settings.Page}">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="rules:RuleGroup">
           <nox:Pane

@@ -37,21 +37,5 @@
         </DockPanel>
       </Grid>
     </nox:Pane>
-    <nox:Pane Header="Damage by level" Classes="form">
-      <StackPanel Spacing="4">
-        <rules:FormulaCurveControl
-          Height="90"
-          AutomationProperties.Name="Damage formula graph"
-          Stroke="{DynamicResource NoxAccentBrush}"
-          Points="{Binding Tester.CurvePoints}"
-        />
-        <TextBlock
-          Classes="caption"
-          TextWrapping="Wrap"
-          AutomationProperties.Name="Damage formula graph summary"
-          Text="{Binding Tester.CurveSummary}"
-        />
-      </StackPanel>
-    </nox:Pane>
   </StackPanel>
 </UserControl>

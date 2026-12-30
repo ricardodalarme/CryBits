@@ -1,5 +1,7 @@
 using System.Globalization;
+using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.VisualTree;
 using CryBits.Content.Formulas;
 using CryBits.Editor.Panels.Agent;
 using CryBits.Editor.Panels.Rules;
@@ -92,6 +94,42 @@ public sealed class RulesFormulaToolsTests : IDisposable
             shell.SelectedModule = rules;
             AvaloniaTestHost.Pump();
 
+            // Each group shows its own settings and the tools that belong to it.
+            var view = window.GetVisualDescendants().OfType<RulesModuleView>().Single();
+            bool OnScreen<T>()
+                where T : Control => view.GetVisualDescendants().OfType<T>().Any(c => c.IsEffectivelyVisible);
+            void Show(string name, string filter = "")
+            {
+                rules.Settings.Selected = rules.Settings.Groups.Single(g => g.Name == name);
+                rules.Settings.Filter = filter;
+                AvaloniaTestHost.Pump();
+                Screenshot(window, filter.Length > 0 ? "rules-filter" : $"rules-{name}");
+            }
+
+            rules.Formula.Input = "strenght * 3";
+            Show("Levels");
+            Assert.Equal(["Levels"], rules.Settings.Page.Select(g => g.Name));
+            Assert.True(OnScreen<LevelCurvesView>());
+            Assert.False(OnScreen<DamageFormulaView>());
+            Assert.False(OnScreen<FormulaTesterView>());
+
+            Show("Death");
+            Assert.False(OnScreen<LevelCurvesView>());
+            Assert.False(OnScreen<DamageFormulaView>());
+            Assert.False(OnScreen<HitPreviewView>());
+
+            Show("Death", "damage");
+            Assert.Contains(rules.Settings.Page, g => g.Name == "Combat");
+            Assert.False(OnScreen<DamageFormulaView>());
+            Assert.False(OnScreen<FormulaTesterView>());
+
+            Show("Combat");
+            Assert.True(OnScreen<DamageFormulaView>());
+            Assert.True(OnScreen<FormulaTesterView>());
+            Assert.True(OnScreen<HitPreviewView>());
+            Assert.False(OnScreen<LevelCurvesView>());
+            Assert.Equal("strenght * 3", rules.Formula.Input);
+
             // Unknown name error reports immediately and does not stage.
             rules.Formula.Input = "strenght * 2";
             Assert.True(rules.Formula.HasError);
@@ -147,4 +185,13 @@ public sealed class RulesFormulaToolsTests : IDisposable
             Assert.Equal("base + level * 4 + party.size * 2", reopened.Rules.Combat.DamageFormula);
             window.Close();
         });
+
+    private static void Screenshot(ShellWindow window, string name)
+    {
+        var frame = window.CaptureRenderedFrame();
+        if (Environment.GetEnvironmentVariable("CRYBITS_SCREENSHOTS") is { } folder)
+        {
+            frame?.Save(Path.Combine(folder, $"{name}.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+        }
+    }
 }

@@ -38,7 +38,14 @@ public sealed class ModuleLayout : TemplatedControl
         265
     );
 
+    /// <summary>Whether the inspector is on screen; a hidden one takes no room.</summary>
+    public static readonly StyledProperty<bool> ShowsRightProperty = AvaloniaProperty.Register<ModuleLayout, bool>(
+        nameof(ShowsRight),
+        true
+    );
+
     private Grid? _grid;
+    private Border? _rightPanel;
     private GridSplitter? _leftSplitter;
     private GridSplitter? _rightSplitter;
 
@@ -49,6 +56,7 @@ public sealed class ModuleLayout : TemplatedControl
         _grid = e.NameScope.Find<Grid>("PART_Grid");
         _leftSplitter = e.NameScope.Find<GridSplitter>("PART_LeftSplitter");
         _rightSplitter = e.NameScope.Find<GridSplitter>("PART_RightSplitter");
+        _rightPanel = e.NameScope.Find<Border>("PART_Right");
         SizeLeft();
         SizeRight();
     }
@@ -62,7 +70,11 @@ public sealed class ModuleLayout : TemplatedControl
         {
             SizeLeft();
         }
-        else if (change.Property == RightProperty || change.Property == RightWidthProperty)
+        else if (
+            change.Property == RightProperty
+            || change.Property == RightWidthProperty
+            || change.Property == ShowsRightProperty
+        )
         {
             SizeRight();
         }
@@ -70,7 +82,11 @@ public sealed class ModuleLayout : TemplatedControl
 
     private void SizeLeft() => Size(0, Left, LeftWidth, _leftSplitter);
 
-    private void SizeRight() => Size(4, Right, RightWidth, _rightSplitter);
+    private void SizeRight()
+    {
+        _rightPanel?.IsVisible = ShowsRight;
+        Size(4, ShowsRight ? Right : null, RightWidth, _rightSplitter);
+    }
 
     private void Size(int column, Control? content, double width, GridSplitter? splitter)
     {
@@ -98,6 +114,13 @@ public sealed class ModuleLayout : TemplatedControl
     {
         get => GetValue(RightProperty);
         set => SetValue(RightProperty, value);
+    }
+
+    /// <inheritdoc cref="ShowsRightProperty" />
+    public bool ShowsRight
+    {
+        get => GetValue(ShowsRightProperty);
+        set => SetValue(ShowsRightProperty, value);
     }
 
     /// <inheritdoc cref="LeftWidthProperty" />

@@ -7,60 +7,78 @@
   xmlns:rules="using:CryBits.Editor.Panels.Rules"
   x:DataType="rules:RulesEditorViewModel"
 >
-  <nox:Pane Header="Formula" Classes="form">
-    <nox:Pane.Actions>
-      <nox:Badge Kind="Success" Value="Valid" IsVisible="{Binding !Formula.HasError}" />
-    </nox:Pane.Actions>
-    <StackPanel Spacing="8">
-      <TextBox
-        AutomationProperties.Name="Damage formula"
-        PlaceholderText="Empty: use the numbers"
-        TextWrapping="Wrap"
-        Text="{Binding Formula.Input}"
-        behaviors:CommitOnEnterOrLeave.Command="{Binding Formula.ApplyCommand}"
-        behaviors:FocusAtEndWhen.Changed="{Binding Formula.Insertions}"
-      />
-      <DockPanel>
-        <Button
-          DockPanel.Dock="Right"
-          VerticalAlignment="Top"
-          Classes="accent"
-          Content="Apply"
-          AutomationProperties.Name="Apply damage formula"
-          Command="{Binding Formula.ApplyCommand}"
+  <StackPanel>
+    <nox:Pane Header="Formula" Classes="form">
+      <nox:Pane.Actions>
+        <nox:Badge Kind="Success" Value="Valid" IsVisible="{Binding !Formula.HasError}" />
+      </nox:Pane.Actions>
+      <StackPanel Spacing="8">
+        <TextBox
+          AutomationProperties.Name="Damage formula"
+          PlaceholderText="Empty: use the numbers"
+          TextWrapping="Wrap"
+          Text="{Binding Formula.Input}"
+          behaviors:CommitOnEnterOrLeave.Command="{Binding Formula.ApplyCommand}"
+          behaviors:FocusAtEndWhen.Changed="{Binding Formula.Insertions}"
         />
-        <ItemsControl ItemsSource="{Binding Formula.Completions}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <WrapPanel />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="rules:FormulaChip">
-              <Button
-                Margin="0,0,4,4"
-                Padding="6,2"
-                ToolTip.Tip="{Binding Description}"
-                AutomationProperties.Name="{Binding Name}"
-                Command="{Binding InsertCommand}"
-              >
-                <TextBlock Text="{Binding Name}" />
-              </Button>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </DockPanel>
-      <TextBlock
-        Text="{Binding Formula.ErrorMessage}"
-        IsVisible="{Binding Formula.HasError}"
-        Foreground="{DynamicResource NoxErrorBrush}"
-        TextWrapping="Wrap"
-      />
-      <TextBlock
-        Classes="caption"
-        TextWrapping="Wrap"
-        Text="Reads base, level, strength, target.endurance, party.size, var.* and world.*"
-      />
-    </StackPanel>
-  </nox:Pane>
+        <DockPanel>
+          <Button
+            DockPanel.Dock="Right"
+            VerticalAlignment="Top"
+            Classes="accent"
+            Content="Apply"
+            AutomationProperties.Name="Apply damage formula"
+            Command="{Binding Formula.ApplyCommand}"
+          />
+          <ItemsControl ItemsSource="{Binding Formula.Completions}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="rules:FormulaChip">
+                <Button
+                  Margin="0,0,4,4"
+                  Padding="6,2"
+                  ToolTip.Tip="{Binding Description}"
+                  AutomationProperties.Name="{Binding Name}"
+                  Command="{Binding InsertCommand}"
+                >
+                  <TextBlock Text="{Binding Name}" />
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </DockPanel>
+        <TextBlock
+          Text="{Binding Formula.ErrorMessage}"
+          IsVisible="{Binding Formula.HasError}"
+          Foreground="{DynamicResource NoxErrorBrush}"
+          TextWrapping="Wrap"
+        />
+        <TextBlock
+          Classes="caption"
+          TextWrapping="Wrap"
+          Text="Reads base, level, strength, target.endurance, party.size, var.* and world.*"
+        />
+      </StackPanel>
+    </nox:Pane>
+    <nox:Pane Header="Damage by level" Classes="form">
+      <StackPanel Spacing="4">
+        <rules:FormulaCurveControl
+          Height="90"
+          AutomationProperties.Name="Damage formula graph"
+          Stroke="{DynamicResource NoxAccentBrush}"
+          Points="{Binding Tester.CurvePoints}"
+        />
+        <TextBlock
+          Classes="caption"
+          TextWrapping="Wrap"
+          AutomationProperties.Name="Damage formula graph summary"
+          Text="{Binding Tester.CurveSummary}"
+        />
+      </StackPanel>
+    </nox:Pane>
+  </StackPanel>
 </UserControl>

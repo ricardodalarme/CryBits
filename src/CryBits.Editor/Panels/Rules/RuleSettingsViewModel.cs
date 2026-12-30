@@ -12,6 +12,7 @@ public sealed class RuleSettingsViewModel : ViewModelBase
         Shown = Groups;
         Fields = [.. Groups.SelectMany(static group => group.Fields)];
         Selected = Groups[0];
+        Page = [Selected];
     }
 
     /// <summary>The groups of the game.</summary>
@@ -27,6 +28,19 @@ public sealed class RuleSettingsViewModel : ViewModelBase
         private set => SetProperty(ref field, value);
     }
 
+    /// <summary>The groups on screen: the picked one, or every match while a filter is typed.</summary>
+    public IReadOnlyList<RuleGroup> Page
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    }
+
+    /// <summary>Whether the damage formula and its tools belong on screen.</summary>
+    public bool ShowsCombat => Shows(RuleCatalog.Combat);
+
+    /// <summary>Whether the experience curve belongs on screen.</summary>
+    public bool ShowsLevels => Shows(RuleCatalog.Levels);
+
     /// <summary>Narrows the settings by name.</summary>
     public string Filter
     {
@@ -41,6 +55,9 @@ public sealed class RuleSettingsViewModel : ViewModelBase
                 }
 
                 Shown = [.. Groups.Where(static group => group.HasShown)];
+                ShowPage();
+                // The list drops its selection when the picked group is filtered out.
+                OnPropertyChanged(nameof(Selected));
             }
         }
     } = string.Empty;
@@ -56,8 +73,23 @@ public sealed class RuleSettingsViewModel : ViewModelBase
             {
                 old?.IsSelected = false;
                 value.IsSelected = true;
+                ShowPage();
             }
         }
+    }
+
+    private bool Shows(string group) => string.IsNullOrWhiteSpace(Filter) && Selected?.Name == group;
+
+    private void ShowPage()
+    {
+        if (Selected is null)
+        {
+            return;
+        }
+
+        Page = string.IsNullOrWhiteSpace(Filter) ? [Selected] : Shown;
+        OnPropertyChanged(nameof(ShowsCombat));
+        OnPropertyChanged(nameof(ShowsLevels));
     }
 
     internal void Load(GameRules rules)
