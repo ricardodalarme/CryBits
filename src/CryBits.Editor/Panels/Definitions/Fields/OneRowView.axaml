@@ -6,7 +6,7 @@
   x:DataType="fields:ListRowViewModel"
 >
   <StackPanel Spacing="4">
-    <fields:RowActionsView HorizontalAlignment="Right" />
+    <fields:RowActionsView HorizontalAlignment="Right" IsVisible="{Binding ShowsActions}" />
     <ItemsControl ItemsSource="{Binding Cells}">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="fields:ListCell">

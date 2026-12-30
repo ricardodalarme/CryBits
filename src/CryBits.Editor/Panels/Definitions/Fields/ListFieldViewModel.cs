@@ -82,6 +82,9 @@ internal sealed partial class ListFieldViewModel : FieldViewModel
         }
     }
 
+    /// <summary>Whether another view moves and removes the rows of this list.</summary>
+    public bool ActionsElsewhere { get; set; }
+
     /// <summary>The column headers of a table.</summary>
     public IReadOnlyList<ListCell> Header => IsTable && Rows.Count > 0 && Columns.Count > 1 ? Rows[0].Cells : [];
 

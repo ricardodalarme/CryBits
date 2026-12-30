@@ -30,7 +30,8 @@ internal static class EffectTimeline
     internal static List<TimelineClip> Clips(
         VisualEffectDefinition effect,
         Func<AssetId, string> file,
-        Action<double> seek,
+        EffectPartId? selected,
+        Action<EffectPartId, double> pick,
         Action<EffectTiming> retime
     )
     {
@@ -64,7 +65,15 @@ internal static class EffectTimeline
                         )
                     )
             );
-        void Add(string name, string label, int start, int length, TimelineTone tone, TimelineEdit? edit = null) =>
+        void Add(
+            EffectPartId part,
+            string name,
+            string label,
+            int start,
+            int length,
+            TimelineTone tone,
+            TimelineEdit? edit = null
+        ) =>
             clips.Add(
                 new TimelineClip(
                     name,
@@ -73,8 +82,8 @@ internal static class EffectTimeline
                     length,
                     FormattableString.Invariant($"{start}–{start + length} ms"),
                     tone,
-                    false,
-                    new RelayCommand(() => seek(start))
+                    part == selected,
+                    new RelayCommand(() => pick(part, start))
                 )
                 {
                     Edit = edit,
@@ -85,6 +94,7 @@ internal static class EffectTimeline
         {
             var picture = effect.Pictures[index];
             Add(
+                new(EffectPartKind.Picture, index),
                 FormattableString.Invariant($"Picture {index + 1}"),
                 FormattableString.Invariant($"{file(picture.Picture)} {picture.Columns}×{picture.Rows}"),
                 picture.StartMs,
@@ -106,6 +116,7 @@ internal static class EffectTimeline
         {
             var group = effect.Particles[index];
             Add(
+                new(EffectPartKind.Particles, index),
                 FormattableString.Invariant($"Particles {index + 1}"),
                 FormattableString.Invariant($"{group.Count} · emit {group.EmitMs} ms"),
                 group.StartMs,
@@ -128,6 +139,7 @@ internal static class EffectTimeline
         if (effect.Sound is { } sound)
         {
             Add(
+                new(EffectPartKind.Sound),
                 "Sound",
                 file(sound),
                 effect.SoundDelayMs,
@@ -140,6 +152,7 @@ internal static class EffectTimeline
         if (effect.HitStopMs > 0)
         {
             Add(
+                new(EffectPartKind.Hit),
                 "Hit stop",
                 FormattableString.Invariant($"stop {effect.HitStopMs} ms"),
                 0,
@@ -152,6 +165,7 @@ internal static class EffectTimeline
         if (effect.VictimFlashMs > 0)
         {
             Add(
+                new(EffectPartKind.Hit),
                 "Character flash",
                 "character flashes",
                 0,
@@ -163,12 +177,20 @@ internal static class EffectTimeline
 
         if (effect.PushPixels > 0)
         {
-            Add("Push", FormattableString.Invariant($"push {effect.PushPixels} px"), 0, 0, default);
+            Add(
+                new(EffectPartKind.Hit),
+                "Push",
+                FormattableString.Invariant($"push {effect.PushPixels} px"),
+                0,
+                0,
+                default
+            );
         }
 
         if (effect.LightRadius > 0)
         {
             Add(
+                new(EffectPartKind.Light),
                 "Light",
                 FormattableString.Invariant($"r {effect.LightRadius}{(effect.LightFlickers ? ", flicker" : "")}"),
                 effect.LightStartMs,
@@ -181,6 +203,7 @@ internal static class EffectTimeline
         if (effect.ShakePixels > 0)
         {
             Add(
+                new(EffectPartKind.Screen),
                 "Shake",
                 FormattableString.Invariant($"shake {effect.ShakePixels} px"),
                 0,
@@ -192,7 +215,15 @@ internal static class EffectTimeline
 
         if (effect.FlashOpacity > 0)
         {
-            Add("Flash", "flash", 0, effect.FlashMs, TimelineTone.Error, Timing(null, 0, null, 0, "FlashMs", 80, 1000));
+            Add(
+                new(EffectPartKind.Screen),
+                "Flash",
+                "flash",
+                0,
+                effect.FlashMs,
+                TimelineTone.Error,
+                Timing(null, 0, null, 0, "FlashMs", 80, 1000)
+            );
         }
 
         return clips;

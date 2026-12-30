@@ -183,6 +183,23 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
     /// <summary>Who uses the effect.</summary>
     public IReadOnlyList<string> UsedBy { get; private set; } = [];
 
+    /// <summary>The part being edited, marked on the time line.</summary>
+    internal EffectPartId? Selected
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                field = value;
+                Describe();
+            }
+        }
+    }
+
+    /// <summary>Chooses a part, set by the editor that owns the part list.</summary>
+    internal Action<EffectPartId>? Pick { get; set; }
+
     /// <summary>Writes a part's new time, set by the editor that owns the form.</summary>
     internal Action<EffectTiming>? Write { get; set; }
 
@@ -376,7 +393,17 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
             CostText = Cost(effect);
             Notes = string.Join(" ", NotesOf(effect));
             var whole = EffectScene.LengthMs(effect, EffectPlayAs.Once);
-            Parts = EffectTimeline.Clips(effect, id => _images.NameOf(id) ?? "Missing file", ms => Time = ms, Retime);
+            Parts = EffectTimeline.Clips(
+                effect,
+                id => _images.NameOf(id) ?? "Missing file",
+                Selected,
+                (part, ms) =>
+                {
+                    Time = ms;
+                    Pick?.Invoke(part);
+                },
+                Retime
+            );
             Timeline.Show(EffectTimeline.Tracks(Parts, whole), whole, EffectTimeline.Seconds);
             UsedBy = UsersOf(_game, effect);
         }

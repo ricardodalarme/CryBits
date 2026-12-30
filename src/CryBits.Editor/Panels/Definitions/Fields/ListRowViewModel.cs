@@ -2,9 +2,12 @@ namespace CryBits.Editor.Panels.Definitions.Fields;
 
 internal sealed class ListRowViewModel : ViewModelBase
 {
+    private readonly ListFieldViewModel _list;
+
     public ListRowViewModel(ListFieldViewModel list, int index)
     {
         Index = index;
+        _list = list;
         MoveUpCommand = new RelayCommand(() => list.Move(index, -1), () => index > 0);
         MoveDownCommand = new RelayCommand(() => list.Move(index, 1), () => index < list.Count - 1);
         RemoveCommand = new RelayCommand(() => list.Remove(index));
@@ -18,6 +21,8 @@ internal sealed class ListRowViewModel : ViewModelBase
     }
 
     public int Index { get; }
+
+    public bool ShowsActions => !_list.ActionsElsewhere;
 
     public int Number => Index + 1;
 

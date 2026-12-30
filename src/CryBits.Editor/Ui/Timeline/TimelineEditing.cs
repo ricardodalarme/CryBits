@@ -34,6 +34,7 @@ internal sealed class TimelineEditing
         view.AddHandler(InputElement.PointerMovedEvent, OnMoved, RoutingStrategies.Bubble, handledEventsToo: true);
         view.AddHandler(InputElement.PointerReleasedEvent, OnReleased, RoutingStrategies.Tunnel);
         view.AddHandler(InputElement.KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
+        view.AddHandler(Button.ClickEvent, OnClick, RoutingStrategies.Bubble, handledEventsToo: true);
         view.LayoutUpdated += (_, _) => Refocus();
     }
 
@@ -128,6 +129,15 @@ internal sealed class TimelineEditing
         }
     }
 
+    // Choosing another part builds the clips anew, like a change does.
+    private void OnClick(object? sender, RoutedEventArgs e)
+    {
+        if (ClipButton(e.Source) is { DataContext: TimelineClip { IsSelected: false } clip })
+        {
+            _refocus = clip.Name;
+        }
+    }
+
     private void Write(TimelineClip clip, double start, double length)
     {
         if (clip.Edit is not { } edit || (start == clip.Start && length == clip.Length))
@@ -153,6 +163,8 @@ internal sealed class TimelineEditing
             .FirstOrDefault(found => found.DataContext is TimelineClip clip && clip.Name == name);
         if (button is { IsFocused: false })
         {
+            // Once only: a later layout must not take the keyboard from a field.
+            _refocus = null;
             Dispatcher.UIThread.Post(() => button.Focus(NavigationMethod.Directional));
         }
     }

@@ -44,6 +44,9 @@
     <DataTemplate DataType="screen:FormBodyViewModel">
       <screen:FormBodyView />
     </DataTemplate>
+    <DataTemplate DataType="effects:EffectPartsViewModel">
+      <effects:EffectPartsView />
+    </DataTemplate>
     <DataTemplate DataType="screen:FormInspectorViewModel">
       <screen:FormInspectorView />
     </DataTemplate>

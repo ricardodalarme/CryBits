@@ -1,6 +1,5 @@
 using CryBits.Content.Definitions;
 using CryBits.Editor.Panels.Definitions.Forms;
-using CryBits.Editor.Panels.Definitions.Screen;
 using CryBits.Editor.Panels.Effects;
 
 namespace CryBits.Editor.Panels.Definitions.Kinds;
@@ -15,11 +14,15 @@ internal sealed class VisualEffectDefinitionEditor : FormDefinitionEditor
             () => (context.Draft(), Form.Record as VisualEffectDefinition),
             context.Images
         );
-        _inspector = new FormInspectorViewModel(Fields, Side);
+        _inspector = new EffectPartsViewModel(Form, Fields, Side, context.AssetName, context.UndoGroup);
+        _inspector.SelectionChanged += part => Preview.Selected = part;
+        Preview.Pick = _inspector.Select;
         Preview.Write = Retime;
     }
 
-    private readonly FormInspectorViewModel _inspector;
+    private readonly EffectPartsViewModel _inspector;
+
+    public override bool CanFilter => false;
 
     public EffectPreviewViewModel Preview { get; }
 
@@ -28,6 +31,12 @@ internal sealed class VisualEffectDefinitionEditor : FormDefinitionEditor
     public override object Inspector => _inspector;
 
     public override double InspectorWidth => 380;
+
+    public override void Dispose()
+    {
+        _inspector.Dispose();
+        base.Dispose();
+    }
 
     // Only what changed is written, so one drag is one step to undo.
     private void Retime(EffectTiming timing)

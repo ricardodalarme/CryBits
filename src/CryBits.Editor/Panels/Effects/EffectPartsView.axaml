@@ -1,0 +1,101 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Effects.EffectPartsView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:effects="using:CryBits.Editor.Panels.Effects"
+  xmlns:screen="using:CryBits.Editor.Panels.Definitions.Screen"
+  xmlns:controls="using:CryBits.Editor.Ui.Controls"
+  x:DataType="effects:EffectPartsViewModel"
+>
+  <UserControl.Styles>
+    <Style Selector="ItemsControl.parts Button">
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Height" Value="24" />
+    </Style>
+  </UserControl.Styles>
+  <Grid RowDefinitions="Auto,Auto,*,Auto">
+    <Border Classes="sectionHeader">
+      <DockPanel>
+        <controls:AddMenuView DockPanel.Dock="Right" DataContext="{Binding AddMenu}" />
+        <TextBlock Classes="heading" VerticalAlignment="Center" Text="Parts" />
+      </DockPanel>
+    </Border>
+    <StackPanel Grid.Row="1">
+      <TextBlock
+        Margin="8,6"
+        Classes="caption"
+        TextWrapping="Wrap"
+        Text="This effect has no parts yet. Use Add."
+        IsVisible="{Binding IsEmpty}"
+      />
+      <ItemsControl
+        Classes="parts"
+        AutomationProperties.Name="Effect parts"
+        ItemsSource="{Binding Rows}"
+      >
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="effects:EffectPartRow">
+            <Border Classes="row" Classes.selected="{Binding IsSelected}">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2">
+                  <Button
+                    Classes="flat"
+                    Content="↑"
+                    AutomationProperties.Name="{Binding UpName}"
+                    Command="{Binding MoveUpCommand}"
+                    IsVisible="{Binding IsRow}"
+                    IsEnabled="{Binding CanMoveUp}"
+                  />
+                  <Button
+                    Classes="flat"
+                    Content="↓"
+                    AutomationProperties.Name="{Binding DownName}"
+                    Command="{Binding MoveDownCommand}"
+                    IsVisible="{Binding IsRow}"
+                    IsEnabled="{Binding CanMoveDown}"
+                  />
+                  <Button
+                    Classes="flat"
+                    Content="✕"
+                    AutomationProperties.Name="{Binding RemoveName}"
+                    Command="{Binding RemoveCommand}"
+                  />
+                </StackPanel>
+                <Button
+                  Classes="flat"
+                  HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Stretch"
+                  AutomationProperties.Name="{Binding SelectName}"
+                  Command="{Binding SelectCommand}"
+                >
+                  <DockPanel>
+                    <TextBlock
+                      DockPanel.Dock="Right"
+                      Classes="caption"
+                      VerticalAlignment="Center"
+                      Text="{Binding Summary}"
+                    />
+                    <TextBlock Text="{Binding Title}" />
+                  </DockPanel>
+                </Button>
+              </DockPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+    <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel>
+        <screen:FormSectionView
+          DataContext="{Binding Part}"
+          IsVisible="{Binding $parent[StackPanel].((effects:EffectPartsViewModel)DataContext).Part, Converter={x:Static ObjectConverters.IsNotNull}}"
+        />
+        <screen:FormSectionView
+          DataContext="{Binding Whole}"
+          IsVisible="{Binding $parent[StackPanel].((effects:EffectPartsViewModel)DataContext).Whole, Converter={x:Static ObjectConverters.IsNotNull}}"
+        />
+      </StackPanel>
+    </ScrollViewer>
+    <ContentControl Grid.Row="3" MaxHeight="90" Content="{Binding Side}" />
+  </Grid>
+</UserControl>
