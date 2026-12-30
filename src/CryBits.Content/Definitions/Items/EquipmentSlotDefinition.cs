@@ -52,7 +52,11 @@ public sealed record EquipmentSlotDefinition : Definition<EquipmentSlotDefinitio
     public int RequiredLevel { get; init; }
 
     /// <summary>The stat key the slot requires, or <see langword="null"/> when it requires no stat.</summary>
-    public string? RequiredStatKey { get; init; }
+    public string? RequiredStatKey
+    {
+        get;
+        init => field = string.IsNullOrWhiteSpace(value) ? null : value;
+    }
 
     /// <summary>The minimum effective value of <see cref="RequiredStatKey"/>, when one is named.</summary>
     public int RequiredStatValue { get; init; }

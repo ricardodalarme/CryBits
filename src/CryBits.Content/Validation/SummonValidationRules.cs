@@ -17,17 +17,8 @@ internal static class SummonValidationRules
                     source
                 );
 
-            if (summon.Npc.IsEmpty || !context.Definitions.Npcs.TryGet(summon.Npc, out var npc))
-            {
-                context.Error(
-                    ValidationCodes.MissingNpc,
-                    FormattableString.Invariant(
-                        $"Summon '{summon.Id.Value:D}' needs an npc: choose the NPC template it looks like and attacks with."
-                    ),
-                    source
-                );
-            }
-            else if (npc.Unattackable)
+            // A summon without an NPC, or with a deleted one, is reported with every other broken reference.
+            if (context.Definitions.Npcs.TryGet(summon.Npc, out var npc) && npc.Unattackable)
             {
                 context.Error(
                     ValidationCodes.InvalidDefinition,
