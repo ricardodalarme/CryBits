@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
@@ -28,7 +29,6 @@ public readonly struct ContentHash : IEquatable<ContentHash>
     public const int Size = 32;
 
     private const int HexLength = Size * 2;
-    private const string HexDigits = "0123456789abcdef";
 
     private readonly ulong _w0;
     private readonly ulong _w1;
@@ -87,16 +87,9 @@ public readonly struct ContentHash : IEquatable<ContentHash>
         }
 
         Span<byte> digest = stackalloc byte[Size];
-        for (var i = 0; i < Size; i++)
+        if (Convert.FromHexString(hex, digest, out _, out var written) != OperationStatus.Done || written != Size)
         {
-            var high = HexValue(hex[i * 2]);
-            var low = HexValue(hex[(i * 2) + 1]);
-            if (high < 0 || low < 0)
-            {
-                throw new FormatException("A content hash must contain only hexadecimal characters.");
-            }
-
-            digest[i] = (byte)((high << 4) | low);
+            throw new FormatException("A content hash must contain only hexadecimal characters.");
         }
 
         return FromDigest(digest);
@@ -124,15 +117,7 @@ public readonly struct ContentHash : IEquatable<ContentHash>
     {
         Span<byte> digest = stackalloc byte[Size];
         WriteTo(digest);
-
-        Span<char> text = stackalloc char[HexLength];
-        for (var i = 0; i < Size; i++)
-        {
-            text[i * 2] = HexDigits[digest[i] >> 4];
-            text[(i * 2) + 1] = HexDigits[digest[i] & 0x0F];
-        }
-
-        return new string(text);
+        return Convert.ToHexStringLower(digest);
     }
 
     /// <summary>Combines two identities into one independent identity.</summary>
@@ -184,14 +169,4 @@ public readonly struct ContentHash : IEquatable<ContentHash>
             BinaryPrimitives.ReadUInt64LittleEndian(digest[16..]),
             BinaryPrimitives.ReadUInt64LittleEndian(digest[24..])
         );
-
-    /// <summary>Decodes one hexadecimal character, or returns -1 when it is not a hex digit.</summary>
-    private static int HexValue(char value) =>
-        value switch
-        {
-            >= '0' and <= '9' => value - '0',
-            >= 'a' and <= 'f' => value - 'a' + 10,
-            >= 'A' and <= 'F' => value - 'A' + 10,
-            _ => -1,
-        };
 }

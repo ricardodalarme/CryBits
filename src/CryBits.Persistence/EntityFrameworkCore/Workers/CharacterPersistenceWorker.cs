@@ -962,7 +962,7 @@ public sealed class CharacterPersistenceWorker : IDisposable
             ? incoming
             : new CharacterSnapshotWorkItem(incoming.CharacterId, incoming.Snapshot, waiting.Priority);
 
-    private static DateTimeOffset? Latest(params DateTimeOffset?[] values)
+    private static DateTimeOffset? Latest(params ReadOnlySpan<DateTimeOffset?> values)
     {
         DateTimeOffset? latest = null;
         foreach (var value in values)
