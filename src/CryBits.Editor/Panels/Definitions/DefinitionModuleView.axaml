@@ -270,7 +270,6 @@
             DataContext="{Binding ActiveAdapter}"
             IsTitleVisible="False"
             IsHeaderVisible="True"
-            IsQuickFilterVisible="True"
             NameWidth="190"
           />
           <Border

@@ -1,9 +1,9 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
-using CryBits.Editor.Dialogs;
 using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Panels.Shell;
+using CryBits.Editor.Ui.Dialogs;
 using CryBits.Editor.Workspace;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -33,7 +33,7 @@ public sealed class MapDeathRuleViewTests : IDisposable
             var shell = provider.GetRequiredService<ShellViewModel>();
             var window = provider.GetRequiredService<ShellWindow>();
             window.Show();
-            await shell.OpenProjectAsync(_game, TestContext.Current.CancellationToken);
+            await shell.Projects.OpenProjectAsync(_game, TestContext.Current.CancellationToken);
             AvaloniaTestHost.Pump();
             var maps = (MapEditorViewModel)shell.Modules.Single(static module => module.Id == "maps");
             var all = EditorProjects.Open(_game).Snapshot.Maps.Items;
@@ -62,7 +62,7 @@ public sealed class MapDeathRuleViewTests : IDisposable
                 .OfType<ComboBox>()
                 .Single(static box => AutomationProperties.GetName(box) == "Return map");
             Assert.Equal(cave.Death, maps.Draft.Map!.Definition.Death);
-            Assert.False(shell.IsDirty);
+            Assert.False(shell.Checking.IsDirty);
             Assert.Equal(maps.Rules.ReturnMapIndex, picker.SelectedIndex);
             Assert.NotEqual(0, picker.SelectedIndex);
             window.Close();

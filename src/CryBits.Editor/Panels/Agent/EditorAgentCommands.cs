@@ -148,12 +148,12 @@ internal sealed class EditorAgentCommands
             case "begin_group":
             {
                 var label = OptionalString(request, "label") ?? "Working";
-                _shell.BeginAssistantUndoGroup(label);
+                _shell.Assistant.BeginUndoGroup(label);
                 return new JsonObject { ["grouped"] = true, ["label"] = label };
             }
             case "end_group":
             {
-                _shell.EndAssistantUndoGroup();
+                _shell.Assistant.EndUndoGroup();
                 return new JsonObject { ["grouped"] = false };
             }
             case "create_map":
@@ -215,6 +215,13 @@ internal sealed class EditorAgentCommands
 
         ct.ThrowIfCancellationRequested();
         JsonNode diff = Diff(_last, snapshot);
+        if (_dialogs.Incomplete is { } form)
+        {
+            throw new InvalidOperationException(
+                $"Not done. \"{form}\" still needs input, so it was cancelled. Repeat the call without confirm, then fill it in and accept it."
+            );
+        }
+
         return _dialogs.Refused is { } question
             ? throw new InvalidOperationException(
                 $"Not done. The editor asks \"{question}\" To answer yes, repeat the call with confirm=true."

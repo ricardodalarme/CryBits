@@ -1,0 +1,33 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Shell.ShellStatusBar"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:ui="using:CryBits.Editor.Ui.Controls"
+  xmlns:problems="using:CryBits.Editor.Ui.Problems"
+  xmlns:vm="using:CryBits.Editor.Panels.Shell"
+  xmlns:mvvm="using:CryBits.Editor.Ui.Mvvm"
+  x:DataType="vm:ShellViewModel"
+>
+  <nox:StatusBar Message="{Binding StatusMessage}">
+    <TextBlock
+      Classes="caption"
+      Text="{Binding Checking.ProjectName, StringFormat='Project: {0}'}"
+    />
+    <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding Checking.IsDirty}">
+      <nox:Badge Kind="Unsaved" VerticalAlignment="Center" />
+      <TextBlock
+        Classes="caption"
+        Text="{Binding Checking.UnsavedCount, StringFormat={}{0} unsaved}"
+      />
+    </StackPanel>
+    <StackPanel Classes="severity error" Orientation="Horizontal" Spacing="4">
+      <nox:Icon Size="11" Data="{DynamicResource NoxIconError}" />
+      <TextBlock Text="{Binding Checking.ErrorLabel}" />
+    </StackPanel>
+    <StackPanel Classes="severity" Orientation="Horizontal" Spacing="4">
+      <nox:Icon Size="11" Data="{DynamicResource NoxIconWarning}" />
+      <TextBlock Text="{Binding Checking.WarningLabel}" />
+    </StackPanel>
+  </nox:StatusBar>
+</UserControl>

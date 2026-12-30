@@ -2,7 +2,6 @@ using CryBits.Content.Assets;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
-using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Rendering;
 
 namespace CryBits.Editor.Panels.Animations;
@@ -31,9 +30,6 @@ public sealed class AnimationsViewModel : EditorModuleViewModel
         Outfit.PropertyChanged += OnHelperChanged;
         Preview.PropertyChanged += OnHelperChanged;
     }
-
-    /// <summary>Raised after an edit, so the shell validates.</summary>
-    public event EventHandler? EditStaged;
 
     /// <summary>Puts the chosen files together into a sheet of the open game.</summary>
     public Func<IReadOnlyList<string>, Task>? ImportPictures { get; init; }
@@ -414,7 +410,7 @@ public sealed class AnimationsViewModel : EditorModuleViewModel
     }
 
     /// <summary>Follows a newly opened game.</summary>
-    public void AttachSession(IProjectSession session)
+    public override void AttachSession(IProjectSession session)
     {
         DetachSession();
         Session = session;
@@ -442,8 +438,6 @@ public sealed class AnimationsViewModel : EditorModuleViewModel
 
     internal void SetStatus(string status) => Status = status;
 
-    internal void RaiseEditStaged() => EditStaged?.Invoke(this, EventArgs.Empty);
-
     internal void ApplyEdit(WorkspaceEdit edit, string status)
     {
         if (Session is null)
@@ -453,7 +447,7 @@ public sealed class AnimationsViewModel : EditorModuleViewModel
 
         Status = status;
         Session.Apply(edit);
-        EditStaged?.Invoke(this, EventArgs.Empty);
+        RaiseEditStaged();
     }
 
     private void OnSessionStateChanged(object? sender, EventArgs e) => Reload();

@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using Avalonia;
 using CryBits.Content.Definitions.Dialogues;
 using CryBits.Editor.Panels.Graph;
-using CryBits.Editor.Panels.Shell;
 using Nox.Avalonia.Graph;
 
 namespace CryBits.Editor.Panels.Definitions;

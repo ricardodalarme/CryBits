@@ -240,39 +240,18 @@
             PlaceholderText="Filter maps..."
             Text="{Binding Explorer.Filter, Mode=TwoWay}"
           />
-          <Grid Grid.Row="2" RowDefinitions="Auto,Auto" RowSpacing="4">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
-              <TextBox
-                AutomationProperties.Name="New map name"
-                PlaceholderText="New map name"
-                Text="{Binding Explorer.NewMapName, Mode=TwoWay}"
-              />
-              <Button
-                Grid.Column="1"
-                Content="New"
-                AutomationProperties.Name="New map"
-                Command="{Binding Explorer.NewMapCommand}"
-              />
-            </Grid>
-            <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="4">
-              <TextBox
-                Width="50"
-                AutomationProperties.Name="New map width"
-                Text="{Binding Explorer.NewMapWidth, Mode=TwoWay}"
-              />
-              <TextBox
-                Grid.Column="1"
-                Width="50"
-                AutomationProperties.Name="New map height"
-                Text="{Binding Explorer.NewMapHeight, Mode=TwoWay}"
-              />
-              <Button
-                Grid.Column="3"
-                Content="Remove"
-                AutomationProperties.Name="Delete map"
-                Command="{Binding Explorer.DeleteMapCommand}"
-              />
-            </Grid>
+          <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto">
+            <Button
+              Content="New"
+              AutomationProperties.Name="New map"
+              Command="{Binding Explorer.NewMapCommand}"
+            />
+            <Button
+              Grid.Column="2"
+              Content="Remove"
+              AutomationProperties.Name="Delete map"
+              Command="{Binding Explorer.DeleteMapCommand}"
+            />
           </Grid>
           <ListBox
             Grid.Row="3"
@@ -302,7 +281,6 @@
                   DataContext="{Binding Properties.Adapter}"
                   IsTitleVisible="False"
                   IsHeaderVisible="True"
-                  IsQuickFilterVisible="True"
                   NameWidth="105"
                 />
                 <TextBlock

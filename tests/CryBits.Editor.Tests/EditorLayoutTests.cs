@@ -33,15 +33,15 @@ public sealed class EditorLayoutTests
             Assert.Equal(shell.Modules.Count, modules.ItemCount);
             Assert.Same(shell.SelectedModule, modules.SelectedItem);
 
-            AssertCommand(window, "New project", shell.NewProjectCommand);
-            AssertCommand(window, "Open project", shell.OpenProjectCommand);
-            AssertCommand(window, "Save", shell.SaveCommand);
+            AssertCommand(window, "New project", shell.Projects.NewProjectCommand);
+            AssertCommand(window, "Open project", shell.Projects.OpenProjectCommand);
+            AssertCommand(window, "Save", shell.Projects.SaveCommand);
             AssertCommand(window, "Undo", shell.UndoCommand);
             AssertCommand(window, "Redo", shell.RedoCommand);
             AssertCommand(window, "Revert", shell.RevertCommand);
-            AssertCommand(window, "Validate", shell.ValidateCommand);
-            AssertCommand(window, "Play", shell.PlayCommand);
-            AssertCommand(window, "Stop", shell.StopPlayCommand);
+            AssertCommand(window, "Validate", shell.Checking.ValidateCommand);
+            AssertCommand(window, "Play", shell.Playing.PlayCommand);
+            AssertCommand(window, "Stop", shell.Playing.StopPlayCommand);
 
             var host = Assert.IsType<ContentControl>(window.FindControl<ContentControl>("ModuleHost"));
             Assert.True(
@@ -51,22 +51,22 @@ public sealed class EditorLayoutTests
                 )
             );
 
-            var issues = Assert.IsType<Border>(window.FindControl<Border>("IssuesPanel"));
-            Assert.False(issues.IsVisible);
-            Assert.False(shell.IsBottomPanelOpen);
-            var output = Assert.IsType<TextBox>(window.FindControl<TextBox>("PlayOutput"));
-            Assert.True(output.IsReadOnly);
+            var dock = window.GetVisualDescendants().OfType<ProblemsDock>().Single();
+            var issues = Assert.IsType<Border>(dock.FindControl<Border>("IssuesPanel"));
+            Assert.True(issues.IsVisible);
+            Assert.True(shell.IsBottomPanelOpen);
+            Assert.True(Assert.IsType<TextBox>(dock.FindControl<TextBox>("PlayOutput")).IsReadOnly);
 
             var toggle = Named<ToggleButton>(window, "Validation and Play output");
-            toggle.IsChecked = true;
-            AvaloniaTestHost.Pump();
-            Assert.True(shell.IsBottomPanelOpen);
-            Assert.True(issues.IsVisible);
-
             toggle.IsChecked = false;
             AvaloniaTestHost.Pump();
             Assert.False(shell.IsBottomPanelOpen);
             Assert.False(issues.IsVisible);
+
+            // Choosing a tab opens the panel again.
+            shell.BottomTab = 1;
+            AvaloniaTestHost.Pump();
+            Assert.True(issues.IsVisible);
 
             Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), block =>
                 block.IsEffectivelyVisible && string.Equals(block.Text, shell.StatusMessage, StringComparison.Ordinal)
@@ -131,7 +131,6 @@ public sealed class EditorLayoutTests
             Assert.True(explorerX >= canvasX + canvas.Bounds.Width - 2, "Map Explorer should be right of the canvas.");
             Assert.NotNull(Named<Button>(view, "New map"));
             Assert.NotNull(Named<Button>(view, "Delete map"));
-            Assert.NotNull(Named<TextBox>(view, "New map name"));
             Assert.NotNull(filter);
 
             var grid = Named<PropertyGrid>(view, "Map properties");

@@ -66,14 +66,14 @@ public sealed class EditorAgent
         }
 
         _dialogs.Clear();
-        await _shell.OpenProjectAsync(full, ct).ConfigureAwait(true);
+        await _shell.Projects.OpenProjectAsync(full, ct).ConfigureAwait(true);
         await WaitIdleAsync(ct).ConfigureAwait(true);
         if (_dialogs.LastError is { } error)
         {
             throw new InvalidOperationException(error);
         }
 
-        var opened = _shell.ProjectPath is { } project
+        var opened = _shell.Projects.ProjectPath is { } project
             ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(project))
             : null;
         if (
@@ -582,18 +582,18 @@ public sealed class EditorAgent
         }
 
         var state = new EditorState(
-            _shell.ProjectPath,
+            _shell.Projects.ProjectPath,
             _shell.SelectedModule?.Id,
-            _shell.WorkspaceTitle,
+            _shell.Checking.WorkspaceTitle,
             _shell.StatusMessage,
-            _shell.IsDirty,
-            _shell.DirtySummary,
-            _shell.ValidationSummary,
-            _shell.ErrorCount,
-            _shell.WarningCount,
+            _shell.Checking.IsDirty,
+            _shell.Checking.DirtySummary,
+            _shell.Checking.ValidationSummary,
+            _shell.Checking.ErrorCount,
+            _shell.Checking.WarningCount,
             _shell.IsBusy,
-            _shell.IsValidating,
-            [.. _shell.Diagnostics.Take(30).Select(static d => $"{d.Severity} {d.Code}: {d.Message}")]
+            _shell.Checking.IsValidating,
+            [.. _shell.Checking.Diagnostics.Take(30).Select(static d => $"{d.Severity} {d.Code}: {d.Message}")]
         );
         return new EditorSnapshot(state, controls);
     }
@@ -606,7 +606,7 @@ public sealed class EditorAgent
         {
             ct.ThrowIfCancellationRequested();
             Pump();
-            if (!_shell.IsBusy && !_shell.IsValidating)
+            if (!_shell.IsBusy && !_shell.Checking.IsValidating)
             {
                 quiet += 25;
                 if (quiet >= 100)
@@ -807,6 +807,9 @@ public sealed class EditorAgent
 
         return control switch
         {
+            // A dialog's footer buttons are template parts, known by what they say.
+            Button { Name: { } part, Content: string text } when part.StartsWith("PART_", StringComparison.Ordinal) =>
+                text,
             TabItem tab => Header(tab),
             ListBoxItem item => string.IsNullOrWhiteSpace(FirstText(item))
                 ? DataLabel(item.DataContext)

@@ -1,13 +1,18 @@
-using CryBits.Editor.Dialogs;
+using CryBits.Editor.Ui.Dialogs;
+using Nox.Avalonia;
 
 namespace CryBits.Editor.Panels.Agent;
 
 /// <summary>
 /// Non-blocking dialogs for the headless editor: errors are kept for the command reply, and every
-/// question is answered "no" unless the command said <c>confirm</c>.
+/// question is answered "no" unless the command said <c>confirm</c>. A dialog that asks for input is
+/// drawn in the window, so the agent fills it in by typing and clicking.
 /// </summary>
 public sealed class EditorAgentDialogs : IEditorDialogs
 {
+    /// <inheritdoc />
+    public AvaloniaEditorDialogs Host { get; } = new();
+
     /// <summary>The newest blocking error, or <see langword="null"/>.</summary>
     public string? LastError { get; private set; }
 
@@ -17,32 +22,47 @@ public sealed class EditorAgentDialogs : IEditorDialogs
     /// <summary>The newest question answered "no", or <see langword="null"/>.</summary>
     public string? Refused { get; private set; }
 
+    /// <summary>The newest dialog that "yes" could not accept, because it still lacked input.</summary>
+    public string? Incomplete { get; private set; }
+
     /// <summary>Clears what was remembered before an operation.</summary>
     public void Clear()
     {
         LastError = null;
         Refused = null;
+        Incomplete = null;
         ConfirmNext = false;
     }
 
     /// <inheritdoc />
-    public Task ShowBlockingErrorAsync(string title, string message, CancellationToken ct = default)
+    public Task<TResult> ShowAsync<TResult>(EditorDialog<TResult> dialog, CancellationToken ct = default)
     {
-        LastError = $"{title}: {message}";
-        return Task.CompletedTask;
-    }
-
-    /// <inheritdoc />
-    public Task<bool> ConfirmAsync(string title, string message, CancellationToken ct = default)
-    {
-        if (ConfirmNext)
+        if (dialog.IsError)
+        {
+            LastError = dialog.Summary;
+        }
+        else if (dialog.IsForm && !ConfirmNext)
+        {
+            return Host.ShowAsync(dialog, ct);
+        }
+        else if (ConfirmNext && dialog.CanAccept)
         {
             ConfirmNext = false;
-            return Task.FromResult(true);
+            // Leaving unsaved work behind is what "yes" means; saving is a command of its own.
+            dialog.Choose(dialog is UnsavedChangesDialog ? DialogResult.Tertiary : DialogResult.Primary);
+            return dialog.Answer;
+        }
+        else if (ConfirmNext)
+        {
+            ConfirmNext = false;
+            Incomplete = dialog.Title;
+        }
+        else
+        {
+            Refused = dialog.Summary;
         }
 
-        Refused = $"{title}: {message}";
-        return Task.FromResult(false);
+        return Task.FromResult(dialog.Cancelled);
     }
 
     /// <inheritdoc />

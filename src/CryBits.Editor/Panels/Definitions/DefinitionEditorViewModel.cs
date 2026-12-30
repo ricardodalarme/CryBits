@@ -9,6 +9,7 @@ using CryBits.Content.Definitions.Events;
 using CryBits.Content.Definitions.Items;
 using CryBits.Content.Definitions.Npcs;
 using CryBits.Content.Definitions.Stats;
+using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
@@ -20,7 +21,6 @@ using CryBits.Editor.Panels.Cutscenes;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Effects;
 using CryBits.Editor.Panels.Properties;
-using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Rendering;
 
 namespace CryBits.Editor.Panels.Definitions;
@@ -132,16 +132,14 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         RollLootCommand = new RelayCommand(RollLoot, () => _session is not null);
         NewCommand = new RelayCommand(StartNew, () => _session is not null);
         SaveCommand = new RelayCommand(Save, () => _session is not null);
-        DeleteCommand = new RelayCommand(Delete, () => _session is not null && SelectedDefinition is not null);
+        DeleteCommand = new AsyncRelayCommand(
+            RequestDeleteAsync,
+            () => _session is not null && SelectedDefinition is not null,
+            exception => Status = exception.Message
+        );
         NewFromPresetCommand = new RelayCommand(NewFromPreset, () => _session is not null);
         DuplicateCommand = new RelayCommand(Duplicate, () => _session is not null && SelectedDefinition is not null);
     }
-
-    /// <summary>Raised when the module's form diagnostics changed.</summary>
-    public event EventHandler? DiagnosticsChanged;
-
-    /// <summary>Raised after the module staged a typed edit, so the shell can start validation.</summary>
-    public event EventHandler? EditStaged;
 
     /// <summary>The effects a new one can start from.</summary>
     public IReadOnlyList<EffectPreset> EffectPresets => EffectPreset.All;
@@ -303,7 +301,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     public DefinitionForm? CurrentGeneratedForm => _forms.GetValueOrDefault(_kind.RecordType);
 
     /// <summary>The form diagnostics of the selected definition.</summary>
-    public IReadOnlyList<Diagnostic> EditorDiagnostics => _diagnostics;
+    public override IReadOnlyList<Diagnostic> EditorDiagnostics => _diagnostics;
 
     /// <summary>Whether the selected form edits a definition that does not exist in the draft yet.</summary>
     public bool IsNewSelection =>
@@ -342,6 +340,17 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         return true;
     }
 
+    /// <inheritdoc />
+    public override bool Handles(DocumentPath path) =>
+        path.Kind == DocumentKind.Definition && path.Type != ContentType.Of<TilesetDefinition>();
+
+    /// <inheritdoc />
+    public override void Reveal(DocumentPath path) => Select(path);
+
+    /// <inheritdoc />
+    public override string? NameOf(DocumentPath path) =>
+        _draft is null || path.Type is not { } type ? null : DefinitionNames.Find(_draft, type, path.Id);
+
     /// <summary>The create command.</summary>
     public RelayCommand NewCommand { get; }
 
@@ -349,13 +358,13 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     public RelayCommand SaveCommand { get; }
 
     /// <summary>The remove command.</summary>
-    public RelayCommand DeleteCommand { get; }
+    public AsyncRelayCommand DeleteCommand { get; }
 
     /// <summary>The prefix used by diagnostics sources for the selected kind.</summary>
     public string SourcePrefix => _kind.Name;
 
     /// <summary>Attaches a workspace session and loads the draft.</summary>
-    public void AttachSession(IProjectSession session)
+    public override void AttachSession(IProjectSession session)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -420,7 +429,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         OnPropertyChanged(nameof(SelectedDefinition));
         OnPropertyChanged(nameof(ActiveAdapter));
         _diagnostics = [];
-        DiagnosticsChanged?.Invoke(this, EventArgs.Empty);
+        RaiseDiagnosticsChanged();
         RaiseCommandStates();
     }
 
@@ -521,7 +530,22 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         Reload(reloadForm: false);
         SelectedDefinition = _definitions.FirstOrDefault(entry => entry.Id == id) ?? SelectedDefinition;
         Status = FormattableString.Invariant($"Added {name}.");
-        EditStaged?.Invoke(this, EventArgs.Empty);
+        RaiseEditStaged();
+    }
+
+    private async Task RequestDeleteAsync()
+    {
+        if (_draft is null || SelectedDefinition is not { } selection)
+        {
+            Delete();
+            return;
+        }
+
+        var usedBy = DefinitionNames.UsesOf(_draft, _kind, selection.Id);
+        if (await ConfirmDeleteAsync(selection.Label, _kind.Title.ToLowerInvariant(), usedBy).ConfigureAwait(true))
+        {
+            Delete();
+        }
     }
 
     /// <summary>Stages a remove edit for the selected definition.</summary>
@@ -536,13 +560,13 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         try
         {
             var edit = DefinitionEdit.Remove(_kind, selection.Id);
-            _session.Apply(edit);
             var usageSuffix =
                 _kind == ContentType.Of<StatDefinition>() && StatUsages is { Count: > 0 } usages
                     ? FormattableString.Invariant($" Used by: {string.Join("; ", usages)}.")
                     : string.Empty;
+            _session.Apply(edit);
             Status = FormattableString.Invariant($"Staged removal of {selection.Label}.{usageSuffix}");
-            EditStaged?.Invoke(this, EventArgs.Empty);
+            RaiseEditStaged();
         }
         catch (ArgumentException exception)
         {
@@ -585,7 +609,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     private void OnFormEditStaged(object? sender, EventArgs e)
     {
         RefreshDiagnostics();
-        EditStaged?.Invoke(this, EventArgs.Empty);
+        RaiseEditStaged();
     }
 
     private void OnDialogueDiagnosticsChanged(object? sender, EventArgs e) => RefreshDiagnostics();
@@ -959,7 +983,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         OnPropertyChanged(nameof(EditorDiagnostics));
         OnPropertyChanged(nameof(StatExamples));
         OnPropertyChanged(nameof(StatUsages));
-        DiagnosticsChanged?.Invoke(this, EventArgs.Empty);
+        RaiseDiagnosticsChanged();
     }
 
     private void RaiseKindFlags()

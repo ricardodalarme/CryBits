@@ -1,0 +1,54 @@
+<UserControl
+  x:Class="CryBits.Editor.Ui.Dialogs.Views.DialogHost"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:dialogs="using:CryBits.Editor.Ui.Dialogs"
+  xmlns:views="using:CryBits.Editor.Ui.Dialogs.Views"
+  x:DataType="dialogs:AvaloniaEditorDialogs"
+  IsVisible="{Binding IsOpen, FallbackValue=False}"
+>
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="dialogs:MessageDialog">
+      <views:MessageDialogView />
+    </DataTemplate>
+    <DataTemplate DataType="dialogs:UnsavedChangesDialog">
+      <views:UnsavedChangesDialogView />
+    </DataTemplate>
+    <DataTemplate DataType="dialogs:ChangeListDialog">
+      <views:ChangeListDialogView />
+    </DataTemplate>
+    <DataTemplate DataType="dialogs:NewProjectDialog">
+      <views:NewProjectDialogView />
+    </DataTemplate>
+    <DataTemplate DataType="dialogs:OpenProjectDialog">
+      <views:OpenProjectDialogView />
+    </DataTemplate>
+    <DataTemplate DataType="dialogs:NewMapDialog">
+      <views:NewMapDialogView />
+    </DataTemplate>
+    <DataTemplate DataType="dialogs:EntityPickerDialog">
+      <views:EntityPickerDialogView />
+    </DataTemplate>
+    <DataTemplate DataType="dialogs:AssetPickerDialog">
+      <views:AssetPickerDialogView />
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <Border Classes="scrim">
+    <nox:Dialog
+      Name="Dialog"
+      x:DataType="dialogs:EditorDialog"
+      DataContext="{Binding $parent[views:DialogHost].((dialogs:AvaloniaEditorDialogs)DataContext).Current}"
+      HorizontalAlignment="Center"
+      VerticalAlignment="Center"
+      CloseText="Close dialog"
+      Title="{Binding Title}"
+      Kind="{Binding Kind}"
+      PrimaryText="{Binding PrimaryText}"
+      SecondaryText="{Binding SecondaryText}"
+      TertiaryText="{Binding TertiaryText}"
+      PrimaryCommand="{Binding AcceptCommand}"
+      Content="{Binding}"
+    />
+  </Border>
+</UserControl>

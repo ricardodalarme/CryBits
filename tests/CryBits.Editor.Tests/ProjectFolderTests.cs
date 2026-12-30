@@ -6,9 +6,9 @@ using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Ids;
-using CryBits.Editor.Dialogs;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Shell;
+using CryBits.Editor.Ui.Dialogs;
 using CryBits.Editor.Workspace;
 using Microsoft.Extensions.DependencyInjection;
 using SkiaSharp;
@@ -39,12 +39,12 @@ public sealed class ProjectFolderTests : IDisposable
         {
             var ct = TestContext.Current.CancellationToken;
             using var provider = Build(out var shell);
-            await shell.NewProjectAsync(Game, ct);
+            await shell.Projects.NewProjectAsync(Game, ct);
             Assert.Empty(_dialogs.Errors);
             var before = Snapshot();
 
             SetPrice(shell, 40);
-            await shell.SaveAsync(ct);
+            await shell.Projects.SaveAsync(ct);
 
             Assert.Equal("Saved.", shell.StatusMessage);
             var after = Snapshot();
@@ -56,10 +56,10 @@ public sealed class ProjectFolderTests : IDisposable
                 .Where(pair => pair.First != pair.Second);
             Assert.Equal("      \"price\": 40,", Assert.Single(changed).Second);
 
-            await shell.OpenProjectAsync(Game, ct);
+            await shell.Projects.OpenProjectAsync(Game, ct);
             SelectPotion(shell);
             Assert.Equal(40, Module(shell).Form<ItemDefinition>().GetValue("Price"));
-            Assert.Equal([Path.GetFullPath(Game)], shell.RecentProjects);
+            Assert.Equal([Path.GetFullPath(Game)], shell.Projects.RecentProjects);
         });
 
     [Fact]
@@ -68,23 +68,23 @@ public sealed class ProjectFolderTests : IDisposable
         {
             var ct = TestContext.Current.CancellationToken;
             using var provider = Build(out var shell);
-            await shell.NewProjectAsync(Game, ct);
+            await shell.Projects.NewProjectAsync(Game, ct);
             SetPrice(shell, 40);
             var picture = Path.Combine(_root, "hero.png");
             File.WriteAllBytes(picture, Picture(96, 128));
             var sound = Path.Combine(_root, "hit.wav");
             File.WriteAllBytes(sound, Wave());
 
-            await shell.ImportAssetAsync(picture, AssetUse.Character);
-            await shell.ImportAssetAsync(picture, AssetUse.Character);
-            await shell.ImportAssetAsync(sound, AssetUse.Sound);
+            await shell.Assets.ImportAssetAsync(picture, AssetUse.Character);
+            await shell.Assets.ImportAssetAsync(picture, AssetUse.Character);
+            await shell.Assets.ImportAssetAsync(sound, AssetUse.Sound);
 
             Assert.Empty(_dialogs.Errors);
             Assert.True(File.Exists(Path.Combine(Game, "assets", "sprites", "hero-2.png")));
             Assert.True(File.Exists(Path.Combine(Game, "assets", "sounds", "hit.wav")));
             Assert.Contains(shell.AssetsModule.Rows, row => row.Path == "sprites/hero.png");
-            Assert.True(shell.IsDirty);
-            await shell.SaveAsync(ct);
+            Assert.True(shell.Checking.IsDirty);
+            await shell.Projects.SaveAsync(ct);
             Assert.Equal("Saved.", shell.StatusMessage);
             Assert.Contains("\"price\": 40", File.ReadAllText(PotionFile));
             var assets = EditorProjects.Open(Game).Snapshot.Assets.Items;
@@ -98,12 +98,12 @@ public sealed class ProjectFolderTests : IDisposable
         {
             var ct = TestContext.Current.CancellationToken;
             using var provider = Build(out var shell);
-            await shell.NewProjectAsync(Game, ct);
+            await shell.Projects.NewProjectAsync(Game, ct);
             var picture = Path.Combine(_root, "odd.png");
             File.WriteAllBytes(picture, Picture(101, 103));
             var before = Snapshot();
 
-            await shell.ImportAssetAsync(picture, AssetUse.Character);
+            await shell.Assets.ImportAssetAsync(picture, AssetUse.Character);
 
             Assert.Single(_dialogs.Errors);
             Assert.Equal(before, Snapshot());
@@ -115,19 +115,19 @@ public sealed class ProjectFolderTests : IDisposable
         {
             var ct = TestContext.Current.CancellationToken;
             using var provider = Build(out var shell);
-            await shell.NewProjectAsync(Game, ct);
+            await shell.Projects.NewProjectAsync(Game, ct);
             var picture = Path.Combine(_root, "tiles.png");
             File.WriteAllBytes(picture, Picture(64, 64));
             var blocker = Path.Combine(Game, "assets.json.tmp");
             Directory.CreateDirectory(blocker);
             var before = Snapshot();
 
-            await shell.ImportAssetAsync(picture, AssetUse.Tiles);
+            await shell.Assets.ImportAssetAsync(picture, AssetUse.Tiles);
 
             Assert.Single(_dialogs.Errors);
             Assert.Equal(before, Snapshot());
             Directory.Delete(blocker);
-            await shell.ImportAssetAsync(picture, AssetUse.Tiles);
+            await shell.Assets.ImportAssetAsync(picture, AssetUse.Tiles);
             Assert.Single(_dialogs.Errors);
             Assert.Single(shell.AssetsModule.Rows, row => row.Path == "textures/tiles.png");
         });
@@ -167,7 +167,7 @@ public sealed class ProjectFolderTests : IDisposable
         {
             var ct = TestContext.Current.CancellationToken;
             using var provider = Build(out var shell);
-            await shell.NewProjectAsync(Game, ct);
+            await shell.Projects.NewProjectAsync(Game, ct);
             var first = Path.Combine(Game, "localization", "en.json");
             var second = Path.Combine(Game, "localization", "more.json");
             File.WriteAllText(
@@ -190,7 +190,7 @@ public sealed class ProjectFolderTests : IDisposable
         AvaloniaTestHost.RunAsync(async () =>
         {
             using var provider = Build(out var shell);
-            await shell.NewProjectAsync(Game, TestContext.Current.CancellationToken);
+            await shell.Projects.NewProjectAsync(Game, TestContext.Current.CancellationToken);
             var taken = Path.Combine(Game, "localization", "fr.json");
             var german = /*lang=json,strict*/
                 "{ \"locale\": \"de\", \"entries\": { \"a\": \"A\" } }";
@@ -239,13 +239,13 @@ public sealed class ProjectFolderTests : IDisposable
         {
             var ct = TestContext.Current.CancellationToken;
             using var provider = Build(out var shell);
-            await shell.NewProjectAsync(Game, ct);
+            await shell.Projects.NewProjectAsync(Game, ct);
             SetPrice(shell, 40);
             var outside = File.ReadAllText(PotionFile).Replace("\"maxStack\": 99", "\"maxStack\": 12");
             File.WriteAllText(PotionFile, outside);
             _dialogs.ConfirmResult = confirm;
 
-            await shell.SaveAsync(ct);
+            await shell.Projects.SaveAsync(ct);
 
             Assert.Contains("health-potion.json", Assert.Single(_dialogs.Confirmations).Message);
             Assert.Equal(
@@ -262,7 +262,7 @@ public sealed class ProjectFolderTests : IDisposable
             File.WriteAllText(Path.Combine(Game, "keep.txt"), "mine");
             using var provider = Build(out var shell);
 
-            await shell.NewProjectAsync(Game, TestContext.Current.CancellationToken);
+            await shell.Projects.NewProjectAsync(Game, TestContext.Current.CancellationToken);
 
             Assert.Contains("not empty", Assert.Single(_dialogs.Errors).Message);
             Assert.False(shell.IsWorkspaceOpen);
@@ -278,7 +278,7 @@ public sealed class ProjectFolderTests : IDisposable
             window.Width = 1440;
             window.Height = 900;
             window.Show();
-            await shell.NewProjectAsync(Game, TestContext.Current.CancellationToken);
+            await shell.Projects.NewProjectAsync(Game, TestContext.Current.CancellationToken);
             shell.SelectedModule = shell.Modules.Single(static module => module.Id == "definitions");
             SetPrice(shell, 40);
             AvaloniaTestHost.Pump();

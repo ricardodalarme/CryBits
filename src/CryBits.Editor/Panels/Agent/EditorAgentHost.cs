@@ -199,7 +199,7 @@ public static class EditorAgentHost
             // Nothing activates a headless window, so each command looks for itself.
             if (command != "open")
             {
-                await _shell.ReloadIfChangedOutsideAsync().ConfigureAwait(true);
+                await _shell.Projects.ReloadIfChangedOutsideAsync().ConfigureAwait(true);
             }
 
             return await _commands.ExecuteAsync(command, request).ConfigureAwait(true);

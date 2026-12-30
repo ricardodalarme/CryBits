@@ -4,7 +4,6 @@ using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions;
-using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Rendering;
 
 namespace CryBits.Editor.Panels.Animations;

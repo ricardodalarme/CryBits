@@ -1,0 +1,77 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Shell.ProblemsDock"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:ui="using:CryBits.Editor.Ui.Controls"
+  xmlns:problems="using:CryBits.Editor.Ui.Problems"
+  xmlns:vm="using:CryBits.Editor.Panels.Shell"
+  xmlns:mvvm="using:CryBits.Editor.Ui.Mvvm"
+  x:DataType="vm:ShellViewModel"
+>
+  <Border Classes="bar above" Padding="0">
+    <DockPanel>
+      <DockPanel DockPanel.Dock="Top">
+        <ToggleButton
+          DockPanel.Dock="Right"
+          Classes="dockToggle"
+          AutomationProperties.Name="Validation and Play output"
+          IsChecked="{Binding IsBottomPanelOpen, Mode=TwoWay}"
+        >
+          <nox:Icon Size="12" Data="{DynamicResource NoxIconChevronDown}" />
+        </ToggleButton>
+        <ListBox
+          Classes="tabs"
+          AutomationProperties.Name="Bottom panel"
+          SelectedIndex="{Binding BottomTab, Mode=TwoWay}"
+        >
+          <ListBoxItem AutomationProperties.Name="Problems">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Text="Problems" />
+              <nox:Badge
+                Kind="Error"
+                Value="{Binding Checking.ErrorCount}"
+                IsVisible="{Binding !!Checking.ErrorCount}"
+              />
+              <nox:Badge
+                Kind="Warning"
+                Value="{Binding Checking.WarningCount}"
+                IsVisible="{Binding !!Checking.WarningCount}"
+              />
+            </StackPanel>
+          </ListBoxItem>
+          <ListBoxItem AutomationProperties.Name="Play log">
+            <TextBlock Text="Play log" />
+          </ListBoxItem>
+        </ListBox>
+      </DockPanel>
+      <Border Name="IssuesPanel" Height="160" IsVisible="{Binding IsBottomPanelOpen}">
+        <Panel>
+          <problems:ProblemsTable
+            IsVisible="{Binding IsProblemsTab}"
+            ItemsSource="{Binding Checking.Diagnostics}"
+            SelectedItem="{Binding Checking.SelectedDiagnostic, Mode=TwoWay}"
+          />
+          <DockPanel IsVisible="{Binding !IsProblemsTab}">
+            <TextBlock
+              DockPanel.Dock="Top"
+              Classes="caption"
+              Margin="8,4"
+              Text="{Binding Playing.PlayStatus}"
+            />
+            <TextBox
+              Name="PlayOutput"
+              Classes="mono"
+              Text="{Binding Playing.PlayOutput, Mode=OneWay}"
+              IsReadOnly="True"
+              AcceptsReturn="True"
+              TextWrapping="Wrap"
+              AutomationProperties.Name="Play output"
+              ScrollViewer.VerticalScrollBarVisibility="Auto"
+            />
+          </DockPanel>
+        </Panel>
+      </Border>
+    </DockPanel>
+  </Border>
+</UserControl>

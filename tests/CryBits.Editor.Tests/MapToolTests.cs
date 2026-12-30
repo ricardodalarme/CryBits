@@ -505,7 +505,9 @@ public sealed class MapToolTests
             TestContext.Current.CancellationToken
         );
 
-        Assert.Contains(shell.Diagnostics, diagnostic => diagnostic.Code == MapValidationScanner.DuplicatePaletteAsset);
+        Assert.Contains(shell.Checking.Diagnostics, diagnostic =>
+            diagnostic.Code == MapValidationScanner.DuplicatePaletteAsset
+        );
     }
 
     [Fact]

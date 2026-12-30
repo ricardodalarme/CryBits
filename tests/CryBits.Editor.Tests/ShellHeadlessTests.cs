@@ -8,7 +8,6 @@ using CryBits.Content.Definitions.Items;
 using CryBits.Content.Definitions.Npcs;
 using CryBits.Content.Definitions.Shops;
 using CryBits.Content.Pipeline.Session;
-using CryBits.Editor.Dialogs;
 using CryBits.Editor.Panels.Animations;
 using CryBits.Editor.Panels.Assets;
 using CryBits.Editor.Panels.Definitions;
@@ -17,6 +16,7 @@ using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Panels.Tilesets;
 using CryBits.Editor.Panels.Validation;
+using CryBits.Editor.Ui.Dialogs;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CryBits.Editor.Tests;
@@ -148,8 +148,8 @@ public sealed class ShellHeadlessTests
             AvaloniaTestHost.Pump();
 
             Assert.True(shell.IsWorkspaceOpen);
-            Assert.True(shell.IsDirty);
-            Assert.Single(shell.DiffChanges);
+            Assert.True(shell.Checking.IsDirty);
+            Assert.Equal(1, shell.Checking.UnsavedCount);
             _ = window.CaptureRenderedFrame();
 
             window.Close();
@@ -321,9 +321,13 @@ public sealed class ShellHeadlessTests
                 .ToList();
             Assert.NotEmpty(play);
             Assert.NotEmpty(stop);
-            Assert.All(play, button => Assert.Same(shell.PlayCommand, button.Command));
-            Assert.All(stop, button => Assert.Same(shell.StopPlayCommand, button.Command));
-            var output = window.FindControl<TextBox>("PlayOutput");
+            Assert.All(play, button => Assert.Same(shell.Playing.PlayCommand, button.Command));
+            Assert.All(stop, button => Assert.Same(shell.Playing.StopPlayCommand, button.Command));
+            var output = window
+                .GetVisualDescendants()
+                .OfType<ProblemsDock>()
+                .Single()
+                .FindControl<TextBox>("PlayOutput");
             Assert.NotNull(output);
             Assert.True(output!.IsReadOnly);
 

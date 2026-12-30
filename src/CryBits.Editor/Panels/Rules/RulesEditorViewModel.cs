@@ -2,10 +2,10 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Definitions.Combat;
 using CryBits.Content.Formulas;
 using CryBits.Content.Pipeline.Session;
+using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Content.Rules;
 using CryBits.Core.Determinism;
-using CryBits.Editor.Panels.Shell;
 
 namespace CryBits.Editor.Panels.Rules;
 
@@ -511,6 +511,7 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
 
         _session.Apply(new SetRuleEdit(_rules with { Combat = _rules.Combat with { DamageFormula = text } }));
         Status = "Edit staged.";
+        RaiseEditStaged();
     }
 
     /// <summary>Inserts a completion suggestion at the end of <see cref="DamageFormulaInput"/>, replacing any partial word.</summary>
@@ -522,8 +523,12 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
         DamageFormulaInput = prefix + completion.Name;
     }
 
+    /// <inheritdoc />
+    public override bool Handles(DocumentPath path) => path.Kind == DocumentKind.Rules;
+
     /// <summary>Reads the rules of a workspace and edits them through it.</summary>
-    public void AttachSession(IProjectSession session)
+    /// <param name="session">The session the shell owns.</param>
+    public override void AttachSession(IProjectSession session)
     {
         _session?.StateChanged -= OnStateChanged;
 
@@ -924,6 +929,7 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
         {
             _session.Apply(new SetRuleEdit(write(_rules, value)));
             Status = "Edit staged.";
+            RaiseEditStaged();
         }
         catch (ArgumentException exception)
         {

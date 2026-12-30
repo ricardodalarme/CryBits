@@ -11,10 +11,10 @@ using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
-using CryBits.Editor.Dialogs;
 using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Panels.Shell;
+using CryBits.Editor.Ui.Dialogs;
 using CryBits.Editor.Workspace;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -49,11 +49,11 @@ public sealed class MapPropertiesGridTests : IDisposable
             var shell = provider.GetRequiredService<ShellViewModel>();
             var window = provider.GetRequiredService<ShellWindow>();
             window.Show();
-            await shell.OpenProjectAsync(_game, ct);
+            await shell.Projects.OpenProjectAsync(_game, ct);
             AvaloniaTestHost.Pump();
             Assert.Empty(dialogs.Errors);
 
-            await shell.ImportAssetAsync(Path.Combine(_game, "audio", "click.wav"), AssetUse.Music);
+            await shell.Assets.ImportAssetAsync(Path.Combine(_game, "audio", "click.wav"), AssetUse.Music);
             AvaloniaTestHost.Pump();
             Assert.True(
                 dialogs.Errors.Count == 0,
@@ -107,7 +107,7 @@ public sealed class MapPropertiesGridTests : IDisposable
             shell.Undo();
             AvaloniaTestHost.Pump();
             Assert.False(maps.Draft.Map!.Definition.Environment.Indoors);
-            Assert.False(shell.IsDirty);
+            Assert.False(shell.Checking.IsDirty);
 
             shell.Redo();
             shell.Redo();
@@ -117,7 +117,7 @@ public sealed class MapPropertiesGridTests : IDisposable
             Assert.Equal(40, maps.Draft.Map.Definition.Environment.Darkness);
             Assert.Equal(musicId, maps.Draft.Map.Definition.Environment.Music);
 
-            await shell.SaveAsync(ct);
+            await shell.Projects.SaveAsync(ct);
             Assert.Equal("Saved.", shell.StatusMessage);
             var saved = EditorProjects.Open(_game).Snapshot.Maps.Items.Single(map => map.Definition.Id == villageId);
             Assert.True(saved.Definition.Environment.Indoors);
@@ -140,7 +140,7 @@ public sealed class MapPropertiesGridTests : IDisposable
             shell.Redo();
             shell.Redo();
             AvaloniaTestHost.Pump();
-            await shell.SaveAsync(ct);
+            await shell.Projects.SaveAsync(ct);
             var savedMinimap = EditorProjects
                 .Open(_game)
                 .Snapshot.Maps.Items.Single(map => map.Definition.Id == villageId)

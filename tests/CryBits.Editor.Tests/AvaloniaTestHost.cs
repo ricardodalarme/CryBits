@@ -1,4 +1,6 @@
+using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 
 namespace CryBits.Editor.Tests;
@@ -35,6 +37,18 @@ internal static class AvaloniaTestHost
         Dispatcher.UIThread.RunJobs();
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>Saves a picture of the window when <c>CRYBITS_SCREENSHOTS</c> names a folder.</summary>
+    public static void Screenshot(TopLevel window, string name)
+    {
+        if (Environment.GetEnvironmentVariable("CRYBITS_SCREENSHOTS") is not { Length: > 0 } folder)
+        {
+            return;
+        }
+
+        Pump();
+        window.CaptureRenderedFrame()?.Save(Path.Combine(folder, name + ".png"), new PngBitmapEncoderOptions());
     }
 
     /// <summary>Runs one asynchronous operation on the Avalonia UI thread.</summary>

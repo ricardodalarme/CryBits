@@ -2,7 +2,7 @@ using System.Windows.Input;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Diagnostics;
 
-namespace CryBits.Editor.Panels.Shell;
+namespace CryBits.Editor.Ui.Problems;
 
 /// <summary>
 /// One validation diagnostic shown by the shell.
@@ -19,12 +19,15 @@ public sealed class DiagnosticItemViewModel
     /// <param name="diagnostic">The diagnostic.</param>
     /// <param name="target">The editable document the source resolves to, or <see langword="null"/>.</param>
     /// <param name="navigate">The navigation callback, or <see langword="null"/>.</param>
+    /// <param name="location">Where the problem is, as the author reads it.</param>
     public DiagnosticItemViewModel(
         Diagnostic diagnostic,
         DocumentPath? target = null,
-        Action<DiagnosticItemViewModel>? navigate = null
+        Action<DiagnosticItemViewModel>? navigate = null,
+        string? location = null
     )
     {
+        Location = location ?? target?.ToString() ?? diagnostic.Source ?? string.Empty;
         Diagnostic = diagnostic;
         Target = target;
         _navigate = navigate;
@@ -46,43 +49,15 @@ public sealed class DiagnosticItemViewModel
     /// <summary>The human-readable message.</summary>
     public string Message => Diagnostic.Message;
 
-    /// <summary>The source document path, or the raw source when it is not addressable.</summary>
-    public string Location => Target is { } target ? target.ToString() : Diagnostic.Source ?? string.Empty;
+    /// <summary>Where the problem is, such as <c>Maps › Old Mine</c>.</summary>
+    public string Location { get; }
+
+    /// <summary>Whether the problem blocks Play.</summary>
+    public bool IsError => Diagnostic.Severity == DiagnosticSeverity.Error;
 
     /// <summary>Whether the diagnostic can navigate to an editable document.</summary>
     public bool CanNavigate => Target is not null;
 
     /// <summary>Navigates to the source document.</summary>
     public ICommand NavigateCommand { get; }
-}
-
-/// <summary>
-/// One document change shown by the publish diff.
-/// </summary>
-public sealed class DiffItemViewModel
-{
-    /// <summary>Creates a diff item.</summary>
-    /// <param name="path">The changed document.</param>
-    /// <param name="kind">The change kind text.</param>
-    /// <param name="before">The base document hash, or <see langword="null"/>.</param>
-    /// <param name="after">The draft document hash, or <see langword="null"/>.</param>
-    public DiffItemViewModel(DocumentPath path, string kind, string? before, string? after)
-    {
-        Path = path.ToString();
-        Kind = kind;
-        Before = before ?? "—";
-        After = after ?? "—";
-    }
-
-    /// <summary>The changed document path.</summary>
-    public string Path { get; }
-
-    /// <summary>The change kind, such as <c>Modified</c>.</summary>
-    public string Kind { get; }
-
-    /// <summary>The short base hash or a dash.</summary>
-    public string Before { get; }
-
-    /// <summary>The short draft hash or a dash.</summary>
-    public string After { get; }
 }

@@ -3,7 +3,6 @@ using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
-using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Rendering;
 using CryBits.Rendering.Assets;
 
@@ -252,6 +251,8 @@ public sealed class MapPropertiesPanel : ViewModelBase
             {
                 _draft.Session.ApplyAll(edits);
             }
+
+            _draft.RaiseStaged();
         }
         catch (ArgumentException exception)
         {

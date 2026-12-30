@@ -13,7 +13,6 @@ using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions;
-using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Rendering;
 
 namespace CryBits.Editor.Panels.Tilesets;
@@ -82,16 +81,12 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
             _session is not null && SelectedTileset is not null && _pendingTiles.Length > 0
         );
         NewTilesetCommand = new RelayCommand(() => CreateTileset(), () => _session is not null);
-        DeleteTilesetCommand = new RelayCommand(DeleteTileset, () =>
-            _session is not null && SelectedTileset is not null
+        DeleteTilesetCommand = new AsyncRelayCommand(
+            RequestDeleteAsync,
+            () => _session is not null && SelectedTileset is not null,
+            exception => Status = exception.Message
         );
     }
-
-    /// <summary>Raised when the module's atlas diagnostics changed.</summary>
-    public event EventHandler? DiagnosticsChanged;
-
-    /// <summary>Raised after the module staged a typed edit, so the shell can start validation.</summary>
-    public event EventHandler? EditStaged;
 
     /// <summary>The tilesets in the draft.</summary>
     public IReadOnlyList<TilesetListEntry> Tilesets => _tilesets;
@@ -112,7 +107,18 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     public IReadOnlyList<string> UsageKinds => _usageKinds;
 
     /// <summary>The atlas diagnostics of the selected tileset.</summary>
-    public IReadOnlyList<Diagnostic> EditorDiagnostics => _diagnostics;
+    public override IReadOnlyList<Diagnostic> EditorDiagnostics => _diagnostics;
+
+    /// <inheritdoc />
+    public override bool Handles(DocumentPath path) =>
+        path.Kind == DocumentKind.Definition && path.Type == ContentType.Of<TilesetDefinition>();
+
+    /// <inheritdoc />
+    public override void Reveal(DocumentPath path) => Select(path);
+
+    /// <inheritdoc />
+    public override string? NameOf(DocumentPath path) =>
+        _draft is null || path.Type is not { } type ? null : DefinitionNames.Find(_draft, type, path.Id);
 
     /// <summary>The tile width used by the grid builder.</summary>
     public int TileWidth
@@ -188,7 +194,7 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     public RelayCommand NewTilesetCommand { get; }
 
     /// <summary>The command that removes the selected tileset.</summary>
-    public RelayCommand DeleteTilesetCommand { get; }
+    public AsyncRelayCommand DeleteTilesetCommand { get; }
 
     /// <summary>The images a tileset can be cut from.</summary>
     public IReadOnlyList<AssetChoice> Images { get; private set; } = [];
@@ -246,8 +252,22 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
         SelectedTileset = _tilesets.FirstOrDefault(entry => entry.Id == tileset.Id.Value);
         NewName = string.Empty;
         Status = FormattableString.Invariant($"Tileset created with {tiles.Length} tiles. Paint with it on a map.");
-        EditStaged?.Invoke(this, EventArgs.Empty);
+        RaiseEditStaged();
         return true;
+    }
+
+    private async Task RequestDeleteAsync()
+    {
+        if (_draft is null || SelectedTileset is not { } selection)
+        {
+            return;
+        }
+
+        var usedBy = DefinitionNames.UsesOf(_draft, ContentType.Of<TilesetDefinition>(), selection.Id);
+        if (await ConfirmDeleteAsync(selection.Label, "tileset", usedBy).ConfigureAwait(true))
+        {
+            DeleteTileset();
+        }
     }
 
     /// <summary>Removes the selected tileset. Maps that painted with its image keep their tiles.</summary>
@@ -260,13 +280,13 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
 
         _session.Apply(new RemoveDefinitionEdit<TilesetDefinition>(new ContentId<TilesetDefinition>(selection.Id)));
         Status = FormattableString.Invariant($"Removed the tileset {selection.Label}.");
-        EditStaged?.Invoke(this, EventArgs.Empty);
+        RaiseEditStaged();
     }
 
     /// <summary>Attaches a workspace session and reloads the draft.</summary>
     /// <param name="session">The session to edit through.</param>
     /// <exception cref="ArgumentNullException"><paramref name="session"/> is <see langword="null"/>.</exception>
-    public void AttachSession(IProjectSession session)
+    public override void AttachSession(IProjectSession session)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -305,7 +325,7 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
         OnPropertyChanged(nameof(SelectedTileset));
         OnPropertyChanged(nameof(SelectedAsset));
         RaiseCommandStates();
-        DiagnosticsChanged?.Invoke(this, EventArgs.Empty);
+        RaiseDiagnosticsChanged();
     }
 
     /// <summary>Selects an asset for the usage view and makes its page the atlas page.</summary>
@@ -395,7 +415,7 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
         {
             _session.Apply(new UpdateDefinitionEdit<TilesetDefinition>(id, updated));
             Status = FormattableString.Invariant($"Staged tile grid for tileset {selection.Id:D}.");
-            EditStaged?.Invoke(this, EventArgs.Empty);
+            RaiseEditStaged();
         }
         catch (ArgumentException exception)
         {
@@ -619,7 +639,7 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
 
         _diagnostics = builder.ToImmutable();
         OnPropertyChanged(nameof(EditorDiagnostics));
-        DiagnosticsChanged?.Invoke(this, EventArgs.Empty);
+        RaiseDiagnosticsChanged();
     }
 
     private void RaiseCommandStates()

@@ -6,7 +6,6 @@ using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Diagnostics;
-using CryBits.Editor.Panels.Shell;
 
 namespace CryBits.Editor.Panels.Localization;
 
@@ -102,12 +101,6 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
         RebuildEntries(string.Empty);
         RefreshValidation();
     }
-
-    /// <summary>Raised when the module's validation diagnostics changed.</summary>
-    public event EventHandler? DiagnosticsChanged;
-
-    /// <summary>Raised after the module staged a typed edit, so the shell can start validation.</summary>
-    public event EventHandler? EditStaged;
 
     /// <summary>The locale codes offered by the table selector.</summary>
     public IReadOnlyList<string> Locales => _locales;
@@ -255,7 +248,16 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
     }
 
     /// <summary>The localization validation diagnostics of the draft.</summary>
-    public IReadOnlyList<Diagnostic> EditorDiagnostics => _diagnostics;
+    public override IReadOnlyList<Diagnostic> EditorDiagnostics => _diagnostics;
+
+    /// <inheritdoc />
+    public override bool Handles(DocumentPath path) => path.Kind == DocumentKind.Localization;
+
+    /// <inheritdoc />
+    public override void Reveal(DocumentPath path) => Select(path);
+
+    /// <inheritdoc />
+    public override string? NameOf(DocumentPath path) => path.Key.IsEmpty ? null : path.Key.Value;
 
     /// <summary>The command that opens or selects a locale table.</summary>
     public RelayCommand AddLocaleCommand { get; }
@@ -272,7 +274,7 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
     /// <summary>Attaches a workspace session and loads the draft localization.</summary>
     /// <param name="session">The session to edit through.</param>
     /// <exception cref="ArgumentNullException"><paramref name="session"/> is <see langword="null"/>.</exception>
-    public void AttachSession(IProjectSession session)
+    public override void AttachSession(IProjectSession session)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -334,7 +336,7 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <param name="path">The resolved document path.</param>
     /// <returns><see langword="true"/> when the source names a localization entry.</returns>
-    public bool TryResolveDiagnostic(Diagnostic diagnostic, out DocumentPath path)
+    public override bool TryResolveDiagnostic(Diagnostic diagnostic, out DocumentPath path)
     {
         var source = diagnostic.Source;
         if (string.IsNullOrWhiteSpace(source))
@@ -531,7 +533,7 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
         try
         {
             _session!.Apply(edit);
-            EditStaged?.Invoke(this, EventArgs.Empty);
+            RaiseEditStaged();
             return true;
         }
         catch (ArgumentException exception)
@@ -773,7 +775,7 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
 
         _diagnostics = diagnostics.ToImmutable();
         OnPropertyChanged(nameof(EditorDiagnostics));
-        DiagnosticsChanged?.Invoke(this, EventArgs.Empty);
+        RaiseDiagnosticsChanged();
     }
 
     private void RaiseCommandStates()

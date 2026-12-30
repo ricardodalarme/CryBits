@@ -4,7 +4,6 @@ using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Rendering;
 using CryBits.Rendering.Assets;
 
@@ -76,6 +75,8 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IDisposable
         Properties = new MapPropertiesPanel(Draft, assetImages);
 
         Draft.Changed += Reload;
+        Draft.Staged += RaiseEditStaged;
+        Explorer.Dialogs = () => Dialogs;
         Brush.Picked += () => Inspector.Refresh();
         Inspector.Refreshed += () =>
         {
@@ -84,9 +85,6 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IDisposable
             Targets.RefreshCommands();
         };
     }
-
-    /// <summary>Raised when the editor-only map diagnostics changed.</summary>
-    public event EventHandler? DiagnosticsChanged;
 
     /// <summary>The draft being edited and the open map.</summary>
     public MapDraft Draft { get; }
@@ -146,7 +144,22 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IDisposable
     public IReadOnlyList<string> LayerNames => _layerNames;
 
     /// <summary>The editor-only map diagnostics.</summary>
-    public IReadOnlyList<Diagnostic> EditorDiagnostics => _diagnostics;
+    public override IReadOnlyList<Diagnostic> EditorDiagnostics => _diagnostics;
+
+    /// <inheritdoc />
+    public override bool Handles(DocumentPath path) => path.Kind is DocumentKind.Map or DocumentKind.MapChunk;
+
+    /// <inheritdoc />
+    public override void Reveal(DocumentPath path)
+    {
+        Explorer.Filter = string.Empty;
+        Explorer.SelectedEntry = Explorer.FilteredMaps.FirstOrDefault(entry => entry.Id.Value == path.Id)
+            ?? Explorer.SelectedEntry;
+    }
+
+    /// <inheritdoc />
+    public override string? NameOf(DocumentPath path) =>
+        Explorer.FilteredMaps.FirstOrDefault(entry => entry.Id.Value == path.Id)?.Name;
 
     /// <summary>The active tool.</summary>
     public MapToolKind ActiveTool
@@ -257,7 +270,7 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IDisposable
     /// <summary>Attaches a workspace session and reloads the draft.</summary>
     /// <param name="session">The session to read and edit through.</param>
     /// <exception cref="ArgumentNullException"><paramref name="session"/> is <see langword="null"/>.</exception>
-    public void AttachSession(IProjectSession session)
+    public override void AttachSession(IProjectSession session)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (!ReferenceEquals(Draft.Session, session))
@@ -302,7 +315,7 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IDisposable
         Properties.Clear();
         Attribute.ApplyCommand.RaiseCanExecuteChanged();
         Canvas.Repaint();
-        DiagnosticsChanged?.Invoke(this, EventArgs.Empty);
+        RaiseDiagnosticsChanged();
     }
 
     // The order matters: a picker is given its items before the panels read which one is chosen.
@@ -341,6 +354,6 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IDisposable
         _diagnostics = Draft.Maps.IsDefaultOrEmpty
             ? []
             : MapValidationScanner.Scan(Draft.Maps, Draft.Assets, Canvas.TileSize);
-        DiagnosticsChanged?.Invoke(this, EventArgs.Empty);
+        RaiseDiagnosticsChanged();
     }
 }

@@ -6,10 +6,10 @@ using CryBits.Content.Assets;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
-using CryBits.Editor.Dialogs;
 using CryBits.Editor.Panels.Animations;
 using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Rendering;
+using CryBits.Editor.Ui.Dialogs;
 using CryBits.Editor.Workspace;
 using CryBits.Rendering.DrawLists;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,10 +32,10 @@ public sealed class AnimationEditorTests : IDisposable
             var ct = TestContext.Current.CancellationToken;
             var game = Path.Combine(_root, "game");
             using var provider = Build(out var shell);
-            await shell.NewProjectAsync(game, ct);
+            await shell.Projects.NewProjectAsync(game, ct);
 
-            await shell.ImportAssetAsync(Picture("$hero.png", 96, 128), AssetUse.Character);
-            await shell.ImportAssetAsync(Picture("xp.png", 128, 192), AssetUse.Character);
+            await shell.Assets.ImportAssetAsync(Picture("$hero.png", 96, 128), AssetUse.Character);
+            await shell.Assets.ImportAssetAsync(Picture("xp.png", 128, 192), AssetUse.Character);
 
             Assert.Empty(_dialogs.Errors);
             var assets = EditorProjects
@@ -55,7 +55,7 @@ public sealed class AnimationEditorTests : IDisposable
             var game = StarterGameCopy.Create();
             var manifest = Path.Combine(game, "assets.json");
             using var provider = Build(out var shell);
-            await shell.OpenProjectAsync(game, ct);
+            await shell.Projects.OpenProjectAsync(game, ct);
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
             var written = File.ReadAllText(manifest);
 
@@ -65,20 +65,20 @@ public sealed class AnimationEditorTests : IDisposable
             module.Advance();
             module.StepCommand.Execute(null);
 
-            Assert.False(shell.IsDirty);
+            Assert.False(shell.Checking.IsDirty);
             var before = module.Shown!;
 
             module.CutCommand.Execute(null);
 
-            Assert.True(shell.IsDirty);
+            Assert.True(shell.Checking.IsDirty);
             Assert.Contains("walk (4)", module.Summary, StringComparison.Ordinal);
             shell.UndoCommand.Execute(null);
-            Assert.False(shell.IsDirty);
+            Assert.False(shell.Checking.IsDirty);
             Assert.Equal(before.Frames, module.Shown!.Frames);
             shell.RedoCommand.Execute(null);
             var cut = module.Shown!;
 
-            await shell.SaveAsync(ct);
+            await shell.Projects.SaveAsync(ct);
 
             Assert.Equal("Saved.", shell.StatusMessage);
             Assert.NotEqual(written, File.ReadAllText(manifest));
@@ -100,7 +100,7 @@ public sealed class AnimationEditorTests : IDisposable
             var ct = TestContext.Current.CancellationToken;
             var game = StarterGameCopy.Create();
             using var provider = Build(out var shell);
-            await shell.OpenProjectAsync(game, ct);
+            await shell.Projects.OpenProjectAsync(game, ct);
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
             module.SelectedSheet = module.Sheets.Single(sheet => sheet.Name == "knight.png");
             var others = SheetPatterns.Read(module.Shown!).ToDictionary(clip => clip.Name);
@@ -116,7 +116,7 @@ public sealed class AnimationEditorTests : IDisposable
 
             Assert.Equal("sit", module.SelectedClip);
             Assert.Equal([500, 333], module.Steps.Select(step => step.Milliseconds));
-            await shell.SaveAsync(ct);
+            await shell.Projects.SaveAsync(ct);
             Assert.Equal("Saved.", shell.StatusMessage);
 
             var saved = EditorProjects.Open(game).Snapshot.Assets.Get(module.Shown!.Id);
@@ -166,7 +166,7 @@ public sealed class AnimationEditorTests : IDisposable
             var ct = TestContext.Current.CancellationToken;
             var game = StarterGameCopy.Create();
             using var provider = Build(out var shell);
-            await shell.OpenProjectAsync(game, ct);
+            await shell.Projects.OpenProjectAsync(game, ct);
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
             module.SelectedSheet = module.Sheets.Single(sheet => sheet.Name == "knight.png");
 
@@ -178,7 +178,7 @@ public sealed class AnimationEditorTests : IDisposable
             module.Wearables.First().IsWorn = true;
 
             Assert.True(module.Layers.Count > dressed);
-            Assert.False(shell.IsDirty);
+            Assert.False(shell.Checking.IsDirty);
 
             module.NewName = "sit";
             module.AddClipCommand.Execute(null);
@@ -196,7 +196,7 @@ public sealed class AnimationEditorTests : IDisposable
             var ct = TestContext.Current.CancellationToken;
             var game = StarterGameCopy.Create();
             using var provider = Build(out var shell);
-            await shell.OpenProjectAsync(game, ct);
+            await shell.Projects.OpenProjectAsync(game, ct);
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
             module.SelectedSheet = module.Sheets.Single(sheet => sheet.Name == "knight.png");
             Assert.False(module.MirrorCommand.CanExecute(null));
@@ -205,7 +205,7 @@ public sealed class AnimationEditorTests : IDisposable
             module.MirrorCommand.Execute(null);
 
             Assert.All(module.Steps, step => Assert.True(step.Mirrored));
-            await shell.SaveAsync(ct);
+            await shell.Projects.SaveAsync(ct);
             Assert.Equal("Saved.", shell.StatusMessage);
             var saved = EditorProjects.Open(game).Snapshot.Assets.Get(module.Shown!.Id);
             Assert.All(SheetPatterns.Read(saved), clip =>
@@ -221,8 +221,8 @@ public sealed class AnimationEditorTests : IDisposable
             var ct = TestContext.Current.CancellationToken;
             var game = Path.Combine(_root, "game");
             using var provider = Build(out var shell);
-            await shell.NewProjectAsync(game, ct);
-            await shell.ImportAssetAsync(Picture("gaps.png", 54, 72), AssetUse.Character);
+            await shell.Projects.NewProjectAsync(game, ct);
+            await shell.Assets.ImportAssetAsync(Picture("gaps.png", 54, 72), AssetUse.Character);
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
             module.Pattern = module.Patterns.Single(pattern => pattern.Kind == SheetPatternKind.Walk3x4);
             module.Edge = 1;
@@ -238,7 +238,7 @@ public sealed class AnimationEditorTests : IDisposable
             Assert.Equal(before, module.Shown.Frames);
             module.PickPicture(20, 40);
             Assert.Contains(module.Shown.Frames, frame => (frame.X, frame.Y) == (19, 37));
-            await shell.SaveAsync(ct);
+            await shell.Projects.SaveAsync(ct);
             Assert.Equal("Saved.", shell.StatusMessage);
         });
 
@@ -249,7 +249,7 @@ public sealed class AnimationEditorTests : IDisposable
             var ct = TestContext.Current.CancellationToken;
             var game = StarterGameCopy.Create();
             using var provider = Build(out var shell);
-            await shell.OpenProjectAsync(game, ct);
+            await shell.Projects.OpenProjectAsync(game, ct);
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
             shell.SelectedModule = module;
             var window = new ShellWindow
@@ -287,7 +287,7 @@ public sealed class AnimationEditorTests : IDisposable
             var ct = TestContext.Current.CancellationToken;
             var game = StarterGameCopy.Create();
             using var provider = Build(out var shell);
-            await shell.OpenProjectAsync(game, ct);
+            await shell.Projects.OpenProjectAsync(game, ct);
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
             module.SelectedSheet = module.Sheets.Single(sheet => sheet.Name == "knight.png");
             module.SelectedClip = "attack";
@@ -340,7 +340,7 @@ public sealed class AnimationEditorTests : IDisposable
             var ct = TestContext.Current.CancellationToken;
             var game = StarterGameCopy.Create();
             using var provider = Build(out var shell);
-            await shell.OpenProjectAsync(game, ct);
+            await shell.Projects.OpenProjectAsync(game, ct);
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
             module.SelectedSheet = module.Sheets.Single(sheet => sheet.Name == "knight.png");
             module.SelectedClip = "attack";
@@ -359,7 +359,7 @@ public sealed class AnimationEditorTests : IDisposable
             module.EarlierCommand.Execute(null);
             Assert.Equal("hit, sound, effect", module.Steps[0].Marks);
             Assert.True(module.HitHere);
-            await shell.SaveAsync(ct);
+            await shell.Projects.SaveAsync(ct);
             Assert.Equal("Saved.", shell.StatusMessage);
 
             var saved = EditorProjects.Open(game).Snapshot.Assets.Get(module.Shown!.Id);
@@ -393,7 +393,7 @@ public sealed class AnimationEditorTests : IDisposable
             var ct = TestContext.Current.CancellationToken;
             var game = StarterGameCopy.Create();
             using var provider = Build(out var shell);
-            await shell.OpenProjectAsync(game, ct);
+            await shell.Projects.OpenProjectAsync(game, ct);
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
             module.SelectedSheet = module.Sheets.Single(sheet => sheet.Name == "knight.png");
             module.SelectedClip = "attack";
@@ -410,7 +410,7 @@ public sealed class AnimationEditorTests : IDisposable
             module.CopyPointCommand.Execute(null);
             module.SelectedStep = 0;
             Assert.Equal((7, 1), module.StepAnchor);
-            await shell.SaveAsync(ct);
+            await shell.Projects.SaveAsync(ct);
             Assert.Equal("Saved.", shell.StatusMessage);
 
             var saved = EditorProjects.Open(game).Snapshot.Assets.Get(module.Shown!.Id).SpriteSheet!;
@@ -431,7 +431,7 @@ public sealed class AnimationEditorTests : IDisposable
             var ct = TestContext.Current.CancellationToken;
             var game = StarterGameCopy.Create();
             using var provider = Build(out var shell);
-            await shell.OpenProjectAsync(game, ct);
+            await shell.Projects.OpenProjectAsync(game, ct);
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
             module.SelectedSheet = module.Sheets.Single(sheet => sheet.Name == "knight.png");
             module.SelectedClip = "walk";
@@ -471,7 +471,7 @@ public sealed class AnimationEditorTests : IDisposable
             var ct = TestContext.Current.CancellationToken;
             var game = StarterGameCopy.Create();
             using var provider = Build(out var shell);
-            await shell.OpenProjectAsync(game, ct);
+            await shell.Projects.OpenProjectAsync(game, ct);
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
             string[] files =
             [
@@ -517,7 +517,7 @@ public sealed class AnimationEditorTests : IDisposable
             var ct = TestContext.Current.CancellationToken;
             var game = StarterGameCopy.Create();
             using var provider = Build(out var shell);
-            await shell.OpenProjectAsync(game, ct);
+            await shell.Projects.OpenProjectAsync(game, ct);
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
             shell.SelectedModule = module;
             module.SelectedSheet = module.Sheets.Single(sheet => sheet.Name == "knight.png");

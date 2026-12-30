@@ -2,6 +2,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using CryBits.Editor.Panels.Agent;
+using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Workspace;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,6 +12,47 @@ namespace CryBits.Editor.Tests;
 /// <summary>The headless editor agent opens, clicks, types, chooses, saves and reports clear errors.</summary>
 public sealed class EditorAgentTests
 {
+    [Fact]
+    public Task An_agent_fills_in_a_dialog_and_yes_cannot_accept_an_empty_one() =>
+        AvaloniaTestHost.RunAsync(async () =>
+        {
+            var folder = StarterGameCopy.Create();
+            try
+            {
+                var ct = TestContext.Current.CancellationToken;
+                var dialogs = new EditorAgentDialogs();
+                using var provider = EditorComposition.Build(EditorTestData.Options(), dialogs);
+                var shell = provider.GetRequiredService<ShellViewModel>();
+                var window = provider.GetRequiredService<ShellWindow>();
+                window.Show();
+                AvaloniaTestHost.Pump();
+                var agent = new EditorAgent(window, shell, dialogs);
+                await agent.OpenAsync(folder, ct);
+                var maps = shell.Modules.OfType<MapEditorViewModel>().Single();
+                var count = maps.Explorer.FilteredMaps.Count;
+
+                dialogs.ConfirmNext = true;
+                await agent.ClickAsync("New map", ct);
+                Assert.Equal("New map", dialogs.Incomplete);
+                Assert.False(dialogs.Host.IsOpen);
+                dialogs.Clear();
+
+                await agent.ClickAsync("New map", ct);
+                await agent.TypeAsync("Cellar", "New map name", commit: false, ct);
+                await agent.TypeAsync("12", "New map width", commit: true, ct);
+                await agent.TypeAsync("9", "New map height", commit: true, ct);
+                await agent.ClickAsync("Create", ct);
+
+                Assert.False(dialogs.Host.IsOpen);
+                Assert.Equal(count + 1, maps.Explorer.FilteredMaps.Count);
+                Assert.Equal((12, 9), (maps.Explorer.NewMapWidth, maps.Explorer.NewMapHeight));
+            }
+            finally
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        });
+
     [Fact]
     public Task An_agent_changes_an_item_price_and_saves_the_project() =>
         AvaloniaTestHost.RunAsync(async () =>
@@ -297,13 +339,13 @@ public sealed class EditorAgentTests
                     );
 
                 ChangePrice(15, 99);
-                await shell.ReloadIfChangedOutsideAsync(ct);
+                await shell.Projects.ReloadIfChangedOutsideAsync(ct);
                 var reloaded = await agent.SnapshotAsync(ct);
                 Assert.Equal("99", reloaded.Controls.Single(static c => c.Name == "Price").Value);
 
                 await agent.TypeAsync("42", "Price", commit: true, ct);
                 ChangePrice(99, 7);
-                await shell.ReloadIfChangedOutsideAsync(ct);
+                await shell.Projects.ReloadIfChangedOutsideAsync(ct);
                 var kept = await agent.SnapshotAsync(ct);
                 Assert.Equal("42", kept.Controls.Single(static c => c.Name == "Price").Value);
                 Assert.True(kept.State.Dirty);

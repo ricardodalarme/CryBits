@@ -8,7 +8,6 @@ using CryBits.Content.Pipeline;
 using CryBits.Content.Pipeline.Tools;
 using CryBits.Core.Math;
 using CryBits.Editor.Panels.Definitions;
-using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Skia;
 using CryBits.Rendering.Atmosphere;

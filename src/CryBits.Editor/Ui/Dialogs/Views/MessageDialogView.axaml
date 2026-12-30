@@ -1,0 +1,14 @@
+<UserControl
+  x:Class="CryBits.Editor.Ui.Dialogs.Views.MessageDialogView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:lists="using:CryBits.Editor.Ui.Lists"
+  xmlns:dialogs="using:CryBits.Editor.Ui.Dialogs"
+  x:DataType="dialogs:MessageDialog"
+  Width="440"
+>
+  <ScrollViewer MaxHeight="320">
+    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+  </ScrollViewer>
+</UserControl>

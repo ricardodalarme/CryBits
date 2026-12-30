@@ -1,6 +1,6 @@
-using CryBits.Editor.Dialogs;
 using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Play;
+using CryBits.Editor.Ui.Dialogs;
 using CryBits.Editor.Workspace;
 using CryBits.Processes;
 using Microsoft.Extensions.DependencyInjection;

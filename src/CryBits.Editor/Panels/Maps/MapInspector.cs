@@ -3,7 +3,6 @@ using CryBits.Content.Maps;
 using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Math;
-using CryBits.Editor.Panels.Shell;
 
 namespace CryBits.Editor.Panels.Maps;
 

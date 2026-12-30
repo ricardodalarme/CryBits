@@ -7,12 +7,12 @@ using CryBits.Content.Definitions.Shops;
 using CryBits.Content.Definitions.Stats;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Core.Math;
-using CryBits.Editor.Dialogs;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Panels.Tilesets;
+using CryBits.Editor.Ui.Dialogs;
 using CryBits.Editor.Workspace;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -49,14 +49,20 @@ public sealed class EmptyFolderTests : IDisposable
             var shell = provider.GetRequiredService<ShellViewModel>();
             var window = provider.GetRequiredService<ShellWindow>();
             window.Show();
-            await shell.NewProjectAsync(_game, ct);
+            await shell.Projects.NewProjectAsync(_game, ct);
             var maps = Module<MapEditorViewModel>(shell);
             var tilesets = Module<TilesetEditorViewModel>(shell);
             var definitions = Module<DefinitionEditorViewModel>(shell);
 
-            await shell.ImportAssetAsync(Path.Combine(_starter, "assets/textures/tiles-nature.png"), AssetUse.Tiles);
-            await shell.ImportAssetAsync(Path.Combine(_starter, "assets/sprites/knight.png"), AssetUse.Character);
-            await shell.ImportAssetAsync(Path.Combine(_starter, "assets/icons/gold.png"), AssetUse.Icon);
+            await shell.Assets.ImportAssetAsync(
+                Path.Combine(_starter, "assets/textures/tiles-nature.png"),
+                AssetUse.Tiles
+            );
+            await shell.Assets.ImportAssetAsync(
+                Path.Combine(_starter, "assets/sprites/knight.png"),
+                AssetUse.Character
+            );
+            await shell.Assets.ImportAssetAsync(Path.Combine(_starter, "assets/icons/gold.png"), AssetUse.Icon);
             Assert.Empty(dialogs.Errors);
 
             tilesets.NewName = "Meadow";
@@ -134,10 +140,10 @@ public sealed class EmptyFolderTests : IDisposable
 
             maps.ActiveTool = MapToolKind.Npc;
             Assert.True(maps.Placements.PlaceNpc(new TilePosition(8, 6), maps.Npcs.Selected!.Value), maps.Status);
-            await shell.SaveAsync(ct);
+            await shell.Projects.SaveAsync(ct);
             Assert.True(
                 shell.StatusMessage == "Saved.",
-                $"{shell.StatusMessage} {string.Join(" | ", shell.Diagnostics.Select(static item => item.Message))}"
+                $"{shell.StatusMessage} {string.Join(" | ", shell.Checking.Diagnostics.Select(static item => item.Message))}"
             );
 
             var saved = EditorProjects.Open(_game).Snapshot;
@@ -156,9 +162,9 @@ public sealed class EmptyFolderTests : IDisposable
 
             // The gold picture was never used, so it can be taken out again; the sprite cannot.
             var assets = shell.AssetsModule;
-            await shell.RemoveAssetAsync(assets.Rows.Single(static row => row.Path == "sprites/knight.png").Id);
+            await shell.Assets.RemoveAssetAsync(assets.Rows.Single(static row => row.Path == "sprites/knight.png").Id);
             Assert.Contains("referenced", shell.StatusMessage, StringComparison.Ordinal);
-            await shell.RemoveAssetAsync(assets.Rows.Single(static row => row.Path == "icons/gold.png").Id);
+            await shell.Assets.RemoveAssetAsync(assets.Rows.Single(static row => row.Path == "icons/gold.png").Id);
             Assert.False(File.Exists(Path.Combine(_game, "assets/icons/gold.png")));
             EditorProjects.Open(_game);
 

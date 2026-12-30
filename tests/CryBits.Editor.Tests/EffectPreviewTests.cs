@@ -2,10 +2,10 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Editor.Dialogs;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Effects;
 using CryBits.Editor.Panels.Shell;
+using CryBits.Editor.Ui.Dialogs;
 using CryBits.Editor.Workspace;
 using CryBits.Rendering.DrawLists;
 using Microsoft.Extensions.DependencyInjection;
@@ -44,7 +44,7 @@ public sealed class EffectPreviewTests : IDisposable
                 Assert.NotEmpty(preview.UsedBy);
             }
 
-            Assert.False(shell.IsDirty);
+            Assert.False(shell.Checking.IsDirty);
         });
 
     [Fact]
@@ -117,8 +117,8 @@ public sealed class EffectPreviewTests : IDisposable
 
             shell.UndoCommand.Execute(null);
             Assert.Equal(before + 1, module.Definitions.Count);
-            await shell.SaveCommand.ExecuteAsync();
-            await shell.OpenProjectAsync(_game, ct);
+            await shell.Projects.SaveCommand.ExecuteAsync();
+            await shell.Projects.OpenProjectAsync(_game, ct);
             module = shell.Modules.OfType<DefinitionEditorViewModel>().Single();
             module.SelectedKind = ContentType.Of<VisualEffectDefinition>();
 
@@ -140,10 +140,10 @@ public sealed class EffectPreviewTests : IDisposable
                 module.NewFromPresetCommand.Execute(null);
             }
 
-            await shell.SaveCommand.ExecuteAsync();
+            await shell.Projects.SaveCommand.ExecuteAsync();
 
-            Assert.False(shell.IsDirty);
-            Assert.Equal(0, shell.ErrorCount);
+            Assert.False(shell.Checking.IsDirty);
+            Assert.Equal(0, shell.Checking.ErrorCount);
         });
 
     [Fact]
@@ -206,7 +206,7 @@ public sealed class EffectPreviewTests : IDisposable
 
     private async Task<DefinitionEditorViewModel> OpenEffects(ShellViewModel shell)
     {
-        await shell.OpenProjectAsync(_game, TestContext.Current.CancellationToken);
+        await shell.Projects.OpenProjectAsync(_game, TestContext.Current.CancellationToken);
         var module = shell.Modules.OfType<DefinitionEditorViewModel>().Single();
         shell.SelectedModule = module;
         module.SelectedKind = ContentType.Of<VisualEffectDefinition>();

@@ -1,0 +1,12 @@
+<UserControl
+  x:Class="CryBits.Editor.Ui.Dialogs.Views.UnsavedChangesDialogView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:lists="using:CryBits.Editor.Ui.Lists"
+  xmlns:dialogs="using:CryBits.Editor.Ui.Dialogs"
+  x:DataType="dialogs:UnsavedChangesDialog"
+  Width="440"
+>
+  <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+</UserControl>

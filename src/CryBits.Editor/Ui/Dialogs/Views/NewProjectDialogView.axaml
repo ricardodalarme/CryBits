@@ -1,0 +1,35 @@
+<UserControl
+  x:Class="CryBits.Editor.Ui.Dialogs.Views.NewProjectDialogView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:lists="using:CryBits.Editor.Ui.Lists"
+  xmlns:dialogs="using:CryBits.Editor.Ui.Dialogs"
+  x:DataType="dialogs:NewProjectDialog"
+  Width="440"
+>
+  <StackPanel Spacing="6">
+    <nox:FormRow Label="Folder">
+      <DockPanel>
+        <Button
+          DockPanel.Dock="Right"
+          Margin="6,0,0,0"
+          Content="Browse..."
+          Command="{Binding BrowseCommand}"
+        />
+        <TextBox AutomationProperties.Name="Project folder" Text="{Binding Folder}" />
+      </DockPanel>
+    </nox:FormRow>
+    <nox:FormRow Label="Name">
+      <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+    </nox:FormRow>
+    <nox:FormRow Label="Template">
+      <ComboBox
+        HorizontalAlignment="Stretch"
+        AutomationProperties.Name="Template"
+        ItemsSource="{Binding Templates}"
+        SelectedItem="{Binding Template}"
+      />
+    </nox:FormRow>
+  </StackPanel>
+</UserControl>

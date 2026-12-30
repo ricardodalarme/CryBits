@@ -2,10 +2,10 @@ using Avalonia.Headless;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions.Cutscenes;
 using CryBits.Content.Definitions.Events;
-using CryBits.Editor.Dialogs;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Panels.Shell;
+using CryBits.Editor.Ui.Dialogs;
 using CryBits.Editor.Workspace;
 using CryBits.Rendering.DrawLists;
 using Microsoft.Extensions.DependencyInjection;
@@ -81,7 +81,7 @@ public sealed class CutsceneEditorTests : IDisposable
                 }
             }
 
-            Assert.False(shell.IsDirty);
+            Assert.False(shell.Checking.IsDirty);
 
             preview.Steps[1].Select.Execute(null);
             preview.Time = 40;
@@ -91,7 +91,7 @@ public sealed class CutsceneEditorTests : IDisposable
             var scene = (CutsceneDefinition)module.Form<CutsceneDefinition>().Record!;
             Assert.Equal(40, scene.Steps[1].At);
             Assert.StartsWith("40–", preview.Steps[1].Times, StringComparison.Ordinal);
-            Assert.True(shell.IsDirty);
+            Assert.True(shell.Checking.IsDirty);
             window.Close();
         });
 
@@ -173,7 +173,7 @@ public sealed class CutsceneEditorTests : IDisposable
 
     private async Task<DefinitionEditorViewModel> Open(ShellViewModel shell)
     {
-        await shell.OpenProjectAsync(_game, TestContext.Current.CancellationToken);
+        await shell.Projects.OpenProjectAsync(_game, TestContext.Current.CancellationToken);
         var module = shell.Modules.OfType<DefinitionEditorViewModel>().Single();
         shell.SelectedModule = module;
         module.SelectedKind = ContentType.Of<CutsceneDefinition>();

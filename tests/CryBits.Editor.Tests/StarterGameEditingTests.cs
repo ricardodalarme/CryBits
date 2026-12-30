@@ -7,10 +7,10 @@ using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Content.Rules;
 using CryBits.Core.Math;
-using CryBits.Editor.Dialogs;
 using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Panels.Rules;
 using CryBits.Editor.Panels.Shell;
+using CryBits.Editor.Ui.Dialogs;
 using CryBits.Editor.Workspace;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -103,11 +103,11 @@ public sealed class StarterGameEditingTests : IDisposable
             var window = provider.GetRequiredService<ShellWindow>();
             window.Show();
 
-            await shell.OpenProjectAsync(_game, ct);
+            await shell.Projects.OpenProjectAsync(_game, ct);
             AvaloniaTestHost.Pump();
 
             Assert.Empty(dialogs.Errors);
-            Assert.Empty(shell.Diagnostics);
+            Assert.Empty(shell.Checking.Diagnostics);
             var maps = (MapEditorViewModel)shell.Modules.Single(static module => module.Id == "maps");
             Assert.Equal(
                 ["Clearing village", "Cyclops cave", "Old wilds", "Village house"],
@@ -128,7 +128,7 @@ public sealed class StarterGameEditingTests : IDisposable
             AvaloniaTestHost.Pump();
             Assert.Equal(12, damage.Value);
             Screenshot(window, "rules");
-            await shell.SaveAsync(ct);
+            await shell.Projects.SaveAsync(ct);
 
             Assert.Equal("Saved.", shell.StatusMessage);
             Assert.Contains("\"baseDamage\": 12", File.ReadAllText(Path.Combine(_game, "rules.json")));

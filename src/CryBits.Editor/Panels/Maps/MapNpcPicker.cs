@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using CryBits.Content.Definitions.Npcs;
 using CryBits.Core.Ids;
-using CryBits.Editor.Panels.Shell;
 
 namespace CryBits.Editor.Panels.Maps;
 

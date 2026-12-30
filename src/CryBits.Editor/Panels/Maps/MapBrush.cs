@@ -3,7 +3,6 @@ using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
-using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Rendering;
 using CryBits.Rendering.Assets;
 

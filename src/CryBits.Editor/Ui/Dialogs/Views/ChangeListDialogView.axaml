@@ -1,0 +1,28 @@
+<UserControl
+  x:Class="CryBits.Editor.Ui.Dialogs.Views.ChangeListDialogView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:lists="using:CryBits.Editor.Ui.Lists"
+  xmlns:dialogs="using:CryBits.Editor.Ui.Dialogs"
+  x:DataType="dialogs:ChangeListDialog"
+  Width="440"
+>
+  <StackPanel Spacing="8">
+    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+    <Border Classes="outlined" IsVisible="{Binding HasRows}">
+      <ScrollViewer MaxHeight="240">
+        <ItemsControl ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="dialogs:DialogRow">
+              <DockPanel Margin="8,3">
+                <TextBlock DockPanel.Dock="Right" Classes="caption" Text="{Binding Detail}" />
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Border>
+  </StackPanel>
+</UserControl>

@@ -1,0 +1,63 @@
+<UserControl
+  x:Class="CryBits.Editor.Ui.Dialogs.Views.AssetPickerDialogView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:lists="using:CryBits.Editor.Ui.Lists"
+  xmlns:ui="using:CryBits.Editor.Ui.Controls"
+  xmlns:layout="using:CryBits.Editor.Ui.Layout"
+  xmlns:dialogs="using:CryBits.Editor.Ui.Dialogs"
+  x:DataType="dialogs:AssetPickerDialog"
+  Width="440"
+>
+  <UserControl.Styles>
+    <Style Selector="ListBoxItem">
+      <Setter Property="Padding" Value="4" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Border.tile">
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderBrush}" />
+    </Style>
+    <Style Selector="ListBoxItem:selected Border.tile">
+      <Setter Property="BorderBrush" Value="{DynamicResource NoxAccentBrush}" />
+    </Style>
+    <Style Selector="Border.tileName">
+      <Setter Property="Background" Value="{DynamicResource NoxSurface2Brush}" />
+      <Setter Property="Padding" Value="6,2" />
+    </Style>
+  </UserControl.Styles>
+  <lists:SearchListPane
+    Height="340"
+    SearchName="Search pictures"
+    ListName="Pictures"
+    ItemsSource="{Binding Items}"
+    SelectedItem="{Binding Selected}"
+    SearchText="{Binding Search}"
+    ActivateCommand="{Binding AcceptCommand}"
+  >
+    <lists:SearchListPane.ItemsPanel>
+      <ItemsPanelTemplate>
+        <layout:TileWrapPanel MinItemWidth="100" />
+      </ItemsPanelTemplate>
+    </lists:SearchListPane.ItemsPanel>
+    <lists:SearchListPane.ItemTemplate>
+      <DataTemplate x:DataType="dialogs:PickerItem">
+        <Border Classes="tile" ToolTip.Tip="{Binding Name}">
+          <StackPanel>
+            <Image
+              Width="64"
+              Height="64"
+              Margin="0,4"
+              Source="{Binding ThumbnailPath, Converter={x:Static ui:FileImageConverter.Instance}}"
+            />
+            <Border Classes="tileName">
+              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+            </Border>
+          </StackPanel>
+        </Border>
+      </DataTemplate>
+    </lists:SearchListPane.ItemTemplate>
+  </lists:SearchListPane>
+</UserControl>

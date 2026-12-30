@@ -1,5 +1,4 @@
 using CryBits.Content.Rules;
-using CryBits.Editor.Panels.Shell;
 
 namespace CryBits.Editor.Panels.Rules;
 

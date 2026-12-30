@@ -1,6 +1,6 @@
 using System.Windows.Input;
 
-namespace CryBits.Editor.Panels.Shell;
+namespace CryBits.Editor.Ui.Mvvm;
 
 /// <summary>
 /// A synchronous command that never throws from <see cref="ICommand.Execute"/>.

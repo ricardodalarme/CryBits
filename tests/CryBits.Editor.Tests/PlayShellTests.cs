@@ -17,29 +17,29 @@ public sealed class PlayShellTests
             {
                 var play = new FakeEditorPlayService();
                 using var shell = new ShellViewModel(new FakeEditorDialogs(), EditorTestData.Options(), play);
-                await shell.OpenProjectAsync(project, TestContext.Current.CancellationToken);
+                await shell.Projects.OpenProjectAsync(project, TestContext.Current.CancellationToken);
                 shell.ApplyEdit(new SetLocalizationEdit("en", new LocalizationKey("editor.play.test"), "ok"));
                 var maps = Assert.IsType<MapEditorViewModel>(
                     shell.Modules.Single(static module => module.Id == "maps")
                 );
                 Assert.NotNull(maps.Draft.Map);
-                Assert.True(shell.IsDirty);
-                Assert.True(shell.PlayCommand.CanExecute(null));
+                Assert.True(shell.Checking.IsDirty);
+                Assert.True(shell.Playing.PlayCommand.CanExecute(null));
 
-                await shell.PlayCommand.ExecuteAsync();
+                await shell.Playing.PlayCommand.ExecuteAsync();
 
                 Assert.Single(play.Requests);
                 Assert.Equal(project, play.Requests[0].ProjectFolder);
                 Assert.Equal(maps.Draft.Map.Definition.Id, play.Requests[0].StartMap);
-                Assert.False(shell.IsDirty);
-                Assert.True(shell.IsPlaying);
-                Assert.Equal("Playing", shell.PlayStatus);
-                Assert.Contains("[editor] Playing", shell.PlayOutput, StringComparison.Ordinal);
+                Assert.False(shell.Checking.IsDirty);
+                Assert.True(shell.Playing.IsPlaying);
+                Assert.Equal("Playing", shell.Playing.PlayStatus);
+                Assert.Contains("[editor] Playing", shell.Playing.PlayOutput, StringComparison.Ordinal);
 
-                shell.StopPlayCommand.Execute(null);
+                shell.Playing.StopPlayCommand.Execute(null);
 
                 Assert.Equal(1, play.StopCalls);
-                Assert.False(shell.IsPlaying);
+                Assert.False(shell.Playing.IsPlaying);
             }
             finally
             {
@@ -63,7 +63,7 @@ public sealed class PlayShellTests
             new FakeEditorPlayService()
         );
 
-        Assert.False(shell.PlayCommand.CanExecute(null));
-        Assert.False(shell.StopPlayCommand.CanExecute(null));
+        Assert.False(shell.Playing.PlayCommand.CanExecute(null));
+        Assert.False(shell.Playing.StopPlayCommand.CanExecute(null));
     }
 }

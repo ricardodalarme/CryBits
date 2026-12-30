@@ -1,5 +1,5 @@
-using CryBits.Editor.Dialogs;
 using CryBits.Editor.Panels.Agent;
+using CryBits.Editor.Ui.Dialogs;
 
 namespace CryBits.Editor.Panels.Shell;
 
@@ -36,7 +36,6 @@ public sealed class ShellAssistant : ViewModelBase, IDisposable
             if (SetProperty(ref field, value))
             {
                 OnPropertyChanged(nameof(IsAssistantBannerVisible));
-                OnPropertyChanged(nameof(AssistantButtonText));
                 RaiseStates();
             }
         }
@@ -58,9 +57,6 @@ public sealed class ShellAssistant : ViewModelBase, IDisposable
 
     /// <summary>Whether the assistant activity bar should be shown.</summary>
     public bool IsAssistantBannerVisible => IsAssistantListening || IsAssistantConnected;
-
-    /// <summary>The label on the toolbar assistant button.</summary>
-    public string AssistantButtonText => IsAssistantListening ? "Assistant: On" : "Assistant";
 
     /// <summary>What the connected AI assistant is currently doing.</summary>
     public string AssistantActivity
@@ -84,7 +80,7 @@ public sealed class ShellAssistant : ViewModelBase, IDisposable
     {
         ObjectDisposedException.ThrowIf(_shell.IsDisposed, _shell);
         var host = window ?? _window ?? throw new InvalidOperationException("No editor window is attached.");
-        var project = _shell.ProjectPath
+        var project = _shell.Projects.ProjectPath
             ?? throw new InvalidOperationException("Open a project before allowing an AI assistant.");
 
         StopAssistant();
@@ -117,7 +113,7 @@ public sealed class ShellAssistant : ViewModelBase, IDisposable
     /// <summary>Asks the user to approve an incoming AI assistant connection.</summary>
     internal Task<bool> RequestConsentAsync(string clientName, CancellationToken ct)
     {
-        var projectName = _shell.ProjectPath is { Length: > 0 } path ? Path.GetFileName(path) : "this project";
+        var projectName = _shell.Projects.ProjectPath is { Length: > 0 } path ? Path.GetFileName(path) : "this project";
         return _dialogs.ConfirmAsync(
             "Connect AI assistant",
             $"{clientName} wants to connect to the open editor for '{projectName}'. Allow it to view and edit this project beside you?",

@@ -1,0 +1,63 @@
+<UserControl
+  x:Class="CryBits.Editor.Ui.Problems.ProblemsTable"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:problems="using:CryBits.Editor.Ui.Problems"
+  x:DataType="problems:ProblemsTable"
+>
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Classes="tableHeader">
+      <Grid ColumnDefinitions="96,*,260,100" ColumnSpacing="8">
+        <TextBlock Classes="caption" Text="Severity" />
+        <TextBlock Classes="caption" Grid.Column="1" Text="Message" />
+        <TextBlock Classes="caption" Grid.Column="2" Text="Location" />
+      </Grid>
+    </Border>
+    <ListBox
+      Classes="flush"
+      AutomationProperties.Name="Problem list"
+      ItemsSource="{Binding $parent[problems:ProblemsTable].ItemsSource}"
+      SelectedItem="{Binding $parent[problems:ProblemsTable].SelectedItem, Mode=TwoWay}"
+    >
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="problems:DiagnosticItemViewModel">
+          <Grid ColumnDefinitions="96,*,260,100" ColumnSpacing="8">
+            <StackPanel
+              Classes="severity"
+              Classes.error="{Binding IsError}"
+              Orientation="Horizontal"
+              Spacing="4"
+              VerticalAlignment="Center"
+            >
+              <nox:Icon Classes="errorOnly" Size="12" Data="{DynamicResource NoxIconError}" />
+              <nox:Icon Classes="warningOnly" Size="12" Data="{DynamicResource NoxIconWarning}" />
+              <TextBlock Text="{Binding Severity}" />
+            </StackPanel>
+            <TextBlock
+              Grid.Column="1"
+              VerticalAlignment="Center"
+              TextTrimming="CharacterEllipsis"
+              Text="{Binding Message}"
+              ToolTip.Tip="{Binding Code}"
+            />
+            <TextBlock
+              Grid.Column="2"
+              VerticalAlignment="Center"
+              TextTrimming="CharacterEllipsis"
+              Text="{Binding Location}"
+            />
+            <Button
+              Grid.Column="3"
+              Classes="link"
+              Content="Go to source"
+              AutomationProperties.Name="Go to source"
+              Command="{Binding NavigateCommand}"
+              IsVisible="{Binding CanNavigate}"
+            />
+          </Grid>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</UserControl>

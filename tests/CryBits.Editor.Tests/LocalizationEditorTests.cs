@@ -130,13 +130,13 @@ public sealed class LocalizationEditorTests
             TestContext.Current.CancellationToken
         );
 
-        var item = Assert.Single(shell.Diagnostics, diagnostic =>
+        var item = Assert.Single(shell.Checking.Diagnostics, diagnostic =>
             diagnostic.Code == LocalizationDiagnosticCodes.MissingTranslation
         );
         Assert.Equal(DocumentPath.Localization("pt-BR", Score), item.Target);
 
-        shell.SelectedDiagnostic = item;
-        shell.NavigateDiagnosticCommand.Execute(null);
+        shell.Checking.SelectedDiagnostic = item;
+        shell.Checking.Navigate(shell.Checking.SelectedDiagnostic!);
 
         Assert.Equal("localization", shell.SelectedModule?.Id);
         var module = Assert.IsType<LocalizationEditorViewModel>(
@@ -144,7 +144,7 @@ public sealed class LocalizationEditorTests
         );
         Assert.Equal("pt-BR", module.SelectedLocale);
         Assert.Equal("score", module.SelectedEntry?.KeyText);
-        Assert.Contains("localization/pt-BR/score", shell.NavigationTarget, StringComparison.Ordinal);
+        Assert.Contains("localization/pt-BR/score", shell.StatusMessage, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -167,10 +167,10 @@ public sealed class LocalizationEditorTests
         localization.NewValue = "Jogar";
         localization.AddEntry();
 
-        Assert.True(shell.IsDirty);
-        Assert.Contains(shell.DiffChanges, change =>
+        Assert.True(shell.Checking.IsDirty);
+        Assert.Contains(session.Diff().Changes, change =>
             string.Equals(
-                change.Path,
+                change.Path.ToString(),
                 DocumentPath.Localization("pt-BR", new LocalizationKey("menu.play")).ToString(),
                 StringComparison.Ordinal
             )

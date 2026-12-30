@@ -42,14 +42,14 @@ public sealed class RecentProjectsPickerTests : IDisposable
             {
                 if (e.PropertyName == nameof(ShellViewModel.IsBusy) && shell.IsBusy)
                 {
-                    opened.Add(shell.ProjectPath);
+                    opened.Add(shell.Projects.ProjectPath);
                 }
             };
 
             picker.SelectedIndex = afterAnother ? 1 : 0;
 
             // A loaded machine can take a while to open the project, so wait for that first.
-            for (var i = 0; i < 3000 && (shell.ProjectPath is null || shell.IsBusy); i++)
+            for (var i = 0; i < 3000 && (shell.Projects.ProjectPath is null || shell.IsBusy); i++)
             {
                 await Task.Delay(20, TestContext.Current.CancellationToken);
                 AvaloniaTestHost.Pump();
@@ -63,7 +63,7 @@ public sealed class RecentProjectsPickerTests : IDisposable
             }
 
             Assert.Single(opened);
-            Assert.Equal(Path.GetFullPath(_second), shell.ProjectPath);
+            Assert.Equal(Path.GetFullPath(_second), shell.Projects.ProjectPath);
             window.Close();
         });
 }

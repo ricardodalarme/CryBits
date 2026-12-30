@@ -25,7 +25,7 @@ public sealed partial class ShellWindow : Window
         {
             if (DataContext is ShellViewModel shell)
             {
-                await shell.ReloadIfChangedOutsideAsync();
+                await shell.Projects.ReloadIfChangedOutsideAsync();
             }
         };
     }
@@ -35,11 +35,20 @@ public sealed partial class ShellWindow : Window
         : this()
     {
         DataContext = viewModel;
-        viewModel.AttachWindow(this);
+        viewModel.Assistant.AttachWindow(this);
     }
 
     private void OnUndoKeys(object? sender, KeyEventArgs e)
     {
+        // A dialog owns the keyboard: nothing behind it saves, plays or undoes.
+        if (DataContext is ShellViewModel { DialogHost.IsOpen: true })
+        {
+            e.Handled =
+                e.Key == Key.F5
+                || (e.Key == Key.S && (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0);
+            return;
+        }
+
         if (
             DataContext is not ShellViewModel shell
             || (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) == 0
@@ -83,10 +92,10 @@ public sealed partial class ShellWindow : Window
             return;
         }
 
-        if (_closeConfirmed || !shell.IsDirty)
+        if (_closeConfirmed || !shell.Checking.IsDirty)
         {
-            shell.StopAssistant();
-            shell.StopPlayback();
+            shell.Assistant.StopAssistant();
+            shell.Playing.StopPlayback();
             return;
         }
 
@@ -97,12 +106,12 @@ public sealed partial class ShellWindow : Window
         }
 
         _asking = true;
-        var close = await shell.ConfirmCloseAsync();
+        var close = await shell.Projects.ConfirmCloseAsync();
         _asking = false;
         if (close)
         {
-            shell.StopAssistant();
-            shell.StopPlayback();
+            shell.Assistant.StopAssistant();
+            shell.Playing.StopPlayback();
             _closeConfirmed = true;
             Close();
         }

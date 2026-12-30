@@ -1,12 +1,11 @@
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
-using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Validation;
 using CryBits.Core.Diagnostics;
-using CryBits.Core.Hashing;
+using CryBits.Editor.Ui.Dialogs;
+using CryBits.Editor.Ui.Problems;
 using CryBits.Editor.Workspace;
 
 namespace CryBits.Editor.Panels.Shell;
@@ -26,37 +25,41 @@ public sealed class ShellValidation : ViewModelBase, IDisposable
     {
         _shell = shell;
         _options = options;
-        shell.MapModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
-        shell.DefinitionModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
-        shell.DefinitionModule.EditStaged += OnModuleEditStaged;
-        shell.TilesetModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
-        shell.TilesetModule.EditStaged += OnModuleEditStaged;
-        shell.AnimationsModule.EditStaged += OnModuleEditStaged;
-        shell.LocalizationModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
-        shell.LocalizationModule.EditStaged += OnModuleEditStaged;
+        foreach (var module in shell.Modules)
+        {
+            module.DiagnosticsChanged += OnModuleDiagnosticsChanged;
+            module.EditStaged += OnModuleEditStaged;
+        }
 
         ValidateCommand = new AsyncRelayCommand(
             () => ValidateAsync(),
             () => shell.Session is not null && !shell.IsBusy,
             shell.Fault("Validate")
         );
-        NavigateDiagnosticCommand = new RelayCommand(NavigateSelectedDiagnostic);
     }
 
     /// <summary>The validation diagnostics of the current draft.</summary>
     public ObservableCollection<DiagnosticItemViewModel> Diagnostics { get; } = [];
 
-    /// <summary>The document diff of the current draft.</summary>
-    public ObservableCollection<DiffItemViewModel> DiffChanges { get; } = [];
-
     /// <summary>The background validation command.</summary>
     public AsyncRelayCommand ValidateCommand { get; }
 
-    /// <summary>The command that opens the selected diagnostic's source document.</summary>
-    public RelayCommand NavigateDiagnosticCommand { get; }
-
     /// <summary>The workspace title line.</summary>
     public string WorkspaceTitle
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    } = "No project open";
+
+    /// <summary>How many files differ from the last save.</summary>
+    public int UnsavedCount
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    }
+
+    /// <summary>The project's folder name, or a hint that none is open.</summary>
+    public string ProjectName
     {
         get;
         private set => SetProperty(ref field, value);
@@ -87,15 +90,34 @@ public sealed class ShellValidation : ViewModelBase, IDisposable
     public int ErrorCount
     {
         get;
-        private set => SetProperty(ref field, value);
+        private set
+        {
+            if (SetProperty(ref field, value))
+            {
+                OnPropertyChanged(nameof(ErrorLabel));
+            }
+        }
     }
+
+    /// <summary>The error count in words, as the status bar says it.</summary>
+    public string ErrorLabel => ErrorCount == 1 ? "1 error" : FormattableString.Invariant($"{ErrorCount} errors");
 
     /// <summary>The number of warning diagnostics.</summary>
     public int WarningCount
     {
         get;
-        private set => SetProperty(ref field, value);
+        private set
+        {
+            if (SetProperty(ref field, value))
+            {
+                OnPropertyChanged(nameof(WarningLabel));
+            }
+        }
     }
+
+    /// <summary>The warning count in words, as the status bar says it.</summary>
+    public string WarningLabel =>
+        WarningCount == 1 ? "1 warning" : FormattableString.Invariant($"{WarningCount} warnings");
 
     /// <summary>Whether a validation pass is running.</summary>
     public bool IsValidating
@@ -104,36 +126,20 @@ public sealed class ShellValidation : ViewModelBase, IDisposable
         private set => SetProperty(ref field, value);
     }
 
-    /// <summary>The last document the author navigated to.</summary>
-    public string NavigationTarget
-    {
-        get;
-        private set => SetProperty(ref field, value);
-    } = string.Empty;
-
-    /// <summary>The diff summary line.</summary>
-    public string DiffSummary
-    {
-        get;
-        private set => SetProperty(ref field, value);
-    } = "No project open";
-
     /// <summary>The selected diagnostic.</summary>
     public DiagnosticItemViewModel? SelectedDiagnostic
     {
         get;
-        set
-        {
-            if (SetProperty(ref field, value))
-            {
-                NavigateDiagnosticCommand.RaiseCanExecuteChanged();
-            }
-        }
+        set => SetProperty(ref field, value);
     }
 
     /// <summary>Sets the title shown for the open project.</summary>
     /// <param name="title">The title line.</param>
-    internal void SetWorkspaceTitle(string title) => WorkspaceTitle = title;
+    internal void SetWorkspaceTitle(string title)
+    {
+        WorkspaceTitle = title;
+        ProjectName = Path.GetFileName(Path.TrimEndingDirectorySeparator(title));
+    }
 
     /// <summary>Runs validation on the current draft.</summary>
     /// <param name="ct">The cancellation token.</param>
@@ -148,37 +154,21 @@ public sealed class ShellValidation : ViewModelBase, IDisposable
         {
             WorkspaceTitle = "No project open";
             DirtySummary = "No project open";
-            DiffSummary = "No project open";
             IsDirty = false;
+            UnsavedCount = 0;
+            ProjectName = "No project open";
             _workspaceDiagnostics = [];
             Diagnostics.Clear();
-            DiffChanges.Clear();
             _shell.RaiseCommandStates();
             return;
         }
 
         IsDirty = session.HasChanges;
+        UnsavedCount = session.DirtyDocuments.Count;
         DirtySummary = session.HasChanges
             ? FormattableString.Invariant($"{session.DirtyDocuments.Count} dirty document(s)")
             : "Clean";
 
-        var diff = session.Diff();
-        DiffChanges.Clear();
-        foreach (var change in diff.Changes)
-        {
-            DiffChanges.Add(
-                new DiffItemViewModel(
-                    change.Path,
-                    change.Kind.ToString(),
-                    ShortHash(change.Before),
-                    ShortHash(change.After)
-                )
-            );
-        }
-
-        DiffSummary = diff.HasChanges
-            ? FormattableString.Invariant($"{diff.Changes.Length} document(s) changed")
-            : "No document changes";
         _shell.RaiseCommandStates();
     }
 
@@ -203,7 +193,6 @@ public sealed class ShellValidation : ViewModelBase, IDisposable
     internal void RaiseStates()
     {
         ValidateCommand.RaiseCanExecuteChanged();
-        NavigateDiagnosticCommand.RaiseCanExecuteChanged();
     }
 
     /// <inheritdoc />
@@ -215,14 +204,12 @@ public sealed class ShellValidation : ViewModelBase, IDisposable
         }
 
         _disposed = true;
-        _shell.MapModule.DiagnosticsChanged -= OnModuleDiagnosticsChanged;
-        _shell.DefinitionModule.DiagnosticsChanged -= OnModuleDiagnosticsChanged;
-        _shell.DefinitionModule.EditStaged -= OnModuleEditStaged;
-        _shell.TilesetModule.DiagnosticsChanged -= OnModuleDiagnosticsChanged;
-        _shell.TilesetModule.EditStaged -= OnModuleEditStaged;
-        _shell.AnimationsModule.EditStaged -= OnModuleEditStaged;
-        _shell.LocalizationModule.DiagnosticsChanged -= OnModuleDiagnosticsChanged;
-        _shell.LocalizationModule.EditStaged -= OnModuleEditStaged;
+        foreach (var module in _shell.Modules)
+        {
+            module.DiagnosticsChanged -= OnModuleDiagnosticsChanged;
+            module.EditStaged -= OnModuleEditStaged;
+        }
+
         _validation.Dispose();
     }
 
@@ -277,11 +264,9 @@ public sealed class ShellValidation : ViewModelBase, IDisposable
 
     private void RefreshDiagnostics()
     {
-        var combined = _workspaceDiagnostics
-            .AddRange(_shell.MapModule.EditorDiagnostics)
-            .AddRange(_shell.DefinitionModule.EditorDiagnostics)
-            .AddRange(_shell.TilesetModule.EditorDiagnostics)
-            .AddRange(_shell.LocalizationModule.EditorDiagnostics);
+        var combined = _workspaceDiagnostics.AddRange(
+            _shell.Modules.SelectMany(static module => module.EditorDiagnostics)
+        );
         ShowDiagnostics(combined);
         ErrorCount = combined.Count(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         WarningCount = combined.Count(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Warning);
@@ -296,68 +281,43 @@ public sealed class ShellValidation : ViewModelBase, IDisposable
         Diagnostics.Clear();
         foreach (var diagnostic in diagnostics)
         {
-            var session = _shell.Session;
-            // The session does not know the localization editor's own sources, so ask that editor first.
-            DocumentPath? target =
-                _shell.LocalizationModule.TryResolveDiagnostic(diagnostic, out var localizationPath) ? localizationPath
-                : session is not null && session.TryResolveDiagnostic(diagnostic, out var sessionPath) ? sessionPath
-                : null;
-            Diagnostics.Add(new DiagnosticItemViewModel(diagnostic, target, NavigateToDiagnostic));
+            var target = TargetOf(diagnostic);
+            var location = target is { } path ? _shell.Navigator.Describe(path) : null;
+            Diagnostics.Add(new DiagnosticItemViewModel(diagnostic, target, Navigate, location));
         }
     }
 
-    private void NavigateToDiagnostic(DiagnosticItemViewModel item)
+    // A module knows the sources of its own editor, which the session does not, so it answers first.
+    private DocumentPath? TargetOf(Diagnostic diagnostic)
     {
-        if (item.Target is not { } path)
+        foreach (var module in _shell.Modules)
+        {
+            if (module.TryResolveDiagnostic(diagnostic, out var found))
+            {
+                return found;
+            }
+        }
+
+        return _shell.Session is { } session && session.TryResolveDiagnostic(diagnostic, out var path) ? path : null;
+    }
+
+    /// <summary>Opens the source of a problem, or says that it has none.</summary>
+    public void Navigate(DiagnosticItemViewModel item)
+    {
+        if (item.Target is not { } path || !_shell.Navigator.Reveal(path))
         {
             _shell.StatusMessage = "This diagnostic has no editable source.";
             return;
         }
 
-        var moduleId = ModuleFor(path);
-        var module = _shell.Modules.FirstOrDefault(candidate =>
-            string.Equals(candidate.Id, moduleId, StringComparison.Ordinal)
-        );
-        if (module is not null)
-        {
-            _shell.SelectedModule = module;
-        }
-
-        switch (path.Kind)
-        {
-            case DocumentKind.Definition when path.Type == ContentType.Of<TilesetDefinition>():
-                _shell.TilesetModule.Select(path);
-                break;
-            case DocumentKind.Definition:
-                _shell.DefinitionModule.Select(path);
-                break;
-            case DocumentKind.Localization:
-                _shell.LocalizationModule.Select(path);
-                break;
-        }
-
-        NavigationTarget = path.ToString();
         _shell.StatusMessage = FormattableString.Invariant($"Navigate to {path}.");
     }
 
-    private void NavigateSelectedDiagnostic()
+    /// <summary>A changed document as a dialog lists it.</summary>
+    internal DialogRow RowFor(DocumentPath path)
     {
-        if (SelectedDiagnostic is { } item)
-        {
-            NavigateToDiagnostic(item);
-        }
+        var module = _shell.Modules.FirstOrDefault(candidate => candidate.Handles(path));
+        var kind = path.Type?.Title ?? path.Kind.ToString();
+        return new DialogRow(module?.NameOf(path) ?? module?.Title ?? path.ToString(), kind.ToLowerInvariant());
     }
-
-    private static string ModuleFor(DocumentPath path) =>
-        path.Kind switch
-        {
-            DocumentKind.Definition when path.Type == ContentType.Of<TilesetDefinition>() => "tilesets",
-            DocumentKind.Definition => "definitions",
-            DocumentKind.Map or DocumentKind.MapChunk => "maps",
-            DocumentKind.Localization => "localization",
-            DocumentKind.Asset => "animations",
-            _ => "validation",
-        };
-
-    private static string? ShortHash(ContentHash? hash) => hash is { } value ? value.ToHex()[..8] : null;
 }

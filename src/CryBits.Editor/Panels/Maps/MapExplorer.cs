@@ -3,7 +3,8 @@ using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Editor.Panels.Shell;
+using CryBits.Editor.Panels.Definitions;
+using CryBits.Editor.Ui.Dialogs;
 
 namespace CryBits.Editor.Panels.Maps;
 
@@ -17,8 +18,16 @@ public sealed class MapExplorer : ViewModelBase
     {
         _draft = draft;
         _canvas = canvas;
-        NewMapCommand = new RelayCommand(() => CreateMap(), () => _draft.Session is not null);
-        DeleteMapCommand = new RelayCommand(() => DeleteMap(), () => _draft.Map is not null);
+        NewMapCommand = new AsyncRelayCommand(
+            RequestNewMapAsync,
+            () => _draft.Session is not null,
+            exception => _draft.Report(exception.Message)
+        );
+        DeleteMapCommand = new AsyncRelayCommand(
+            RequestDeleteAsync,
+            () => _draft.Map is not null,
+            exception => _draft.Report(exception.Message)
+        );
     }
 
     private readonly ObservableCollection<string> _mapChoices = [];
@@ -97,11 +106,14 @@ public sealed class MapExplorer : ViewModelBase
     /// </summary>
     public Func<AssetId?>? BlankTile { get; set; }
 
-    /// <summary>Creates a map from <see cref="NewMapName"/> and the given size.</summary>
-    public RelayCommand NewMapCommand { get; }
+    /// <summary>The dialogs of the module, when it has them.</summary>
+    internal Func<IEditorDialogs?>? Dialogs { get; set; }
+
+    /// <summary>Asks for a name and size, or takes them from <see cref="NewMapName"/> and the size.</summary>
+    public AsyncRelayCommand NewMapCommand { get; }
 
     /// <summary>Removes the open map.</summary>
-    public RelayCommand DeleteMapCommand { get; }
+    public AsyncRelayCommand DeleteMapCommand { get; }
 
     /// <summary>The name of the map to create.</summary>
     public string NewMapName
@@ -123,6 +135,51 @@ public sealed class MapExplorer : ViewModelBase
         get;
         set => SetProperty(ref field, value);
     } = 30;
+
+    private async Task RequestNewMapAsync()
+    {
+        if (Dialogs?.Invoke() is { } dialogs)
+        {
+            var request = await dialogs
+                .ShowAsync(
+                    new NewMapDialog
+                    {
+                        Title = "New map",
+                        PrimaryText = "Create",
+                        Width = NewMapWidth,
+                        Height = NewMapHeight,
+                        LargestSide = MapText.LargestSide,
+                    }
+                )
+                .ConfigureAwait(true);
+            if (request is null)
+            {
+                return;
+            }
+
+            (NewMapName, NewMapWidth, NewMapHeight) = (request.Name, request.Width, request.Height);
+        }
+
+        CreateMap();
+    }
+
+    private async Task RequestDeleteAsync()
+    {
+        if (_draft.Map is { } map && Dialogs?.Invoke() is { } dialogs)
+        {
+            var usedBy =
+                _draft.Session?.TryGetDraftSnapshot(out var content) == true
+                    ? DefinitionNames.UsesOfMap(content, map.Definition.Id)
+                    : [];
+            var question = ChangeListDialog.Delete(_draft.Text(map.Definition.Name), "map", usedBy);
+            if (!await dialogs.ShowAsync(question).ConfigureAwait(true))
+            {
+                return;
+            }
+        }
+
+        DeleteMap();
+    }
 
     /// <summary>Creates a map and opens it.</summary>
     /// <returns><see langword="true"/> when the map was created.</returns>

@@ -2,7 +2,6 @@ using CryBits.Content.Maps;
 using CryBits.Content.Maps.Areas;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Editor.Panels.Shell;
 
 namespace CryBits.Editor.Panels.Maps;
 

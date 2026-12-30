@@ -7,7 +7,6 @@ using CryBits.Content.Maps.Areas;
 using CryBits.Content.Maps.Tiles;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Skia;
 using CryBits.Rendering.Assets;

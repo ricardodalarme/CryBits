@@ -24,6 +24,11 @@ public sealed class MapDraft
     /// <summary>Raised when the session changed or another map was asked for.</summary>
     internal event Action? Changed;
 
+    /// <summary>Raised after an edit of this module reached the session.</summary>
+    internal event Action? Staged;
+
+    internal void RaiseStaged() => Staged?.Invoke();
+
     /// <summary>The current draft map, or <see langword="null"/> when the draft has none.</summary>
     public MapContent? Map { get; private set; }
 
@@ -79,6 +84,7 @@ public sealed class MapDraft
         {
             Session.ApplyAll(edits, coalesceWithPrevious);
             Report("Edit staged.");
+            RaiseStaged();
             return true;
         }
         catch (ArgumentException exception)
@@ -108,6 +114,7 @@ public sealed class MapDraft
             }
 
             Report("Edit staged.");
+            RaiseStaged();
             return true;
         }
         catch (ArgumentException exception)

@@ -2,11 +2,12 @@ using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using CryBits.Editor.Dialogs;
 using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Panels.Shell;
+using CryBits.Editor.Ui.Dialogs;
 using CryBits.Editor.Workspace;
 using Microsoft.Extensions.DependencyInjection;
+using Nox.Avalonia;
 
 namespace CryBits.Editor.Tests;
 
@@ -31,18 +32,18 @@ public sealed class LiveAssistantTests
                 AvaloniaTestHost.Pump();
 
                 var ct = TestContext.Current.CancellationToken;
-                await shell.OpenProjectAsync(folder, ct);
+                await shell.Projects.OpenProjectAsync(folder, ct);
                 AvaloniaTestHost.Pump();
 
                 var maps = shell.Modules.OfType<MapEditorViewModel>().Single();
                 var initialMaps = maps.Explorer.Choices.Count;
-                Assert.False(shell.IsAssistantListening);
-                Assert.False(shell.IsAssistantConnected);
-                Assert.False(shell.IsAssistantBannerVisible);
+                Assert.False(shell.Assistant.IsAssistantListening);
+                Assert.False(shell.Assistant.IsAssistantConnected);
+                Assert.False(shell.Assistant.IsAssistantBannerVisible);
 
-                using var bridge = shell.EnableAssistant(window, headless: true);
-                Assert.True(shell.IsAssistantListening);
-                Assert.True(shell.IsAssistantBannerVisible);
+                using var bridge = shell.Assistant.Enable(window, headless: true);
+                Assert.True(shell.Assistant.IsAssistantListening);
+                Assert.True(shell.Assistant.IsAssistantBannerVisible);
                 Assert.True(File.Exists(bridge.DescriptorFile));
 
                 using var descriptor = JsonDocument.Parse(await File.ReadAllTextAsync(bridge.DescriptorFile, ct));
@@ -76,7 +77,7 @@ public sealed class LiveAssistantTests
                 );
                 Assert.True(connected["ok"]?.GetValue<bool>());
                 Assert.Equal(1, dialogs.ConfirmCalls);
-                Assert.True(shell.IsAssistantConnected);
+                Assert.True(shell.Assistant.IsAssistantConnected);
 
                 // Begin a grouped task, create a cave map, and paint tiles on it.
                 var grouped = await SendAsync(
@@ -86,7 +87,7 @@ public sealed class LiveAssistantTests
                     ct
                 );
                 Assert.True(grouped["ok"]?.GetValue<bool>());
-                Assert.Contains("Making a cave", shell.AssistantActivity, StringComparison.Ordinal);
+                Assert.Contains("Making a cave", shell.Assistant.AssistantActivity, StringComparison.Ordinal);
 
                 var created = await SendAsync(
                     writer,
@@ -118,16 +119,16 @@ public sealed class LiveAssistantTests
                     ct
                 );
                 Assert.True(painted["ok"]?.GetValue<bool>());
-                Assert.Contains("Painting", shell.AssistantActivity, StringComparison.Ordinal);
-                Assert.True(shell.IsDirty);
+                Assert.Contains("Painting", shell.Assistant.AssistantActivity, StringComparison.Ordinal);
+                Assert.True(shell.Checking.IsDirty);
 
                 // Clicking Stop assistant disconnects the assistant immediately.
-                Assert.True(shell.StopAssistantCommand.CanExecute(null));
-                shell.StopAssistantCommand.Execute(null);
+                Assert.True(shell.Assistant.StopAssistantCommand.CanExecute(null));
+                shell.Assistant.StopAssistantCommand.Execute(null);
                 AvaloniaTestHost.Pump();
-                Assert.False(shell.IsAssistantConnected);
-                Assert.False(shell.IsAssistantListening);
-                Assert.False(shell.IsAssistantBannerVisible);
+                Assert.False(shell.Assistant.IsAssistantConnected);
+                Assert.False(shell.Assistant.IsAssistantListening);
+                Assert.False(shell.Assistant.IsAssistantBannerVisible);
                 Assert.False(File.Exists(bridge.DescriptorFile));
 
                 // One Undo removes the entire cave (map + localization + all painted tiles).
@@ -136,7 +137,7 @@ public sealed class LiveAssistantTests
                 AvaloniaTestHost.Pump();
                 Assert.Equal(initialMaps, maps.Explorer.Choices.Count);
                 Assert.DoesNotContain("Cave", maps.Explorer.Choices);
-                Assert.False(shell.IsDirty);
+                Assert.False(shell.Checking.IsDirty);
 
                 window.Close();
             }
@@ -164,10 +165,10 @@ public sealed class LiveAssistantTests
                 AvaloniaTestHost.Pump();
 
                 var ct = TestContext.Current.CancellationToken;
-                await shell.OpenProjectAsync(folder, ct);
+                await shell.Projects.OpenProjectAsync(folder, ct);
                 AvaloniaTestHost.Pump();
 
-                using var bridge = shell.EnableAssistant(window, headless: true);
+                using var bridge = shell.Assistant.Enable(window, headless: true);
                 using var descriptor = JsonDocument.Parse(await File.ReadAllTextAsync(bridge.DescriptorFile, ct));
                 var pipeName = descriptor.RootElement.GetProperty("pipe").GetString()!;
                 var token = descriptor.RootElement.GetProperty("token").GetString()!;
@@ -203,9 +204,9 @@ public sealed class LiveAssistantTests
                     StringComparison.OrdinalIgnoreCase
                 );
                 Assert.Equal(1, dialogs.ConfirmCalls);
-                Assert.False(shell.IsAssistantConnected);
+                Assert.False(shell.Assistant.IsAssistantConnected);
 
-                shell.StopAssistant();
+                shell.Assistant.StopAssistant();
                 window.Close();
             }
             finally
@@ -237,13 +238,16 @@ public sealed class LiveAssistantTests
     {
         public int ConfirmCalls { get; private set; }
 
-        public Task ShowBlockingErrorAsync(string title, string message, CancellationToken ct = default) =>
-            Task.CompletedTask;
-
-        public Task<bool> ConfirmAsync(string title, string message, CancellationToken ct = default)
+        public Task<TResult> ShowAsync<TResult>(EditorDialog<TResult> dialog, CancellationToken ct = default)
         {
             ConfirmCalls++;
-            return Task.FromResult(allow);
+            if (!allow)
+            {
+                return Task.FromResult(dialog.Cancelled);
+            }
+
+            dialog.Choose(DialogResult.Primary);
+            return dialog.Answer;
         }
 
         public Task<string?> PickFolderAsync(string title, CancellationToken ct = default) =>

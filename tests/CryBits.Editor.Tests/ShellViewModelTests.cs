@@ -8,6 +8,7 @@ using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Panels.Tilesets;
+using CryBits.Editor.Ui.Problems;
 using CryBits.Editor.Workspace;
 
 namespace CryBits.Editor.Tests;
@@ -25,7 +26,7 @@ public sealed class ShellViewModelTests
 
         Assert.Equal(8, shell.Modules.Count);
         Assert.Equal(
-            ["maps", "definitions", "tilesets", "assets", "animations", "localization", "rules", "validation"],
+            ["maps", "definitions", "tilesets", "animations", "assets", "localization", "rules", "validation"],
             shell.Modules.Select(static module => module.Id)
         );
     }
@@ -43,27 +44,26 @@ public sealed class ShellViewModelTests
 
         shell.ApplyEdit(EditorTestData.LocalizationEdit());
 
-        Assert.True(shell.IsDirty);
+        Assert.True(shell.Checking.IsDirty);
         Assert.True(shell.UndoCommand.CanExecute(null));
-        Assert.Single(shell.DiffChanges);
-        Assert.Equal("1 document(s) changed", shell.DiffSummary);
+        Assert.Equal(1, shell.Checking.UnsavedCount);
 
         shell.UndoCommand.Execute(null);
 
-        Assert.False(shell.IsDirty);
+        Assert.False(shell.Checking.IsDirty);
         Assert.False(shell.UndoCommand.CanExecute(null));
         Assert.True(shell.RedoCommand.CanExecute(null));
-        Assert.Empty(shell.DiffChanges);
+        Assert.Equal(0, shell.Checking.UnsavedCount);
 
         shell.RedoCommand.Execute(null);
 
-        Assert.True(shell.IsDirty);
-        Assert.Single(shell.DiffChanges);
+        Assert.True(shell.Checking.IsDirty);
+        Assert.Equal(1, shell.Checking.UnsavedCount);
 
         shell.RevertCommand.Execute(null);
 
-        Assert.False(shell.IsDirty);
-        Assert.Empty(shell.DiffChanges);
+        Assert.False(shell.Checking.IsDirty);
+        Assert.Equal(0, shell.Checking.UnsavedCount);
     }
 
     [Fact]
@@ -102,10 +102,10 @@ public sealed class ShellViewModelTests
             TestContext.Current.CancellationToken
         );
 
-        await shell.ValidateAsync(TestContext.Current.CancellationToken);
+        await shell.Checking.ValidateAsync(TestContext.Current.CancellationToken);
 
-        Assert.Empty(shell.Diagnostics);
-        Assert.Equal(0, shell.ErrorCount);
+        Assert.Empty(shell.Checking.Diagnostics);
+        Assert.Equal(0, shell.Checking.ErrorCount);
     }
 
     [Fact]
@@ -151,7 +151,7 @@ public sealed class ShellViewModelTests
             context.RunUntil(() => open.IsCompleted, TimeSpan.FromSeconds(10));
             await open;
 
-            Assert.Empty(shell.Diagnostics);
+            Assert.Empty(shell.Checking.Diagnostics);
 
             SynchronizationContext.SetSynchronizationContext(context);
             shell.ApplyEdit(EditorTestData.TileEdit(0));
@@ -163,18 +163,18 @@ public sealed class ShellViewModelTests
 
             // A newer pass starts before the finished stale result is applied.
             SynchronizationContext.SetSynchronizationContext(context);
-            var newest = shell.ValidateAsync(TestContext.Current.CancellationToken);
+            var newest = shell.Checking.ValidateAsync(TestContext.Current.CancellationToken);
             SynchronizationContext.SetSynchronizationContext(previous);
 
             Assert.True(context.RunNext());
-            Assert.Empty(shell.Diagnostics);
-            Assert.Equal(0, shell.ErrorCount);
+            Assert.Empty(shell.Checking.Diagnostics);
+            Assert.Equal(0, shell.Checking.ErrorCount);
 
             context.RunUntil(() => newest.IsCompleted, TimeSpan.FromSeconds(10));
             await newest;
 
-            Assert.Empty(shell.Diagnostics);
-            Assert.Equal(0, shell.ErrorCount);
+            Assert.Empty(shell.Checking.Diagnostics);
+            Assert.Equal(0, shell.Checking.ErrorCount);
         }
         finally
         {
@@ -195,7 +195,7 @@ public sealed class ShellViewModelTests
         shell.ApplyEdit(EditorTestData.LocalizationEdit());
 
         await shell
-            .ValidateAsync(TestContext.Current.CancellationToken)
+            .Checking.ValidateAsync(TestContext.Current.CancellationToken)
             .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
     }
 
@@ -210,7 +210,7 @@ public sealed class ShellViewModelTests
             TestContext.Current.CancellationToken
         );
         var path = DocumentPath.Localization("en", EditorTestData.Key);
-        shell.SelectedDiagnostic = new DiagnosticItemViewModel(
+        shell.Checking.SelectedDiagnostic = new DiagnosticItemViewModel(
             new Diagnostic(
                 "content.localization.missing",
                 DiagnosticSeverity.Warning,
@@ -220,10 +220,10 @@ public sealed class ShellViewModelTests
             path
         );
 
-        shell.NavigateDiagnosticCommand.Execute(null);
+        shell.Checking.Navigate(shell.Checking.SelectedDiagnostic!);
 
         Assert.Equal("localization", shell.SelectedModule?.Id);
-        Assert.Contains("localization/en/item.test.name", shell.NavigationTarget, StringComparison.Ordinal);
+        Assert.Contains("localization/en/item.test.name", shell.StatusMessage, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -238,7 +238,7 @@ public sealed class ShellViewModelTests
         );
 
         var definitionPath = DocumentPath.Definition(EditorTestData.NpcId);
-        shell.SelectedDiagnostic = new DiagnosticItemViewModel(
+        shell.Checking.SelectedDiagnostic = new DiagnosticItemViewModel(
             new Diagnostic(
                 "content.reference.missing-shop",
                 DiagnosticSeverity.Error,
@@ -248,7 +248,7 @@ public sealed class ShellViewModelTests
             definitionPath
         );
 
-        shell.NavigateDiagnosticCommand.Execute(null);
+        shell.Checking.Navigate(shell.Checking.SelectedDiagnostic!);
 
         var definitions = Assert.IsType<DefinitionEditorViewModel>(
             shell.Modules.Single(static module => module.Id == "definitions")
@@ -257,7 +257,7 @@ public sealed class ShellViewModelTests
         Assert.Equal(EditorTestData.NpcId.Value, definitions.SelectedDefinition!.Id);
 
         var tilesetPath = DocumentPath.Definition(EditorTestData.TilesetId);
-        shell.SelectedDiagnostic = new DiagnosticItemViewModel(
+        shell.Checking.SelectedDiagnostic = new DiagnosticItemViewModel(
             new Diagnostic(
                 "tileset.editor.duplicate-tile-index",
                 DiagnosticSeverity.Error,
@@ -267,7 +267,7 @@ public sealed class ShellViewModelTests
             tilesetPath
         );
 
-        shell.NavigateDiagnosticCommand.Execute(null);
+        shell.Checking.Navigate(shell.Checking.SelectedDiagnostic!);
 
         var tilesets = Assert.IsType<TilesetEditorViewModel>(
             shell.Modules.Single(static module => module.Id == "tilesets")

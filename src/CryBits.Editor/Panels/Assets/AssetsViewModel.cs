@@ -3,8 +3,8 @@ using System.Text.Json;
 using Avalonia.Media.Imaging;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Session;
+using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Ids;
-using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Rendering;
 
 namespace CryBits.Editor.Panels.Assets;
@@ -64,6 +64,17 @@ public sealed class AssetsViewModel : EditorModuleViewModel
         get;
         set => SetProperty(ref field, value);
     } = true;
+
+    /// <inheritdoc />
+    public override bool Handles(DocumentPath path) => path.Kind == DocumentKind.Asset;
+
+    /// <inheritdoc />
+    public override void Reveal(DocumentPath path) =>
+        Selected = _rows.FirstOrDefault(row => row.Id.Value == path.Id) ?? Selected;
+
+    /// <inheritdoc />
+    public override string? NameOf(DocumentPath path) =>
+        _rows.FirstOrDefault(row => row.Id.Value == path.Id) is { } row ? Path.GetFileName(row.Path) : null;
 
     /// <summary>The selected file.</summary>
     public AssetRow? Selected

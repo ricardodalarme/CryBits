@@ -92,6 +92,8 @@ public sealed class ShellPlay : ViewModelBase, IDisposable
         }
 
         IsPlayStarting = true;
+        _shell.BottomTab = 1;
+        _shell.IsBottomPanelOpen = true;
         RefreshPlayState();
         try
         {
@@ -153,7 +155,7 @@ public sealed class ShellPlay : ViewModelBase, IDisposable
 
     private async Task<bool> SaveForPlayAsync(CancellationToken ct)
     {
-        await _shell.SaveAsync(ct).ConfigureAwait(true);
+        await _shell.Projects.SaveAsync(ct).ConfigureAwait(true);
         return _shell.Session is not null && !_shell.Session.HasChanges;
     }
 

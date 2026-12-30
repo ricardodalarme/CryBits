@@ -1,0 +1,37 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Shell.ShellHeader"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:ui="using:CryBits.Editor.Ui.Controls"
+  xmlns:problems="using:CryBits.Editor.Ui.Problems"
+  xmlns:vm="using:CryBits.Editor.Panels.Shell"
+  xmlns:mvvm="using:CryBits.Editor.Ui.Mvvm"
+  x:DataType="vm:ShellViewModel"
+>
+  <Border Classes="bar">
+    <DockPanel>
+      <TextBlock DockPanel.Dock="Left" Classes="brand" Text="CryBits" />
+      <CheckBox
+        DockPanel.Dock="Right"
+        VerticalAlignment="Center"
+        Content="Allow AI assistant"
+        AutomationProperties.Name="Allow assistant"
+        IsChecked="{Binding Assistant.IsAssistantListening, Mode=OneWay}"
+        Command="{Binding Assistant.ToggleAssistantCommand}"
+      />
+      <ListBox
+        Classes="tabs"
+        AutomationProperties.Name="Modules"
+        ItemsSource="{Binding Modules}"
+        SelectedItem="{Binding SelectedModule, Mode=TwoWay}"
+      >
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="mvvm:EditorModuleViewModel">
+            <TextBlock Text="{Binding Title}" ToolTip.Tip="{Binding Description}" />
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+  </Border>
+</UserControl>

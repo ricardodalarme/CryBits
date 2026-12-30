@@ -1,0 +1,29 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Shell.AssistantBanner"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:ui="using:CryBits.Editor.Ui.Controls"
+  xmlns:problems="using:CryBits.Editor.Ui.Problems"
+  xmlns:vm="using:CryBits.Editor.Panels.Shell"
+  xmlns:mvvm="using:CryBits.Editor.Ui.Mvvm"
+  x:DataType="vm:ShellViewModel"
+>
+  <nox:Banner Kind="Info" IsOpen="{Binding Assistant.IsAssistantBannerVisible, Mode=OneWay}">
+    <DockPanel>
+      <Button
+        DockPanel.Dock="Right"
+        AutomationProperties.Name="Stop assistant"
+        Command="{Binding Assistant.StopAssistantCommand}"
+      >
+        <ui:IconLabel Icon="{DynamicResource NoxIconStop}" Text="Stop" />
+      </Button>
+      <TextBlock
+        VerticalAlignment="Center"
+        TextTrimming="CharacterEllipsis"
+        AutomationProperties.Name="Assistant activity"
+        Text="{Binding Assistant.AssistantActivity}"
+      />
+    </DockPanel>
+  </nox:Banner>
+</UserControl>

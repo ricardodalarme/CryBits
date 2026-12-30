@@ -1,0 +1,111 @@
+<Styles
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:pg="using:Avalonia.PropertyGrid.Controls"
+>
+  <!-- bars that frame the window -->
+  <Style Selector="Border.bar">
+    <Setter Property="Background" Value="{DynamicResource NoxSurface1Brush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Padding" Value="8,0" />
+  </Style>
+  <Style Selector="Border.bar.above">
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+  </Style>
+  <Style Selector="TextBlock.brand">
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Margin" Value="4,0,12,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- the toolbar sits in a bar, so it draws none of its own -->
+  <Style Selector="Border.bar.tools">
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="Border.bar.tools nox|Toolbar">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="nox|StatusBar > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ToggleButton.dockToggle, ToggleButton.dockToggle:checked">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+
+  <!-- module tabs and dock tabs -->
+  <Style Selector="ListBox.tabs">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate>
+        <StackPanel Orientation="Horizontal" />
+      </ItemsPanelTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ListBox.tabs ListBoxItem">
+    <Setter Property="Padding" Value="10,6" />
+    <Setter Property="BorderThickness" Value="0,2,0,0" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="ListBox.tabs ListBoxItem:selected /template/ ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource NoxAccentBrush}" />
+    <Setter Property="BorderThickness" Value="0,2,0,0" />
+  </Style>
+
+  <!-- tables -->
+  <Style Selector="Border.tableHeader">
+    <Setter Property="Background" Value="{DynamicResource NoxSurface2Brush}" />
+    <Setter Property="Padding" Value="10,3" />
+  </Style>
+  <Style Selector="Button.link">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Foreground" Value="{DynamicResource NoxAccentBrush}" />
+  </Style>
+  <Style Selector="Button.link TextBlock">
+    <Setter Property="TextDecorations" Value="Underline" />
+  </Style>
+  <Style Selector="StackPanel.severity">
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource NoxWarningBrush}" />
+  </Style>
+  <Style Selector="StackPanel.severity.error">
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource NoxErrorBrush}" />
+  </Style>
+  <Style Selector="StackPanel.severity nox|Icon">
+    <Setter Property="Foreground" Value="{DynamicResource NoxWarningBrush}" />
+  </Style>
+  <Style Selector="StackPanel.severity.error nox|Icon">
+    <Setter Property="Foreground" Value="{DynamicResource NoxErrorBrush}" />
+  </Style>
+  <Style Selector="StackPanel.severity nox|Icon.errorOnly">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="StackPanel.severity.error nox|Icon.errorOnly">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+  <Style Selector="StackPanel.severity.error nox|Icon.warningOnly">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+
+  <!-- dialogs -->
+  <Style Selector="Border.scrim">
+    <Setter Property="Background" Value="#99000000" />
+  </Style>
+  <Style Selector="Border.outlined">
+    <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderSubtleBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+
+  <!-- the property grid keeps its search box, without the options button beside it -->
+  <Style Selector="pg|PropertyGrid Button#OptionsButton">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+</Styles>

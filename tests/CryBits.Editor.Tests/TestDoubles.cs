@@ -21,8 +21,9 @@ using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Editor.Dialogs;
+using CryBits.Editor.Ui.Dialogs;
 using CryBits.Editor.Workspace;
+using Nox.Avalonia;
 
 namespace CryBits.Editor.Tests;
 
@@ -302,25 +303,43 @@ internal sealed class FakeEditorDialogs : IEditorDialogs
     /// <summary>The confirmation prompts shown, in order.</summary>
     public List<(string Title, string Message)> Confirmations { get; } = [];
 
-    /// <summary>The answer returned by <see cref="ConfirmAsync"/>.</summary>
+    /// <summary>Whether questions are answered "yes".</summary>
     public bool ConfirmResult { get; set; } = true;
-
-    /// <inheritdoc />
-    public Task ShowBlockingErrorAsync(string title, string message, CancellationToken ct = default)
-    {
-        Errors.Add((title, message));
-        return Task.CompletedTask;
-    }
-
-    /// <inheritdoc />
-    public Task<bool> ConfirmAsync(string title, string message, CancellationToken ct = default)
-    {
-        Confirmations.Add((title, message));
-        return Task.FromResult(ConfirmResult);
-    }
 
     /// <summary>The folder returned by <see cref="PickFolderAsync"/>.</summary>
     public string? Folder { get; set; }
+
+    /// <inheritdoc />
+    public async Task<TResult> ShowAsync<TResult>(EditorDialog<TResult> dialog, CancellationToken ct = default)
+    {
+        if (dialog is MessageDialog { IsError: true } error)
+        {
+            Errors.Add((error.Title, error.Message));
+            return dialog.Cancelled;
+        }
+
+        Confirmations.Add((dialog.Title, dialog.Summary));
+        switch (dialog)
+        {
+            case NewProjectDialog project when Folder is not null:
+                project.Folder = Folder;
+                dialog.Choose(DialogResult.Primary);
+                break;
+            case OpenProjectDialog open when Folder is not null:
+                open.BrowseCommand.Execute(null);
+                break;
+            default:
+                if (!ConfirmResult)
+                {
+                    return dialog.Cancelled;
+                }
+
+                dialog.Choose(dialog is UnsavedChangesDialog ? DialogResult.Tertiary : DialogResult.Primary);
+                break;
+        }
+
+        return await dialog.Answer.WaitAsync(ct).ConfigureAwait(true);
+    }
 
     /// <inheritdoc />
     public Task<string?> PickFolderAsync(string title, CancellationToken ct = default) => Task.FromResult(Folder);

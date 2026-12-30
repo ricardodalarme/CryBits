@@ -16,7 +16,13 @@
   RequestedThemeVariant="Dark"
 >
   <Application.Resources>
-    <conv:IndexEqualsConverter x:Key="IndexEqualsConverter" />
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://CryBits.Editor/Ui/Controls/IconLabel.axaml" />
+        <ResourceInclude Source="avares://CryBits.Editor/Ui/Lists/SearchListPane.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <conv:IndexEqualsConverter x:Key="IndexEqualsConverter" />
+    </ResourceDictionary>
   </Application.Resources>
   <Application.DataTemplates>
     <DataTemplate DataType="{x:Type maps:MapEditorViewModel}" x:DataType="maps:MapEditorViewModel">
@@ -66,5 +72,6 @@
     <nox:NoxTheme />
     <noxpg:NoxPropertyGridTheme />
     <StyleInclude Source="avares://Nox.Avalonia.Graph/NoxGraphTheme.axaml" />
+    <StyleInclude Source="/Ui/Styles.axaml" />
   </Application.Styles>
 </Application>

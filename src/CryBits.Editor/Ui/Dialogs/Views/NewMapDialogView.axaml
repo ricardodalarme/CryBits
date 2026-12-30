@@ -1,0 +1,34 @@
+<UserControl
+  x:Class="CryBits.Editor.Ui.Dialogs.Views.NewMapDialogView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:lists="using:CryBits.Editor.Ui.Lists"
+  xmlns:dialogs="using:CryBits.Editor.Ui.Dialogs"
+  x:DataType="dialogs:NewMapDialog"
+  Width="440"
+>
+  <StackPanel Spacing="6">
+    <nox:FormRow Label="Name">
+      <TextBox AutomationProperties.Name="New map name" Text="{Binding Name}" />
+    </nox:FormRow>
+    <nox:FormRow Label="Width">
+      <NumericUpDown
+        AutomationProperties.Name="New map width"
+        Minimum="1"
+        Maximum="{Binding LargestSide}"
+        FormatString="0 tiles"
+        Value="{Binding Width}"
+      />
+    </nox:FormRow>
+    <nox:FormRow Label="Height">
+      <NumericUpDown
+        AutomationProperties.Name="New map height"
+        Minimum="1"
+        Maximum="{Binding LargestSide}"
+        FormatString="0 tiles"
+        Value="{Binding Height}"
+      />
+    </nox:FormRow>
+  </StackPanel>
+</UserControl>

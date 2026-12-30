@@ -1,0 +1,34 @@
+<UserControl
+  x:Class="CryBits.Editor.Ui.Dialogs.Views.EntityPickerDialogView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:lists="using:CryBits.Editor.Ui.Lists"
+  xmlns:dialogs="using:CryBits.Editor.Ui.Dialogs"
+  x:DataType="dialogs:EntityPickerDialog"
+  Width="420"
+>
+  <lists:SearchListPane
+    Height="300"
+    SearchName="Search choices"
+    ListName="Choices"
+    ItemsSource="{Binding Items}"
+    SelectedItem="{Binding Selected}"
+    SearchText="{Binding Search}"
+    ActivateCommand="{Binding AcceptCommand}"
+  >
+    <lists:SearchListPane.ItemTemplate>
+      <DataTemplate x:DataType="dialogs:PickerItem">
+        <DockPanel>
+          <TextBlock
+            DockPanel.Dock="Right"
+            Classes="caption"
+            VerticalAlignment="Center"
+            Text="{Binding Detail}"
+          />
+          <TextBlock VerticalAlignment="Center" Text="{Binding Name}" />
+        </DockPanel>
+      </DataTemplate>
+    </lists:SearchListPane.ItemTemplate>
+  </lists:SearchListPane>
+</UserControl>

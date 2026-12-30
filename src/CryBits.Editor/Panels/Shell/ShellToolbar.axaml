@@ -1,0 +1,95 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Shell.ShellToolbar"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:ui="using:CryBits.Editor.Ui.Controls"
+  xmlns:problems="using:CryBits.Editor.Ui.Problems"
+  xmlns:vm="using:CryBits.Editor.Panels.Shell"
+  xmlns:mvvm="using:CryBits.Editor.Ui.Mvvm"
+  x:DataType="vm:ShellViewModel"
+>
+  <Border Classes="bar tools">
+    <DockPanel>
+      <StackPanel
+        DockPanel.Dock="Right"
+        Orientation="Horizontal"
+        Spacing="8"
+        Margin="0,0,12,0"
+        VerticalAlignment="Center"
+      >
+        <TextBlock VerticalAlignment="Center" Text="{Binding Checking.ProjectName}" />
+        <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding Checking.IsDirty}">
+          <nox:Badge Kind="Unsaved" VerticalAlignment="Center" />
+          <TextBlock Classes="caption" VerticalAlignment="Center" Text="unsaved" />
+        </StackPanel>
+      </StackPanel>
+      <nox:Toolbar OverflowText="More">
+        <Button
+          Classes="quiet"
+          AutomationProperties.Name="New project"
+          Command="{Binding Projects.NewProjectCommand}"
+        >
+          <ui:IconLabel Icon="{DynamicResource NoxIconNew}" Text="New" />
+        </Button>
+        <Button
+          Classes="quiet"
+          AutomationProperties.Name="Open project"
+          Command="{Binding Projects.OpenProjectCommand}"
+        >
+          <ui:IconLabel Icon="{DynamicResource NoxIconOpen}" Text="Open" />
+        </Button>
+        <ComboBox
+          Width="120"
+          AutomationProperties.Name="Recent projects"
+          PlaceholderText="Recent"
+          ItemsSource="{Binding Projects.RecentProjects}"
+          SelectedItem="{Binding Projects.SelectedRecentProject, Mode=TwoWay}"
+        />
+        <Separator />
+        <Button
+          Classes="primary"
+          AutomationProperties.Name="Save"
+          Command="{Binding Projects.SaveCommand}"
+        >
+          <ui:IconLabel Icon="{DynamicResource NoxIconSave}" Text="Save" />
+        </Button>
+        <Button Classes="quiet" AutomationProperties.Name="Undo" Command="{Binding UndoCommand}">
+          <ui:IconLabel Icon="{DynamicResource NoxIconUndo}" Text="Undo" />
+        </Button>
+        <Button Classes="quiet" AutomationProperties.Name="Redo" Command="{Binding RedoCommand}">
+          <ui:IconLabel Icon="{DynamicResource NoxIconRedo}" Text="Redo" />
+        </Button>
+        <Button
+          Classes="quiet"
+          AutomationProperties.Name="Revert"
+          Command="{Binding RevertCommand}"
+        >
+          <ui:IconLabel Icon="{DynamicResource NoxIconRevert}" Text="Revert" />
+        </Button>
+        <Separator />
+        <Button
+          Classes="quiet"
+          AutomationProperties.Name="Validate"
+          Command="{Binding Checking.ValidateCommand}"
+        >
+          <ui:IconLabel Icon="{DynamicResource NoxIconCheck}" Text="Validate" />
+        </Button>
+        <Button
+          Classes="quiet"
+          AutomationProperties.Name="Play"
+          Command="{Binding Playing.PlayCommand}"
+        >
+          <ui:IconLabel Icon="{DynamicResource NoxIconPlay}" Text="Play" />
+        </Button>
+        <Button
+          Classes="quiet"
+          AutomationProperties.Name="Stop"
+          Command="{Binding Playing.StopPlayCommand}"
+        >
+          <ui:IconLabel Icon="{DynamicResource NoxIconStop}" Text="Stop" />
+        </Button>
+      </nox:Toolbar>
+    </DockPanel>
+  </Border>
+</UserControl>

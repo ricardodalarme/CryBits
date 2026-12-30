@@ -1,10 +1,10 @@
 using Avalonia.Headless;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Editor.Dialogs;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Rules;
 using CryBits.Editor.Panels.Shell;
+using CryBits.Editor.Ui.Dialogs;
 using CryBits.Editor.Workspace;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -37,7 +37,7 @@ public sealed class VariablesScreenTests : IDisposable
             var window = provider.GetRequiredService<ShellWindow>();
             window.Show();
 
-            await shell.OpenProjectAsync(_game, ct);
+            await shell.Projects.OpenProjectAsync(_game, ct);
             AvaloniaTestHost.Pump();
 
             var defs = (DefinitionEditorViewModel)shell.Modules.Single(m => m.Id == "definitions");
@@ -58,7 +58,7 @@ public sealed class VariablesScreenTests : IDisposable
 
             Assert.NotNull(window.CaptureRenderedFrame());
 
-            await shell.SaveAsync(ct);
+            await shell.Projects.SaveAsync(ct);
             Assert.Equal("Saved.", shell.StatusMessage);
 
             var reopened = EditorProjects.Open(_game).Snapshot;

@@ -1,6 +1,5 @@
 using CryBits.Content.Maps;
 using CryBits.Core.Math;
-using CryBits.Editor.Panels.Shell;
 
 namespace CryBits.Editor.Panels.Maps;
 

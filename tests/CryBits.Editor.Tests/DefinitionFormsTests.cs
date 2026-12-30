@@ -16,10 +16,10 @@ using CryBits.Content.Definitions.Quests;
 using CryBits.Content.Definitions.Shops;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Core.Ids;
-using CryBits.Editor.Dialogs;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Panels.Shell;
+using CryBits.Editor.Ui.Dialogs;
 using CryBits.Editor.Workspace;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -297,7 +297,7 @@ public sealed class DefinitionFormsTests
                 var shell = provider.GetRequiredService<ShellViewModel>();
                 var window = provider.GetRequiredService<ShellWindow>();
                 window.Show();
-                await shell.OpenProjectAsync(game, ct);
+                await shell.Projects.OpenProjectAsync(game, ct);
                 AvaloniaTestHost.Pump();
                 Assert.Empty(dialogs.Errors);
 
@@ -363,7 +363,7 @@ public sealed class DefinitionFormsTests
                         .Values[1]
                 );
 
-                await shell.SaveAsync(ct);
+                await shell.Projects.SaveAsync(ct);
                 Assert.Equal("Saved.", shell.StatusMessage);
 
                 var reopened = EditorProjects.Open(game).Snapshot;

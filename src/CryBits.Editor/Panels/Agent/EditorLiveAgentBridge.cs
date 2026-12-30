@@ -51,7 +51,7 @@ public sealed class EditorLiveAgentBridge : IDisposable
         _project = CanonicalProjectPath(project);
         _dialogs = new EditorAgentDialogs();
         _agent = new EditorAgent(window, shell, _dialogs, headless);
-        _commands = new EditorAgentCommands(_agent, shell, _dialogs, shell.SetAssistantActivity);
+        _commands = new EditorAgentCommands(_agent, shell, _dialogs, shell.Assistant.SetActivity);
         // Keep the pipe name short so macOS Unix domain socket paths stay under the 104-byte sun_path limit.
         PipeName = "cb-" + Guid.NewGuid().ToString("N")[..12];
         _token = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
@@ -234,7 +234,7 @@ public sealed class EditorLiveAgentBridge : IDisposable
                 }
 
                 var allowed = await Dispatcher
-                    .UIThread.InvokeAsync(() => _shell.RequestAssistantConsentAsync(client, connectionCts.Token))
+                    .UIThread.InvokeAsync(() => _shell.Assistant.RequestConsentAsync(client, connectionCts.Token))
                     .ConfigureAwait(false);
                 if (!allowed)
                 {
@@ -255,7 +255,7 @@ public sealed class EditorLiveAgentBridge : IDisposable
                 var initial = await Dispatcher
                     .UIThread.InvokeAsync(async () =>
                     {
-                        _shell.OnAssistantConnected(client);
+                        _shell.Assistant.OnConnected(client);
                         var snapshot = await _agent.SnapshotAsync(connectionCts.Token).ConfigureAwait(true);
                         return _commands.SerializeInitial(snapshot);
                     })
@@ -327,7 +327,7 @@ public sealed class EditorLiveAgentBridge : IDisposable
                             var bytes = await Dispatcher
                                 .UIThread.InvokeAsync(() =>
                                 {
-                                    _shell.SetAssistantActivity("Taking a picture of the editor");
+                                    _shell.Assistant.SetActivity("Taking a picture of the editor");
                                     return _agent.Picture();
                                 })
                                 .GetTask()
@@ -400,7 +400,7 @@ public sealed class EditorLiveAgentBridge : IDisposable
 
             if (connected)
             {
-                await Dispatcher.UIThread.InvokeAsync(_shell.OnAssistantDisconnected).GetTask().ConfigureAwait(false);
+                await Dispatcher.UIThread.InvokeAsync(_shell.Assistant.OnDisconnected).GetTask().ConfigureAwait(false);
             }
         }
     }
