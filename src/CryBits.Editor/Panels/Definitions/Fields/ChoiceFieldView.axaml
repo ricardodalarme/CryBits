@@ -1,0 +1,32 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Definitions.Fields.ChoiceFieldView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:fields="using:CryBits.Editor.Panels.Definitions.Fields"
+  xmlns:files="using:CryBits.Editor.Ui.Controls"
+  x:DataType="fields:ChoiceFieldViewModel"
+>
+  <Panel>
+    <ListBox
+      Classes="segmented"
+      AutoScrollToSelectedItem="False"
+      AutomationProperties.Name="{Binding SegmentedName}"
+      IsVisible="{Binding IsSegmented}"
+      ItemsSource="{Binding Options}"
+      SelectedItem="{Binding Selected}"
+    >
+      <ListBox.ItemsPanel>
+        <ItemsPanelTemplate>
+          <WrapPanel />
+        </ItemsPanelTemplate>
+      </ListBox.ItemsPanel>
+    </ListBox>
+    <ComboBox
+      MinWidth="140"
+      AutomationProperties.Name="{Binding DropDownName}"
+      IsVisible="{Binding IsDropDown}"
+      ItemsSource="{Binding Options}"
+      SelectedItem="{Binding Selected}"
+    />
+  </Panel>
+</UserControl>

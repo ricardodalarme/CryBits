@@ -1,0 +1,60 @@
+namespace CryBits.Editor.Panels.Definitions.Fields;
+
+internal sealed class ListRowViewModel : ViewModelBase
+{
+    public ListRowViewModel(ListFieldViewModel list, int index)
+    {
+        Index = index;
+        MoveUpCommand = new RelayCommand(() => list.Move(index, -1), () => index > 0);
+        MoveDownCommand = new RelayCommand(() => list.Move(index, 1), () => index < list.Count - 1);
+        RemoveCommand = new RelayCommand(() => list.Remove(index));
+        SelectCommand = new RelayCommand(() => list.SelectedRow = this);
+        UpName = $"Move {list.Name} row {index + 1} up";
+        DownName = $"Move {list.Name} row {index + 1} down";
+        RemoveName = $"Remove {list.Name} row {index + 1}";
+        SelectName = $"Select {list.Name} row {index + 1}";
+    }
+
+    public int Index { get; }
+
+    public int Number => Index + 1;
+
+    /// <summary>The cells shown in the row.</summary>
+    public required IReadOnlyList<ListCell> Cells { get; init; }
+
+    /// <summary>The cells a table shows below itself for the selected row.</summary>
+    public IReadOnlyList<ListCell> Details { get; init; } = [];
+
+    public IEnumerable<ListCell> All => Cells.Concat(Details);
+
+    public RelayCommand MoveUpCommand { get; }
+
+    public RelayCommand MoveDownCommand { get; }
+
+    public RelayCommand RemoveCommand { get; }
+
+    public RelayCommand SelectCommand { get; }
+
+    public string UpName { get; }
+
+    public string DownName { get; }
+
+    public string RemoveName { get; }
+
+    public string SelectName { get; }
+
+    /// <summary>The height of the table row, which its actions beside the table take over.</summary>
+    public double Height
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    } = double.NaN;
+
+    public Action<double> ReportRow => height => Height = height;
+
+    public bool IsSelected
+    {
+        get;
+        set => SetProperty(ref field, value);
+    }
+}

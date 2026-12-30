@@ -143,6 +143,7 @@ internal sealed class DefinitionFormFields
                     Attributes = spec.Attributes,
                     Choices = choices,
                     CanClear = spec.OptionalReference,
+                    IsAsset = spec.ReferenceKind == DefinitionReferenceKind.Asset,
                     Getter = current => FormReferenceChoices.ChoiceForReference(spec, spec.Getter(current), choices),
                     Setter = (current, value) => ApplyReference(spec, current, value as ReferenceChoice),
                 };
@@ -429,6 +430,7 @@ internal sealed class DefinitionFormFields
                     ValueType = typeof(ReferenceChoice),
                     Choices = choices,
                     CanClear = column.Optional,
+                    IsAsset = column.ReferenceKind == DefinitionReferenceKind.Asset,
                     DefaultValue = defaultValue,
                 };
             }

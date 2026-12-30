@@ -1,0 +1,280 @@
+using CryBits.Content.Localization;
+using CryBits.Editor.Panels.Properties;
+
+namespace CryBits.Editor.Panels.Definitions.Fields;
+
+/// <summary>
+/// A list of rows. Each cell is a field of its own; a change writes the whole list. As cards every row
+/// shows all of its cells, as a table the row shows the columns the layout names.
+/// </summary>
+internal sealed class ListFieldViewModel : FieldViewModel
+{
+    private const int TableColumns = 6;
+    private readonly FieldContext _context;
+    private readonly HashSet<string>? _rowColumns;
+    private PropertyGridListValue _value = new([]);
+
+    public ListFieldViewModel(FieldBinding binding, FieldContext context)
+        : base(binding)
+    {
+        _context = context;
+        if (context.Lists.TryGetValue(binding.Name, out var style))
+        {
+            _rowColumns = [.. style.RowColumns];
+        }
+        else if (
+            Shown.All(static column => column.VisibleFor is null && column.NestedColumns is null)
+            && Shown.Count() <= TableColumns
+        )
+        {
+            _rowColumns = [.. Shown.Select(static column => column.Name)];
+        }
+
+        AddCommand = new RelayCommand(Add);
+    }
+
+    private IReadOnlyList<PropertyGridListColumn> Columns => Binding.Columns!();
+
+    public IReadOnlyList<ListRowViewModel> Rows
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    } = [];
+
+    public int Count => _value.Rows.Count;
+
+    public bool IsTable => _rowColumns is not null;
+
+    public bool IsCards => !IsTable;
+
+    /// <summary>The column headers of a table.</summary>
+    public IReadOnlyList<ListCell> Header => IsTable && Rows.Count > 0 && Columns.Count > 1 ? Rows[0].Cells : [];
+
+    public bool HasHeader => Header.Count > 0;
+
+    public string AddName => $"Add {Name}";
+
+    /// <summary>The height of the column headers, which the row actions beside the table leave free.</summary>
+    public double HeaderHeight
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    }
+
+    public Action<double> ReportHeader => height => HeaderHeight = height;
+
+    public RelayCommand AddCommand { get; }
+
+    public ListRowViewModel? SelectedRow
+    {
+        get;
+        set
+        {
+            field?.IsSelected = false;
+            SetProperty(ref field, value);
+            value?.IsSelected = true;
+            OnPropertyChanged(nameof(HasDetails));
+            OnPropertyChanged(nameof(DetailTitle));
+        }
+    }
+
+    public bool HasDetails => IsTable && SelectedRow is { Details.Count: > 0 };
+
+    public string DetailTitle => SelectedRow is { } row ? $"{Label}, row {row.Number}" : string.Empty;
+
+    private IEnumerable<PropertyGridListColumn> Shown =>
+        Columns.Where(static column => column.ValueType != typeof(LocalizationKey));
+
+    public override void Flush()
+    {
+        foreach (var cell in Rows.SelectMany(static row => row.All).ToArray())
+        {
+            cell.Field.Flush();
+        }
+    }
+
+    public override void Detach()
+    {
+        base.Detach();
+        foreach (var cell in Rows.SelectMany(static row => row.All))
+        {
+            cell.Field.Detach();
+        }
+    }
+
+    public void Move(int index, int delta)
+    {
+        var target = index + delta;
+        if (index < 0 || index >= Count || target < 0 || target >= Count)
+        {
+            return;
+        }
+
+        var rows = Copy();
+        (rows[index], rows[target]) = (rows[target], rows[index]);
+        Commit(rows);
+        SelectAt(target);
+    }
+
+    public void Remove(int index)
+    {
+        if (index < 0 || index >= Count)
+        {
+            return;
+        }
+
+        var rows = Copy();
+        rows.RemoveAt(index);
+        Commit(rows);
+    }
+
+    protected override void Show(object? value)
+    {
+        var next = value as PropertyGridListValue ?? new PropertyGridListValue([]);
+        var rebuild = next.Rows.Count != Rows.Count;
+        _value = next;
+        if (rebuild)
+        {
+            Rebuild();
+            return;
+        }
+
+        foreach (var row in Rows)
+        {
+            foreach (var cell in row.All)
+            {
+                cell.Field.Refresh();
+            }
+
+            Judge(row);
+        }
+    }
+
+    private void Add()
+    {
+        var rows = Copy();
+        rows.Add(new PropertyGridListRow([.. Columns.Select(static column => column.DefaultValue)]));
+        Commit(rows);
+        SelectAt(Count - 1);
+    }
+
+    private List<PropertyGridListRow> Copy() =>
+        [.. _value.Rows.Select(static row => new PropertyGridListRow([.. row.Values]))];
+
+    private void Commit(List<PropertyGridListRow> rows)
+    {
+        if (IsDetached)
+        {
+            return;
+        }
+
+        Write(new PropertyGridListValue(rows));
+        // Accepted or not, show what the record holds now.
+        Refresh();
+    }
+
+    private void SetCell(int row, int column, object? value)
+    {
+        if (row >= Count)
+        {
+            return;
+        }
+
+        var rows = Copy();
+        rows[row].Values[column] = value;
+        Binding.Write(new PropertyGridListValue(rows));
+        Refresh();
+    }
+
+    private void SelectAt(int index) => SelectedRow = index >= 0 && index < Rows.Count ? Rows[index] : null;
+
+    private void Rebuild()
+    {
+        foreach (var cell in Rows.SelectMany(static row => row.All))
+        {
+            cell.Field.Detach();
+        }
+
+        var selected = SelectedRow?.Index ?? 0;
+        var rows = new List<ListRowViewModel>(Count);
+        for (var index = 0; index < Count; index++)
+        {
+            var cells = new List<ListCell>();
+            var details = new List<ListCell>();
+            for (var column = 0; column < Columns.Count; column++)
+            {
+                if (Columns[column].ValueType == typeof(LocalizationKey))
+                {
+                    continue;
+                }
+
+                var cell = Cell(index, column);
+                var inRow = _rowColumns is null || _rowColumns.Contains(Columns[column].Name);
+                if (inRow)
+                {
+                    cells.Add(cell);
+                }
+
+                if (_rowColumns is not null && !inRow)
+                {
+                    details.Add(cell);
+                }
+            }
+
+            var row = new ListRowViewModel(this, index) { Cells = cells, Details = details };
+            Judge(row);
+            rows.Add(row);
+        }
+
+        Rows = rows;
+        SelectAt(Math.Min(selected, rows.Count - 1));
+        OnPropertyChanged(nameof(Header));
+        OnPropertyChanged(nameof(HasHeader));
+    }
+
+    // Some columns show only for some kinds of row, told by the first column.
+    private void Judge(ListRowViewModel row)
+    {
+        var kind = _value.Rows[row.Index].Values is [var first, ..] ? first : null;
+        foreach (var cell in row.All)
+        {
+            cell.Field.IsVisible = cell.Column.VisibleFor?.Invoke(kind) ?? true;
+        }
+    }
+
+    private ListCell Cell(int row, int column)
+    {
+        var description = Columns[column];
+        var name = FormattableString.Invariant($"{Name} row {row + 1} {description.DisplayName}");
+        var binding = new FieldBinding
+        {
+            Name = name,
+            Label = description.DisplayName,
+            ValueType = description.ValueType,
+            Choices = description.Choices is null ? null : () => Columns[column].Choices!,
+            Options = description.Options,
+            Columns = description.NestedColumns is null ? null : () => Columns[column].NestedColumns!,
+            CanClear = description.CanClear,
+            Minimum = description.Minimum is { } minimum ? (decimal)Math.Clamp(minimum, -1e28, 1e28) : null,
+            Maximum = description.Maximum is { } maximum ? (decimal)Math.Clamp(maximum, -1e28, 1e28) : null,
+            IsAsset = description.IsAsset,
+            Read = () =>
+                row < Count && column < _value.Rows[row].Values.Length
+                    ? _value.Rows[row].Values[column]
+                    : description.DefaultValue,
+            Write = value => SetCell(row, column, value),
+        };
+        var field = Create(binding, _context);
+        field.CellWidth = WidthOf(description);
+        field.IsCell = IsTable;
+        return new ListCell(column, description, field);
+    }
+
+    private static double WidthOf(PropertyGridListColumn column) =>
+        column.NestedColumns is not null ? double.NaN
+        : column.Choices is not null ? 190
+        : column.ValueType == typeof(int) || column.ValueType == typeof(long) ? 70
+        : column.ValueType == typeof(bool) ? 80
+        : column.ValueType == typeof(string) ? 170
+        : 140;
+}

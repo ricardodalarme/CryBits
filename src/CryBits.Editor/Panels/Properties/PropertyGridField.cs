@@ -46,6 +46,9 @@ public sealed record PropertyGridField
     /// <summary>Whether the reference picker offers a clear button.</summary>
     public bool CanClear { get; init; } = true;
 
+    /// <summary>Whether the choices are pictures or sounds.</summary>
+    public bool IsAsset { get; init; }
+
     /// <summary>The columns of a list row, or <see langword="null"/> for scalar rows.</summary>
     public IReadOnlyList<PropertyGridListColumn>? ListColumns { get; init; }
 }

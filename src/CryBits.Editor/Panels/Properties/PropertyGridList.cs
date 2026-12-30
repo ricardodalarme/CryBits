@@ -23,6 +23,9 @@ public sealed record PropertyGridListColumn
     /// <summary>Whether a reference choice may be cleared.</summary>
     public bool CanClear { get; init; } = true;
 
+    /// <summary>Whether the choices are pictures or sounds.</summary>
+    public bool IsAsset { get; init; }
+
     /// <summary>The lowest number a numeric cell accepts, or <see langword="null"/>.</summary>
     public double? Minimum { get; init; }
 
