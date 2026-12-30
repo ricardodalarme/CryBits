@@ -242,7 +242,7 @@ public sealed partial class DefinitionEditorViewModel
         {
             editor.Refresh(_draft);
             var definition = _selected is null ? null : FindDefinition(_selected);
-            Header.Show(_kind, definition, _selected?.Label, _context.AssetThumbnail);
+            Header.Show(_kind, definition, _selected?.Label, _context.AssetThumbnail, _draft);
         }
 
         OnPropertyChanged(nameof(EditorDiagnostics));

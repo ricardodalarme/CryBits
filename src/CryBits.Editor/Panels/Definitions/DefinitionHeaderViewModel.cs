@@ -1,4 +1,5 @@
 using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions.Npcs;
 using CryBits.Core.Ids;
 
 namespace CryBits.Editor.Panels.Definitions;
@@ -27,14 +28,24 @@ public sealed class DefinitionHeaderViewModel : ViewModelBase
         private set => SetProperty(ref field, value);
     }
 
-    internal void Show(ContentType kind, object? definition, string? label, Func<AssetId, string?>? picture)
+    internal void Show(
+        ContentType kind,
+        object? definition,
+        string? label,
+        Func<AssetId, string?>? picture,
+        ContentSnapshot? content = null
+    )
     {
         Title = label ?? $"New {kind.Title.ToLowerInvariant()}";
         var key = definition?.GetType().GetProperty("Key")?.GetValue(definition) as string;
         key ??= label is null ? null : Slug(label);
         Caption = key is null ? kind.Title : $"{kind.Title} · {key}";
-        var property = definition?.GetType().GetProperty("Icon") ?? definition?.GetType().GetProperty("Sprite");
-        ImagePath = property?.GetValue(definition) is AssetId asset ? picture?.Invoke(asset) : null;
+        // A summon has no picture of its own: it looks like the NPC it calls.
+        var shown = definition is SummonDefinition summon
+            ? content?.Definitions.Get<NpcDefinition>().Items.FirstOrDefault(npc => npc.Id == summon.Npc)
+            : definition;
+        var property = shown?.GetType().GetProperty("Icon") ?? shown?.GetType().GetProperty("Sprite");
+        ImagePath = property?.GetValue(shown) is AssetId asset ? picture?.Invoke(asset) : null;
     }
 
     private static string Slug(string label) =>

@@ -80,7 +80,7 @@ public sealed partial class DefinitionEditorViewModel : EditorModuleViewModel, I
             Forms = registry ?? DefinitionFormRegistry.Default,
             Images = images ?? EditorAssetImageSource.Empty,
             AssetName = assetName,
-            AssetThumbnail = assetThumbnail,
+            AssetThumbnail = assetThumbnail is null ? null : id => CharacterPicture.Of(_draft, id, assetThumbnail(id)),
             ProjectFolder = projectFolder ?? (static () => null),
             Navigate = Navigate,
         };

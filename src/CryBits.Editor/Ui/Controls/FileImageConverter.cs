@@ -1,4 +1,5 @@
 using System.Globalization;
+using Avalonia;
 using Avalonia.Data.Converters;
 using Avalonia.Media.Imaging;
 
@@ -11,8 +12,18 @@ public sealed class FileImageConverter : IValueConverter
     public static FileImageConverter Instance { get; } = new();
 
     /// <inheritdoc />
-    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        value is string path ? Load(path) : null;
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        if (value is not string picture)
+        {
+            return null;
+        }
+
+        var (path, part) = PictureCrop.Read(picture);
+        return Load(path) is not { } bitmap ? null
+            : part is { } shown && new PixelRect(bitmap.PixelSize).Contains(shown) ? new CroppedBitmap(bitmap, shown)
+            : bitmap;
+    }
 
     /// <summary>The image of a file, or <see langword="null"/> when it cannot be read.</summary>
     /// <param name="path">The file.</param>
