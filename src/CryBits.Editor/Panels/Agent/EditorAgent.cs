@@ -15,6 +15,7 @@ using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Panels.Shell;
+using CryBits.Editor.Ui.Dialogs;
 
 namespace CryBits.Editor.Panels.Agent;
 
@@ -862,6 +863,7 @@ public sealed class EditorAgent
             DefinitionListEntry entry => entry.Label,
             EditorModuleViewModel module => module.Title,
             MapPaletteEntry entry => entry.DisplayText,
+            PickerItem item => item.Name,
             string text => text,
             ContentControl { Content: string content } => content,
             Control control => FirstText(control),
