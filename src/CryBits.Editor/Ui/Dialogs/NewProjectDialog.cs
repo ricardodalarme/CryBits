@@ -27,14 +27,14 @@ public sealed class NewProjectDialog : EditorDialog<NewProjectRequest?>
 
     /// <summary>The templates offered.</summary>
     public IReadOnlyList<ProjectTemplate> Templates { get; } =
-    [new("Small village", Starter: true), new("Empty", Starter: false)];
+    [new("One example item", Starter: true), new("Empty", Starter: false)];
 
     /// <summary>The chosen template.</summary>
     public ProjectTemplate Template
     {
         get;
         set => SetProperty(ref field, value);
-    } = new("Small village", Starter: true);
+    } = new("One example item", Starter: true);
 
     /// <summary>The folder the game is written into.</summary>
     public string Folder

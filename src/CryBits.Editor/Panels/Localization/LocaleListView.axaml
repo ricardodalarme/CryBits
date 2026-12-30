@@ -52,7 +52,7 @@
               DockPanel.Dock="Right"
               Margin="4,0,0,0"
               Content="Add"
-              AutomationProperties.Name="Open locale"
+              AutomationProperties.Name="Add locale"
               Command="{Binding Locales.AddCommand}"
             />
             <TextBox
