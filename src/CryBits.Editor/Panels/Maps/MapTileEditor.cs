@@ -11,6 +11,7 @@ public sealed class MapTileEditor
     private readonly MapDraft _draft;
     private readonly MapBrush _brush;
     private readonly Func<MapTileLayer> _layer;
+    private TilePosition _anchor;
 
     internal MapTileEditor(MapDraft draft, MapBrush brush, Func<MapTileLayer> layer)
     {
@@ -64,21 +65,46 @@ public sealed class MapTileEditor
             return false;
         }
 
-        var paint = new MapPaint(
-            entry.Index,
-            entry.Asset,
-            checked((ushort)_brush.SourceX),
-            checked((ushort)_brush.SourceY),
-            _brush.Flags,
-            entry.Autotile is null ? null : entry.Tileset,
-            entry.Autotile
-        );
-        var painted = MapEditing.PaintTiles(_draft.Map, _draft.Definitions.Tilesets.Items, _layer(), [tile], paint);
-        return Stage(painted, continueStroke);
+        // A stroke lays the stamp on one grid, so dragging repeats it without seams.
+        if (!continueStroke)
+        {
+            _anchor = tile;
+        }
+
+        var stamped = entry.Autotile is null;
+        var width = stamped ? _brush.StampWidth : 1;
+        var height = stamped ? _brush.StampHeight : 1;
+        var cells = Block(tile, width, height)
+            .GroupBy(cell => (X: Wrap(cell.X - _anchor.X, width), Y: Wrap(cell.Y - _anchor.Y, height)))
+            .ToArray();
+        var (sourceX, sourceY, size) = (_brush.SourceX, _brush.SourceY, _brush.TileSize);
+        var applied = false;
+        foreach (var group in cells)
+        {
+            var paint = new MapPaint(
+                entry.Index,
+                entry.Asset,
+                checked((ushort)(sourceX + (group.Key.X * size))),
+                checked((ushort)(sourceY + (group.Key.Y * size))),
+                _brush.Flags,
+                stamped ? null : entry.Tileset,
+                entry.Autotile
+            );
+            var painted = MapEditing.PaintTiles(
+                _draft.Map,
+                _draft.Definitions.Tilesets.Items,
+                _layer(),
+                [.. group],
+                paint
+            );
+            applied |= Stage(painted, continueStroke || applied);
+        }
+
+        return applied;
     }
 
-    /// <summary>Erases the active layer tile.</summary>
-    /// <param name="tile">The global tile to erase.</param>
+    /// <summary>Erases what the brush covers on the active layer.</summary>
+    /// <param name="tile">The top left tile to erase.</param>
     /// <param name="continueStroke">Whether the edit continues an adjacent tile stroke.</param>
     /// <returns><see langword="true"/> when an edit was staged.</returns>
     public bool Erase(TilePosition tile, bool continueStroke)
@@ -88,9 +114,25 @@ public sealed class MapTileEditor
             return false;
         }
 
-        var erased = MapEditing.EraseTile(_draft.Map, _draft.Definitions.Tilesets.Items, _layer(), tile);
-        return Stage(erased, continueStroke);
+        var applied = false;
+        foreach (var cell in Block(tile, 1, 1))
+        {
+            var erased = MapEditing.EraseTile(_draft.Map, _draft.Definitions.Tilesets.Items, _layer(), cell);
+            applied |= Stage(erased, continueStroke || applied);
+        }
+
+        return applied;
     }
+
+    // The tiles one click covers that lie on the map, with the clicked tile at the top left.
+    private IEnumerable<TilePosition> Block(TilePosition tile, int width, int height) =>
+        from y in Enumerable.Range(tile.Y, height * _brush.Size)
+        from x in Enumerable.Range(tile.X, width * _brush.Size)
+        let cell = new TilePosition(x, y)
+        where _draft.Map!.Definition.Contains(cell)
+        select cell;
+
+    private static int Wrap(int value, int length) => ((value % length) + length) % length;
 
     internal bool ToggleCollision(TilePosition tile)
     {

@@ -21,6 +21,24 @@ namespace CryBits.Editor.Tests;
 public sealed class MapToolTests
 {
     [Fact]
+    public void A_stamp_repeated_by_the_brush_size_is_one_undo_step()
+    {
+        using var session = Session(out _);
+        using var module = Module(session);
+        var size = 32;
+        (module.Brush.SourceX, module.Brush.SourceY) = (size, 0);
+        (module.Brush.StampWidth, module.Brush.StampHeight, module.Brush.Size) = (2, 1, 2);
+
+        Assert.True(module.Tiles.Paint(new TilePosition(1, 1), continueStroke: false));
+
+        var ground = Chunk(session).Ground;
+        var row = Enumerable.Range(1, 4).Select(x => (int)ground[TileGeometry.LocalIndex(new(x, 2))].SourceX);
+        Assert.Equal([size, size * 2, size, size * 2], row);
+        session.Undo();
+        Assert.False(session.CanUndo);
+    }
+
+    [Fact]
     public void Paint_KeepsATileSourcePast255()
     {
         using var session = Session(out _);

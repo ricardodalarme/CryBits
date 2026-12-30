@@ -17,10 +17,23 @@
         <Image Source="{Binding Brush.Preview}" RenderOptions.BitmapInterpolationMode="None" />
       </Border>
       <TextBlock Text="{Binding Brush.Summary}" TextWrapping="Wrap" />
+      <nox:FormRow Label="Size">
+        <NumericUpDown
+          AutomationProperties.Name="Brush size"
+          Minimum="1"
+          Maximum="16"
+          FormatString="0"
+          Value="{Binding Brush.Size, Mode=TwoWay}"
+        />
+      </nox:FormRow>
       <nox:FormRow Label="Autotile">
         <TextBlock VerticalAlignment="Center" Text="{Binding Brush.AutotileName}" />
       </nox:FormRow>
-      <TextBlock Classes="caption" Text="Right-click the map to pick a tile." TextWrapping="Wrap" />
+      <TextBlock
+        Classes="caption"
+        Text="Drag over the tileset to paint several tiles at once. Right-click the map to pick a tile."
+        TextWrapping="Wrap"
+      />
     </StackPanel>
   </nox:Pane>
 </UserControl>

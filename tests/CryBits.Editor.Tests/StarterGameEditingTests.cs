@@ -119,6 +119,7 @@ public sealed class StarterGameEditingTests : IDisposable
 
             maps.Brush.SelectedIndex = 1;
             maps.Brush.SourceX = 32;
+            Assert.Contains("cell 2,0", maps.Brush.Summary);
             Assert.True(maps.Tiles.Paint(new TilePosition(3, 3), continueStroke: false));
             var rules = (RulesEditorViewModel)shell.Modules.Single(static module => module.Id == "rules");
             var damage = rules.Fields.Single(static field => field.Label == "Base damage");

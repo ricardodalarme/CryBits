@@ -41,6 +41,8 @@
           TileSize="{Binding Canvas.TileSize}"
           SourceX="{Binding Brush.SourceX, Mode=TwoWay}"
           SourceY="{Binding Brush.SourceY, Mode=TwoWay}"
+          StampWidth="{Binding Brush.StampWidth, Mode=TwoWay}"
+          StampHeight="{Binding Brush.StampHeight, Mode=TwoWay}"
           PickedCommand="{Binding PaintCommand}"
         />
       </ScrollViewer>

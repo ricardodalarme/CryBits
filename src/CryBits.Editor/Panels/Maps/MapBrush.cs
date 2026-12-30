@@ -49,6 +49,7 @@ public sealed class MapBrush : ViewModelBase
             if (SetProperty(ref _selectedPaletteIndex, Math.Clamp(value, 0, Math.Max(0, _palette.Count - 1))))
             {
                 Picked?.Invoke();
+                (StampWidth, StampHeight) = (1, 1);
                 OnPropertyChanged(nameof(Image));
                 OnPropertyChanged(nameof(Summary));
                 OnPropertyChanged(nameof(Preview));
@@ -107,6 +108,48 @@ public sealed class MapBrush : ViewModelBase
             }
         }
     }
+
+    /// <summary>The widest brush, in stamps.</summary>
+    public const int LargestSize = 16;
+
+    /// <summary>How many times the stamp repeats along each side of what one click paints.</summary>
+    public int Size
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, Math.Clamp(value, 1, LargestSize)))
+            {
+                OnPropertyChanged(nameof(Summary));
+            }
+        }
+    } = 1;
+
+    /// <summary>How many sheet cells wide the stamp is.</summary>
+    public int StampWidth
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, Math.Max(1, value)))
+            {
+                OnPropertyChanged(nameof(Summary));
+            }
+        }
+    } = 1;
+
+    /// <summary>How many sheet cells tall the stamp is.</summary>
+    public int StampHeight
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, Math.Max(1, value)))
+            {
+                OnPropertyChanged(nameof(Summary));
+            }
+        }
+    } = 1;
 
     /// <summary>The flags the paint tool writes on the tile.</summary>
     public TileFlags Flags
@@ -191,6 +234,7 @@ public sealed class MapBrush : ViewModelBase
             {
                 SelectedIndex = index;
                 (SourceX, SourceY) = (tile.SourceX, tile.SourceY);
+                (StampWidth, StampHeight) = (1, 1);
                 Flags = tile.Flags & ~TileFlags.Autotile;
                 return true;
             }
@@ -210,7 +254,9 @@ public sealed class MapBrush : ViewModelBase
         Entry is { } entry
             ? entry.Autotile is { } autotile
                 ? FormattableString.Invariant($"{entry.DisplayText} · {autotile.Tiles.Length} tiles")
-                : FormattableString.Invariant($"{entry.DisplayText} · cell {SourceX},{SourceY} · {Flags}")
+                : FormattableString.Invariant(
+                    $"{entry.DisplayText} · cell {SourceX / TileSize},{SourceY / TileSize} · {StampWidth}x{StampHeight} · size {Size} · {Flags}"
+                )
             : "No palette entry";
 
     /// <summary>

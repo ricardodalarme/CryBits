@@ -34,6 +34,22 @@ public sealed class TilePickerControl : Control
         MapViewport.TilePixels
     );
 
+    /// <summary>How many tiles wide the selection is.</summary>
+    public static readonly StyledProperty<int> StampWidthProperty = AvaloniaProperty.Register<TilePickerControl, int>(
+        nameof(StampWidth),
+        1,
+        defaultBindingMode: BindingMode.TwoWay
+    );
+
+    /// <summary>How many tiles tall the selection is.</summary>
+    public static readonly StyledProperty<int> StampHeightProperty = AvaloniaProperty.Register<TilePickerControl, int>(
+        nameof(StampHeight),
+        1,
+        defaultBindingMode: BindingMode.TwoWay
+    );
+
+    private (int X, int Y)? _dragFrom;
+
     /// <summary>Runs after a click chose a tile.</summary>
     public static readonly StyledProperty<ICommand?> PickedCommandProperty = AvaloniaProperty.Register<
         TilePickerControl,
@@ -44,7 +60,14 @@ public sealed class TilePickerControl : Control
 
     static TilePickerControl()
     {
-        AffectsRender<TilePickerControl>(TileSizeProperty, ImagePathProperty, SourceXProperty, SourceYProperty);
+        AffectsRender<TilePickerControl>(
+            TileSizeProperty,
+            ImagePathProperty,
+            SourceXProperty,
+            SourceYProperty,
+            StampWidthProperty,
+            StampHeightProperty
+        );
         AffectsMeasure<TilePickerControl>(ImagePathProperty);
     }
 
@@ -53,6 +76,20 @@ public sealed class TilePickerControl : Control
     {
         get => GetValue(PickedCommandProperty);
         set => SetValue(PickedCommandProperty, value);
+    }
+
+    /// <inheritdoc cref="StampWidthProperty" />
+    public int StampWidth
+    {
+        get => GetValue(StampWidthProperty);
+        set => SetValue(StampWidthProperty, value);
+    }
+
+    /// <inheritdoc cref="StampHeightProperty" />
+    public int StampHeight
+    {
+        get => GetValue(StampHeightProperty);
+        set => SetValue(StampHeightProperty, value);
     }
 
     /// <inheritdoc cref="ImagePathProperty" />
@@ -98,7 +135,10 @@ public sealed class TilePickerControl : Control
             context.DrawImage(_image, area);
         }
 
-        context.DrawRectangle(new Pen(Brushes.Yellow, 2), new Rect(SourceX, SourceY, TileSize, TileSize));
+        context.DrawRectangle(
+            new Pen(Brushes.Yellow, 2),
+            new Rect(SourceX, SourceY, StampWidth * TileSize, StampHeight * TileSize)
+        );
     }
 
     /// <inheritdoc />
@@ -132,9 +172,42 @@ public sealed class TilePickerControl : Control
             return;
         }
 
-        SourceX = (int)point.X / TileSize * TileSize;
-        SourceY = (int)point.Y / TileSize * TileSize;
+        var cell = ((int)point.X / TileSize, (int)point.Y / TileSize);
+        _dragFrom = cell;
+        e.Pointer.Capture(this);
+        Select(cell, cell);
         PickedCommand?.Execute(null);
         e.Handled = true;
+    }
+
+    /// <inheritdoc />
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        if (_dragFrom is not { } from || _image is null)
+        {
+            return;
+        }
+
+        var point = e.GetPosition(this);
+        var x = Math.Clamp((int)point.X, 0, Math.Max(0, (int)_image.Size.Width - 1));
+        var y = Math.Clamp((int)point.Y, 0, Math.Max(0, (int)_image.Size.Height - 1));
+        Select(from, (x / TileSize, y / TileSize));
+    }
+
+    /// <inheritdoc />
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        _dragFrom = null;
+        e.Pointer.Capture(null);
+    }
+
+    private void Select((int X, int Y) from, (int X, int Y) to)
+    {
+        SourceX = Math.Min(from.X, to.X) * TileSize;
+        SourceY = Math.Min(from.Y, to.Y) * TileSize;
+        StampWidth = Math.Abs(to.X - from.X) + 1;
+        StampHeight = Math.Abs(to.Y - from.Y) + 1;
     }
 }
