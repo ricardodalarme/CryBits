@@ -2,18 +2,18 @@
   x:Class="CryBits.Editor.Panels.Localization.LocalizationModuleView"
   xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-  xmlns:layout="using:CryBits.Editor.Ui.Layout"
   xmlns:loc="using:CryBits.Editor.Panels.Localization"
+  xmlns:nox="using:Nox.Avalonia"
   x:DataType="loc:LocalizationEditorViewModel"
 >
-  <layout:ModuleLayout LeftWidth="220" RightWidth="290">
-    <layout:ModuleLayout.Left>
+  <nox:ModuleLayout LeftWidth="220" RightWidth="290">
+    <nox:ModuleLayout.Left>
       <loc:LocaleListView />
-    </layout:ModuleLayout.Left>
-    <layout:ModuleLayout.Right>
+    </nox:ModuleLayout.Left>
+    <nox:ModuleLayout.Right>
       <loc:EntryPaneView />
-    </layout:ModuleLayout.Right>
+    </nox:ModuleLayout.Right>
 
     <loc:KeyTableView />
-  </layout:ModuleLayout>
+  </nox:ModuleLayout>
 </UserControl>

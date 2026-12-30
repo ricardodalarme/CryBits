@@ -9,7 +9,7 @@
   xmlns:side="using:CryBits.Editor.Panels.Definitions.Side"
   xmlns:effects="using:CryBits.Editor.Panels.Effects"
   xmlns:scenes="using:CryBits.Editor.Panels.Cutscenes"
-  xmlns:layout="using:CryBits.Editor.Ui.Layout"
+  xmlns:nox="using:Nox.Avalonia"
   x:DataType="def:DefinitionEditorViewModel"
 >
   <UserControl.Styles>
@@ -84,16 +84,16 @@
     </DataTemplate>
   </UserControl.DataTemplates>
 
-  <layout:ModuleLayout LeftWidth="400" RightWidth="{Binding InspectorWidth}">
-    <layout:ModuleLayout.Left>
+  <nox:ModuleLayout LeftWidth="400" RightWidth="{Binding InspectorWidth, Mode=OneWay}">
+    <nox:ModuleLayout.Left>
       <Grid ColumnDefinitions="170,*">
         <def:KindTreeView DataContext="{Binding Tree}" />
         <def:DefinitionListView Grid.Column="1" />
       </Grid>
-    </layout:ModuleLayout.Left>
+    </nox:ModuleLayout.Left>
     <def:DefinitionWorkspaceView />
-    <layout:ModuleLayout.Right>
+    <nox:ModuleLayout.Right>
       <ContentControl Content="{Binding Inspector}" />
-    </layout:ModuleLayout.Right>
-  </layout:ModuleLayout>
+    </nox:ModuleLayout.Right>
+  </nox:ModuleLayout>
 </UserControl>

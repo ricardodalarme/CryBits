@@ -4,7 +4,6 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:maps="using:CryBits.Editor.Panels.Maps"
   xmlns:nox="using:Nox.Avalonia"
-  xmlns:layout="using:CryBits.Editor.Ui.Layout"
   xmlns:rendering="using:CryBits.Editor.Rendering"
   x:DataType="maps:MapEditorViewModel"
 >
@@ -13,14 +12,14 @@
       <Setter Property="LabelWidth" Value="80" />
     </Style>
   </UserControl.Styles>
-  <layout:ModuleLayout LeftWidth="240" RightWidth="280">
-    <layout:ModuleLayout.Left>
+  <nox:ModuleLayout LeftWidth="240" RightWidth="280">
+    <nox:ModuleLayout.Left>
       <Grid RowDefinitions="*,Auto">
         <maps:MapPaletteView />
         <maps:MapLayersView Grid.Row="1" />
       </Grid>
-    </layout:ModuleLayout.Left>
-    <layout:ModuleLayout.Right>
+    </nox:ModuleLayout.Left>
+    <nox:ModuleLayout.Right>
       <Grid RowDefinitions="220,Auto,*">
         <maps:MapListView />
         <GridSplitter Grid.Row="1" Height="4" ResizeDirection="Rows" />
@@ -33,7 +32,7 @@
           </TabItem>
         </TabControl>
       </Grid>
-    </layout:ModuleLayout.Right>
+    </nox:ModuleLayout.Right>
 
     <DockPanel>
       <maps:MapToolRailView DockPanel.Dock="Left" />
@@ -58,5 +57,5 @@
         />
       </Border>
     </DockPanel>
-  </layout:ModuleLayout>
+  </nox:ModuleLayout>
 </UserControl>

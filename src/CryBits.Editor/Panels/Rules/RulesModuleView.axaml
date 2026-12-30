@@ -3,22 +3,25 @@
   xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:nox="using:Nox.Avalonia"
-  xmlns:layout="using:CryBits.Editor.Ui.Layout"
   xmlns:rules="using:CryBits.Editor.Panels.Rules"
   x:DataType="rules:RulesEditorViewModel"
 >
-  <layout:ModuleLayout LeftWidth="180" RightWidth="270" ShowsRight="{Binding Settings.ShowsCombat}">
-    <layout:ModuleLayout.Left>
+  <nox:ModuleLayout
+    LeftWidth="180"
+    RightWidth="270"
+    IsRightExpanded="{Binding Settings.ShowsCombat, Mode=OneWay}"
+  >
+    <nox:ModuleLayout.Left>
       <rules:RuleGroupListView />
-    </layout:ModuleLayout.Left>
-    <layout:ModuleLayout.Right>
+    </nox:ModuleLayout.Left>
+    <nox:ModuleLayout.Right>
       <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel>
           <rules:FormulaTesterView />
           <rules:HitPreviewView />
         </StackPanel>
       </ScrollViewer>
-    </layout:ModuleLayout.Right>
+    </nox:ModuleLayout.Right>
 
     <DockPanel>
       <nox:PageHeader DockPanel.Dock="Top" Title="Rules" Caption="{Binding Description}">
@@ -50,5 +53,5 @@
         </ScrollViewer>
       </Grid>
     </DockPanel>
-  </layout:ModuleLayout>
+  </nox:ModuleLayout>
 </UserControl>

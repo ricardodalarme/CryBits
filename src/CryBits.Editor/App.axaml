@@ -19,7 +19,6 @@
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
         <ResourceInclude Source="avares://CryBits.Editor/Ui/Controls/IconLabel.axaml" />
-        <ResourceInclude Source="avares://CryBits.Editor/Ui/Layout/ModuleLayout.axaml" />
         <ResourceInclude Source="avares://CryBits.Editor/Ui/Lists/SearchListPane.axaml" />
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>

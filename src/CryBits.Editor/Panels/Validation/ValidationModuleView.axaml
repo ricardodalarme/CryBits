@@ -2,18 +2,18 @@
   x:Class="CryBits.Editor.Panels.Validation.ValidationModuleView"
   xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-  xmlns:layout="using:CryBits.Editor.Ui.Layout"
   xmlns:vm="using:CryBits.Editor.Panels.Validation"
+  xmlns:nox="using:Nox.Avalonia"
   x:DataType="vm:ValidationModuleViewModel"
 >
-  <layout:ModuleLayout LeftWidth="220" RightWidth="290">
-    <layout:ModuleLayout.Left>
+  <nox:ModuleLayout LeftWidth="220" RightWidth="290">
+    <nox:ModuleLayout.Left>
       <vm:ValidationFilterView />
-    </layout:ModuleLayout.Left>
-    <layout:ModuleLayout.Right>
+    </nox:ModuleLayout.Left>
+    <nox:ModuleLayout.Right>
       <vm:SelectedProblemView />
-    </layout:ModuleLayout.Right>
+    </nox:ModuleLayout.Right>
 
     <vm:ValidationListView />
-  </layout:ModuleLayout>
+  </nox:ModuleLayout>
 </UserControl>

@@ -4,7 +4,6 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:ts="using:CryBits.Editor.Panels.Tilesets"
   xmlns:nox="using:Nox.Avalonia"
-  xmlns:layout="using:CryBits.Editor.Ui.Layout"
   x:DataType="ts:TilesetEditorViewModel"
 >
   <UserControl.Styles>
@@ -12,11 +11,11 @@
       <Setter Property="LabelWidth" Value="90" />
     </Style>
   </UserControl.Styles>
-  <layout:ModuleLayout LeftWidth="240" RightWidth="265">
-    <layout:ModuleLayout.Left>
+  <nox:ModuleLayout LeftWidth="240" RightWidth="265">
+    <nox:ModuleLayout.Left>
       <ts:TilesetListView />
-    </layout:ModuleLayout.Left>
-    <layout:ModuleLayout.Right>
+    </nox:ModuleLayout.Left>
+    <nox:ModuleLayout.Right>
       <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasTileset}">
         <StackPanel>
           <ts:TilesetGridView />
@@ -25,8 +24,8 @@
           <ts:TilesetUsageView />
         </StackPanel>
       </ScrollViewer>
-    </layout:ModuleLayout.Right>
+    </nox:ModuleLayout.Right>
 
     <ts:TilesetAtlasView />
-  </layout:ModuleLayout>
+  </nox:ModuleLayout>
 </UserControl>

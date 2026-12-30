@@ -4,17 +4,16 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:nox="using:Nox.Avalonia"
   xmlns:assets="using:CryBits.Editor.Panels.Assets"
-  xmlns:layout="using:CryBits.Editor.Ui.Layout"
   x:DataType="assets:AssetsViewModel"
 >
-  <layout:ModuleLayout LeftWidth="200" RightWidth="265">
-    <layout:ModuleLayout.Left>
+  <nox:ModuleLayout LeftWidth="200" RightWidth="265">
+    <nox:ModuleLayout.Left>
       <assets:AssetFolderView DataContext="{Binding Browser}" />
-    </layout:ModuleLayout.Left>
-    <layout:ModuleLayout.Right>
+    </nox:ModuleLayout.Left>
+    <nox:ModuleLayout.Right>
       <assets:AssetDetailsView />
-    </layout:ModuleLayout.Right>
+    </nox:ModuleLayout.Right>
 
     <assets:AssetBrowserView />
-  </layout:ModuleLayout>
+  </nox:ModuleLayout>
 </UserControl>

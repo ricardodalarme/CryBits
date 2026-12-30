@@ -4,14 +4,13 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:nox="using:Nox.Avalonia"
   xmlns:animations="using:CryBits.Editor.Panels.Animations"
-  xmlns:layout="using:CryBits.Editor.Ui.Layout"
   x:DataType="animations:AnimationsViewModel"
 >
-  <layout:ModuleLayout LeftWidth="220" RightWidth="300">
-    <layout:ModuleLayout.Left>
+  <nox:ModuleLayout LeftWidth="220" RightWidth="300">
+    <nox:ModuleLayout.Left>
       <animations:AnimationListView />
-    </layout:ModuleLayout.Left>
-    <layout:ModuleLayout.Right>
+    </nox:ModuleLayout.Left>
+    <nox:ModuleLayout.Right>
       <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel>
           <animations:AnimationPreviewView DataContext="{Binding Preview}" />
@@ -19,8 +18,8 @@
           <animations:WardrobeView DataContext="{Binding Wardrobe}" />
         </StackPanel>
       </ScrollViewer>
-    </layout:ModuleLayout.Right>
+    </nox:ModuleLayout.Right>
 
     <animations:AnimationEditorView />
-  </layout:ModuleLayout>
+  </nox:ModuleLayout>
 </UserControl>
