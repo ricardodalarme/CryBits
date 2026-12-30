@@ -5,9 +5,9 @@ namespace CryBits.Editor.Panels.Definitions;
 /// <summary>What a list or picker calls a definition.</summary>
 public static class DefinitionLabel
 {
-    /// <summary>The translated name, else the name key, else the identity.</summary>
+    /// <summary>The translated name, else the name key, else "Untitled" and the end of the identity.</summary>
     public static string For(Guid id, LocalizationKey name, LocalizationSet? text) =>
-        name.IsEmpty ? id.ToString("D")
+        name.IsEmpty ? FormattableString.Invariant($"Untitled ({id.ToString("N")[^4..]})")
         : text is not null && text.TryGet(name, out var value) && value.Length > 0 ? value
         : name.Value;
 }
