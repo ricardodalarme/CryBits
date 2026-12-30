@@ -21,6 +21,10 @@
         Source="{Binding Details.Preview}"
         IsVisible="{Binding Details.Preview, Converter={x:Static ObjectConverters.IsNotNull}}"
       />
+      <assets:AssetPlayerView
+        DataContext="{Binding Details.Player}"
+        IsVisible="{Binding HasSound}"
+      />
       <nox:Pane Header="Details" Classes="form">
         <StackPanel Spacing="6">
           <nox:FormRow Label="Name">

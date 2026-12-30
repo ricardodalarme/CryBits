@@ -1,3 +1,4 @@
+using CryBits.Editor.Audio;
 using CryBits.Editor.Panels.Definitions.Kinds;
 using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Play;
@@ -5,6 +6,7 @@ using CryBits.Editor.Ui.Dialogs;
 using CryBits.Editor.Workspace;
 using CryBits.Processes;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace CryBits.Editor;
 
@@ -44,6 +46,7 @@ public static class EditorComposition
             new SystemProcessRunner(),
             new EditorPlayGameBuilder()
         ));
+        services.TryAddSingleton<IAudioOutput, OpenAlOutput>();
         DefinitionKindCatalog.Register(services);
         services.AddSingleton<ShellViewModel>();
         services.AddSingleton<ShellWindow>();

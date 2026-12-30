@@ -354,6 +354,8 @@
           "CryBits.Processes": "[0.8.0, )",
           "CryBits.Rendering": "[0.8.0, )",
           "Microsoft.Extensions.DependencyInjection": "[11.0.1, )",
+          "MonoGame.Library.OpenAL": "[1.24.3.4, )",
+          "NVorbis": "[0.10.4, )",
           "Nox.Avalonia": "[2.1.0, )",
           "Nox.Avalonia.ColorPicker": "[2.1.0, )",
           "Nox.Avalonia.Graph": "[2.1.0, )",
@@ -485,6 +487,12 @@
         "resolved": "11.0.1",
         "contentHash": "jP60yZEsYAVbGHSGHF8oi/QBdDo+X1D0iH21/19Wv5BcUxhCILwjNS3qMAn+IDLiAceN9wXCvBx1VWUaT6Z4YQ=="
       },
+      "MonoGame.Library.OpenAL": {
+        "type": "CentralTransitive",
+        "requested": "[1.24.3.4, )",
+        "resolved": "1.24.3.4",
+        "contentHash": "/FhE0hblY9owGPvIHnMbH+6kXtjfl+/t3Cm776RQiZnGyxGy2Qd9pTAzclLuMO8pvtjiGLYkkRwjRciUA4XFyQ=="
+      },
       "Nox.Avalonia": {
         "type": "CentralTransitive",
         "requested": "[2.1.0, )",
@@ -529,6 +537,12 @@
           "bodong.Avalonia.PropertyGrid": "12.2.1",
           "bodong.PropertyModels": "12.0.0"
         }
+      },
+      "NVorbis": {
+        "type": "CentralTransitive",
+        "requested": "[0.10.4, )",
+        "resolved": "0.10.4",
+        "contentHash": "WYnil3DhQHzjCY0dM9I2B3r1vWip90AOuQd25KE4NrjPQBg0tBJFluRLm5YPnO5ZLDmwrfosY8jCQGQRmWI/Pg=="
       },
       "SkiaSharp": {
         "type": "CentralTransitive",

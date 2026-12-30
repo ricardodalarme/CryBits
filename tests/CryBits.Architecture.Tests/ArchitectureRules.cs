@@ -97,6 +97,8 @@ public sealed class ArchitectureRules
     [
         ("LiteNetLib", ["CryBits.Networking"]),
         ("MonoGame", ["CryBits.Client", "CryBits.Client.Desktop"]),
+        // A plain C library with no MonoGame types: the editor plays sounds with it (ADR-092).
+        ("MonoGame.Library.OpenAL", ["CryBits.Client", "CryBits.Client.Desktop", "CryBits.Editor"]),
         ("Gum", ["CryBits.Client"]),
         ("KernSmith", ["CryBits.Client"]),
         ("Avalonia", ["CryBits.Editor"]),
@@ -138,10 +140,11 @@ public sealed class ArchitectureRules
 
                 failures.AddRange(
                     Stacks
-                        .Where(stack =>
-                            reference.StartsWith(stack.Assembly, StringComparison.Ordinal)
-                            && !stack.Projects.Contains(name, StringComparer.Ordinal)
-                        )
+                        .Where(stack => reference.StartsWith(stack.Assembly, StringComparison.Ordinal))
+                        // The most specific entry decides.
+                        .OrderByDescending(static stack => stack.Assembly.Length)
+                        .Take(1)
+                        .Where(stack => !stack.Projects.Contains(name, StringComparer.Ordinal))
                         .Select(_ => $"{name}: must not use {reference}.")
                 );
             }

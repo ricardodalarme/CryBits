@@ -28,11 +28,6 @@
         "resolved": "2026.11.27.1138",
         "contentHash": "d7CCRH5FjWiMQS/TInGdLpTuw86GRrP2+EmFIpOHRgzR08KhYQGMKa6WLoMARw8IGhG0bbyUExHSyFwsqjsz7w=="
       },
-      "MonoGame.Library.OpenAL": {
-        "type": "Transitive",
-        "resolved": "1.24.3.4",
-        "contentHash": "/FhE0hblY9owGPvIHnMbH+6kXtjfl+/t3Cm776RQiZnGyxGy2Qd9pTAzclLuMO8pvtjiGLYkkRwjRciUA4XFyQ=="
-      },
       "MonoGame.Library.SDL": {
         "type": "Transitive",
         "resolved": "2.32.10.2",
@@ -131,6 +126,12 @@
           "MonoGame.Library.SDL": "2.32.10.2",
           "NVorbis": "0.10.4"
         }
+      },
+      "MonoGame.Library.OpenAL": {
+        "type": "CentralTransitive",
+        "requested": "[1.24.3.4, )",
+        "resolved": "1.24.3.4",
+        "contentHash": "/FhE0hblY9owGPvIHnMbH+6kXtjfl+/t3Cm776RQiZnGyxGy2Qd9pTAzclLuMO8pvtjiGLYkkRwjRciUA4XFyQ=="
       },
       "NVorbis": {
         "type": "CentralTransitive",

@@ -295,11 +295,6 @@
           "Microsoft.Extensions.AI.Abstractions": "11.1.0"
         }
       },
-      "MonoGame.Library.OpenAL": {
-        "type": "Transitive",
-        "resolved": "1.24.3.4",
-        "contentHash": "/FhE0hblY9owGPvIHnMbH+6kXtjfl+/t3Cm776RQiZnGyxGy2Qd9pTAzclLuMO8pvtjiGLYkkRwjRciUA4XFyQ=="
-      },
       "MonoGame.Library.SDL": {
         "type": "Transitive",
         "resolved": "2.32.10.2",
@@ -589,6 +584,12 @@
           "MonoGame.Library.SDL": "2.32.10.2",
           "NVorbis": "0.10.4"
         }
+      },
+      "MonoGame.Library.OpenAL": {
+        "type": "CentralTransitive",
+        "requested": "[1.24.3.4, )",
+        "resolved": "1.24.3.4",
+        "contentHash": "/FhE0hblY9owGPvIHnMbH+6kXtjfl+/t3Cm776RQiZnGyxGy2Qd9pTAzclLuMO8pvtjiGLYkkRwjRciUA4XFyQ=="
       },
       "Npgsql.EntityFrameworkCore.PostgreSQL": {
         "type": "CentralTransitive",

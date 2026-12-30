@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia.Media;
 using CryBits.Content.Assets;
+using CryBits.Editor.Audio;
 using CryBits.Editor.Panels.Usage;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Ui.Controls;
@@ -13,11 +14,15 @@ public sealed class AssetDetails : ViewModelBase
     private readonly EditorAssetImageSource _images;
     private readonly PictureCache _pictures;
 
-    internal AssetDetails(EditorAssetImageSource images, PictureCache pictures)
+    internal AssetDetails(EditorAssetImageSource images, PictureCache pictures, IAudioOutput audio)
     {
+        Player = new AssetPlayer(audio);
         _images = images;
         _pictures = pictures;
     }
+
+    /// <summary>Plays it, when it is a sound.</summary>
+    public AssetPlayer Player { get; }
 
     /// <summary>The documents that use it.</summary>
     public AssetUsageList Used { get; } = new();
@@ -64,6 +69,7 @@ public sealed class AssetDetails : ViewModelBase
         Path = row?.Path ?? string.Empty;
         Id = row?.Id.Value.ToString("D") ?? string.Empty;
         Used.Show(row?.Id);
+        Player.Show(row is { IsSound: true } && info is not null ? file : null);
         OnPropertyChanged(string.Empty);
     }
 

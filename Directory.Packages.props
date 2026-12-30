@@ -24,6 +24,8 @@
     <PackageVersion Include="MonoGame.Framework.DesktopGL" Version="3.8.6.1" />
     <!-- The Ogg decoder MonoGame already brings; keep its version. -->
     <PackageVersion Include="NVorbis" Version="0.10.4" />
+    <!-- The OpenAL Soft library MonoGame already brings; keep its version. The editor uses it alone. -->
+    <PackageVersion Include="MonoGame.Library.OpenAL" Version="1.24.3.4" />
     <PackageVersion Include="Gum.MonoGame" Version="2026.12.2.1" />
   </ItemGroup>
   <ItemGroup Label="Editor">

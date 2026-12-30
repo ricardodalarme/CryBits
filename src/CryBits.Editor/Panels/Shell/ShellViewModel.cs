@@ -3,6 +3,7 @@ using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
+using CryBits.Editor.Audio;
 using CryBits.Editor.Panels.Animations;
 using CryBits.Editor.Panels.Assets;
 using CryBits.Editor.Panels.Definitions;
@@ -45,11 +46,13 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable, IStatus
     /// <param name="options">The shell options.</param>
     /// <param name="play">The Play service, or <see langword="null"/> to create the real one.</param>
     /// <param name="kinds">The definition kinds, or <see langword="null"/> for the built-in ones.</param>
+    /// <param name="audio">The speakers Assets plays sounds on, or <see langword="null"/> for the computer's.</param>
     public ShellViewModel(
         IEditorDialogs dialogs,
         EditorShellOptions options,
         IEditorPlayService? play = null,
-        DefinitionKindCatalog? kinds = null
+        DefinitionKindCatalog? kinds = null,
+        IAudioOutput? audio = null
     )
     {
         Dialogs = dialogs;
@@ -79,7 +82,12 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable, IStatus
             AddSheet = () => AssetsModule!.ImportAsync([], "Characters"),
         };
         LocalizationModule = new LocalizationEditorViewModel();
-        AssetsModule = new AssetsViewModel(_images, Assets.ImportAssetAsync, Assets.RemoveAssetAsync);
+        AssetsModule = new AssetsViewModel(
+            _images,
+            Assets.ImportAssetAsync,
+            Assets.RemoveAssetAsync,
+            audio ?? new OpenAlOutput()
+        );
 
         Modules =
         [

@@ -1,0 +1,42 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Assets.AssetPlayerView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:assets="using:CryBits.Editor.Panels.Assets"
+  x:DataType="assets:AssetPlayer"
+>
+  <StackPanel Margin="8" Spacing="6">
+    <DockPanel>
+      <Button
+        DockPanel.Dock="Left"
+        MinWidth="70"
+        Margin="0,0,8,0"
+        AutomationProperties.Name="Play or stop sound"
+        Content="{Binding PlayText}"
+        Command="{Binding PlayCommand}"
+      />
+      <Slider
+        AutomationProperties.Name="Sound position"
+        Minimum="0"
+        Maximum="{Binding Length}"
+        Value="{Binding Position, Mode=TwoWay}"
+      />
+    </DockPanel>
+    <TextBlock Classes="caption" AutomationProperties.Name="Sound time" Text="{Binding TimeText}" />
+    <nox:FormRow Label="Volume">
+      <Slider
+        AutomationProperties.Name="Sound volume"
+        Minimum="0"
+        Maximum="100"
+        Value="{Binding Volume, Mode=TwoWay}"
+      />
+    </nox:FormRow>
+    <TextBlock
+      Classes="caption"
+      TextWrapping="Wrap"
+      Foreground="{DynamicResource NoxErrorBrush}"
+      Text="{Binding Error}"
+    />
+  </StackPanel>
+</UserControl>

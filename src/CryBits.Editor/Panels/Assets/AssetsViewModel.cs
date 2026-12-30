@@ -3,6 +3,7 @@ using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Ids;
+using CryBits.Editor.Audio;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Ui.Controls;
 
@@ -21,13 +22,14 @@ public sealed class AssetsViewModel : EditorModuleViewModel, IDisposable
     public AssetsViewModel(
         EditorAssetImageSource images,
         Func<string, AssetUse, Task> import,
-        Func<AssetId, Task> remove
+        Func<AssetId, Task> remove,
+        IAudioOutput audio
     )
         : base("assets", "Assets", "Copy images and sounds into the game folder.")
     {
         _images = images;
         _import = import;
-        Details = new AssetDetails(images, _pictures);
+        Details = new AssetDetails(images, _pictures, audio);
         Browser.Picked += row => Selected = row;
         ImportCommand = new AsyncRelayCommand(
             () => ImportAsync([]),
@@ -145,7 +147,11 @@ public sealed class AssetsViewModel : EditorModuleViewModel, IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose() => _pictures.Dispose();
+    public void Dispose()
+    {
+        Details.Player.Stop();
+        _pictures.Dispose();
+    }
 
     private AssetRow? Row(AssetDescriptor asset) =>
         _images.PathOf(asset.Id) is { } path

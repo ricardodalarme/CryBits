@@ -22,6 +22,8 @@
     <PackageReference Include="bodong.Avalonia.PropertyGrid" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Avalonia.Skia" />
+    <PackageReference Include="MonoGame.Library.OpenAL" />
+    <PackageReference Include="NVorbis" />
     <PackageReference Include="SkiaSharp" />
   </ItemGroup>
 
