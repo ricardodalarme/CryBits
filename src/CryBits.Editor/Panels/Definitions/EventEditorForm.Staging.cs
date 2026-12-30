@@ -127,11 +127,7 @@ public sealed partial class EventEditorForm
 
     private bool Stage(EventDefinition next, List<WorkspaceEdit> edits)
     {
-        if (
-            _session is null
-            || Definition is null
-            || (!IsNew && edits.Count == 0 && ContentEquality.AreEqual(Definition, next))
-        )
+        if (Definition is null || (!IsNew && edits.Count == 0 && ContentEquality.AreEqual(Definition, next)))
         {
             return false;
         }

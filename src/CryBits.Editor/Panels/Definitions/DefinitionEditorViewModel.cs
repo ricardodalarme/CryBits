@@ -78,6 +78,7 @@ public sealed partial class DefinitionEditorViewModel : EditorModuleViewModel, I
         _catalog = kinds ?? DefinitionKindCatalog.BuiltIn;
         _context = new DefinitionEditorContext
         {
+            Session = () => _session,
             Draft = () => _draft,
             Dialogs = () => Dialogs,
             UndoGroup = () => _session.BeginUndoGroup(),

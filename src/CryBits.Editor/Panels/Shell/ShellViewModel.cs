@@ -35,15 +35,14 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
     /// <summary>Creates the workspace of one open project.</summary>
     /// <param name="editor">The editor showing it.</param>
     /// <param name="session">The session; the workspace disposes it.</param>
-    /// <param name="folder">The game folder, or <see langword="null"/> for a session without one.</param>
-    /// <param name="title">What the title line says.</param>
-    internal ShellViewModel(EditorViewModel editor, IProjectSession session, ProjectFolderStore? folder, string title)
+    /// <param name="folder">The game folder.</param>
+    internal ShellViewModel(EditorViewModel editor, IProjectSession session, ProjectFolderStore folder)
     {
         _editor = editor;
         Session = session;
         var dialogs = editor.Dialogs;
         Dialogs = dialogs;
-        _images.Open(folder?.Folder.Path);
+        _images.Open(folder.Folder.Path);
         dialogs.Tiles = new TileSource(() => Session.TryGetDraftSnapshot(out var draft) ? draft : null, _images);
         Projects = new ShellProjects(this, editor, _images, folder);
         Assets = new ShellAssets(this, dialogs, _images);
@@ -104,8 +103,8 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         RevertCommand = new AsyncRelayCommand(ConfirmRevertAsync, () => Session.HasChanges, Fault("Revert"));
 
         session.StateChanged += OnSessionStateChanged;
-        AssetsModule.Show(folder?.Folder, session);
-        Checking.SetWorkspaceTitle(title);
+        AssetsModule.Show(session);
+        Checking.SetWorkspaceTitle(folder.Folder.Path);
         Checking.RefreshFromSession();
     }
 
@@ -222,7 +221,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         Session.Dispose();
         Session = session;
         session.StateChanged += OnSessionStateChanged;
-        AssetsModule.Show(Projects.Folder?.Folder, session);
+        AssetsModule.Show(session);
         foreach (var module in Modules)
         {
             module.AttachSession(session);

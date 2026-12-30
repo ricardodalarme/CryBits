@@ -43,13 +43,13 @@ public sealed class ChangeListDialog : EditorDialog<bool>
         };
 
     /// <summary>Throw away the changes since the last save.</summary>
-    public static ChangeListDialog Revert(IReadOnlyList<DialogRow> changed, DateTime? savedAt) =>
+    public static ChangeListDialog Revert(IReadOnlyList<DialogRow> changed, DateTime savedAt) =>
         new()
         {
             Title = "Revert to last save?",
             Kind = DialogKind.Destructive,
             Message = FormattableString.Invariant(
-                $"{changed.Count} {(changed.Count == 1 ? "file" : "files")} changed{(savedAt is { } at ? $" since {at:HH:mm}" : string.Empty)}. Reverting discards these changes and cannot be undone."
+                $"{changed.Count} {(changed.Count == 1 ? "file" : "files")} changed since {savedAt:HH:mm}. Reverting discards these changes and cannot be undone."
             ),
             Rows = changed,
             PrimaryText = "Revert changes",

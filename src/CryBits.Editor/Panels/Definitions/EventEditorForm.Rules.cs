@@ -4,7 +4,6 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Definitions.Crafting;
 using CryBits.Content.Definitions.Cutscenes;
 using CryBits.Content.Definitions.Events;
-using CryBits.Content.Definitions.Items;
 using CryBits.Content.Definitions.Npcs;
 using CryBits.Content.Definitions.Shops;
 using CryBits.Content.Pipeline.Session;
@@ -17,9 +16,9 @@ namespace CryBits.Editor.Panels.Definitions;
 
 public sealed partial class EventEditorForm
 {
-    private readonly DefinitionForm _rules = new(typeof(ItemDefinition));
+    private readonly DefinitionForm _rules;
     private readonly Func<AssetId, string?>? _assetName;
-    private IProjectSession? _session;
+    private IProjectSession _session;
     private ContentSnapshot? _draft;
     private bool _loading;
     private int _page;

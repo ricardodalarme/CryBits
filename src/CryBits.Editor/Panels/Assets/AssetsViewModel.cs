@@ -126,10 +126,10 @@ public sealed class AssetsViewModel : EditorModuleViewModel, IDisposable
     }
 
     /// <summary>Lists the files of the opened folder.</summary>
-    public void Show(ProjectFolder? folder, IProjectSession session)
+    public void Show(IProjectSession session)
     {
         var chosen = Selected?.Id;
-        var draft = folder is not null && session.TryGetDraftSnapshot(out var snapshot) ? snapshot : null;
+        var draft = session.TryGetDraftSnapshot(out var snapshot) ? snapshot : null;
         _catalog = draft?.Assets ?? AssetCatalog.Empty;
         _rows =
         [
@@ -142,7 +142,7 @@ public sealed class AssetsViewModel : EditorModuleViewModel, IDisposable
         Browser.Load(_rows);
         Selected = _rows.FirstOrDefault(row => row.Id == chosen);
         Status = draft is null
-            ? "This project has no game folder."
+            ? "Fix the errors listed under Validation to see the files."
             : FormattableString.Invariant($"{_rows.Length} files.");
     }
 

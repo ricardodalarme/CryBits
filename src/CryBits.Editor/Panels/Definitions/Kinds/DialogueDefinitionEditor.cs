@@ -12,7 +12,7 @@ internal sealed class DialogueDefinitionEditor : DefinitionEditor
     public DialogueDefinitionEditor(DefinitionEditorContext context)
         : base(ContentType.Of<DialogueDefinition>())
     {
-        Form = new DialogueEditorForm(context.Dialogs);
+        Form = new DialogueEditorForm(context.Session(), context.Dialogs);
         Graph = new DialogueGraph(Form, context.ProjectFolder);
         Form.EditStaged += OnEditStaged;
         Form.DiagnosticsChanged += OnStateChanged;
@@ -42,7 +42,7 @@ internal sealed class DialogueDefinitionEditor : DefinitionEditor
 
     public override ImmutableArray<DefinitionFormIssue> Issues => Form.Issues;
 
-    public override void Attach(IProjectSession? session) => Form.AttachSession(session);
+    public override void Attach(IProjectSession session) => Form.AttachSession(session);
 
     public override void Load(object definition, ContentSnapshot draft) =>
         Form.LoadExisting((DialogueDefinition)definition, draft);
@@ -95,6 +95,7 @@ internal sealed class DialogueDefinitionEditor : DefinitionEditor
         Form.DiagnosticsChanged -= OnStateChanged;
         Form.PropertyChanged -= OnFormChanged;
         _inspector.UsedBy.Dispose();
+        Form.DetachSession();
         base.Dispose();
     }
 

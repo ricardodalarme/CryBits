@@ -23,7 +23,7 @@ public sealed class DefinitionForm : ViewModelBase
     private readonly DefinitionFormRegistry _registry;
     private readonly FormReferenceChoices _references;
     private readonly DefinitionFormFields _fields;
-    private IProjectSession? _session;
+    private IProjectSession _session;
     private ContentSnapshot? _draft;
 
     internal LocalizationSet Localization { get; private set; } = LocalizationSet.Empty;
@@ -32,8 +32,8 @@ public sealed class DefinitionForm : ViewModelBase
     /// <summary>Creates a form for one definition type.</summary>
     public DefinitionForm(
         Type definitionType,
+        IProjectSession session,
         DefinitionFormRegistry? registry = null,
-        IProjectSession? session = null,
         Func<AssetId, string?>? assetName = null,
         Func<AssetId, string?>? assetThumbnail = null
     )
@@ -43,39 +43,31 @@ public sealed class DefinitionForm : ViewModelBase
         Schema = _registry.SchemaFor(definitionType);
         _references = new FormReferenceChoices(() => _draft, assetName, assetThumbnail);
         _fields = new DefinitionFormFields(() => Localization, StageField, _references);
-        AttachSession(session);
+        _session = session;
+        _session.StateChanged += OnSessionStateChanged;
+        UpdateDraftFromSession();
     }
 
     /// <summary>Raised after the form staged a workspace edit.</summary>
     public event EventHandler? EditStaged;
 
-    /// <summary>Attaches or detaches the workspace session the form stages edits into.</summary>
-    public void AttachSession(IProjectSession? session)
+    /// <summary>Follows the session the form stages edits into, such as one read again from the folder.</summary>
+    public void AttachSession(IProjectSession session)
     {
-        if (ReferenceEquals(_session, session))
+        if (!ReferenceEquals(_session, session))
         {
-            UpdateDraftFromSession();
-            return;
-        }
-
-        DetachSession();
-        _session = session;
-        if (_session is not null)
-        {
+            DetachSession();
+            _session = session;
             _session.StateChanged += OnSessionStateChanged;
-            UpdateDraftFromSession();
+            _draft = null;
+            Localization = LocalizationSet.Empty;
         }
+
+        UpdateDraftFromSession();
     }
 
-    /// <summary>Detaches the current session.</summary>
-    public void DetachSession()
-    {
-        _session?.StateChanged -= OnSessionStateChanged;
-        _session = null;
-
-        _draft = null;
-        Localization = LocalizationSet.Empty;
-    }
+    /// <summary>Stops following the session.</summary>
+    public void DetachSession() => _session.StateChanged -= OnSessionStateChanged;
 
     /// <summary>The definition type the form edits.</summary>
     public Type DefinitionType { get; }
@@ -248,7 +240,7 @@ public sealed class DefinitionForm : ViewModelBase
 
     private void UpdateDraftFromSession()
     {
-        if (_session is not null && _session.TryGetDraftSnapshot(out var snapshot))
+        if (_session.TryGetDraftSnapshot(out var snapshot))
         {
             _draft = snapshot;
             Localization = snapshot.Localization;
@@ -292,15 +284,6 @@ public sealed class DefinitionForm : ViewModelBase
         if (ReferenceEquals(current, next) || (extra.Count == 0 && ContentEquality.AreEqual(current, next)))
         {
             return current;
-        }
-
-        if (_session is null)
-        {
-            Record = next;
-            _existsInDraft = true;
-            IsNew = false;
-            RefreshIssues();
-            return next;
         }
 
         var definitionEdit = IsNew || !_existsInDraft ? DefinitionEdit.Add(next) : DefinitionEdit.Update(Id, next);

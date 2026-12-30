@@ -123,8 +123,8 @@ public sealed class LocalizationEditorTests
         var gateway = new FakeContentStore { BaseSnapshot = MultiLocaleBase() };
         using var editor = new EditorViewModel(new FakeEditorDialogs(), EditorTestData.Options());
         var shell = await editor.ShowAsync(
+            EditorTestData.Folder(),
             new ProjectSession(gateway.BaseSnapshot, gateway),
-            "test",
             TestContext.Current.CancellationToken
         );
 
@@ -151,7 +151,7 @@ public sealed class LocalizationEditorTests
         var gateway = new FakeContentStore { BaseSnapshot = EditorTestData.EmptyBase() };
         using var editor = new EditorViewModel(new FakeEditorDialogs(), EditorTestData.Options());
         var session = new ProjectSession(gateway.BaseSnapshot, gateway);
-        var shell = await editor.ShowAsync(session, "test", TestContext.Current.CancellationToken);
+        var shell = await editor.ShowAsync(EditorTestData.Folder(), session, TestContext.Current.CancellationToken);
 
         var localization = Assert.IsType<LocalizationEditorViewModel>(
             shell.Modules.Single(static module => module.Id == "localization")

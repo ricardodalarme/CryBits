@@ -14,7 +14,7 @@ public sealed class NewDefinitionTests
         var failures = new List<string>();
         foreach (var list in ContentType.BuiltIn)
         {
-            var form = new DefinitionForm(list.RecordType, DefinitionFormRegistry.Default);
+            var form = new DefinitionForm(list.RecordType, EditorTestData.Session(), DefinitionFormRegistry.Default);
             try
             {
                 form.StartNew();

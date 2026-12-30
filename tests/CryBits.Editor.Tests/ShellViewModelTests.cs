@@ -25,8 +25,8 @@ public sealed class ShellViewModelTests
         using var editor = CreateEditor();
         var store = new FakeContentStore();
         var shell = await editor.ShowAsync(
+            EditorTestData.Folder(),
             new ProjectSession(store.BaseSnapshot, store),
-            "test",
             TestContext.Current.CancellationToken
         );
 
@@ -43,8 +43,8 @@ public sealed class ShellViewModelTests
         var gateway = new FakeContentStore();
         using var editor = CreateEditor();
         var shell = await editor.ShowAsync(
+            EditorTestData.Folder(),
             new ProjectSession(gateway.BaseSnapshot, gateway),
-            "test",
             TestContext.Current.CancellationToken
         );
 
@@ -101,7 +101,7 @@ public sealed class ShellViewModelTests
         using var session = new SequencedValidationSession(validInner, invalid, valid);
         var options = new EditorShellOptions { ValidationDebounce = TimeSpan.Zero };
         using var editor = new EditorViewModel(new FakeEditorDialogs(), options);
-        var shell = await editor.ShowAsync(session, "test", TestContext.Current.CancellationToken);
+        var shell = await editor.ShowAsync(EditorTestData.Folder(), session, TestContext.Current.CancellationToken);
         shell.ApplyEdit(EditorTestData.LocalizationEdit());
         await session.FirstSlowValidationStarted.Task.WaitAsync(
             TimeSpan.FromSeconds(5),
@@ -152,7 +152,7 @@ public sealed class ShellViewModelTests
         try
         {
             SynchronizationContext.SetSynchronizationContext(context);
-            var open = editor.ShowAsync(session, "test", TestContext.Current.CancellationToken);
+            var open = editor.ShowAsync(EditorTestData.Folder(), session, TestContext.Current.CancellationToken);
             SynchronizationContext.SetSynchronizationContext(previous);
             context.RunUntil(() => open.IsCompleted, TimeSpan.FromSeconds(10));
             var shell = await open;
@@ -194,8 +194,8 @@ public sealed class ShellViewModelTests
         var gateway = new FakeContentStore();
         using var editor = CreateEditor();
         var shell = await editor.ShowAsync(
+            EditorTestData.Folder(),
             new ProjectSession(gateway.BaseSnapshot, gateway),
-            "test",
             TestContext.Current.CancellationToken
         );
         shell.ApplyEdit(EditorTestData.LocalizationEdit());
@@ -211,8 +211,8 @@ public sealed class ShellViewModelTests
         var gateway = new FakeContentStore();
         using var editor = CreateEditor();
         var shell = await editor.ShowAsync(
+            EditorTestData.Folder(),
             new ProjectSession(gateway.BaseSnapshot, gateway),
-            "test",
             TestContext.Current.CancellationToken
         );
         var path = DocumentPath.Localization("en", EditorTestData.Key);
@@ -238,8 +238,8 @@ public sealed class ShellViewModelTests
         var gateway = new FakeContentStore { BaseSnapshot = EditorTestData.DefinitionBase() };
         using var editor = CreateEditor();
         var shell = await editor.ShowAsync(
+            EditorTestData.Folder(),
             new ProjectSession(gateway.BaseSnapshot, gateway),
-            "test",
             TestContext.Current.CancellationToken
         );
 
@@ -287,8 +287,8 @@ public sealed class ShellViewModelTests
         var gateway = new FakeContentStore();
         using var editor = CreateEditor();
         var shell = await editor.ShowAsync(
+            EditorTestData.Folder(),
             new ProjectSession(gateway.BaseSnapshot, gateway),
-            "test",
             TestContext.Current.CancellationToken
         );
 

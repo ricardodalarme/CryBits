@@ -61,7 +61,7 @@ public sealed class LootTableFormTests : IDisposable
             folder.Snapshot,
             new FakeContentStore { BaseSnapshot = folder.Snapshot }
         );
-        var form = new DefinitionForm(typeof(LootTableDefinition), DefinitionFormRegistry.Default, session);
+        var form = new DefinitionForm(typeof(LootTableDefinition), session, DefinitionFormRegistry.Default);
         form.LoadExisting(Tables().Single(table => table.Id == id));
         var field = form.Field("Entries");
         var value = (PropertyGridListValue)field.Getter(form.Record!)!;

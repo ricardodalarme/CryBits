@@ -542,8 +542,8 @@ public sealed class MapToolTests
         using var editor = new EditorViewModel(new FakeEditorDialogs(), EditorTestData.Options());
 
         var shell = await editor.ShowAsync(
+            EditorTestData.Folder(),
             new ProjectSession(gateway.BaseSnapshot, gateway),
-            "test",
             TestContext.Current.CancellationToken
         );
 

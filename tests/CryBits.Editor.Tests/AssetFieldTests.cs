@@ -23,7 +23,7 @@ public sealed class AssetFieldTests
         try
         {
             var snapshot = EditorProjects.Open(game).Snapshot;
-            var form = new DefinitionForm(type);
+            var form = new DefinitionForm(type, EditorTestData.Session());
             form.Sync(snapshot, ContentType.Of(type).Items(snapshot.Definitions).First(), sameId: true);
 
             var offered = form.ChoicesOf(field)

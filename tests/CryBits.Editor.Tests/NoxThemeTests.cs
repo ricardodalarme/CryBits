@@ -57,7 +57,7 @@ public sealed partial class NoxThemeTests
             var editor = provider.GetRequiredService<EditorViewModel>();
             var window = provider.GetRequiredService<ShellWindow>();
             window.Show();
-            var shell = await editor.ShowAsync(session, "theme test", ct);
+            var shell = await editor.ShowAsync(EditorTestData.Folder(), session, ct);
             AvaloniaTestHost.Pump();
 
             var opened = 0;
@@ -105,7 +105,7 @@ public sealed partial class NoxThemeTests
             window.Height = height;
             window.Show();
             AvaloniaTestHost.Pump();
-            var shell = await editor.ShowAsync(session, "theme test", ct);
+            var shell = await editor.ShowAsync(EditorTestData.Folder(), session, ct);
             AvaloniaTestHost.Pump();
 
             Logger.Sink = new Collector();

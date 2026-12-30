@@ -67,7 +67,7 @@ public sealed class WeaponFormTests
             folder.Snapshot,
             new FakeContentStore { BaseSnapshot = folder.Snapshot }
         );
-        var form = new DefinitionForm(typeof(ItemDefinition), DefinitionFormRegistry.Default, session);
+        var form = new DefinitionForm(typeof(ItemDefinition), session, DefinitionFormRegistry.Default);
         form.LoadExisting(folder.Snapshot.Definitions.Items.Get(id));
         change(form);
         Assert.True(session.TryGetDraftSnapshot(out var draft));

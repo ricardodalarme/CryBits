@@ -17,14 +17,14 @@ public sealed class ShellProjects : ViewModelBase
         ShellViewModel shell,
         EditorViewModel editor,
         EditorAssetImageSource images,
-        ProjectFolderStore? folder
+        ProjectFolderStore folder
     )
     {
         _shell = shell;
         _dialogs = editor.Dialogs;
         _images = images;
         Folder = folder;
-        SavedAt = folder is null ? null : DateTime.Now;
+        SavedAt = DateTime.Now;
         NewProjectCommand = new AsyncRelayCommand(
             editor.AskNewProjectAsync,
             () => !_shell.IsBusy,
@@ -37,7 +37,7 @@ public sealed class ShellProjects : ViewModelBase
         );
         SaveCommand = new AsyncRelayCommand(
             () => SaveAsync(),
-            () => Folder is not null && _shell.Session.HasChanges && !_shell.IsBusy,
+            () => _shell.Session.HasChanges && !_shell.IsBusy,
             _shell.Fault("Save")
         );
     }
@@ -51,13 +51,13 @@ public sealed class ShellProjects : ViewModelBase
     /// <summary>The command that saves the open project folder.</summary>
     public AsyncRelayCommand SaveCommand { get; }
 
-    /// <summary>The open project folder, or <see langword="null"/>.</summary>
-    public string? ProjectPath => Folder?.Folder.Path;
+    /// <summary>The open project folder.</summary>
+    public string ProjectPath => Folder.Folder.Path;
 
-    /// <summary>When the draft last matched the folder, or <see langword="null"/>.</summary>
-    public DateTime? SavedAt { get; private set; }
+    /// <summary>When the draft last matched the folder.</summary>
+    public DateTime SavedAt { get; private set; }
 
-    internal ProjectFolderStore? Folder { get; private set; }
+    internal ProjectFolderStore Folder { get; private set; }
 
     /// <summary>
     /// Saves the open project folder, asking before writing into files another program changed.
@@ -69,12 +69,6 @@ public sealed class ShellProjects : ViewModelBase
         _shell.LocalizationModule.CommitTyped();
         var session = _shell.Session;
         var folder = Folder;
-        if (folder is null)
-        {
-            _shell.StatusMessage = "This project has no folder to save into.";
-            return;
-        }
-
         if (_shell.IsBusy)
         {
             return;
@@ -138,7 +132,7 @@ public sealed class ShellProjects : ViewModelBase
     public async Task ReloadIfChangedOutsideAsync(CancellationToken ct = default)
     {
         var store = Folder;
-        if (store is null || _shell.IsBusy)
+        if (_shell.IsBusy)
         {
             return;
         }
@@ -195,7 +189,7 @@ public sealed class ShellProjects : ViewModelBase
 
     /// <summary>Whether the window may close: there is nothing unsaved, or it was saved or given up.</summary>
     public Task<bool> ConfirmCloseAsync(CancellationToken ct = default) =>
-        LeaveChangesAsync($"closing {Path.GetFileName(ProjectPath) ?? "the editor"}", ct);
+        LeaveChangesAsync($"closing {Path.GetFileName(ProjectPath)}", ct);
 
     internal void RaiseStates()
     {

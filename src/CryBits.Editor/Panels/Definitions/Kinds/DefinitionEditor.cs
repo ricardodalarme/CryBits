@@ -40,7 +40,7 @@ internal abstract class DefinitionEditor(ContentType kind) : ViewModelBase, IDis
         set { }
     }
 
-    public virtual void Attach(IProjectSession? session) { }
+    public virtual void Attach(IProjectSession session) { }
 
     /// <summary>Shows a definition the author chose, or that changed elsewhere.</summary>
     public abstract void Load(object definition, ContentSnapshot draft);

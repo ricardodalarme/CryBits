@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Content.Definitions.Dialogues;
-using CryBits.Content.Definitions.Items;
 using CryBits.Content.Definitions.Quests;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions.Forms;
@@ -12,7 +11,7 @@ namespace CryBits.Editor.Panels.Definitions;
 public sealed partial class DialogueEditorForm : ViewModelBase
 {
     // Converts rule rows to grid values the same way the generated forms do.
-    private readonly DefinitionForm _rules = new(typeof(ItemDefinition));
+    private readonly DefinitionForm _rules;
     private DefinitionListColumn ConditionList => RuleLists.Conditions("Conditions", "Only when", _vocabulary);
     private DefinitionListColumn EffectList => RuleLists.Effects("Effects", "Then", _vocabulary);
     private ContentVocabulary _vocabulary = ContentVocabulary.BuiltIn;

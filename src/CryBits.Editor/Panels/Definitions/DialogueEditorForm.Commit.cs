@@ -13,7 +13,7 @@ public sealed partial class DialogueEditorForm : ViewModelBase
     /// <returns><see langword="true"/> when an edit was staged.</returns>
     public bool Commit()
     {
-        if (_loading || IsApplying || _session is null || _draft is null)
+        if (_loading || IsApplying || _draft is null)
         {
             return false;
         }

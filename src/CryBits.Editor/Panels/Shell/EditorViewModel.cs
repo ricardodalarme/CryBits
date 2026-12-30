@@ -127,14 +127,18 @@ public sealed class EditorViewModel : ViewModelBase, IDisposable, IStatusLine
     public Task<bool> NewProjectAsync(string path, CancellationToken ct = default) =>
         LoadAsync(path, static found => ProjectFolder.Create(found), ct);
 
-    /// <summary>Edits a session that has no game folder behind it.</summary>
-    /// <param name="session">The session; the workspace disposes it.</param>
-    /// <param name="title">What the title line says.</param>
-    /// <param name="ct">The cancellation token.</param>
-    public async Task<ShellViewModel> ShowAsync(IProjectSession session, string title, CancellationToken ct = default)
+    /// <summary>Shows the workspace of a game folder that has been read, in place of what was showing.</summary>
+    /// <param name="folder">The game folder.</param>
+    /// <param name="session">The session editing it; the workspace disposes it.</param>
+    /// <param name="ct">Cancels the first validation pass.</param>
+    public async Task<ShellViewModel> ShowAsync(
+        ProjectFolder folder,
+        IProjectSession session,
+        CancellationToken ct = default
+    )
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        var workspace = Replace(new ShellViewModel(this, session, folder: null, title));
+        var workspace = Replace(new ShellViewModel(this, session, new ProjectFolderStore(folder)));
         await workspace.Checking.ValidateAsync(ct).ConfigureAwait(true);
         return workspace;
     }
@@ -203,20 +207,11 @@ public sealed class EditorViewModel : ViewModelBase, IDisposable, IStatusLine
         Workspace?.Assistant.StopAssistant();
         Start.Error = null;
         IsBusy = true;
-        ShellViewModel workspace;
+        ProjectFolder folder;
         try
         {
             Workspace?.StatusMessage = "Opening project…";
-            var folder = new ProjectFolderStore(await Task.Run(() => load(path), ct).ConfigureAwait(true));
-            workspace = Replace(
-                new ShellViewModel(
-                    this,
-                    new ProjectSession(folder.Folder.Snapshot, folder, folder.Folder.Effects),
-                    folder,
-                    folder.Folder.Path
-                )
-            );
-            Start.Remember(folder.Folder.Path);
+            folder = await Task.Run(() => load(path), ct).ConfigureAwait(true);
         }
         catch (Exception exception)
             when (exception is ProjectFolderException or IOException or UnauthorizedAccessException)
@@ -235,6 +230,11 @@ public sealed class EditorViewModel : ViewModelBase, IDisposable, IStatusLine
             IsBusy = false;
         }
 
+        Start.Remember(folder.Path);
+        var store = new ProjectFolderStore(folder);
+        var workspace = Replace(
+            new ShellViewModel(this, new ProjectSession(folder.Snapshot, store, folder.Effects), store)
+        );
         workspace.StatusMessage = "Project opened.";
         await workspace.Checking.ValidateAsync(ct).ConfigureAwait(true);
         return true;

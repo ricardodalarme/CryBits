@@ -28,8 +28,8 @@ public sealed class EditorLayoutTests
             var window = provider.GetRequiredService<ShellWindow>();
             window.Show();
             var shell = await editor.ShowAsync(
-                new ProjectSession(EditorTestData.EmptyBase(), new FakeContentStore()),
-                "test"
+                EditorTestData.Folder(),
+                new ProjectSession(EditorTestData.EmptyBase(), new FakeContentStore())
             );
             AvaloniaTestHost.Pump();
 

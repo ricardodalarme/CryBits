@@ -34,7 +34,7 @@ public sealed class ShellHeadlessTests
             using var provider = BuildProvider(out var editor);
             var window = provider.GetRequiredService<ShellWindow>();
             window.Show();
-            var shell = await editor.ShowAsync(Session(EditorTestData.EmptyBase()), "test");
+            var shell = await editor.ShowAsync(EditorTestData.Folder(), Session(EditorTestData.EmptyBase()));
             AvaloniaTestHost.Pump();
 
             Assert.Equal(8, shell.Modules.Count);
@@ -61,7 +61,7 @@ public sealed class ShellHeadlessTests
             using var provider = BuildProvider(out var editor);
             var window = provider.GetRequiredService<ShellWindow>();
             window.Show();
-            var shell = await editor.ShowAsync(Session(EditorTestData.EmptyBase()), "test");
+            var shell = await editor.ShowAsync(EditorTestData.Folder(), Session(EditorTestData.EmptyBase()));
             AvaloniaTestHost.Pump();
 
             shell.SelectedModule = shell.Modules.Single(static module => module.Id == "maps");
@@ -104,8 +104,8 @@ public sealed class ShellHeadlessTests
             var window = provider.GetRequiredService<ShellWindow>();
             window.Show();
             var shell = await editor.ShowAsync(
+                EditorTestData.Folder(),
                 Session(EditorTestData.EmptyBase()),
-                "test",
                 TestContext.Current.CancellationToken
             );
             shell.SelectedModule = shell.Modules.Single(static module => module.Id == "localization");
@@ -151,8 +151,8 @@ public sealed class ShellHeadlessTests
             AvaloniaTestHost.Pump();
 
             var shell = await editor.ShowAsync(
+                EditorTestData.Folder(),
                 Session(EditorTestData.EmptyBase()),
-                "test",
                 TestContext.Current.CancellationToken
             );
             shell.ApplyEdit(EditorTestData.LocalizationEdit());
@@ -181,7 +181,7 @@ public sealed class ShellHeadlessTests
                 var window = provider.GetRequiredService<ShellWindow>();
                 window.Show();
                 AvaloniaTestHost.Pump();
-                var shell = await editor.ShowAsync(Session(EditorTestData.EmptyBase()), "test");
+                var shell = await editor.ShowAsync(EditorTestData.Folder(), Session(EditorTestData.EmptyBase()));
 
                 foreach (var module in shell.Modules)
                 {
@@ -233,8 +233,8 @@ public sealed class ShellHeadlessTests
             window.Show();
             AvaloniaTestHost.Pump();
             var shell = await editor.ShowAsync(
+                EditorTestData.Folder(),
                 Session(EditorTestData.DefinitionBase()),
-                "test",
                 TestContext.Current.CancellationToken
             );
 
@@ -319,7 +319,7 @@ public sealed class ShellHeadlessTests
             using var provider = BuildProvider(out var editor);
             var window = provider.GetRequiredService<ShellWindow>();
             window.Show();
-            var shell = await editor.ShowAsync(Session(EditorTestData.EmptyBase()), "test");
+            var shell = await editor.ShowAsync(EditorTestData.Folder(), Session(EditorTestData.EmptyBase()));
             AvaloniaTestHost.Pump();
 
             var buttons = window.GetVisualDescendants().OfType<Button>().ToList();

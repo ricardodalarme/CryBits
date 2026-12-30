@@ -42,7 +42,7 @@ public sealed class SpellProjectFolderTests : IDisposable
         var folder = EditorProjects.Open(_game);
         using var session = new ProjectSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
         var mend = Spells().Single(static spell => spell.Key == "mend") with { CastSound = AssetId.Empty };
-        var form = new DefinitionForm(typeof(SpellDefinition), DefinitionFormRegistry.Default, session);
+        var form = new DefinitionForm(typeof(SpellDefinition), session, DefinitionFormRegistry.Default);
 
         form.LoadExisting(mend);
 

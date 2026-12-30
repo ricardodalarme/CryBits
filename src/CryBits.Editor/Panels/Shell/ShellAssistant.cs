@@ -74,8 +74,7 @@ public sealed class ShellAssistant : ViewModelBase, IDisposable
     {
         ObjectDisposedException.ThrowIf(_shell.IsDisposed, _shell);
         var host = window ?? _editor.Window ?? throw new InvalidOperationException("No editor window is attached.");
-        var project = _shell.Projects.ProjectPath
-            ?? throw new InvalidOperationException("This project has no folder, so no assistant can join it.");
+        var project = _shell.Projects.ProjectPath;
 
         StopAssistant();
         _bridge = new EditorLiveAgentBridge(host, _editor, _shell, project, headless);
@@ -107,7 +106,7 @@ public sealed class ShellAssistant : ViewModelBase, IDisposable
     /// <summary>Asks the user to approve an incoming AI assistant connection.</summary>
     internal Task<bool> RequestConsentAsync(string clientName, CancellationToken ct)
     {
-        var projectName = _shell.Projects.ProjectPath is { Length: > 0 } path ? Path.GetFileName(path) : "this project";
+        var projectName = Path.GetFileName(_shell.Projects.ProjectPath);
         return _dialogs.ConfirmAsync(
             "Connect AI assistant",
             $"{clientName} wants to connect to the open editor for '{projectName}'. Allow it to view and edit this project beside you?",

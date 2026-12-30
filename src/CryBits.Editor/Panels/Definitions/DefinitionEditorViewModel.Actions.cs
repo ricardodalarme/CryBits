@@ -44,7 +44,6 @@ public sealed partial class DefinitionEditorViewModel
 
         foreach (var editor in _editors.Values)
         {
-            editor.Attach(null);
             editor.Clear();
         }
 
@@ -255,7 +254,6 @@ public sealed partial class DefinitionEditorViewModel
         var editor = _editors[type];
         editor.EditStaged -= OnEditStaged;
         editor.StateChanged -= OnEditorStateChanged;
-        editor.Attach(null);
         editor.Dispose();
         _editors.Remove(type);
     }

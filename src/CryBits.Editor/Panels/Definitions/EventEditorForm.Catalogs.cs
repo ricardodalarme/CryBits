@@ -19,7 +19,7 @@ public sealed partial class EventEditorForm
     private static readonly Direction[] Ways = [Direction.Up, Direction.Down, Direction.Left, Direction.Right];
     private DefinitionListColumn ConditionList => RuleLists.Conditions("Conditions", "Only when", _vocabulary);
     private DefinitionListColumn EffectList => RuleLists.Effects("Effects", "Then", _vocabulary);
-    private ContentVocabulary _vocabulary = ContentVocabulary.BuiltIn;
+    private ContentVocabulary _vocabulary;
 
     /// <summary>The pictures a page can show.</summary>
     public IReadOnlyList<string> PictureChoices { get; private set; } = [NoPicture];

@@ -11,7 +11,7 @@ internal sealed class EventDefinitionEditor : DefinitionEditor
     public EventDefinitionEditor(DefinitionEditorContext context)
         : base(ContentType.Of<EventDefinition>())
     {
-        Form = new EventEditorForm(context.AssetName, context.Dialogs);
+        Form = new EventEditorForm(context.Session(), context.AssetName, context.Dialogs);
         Form.EditStaged += OnEditStaged;
         _inspector = new EventInspectorViewModel(Form, new UsedByPanelViewModel(context, Kind, () => Form.Id));
     }
@@ -32,7 +32,7 @@ internal sealed class EventDefinitionEditor : DefinitionEditor
 
     public override void Refresh(ContentSnapshot draft) => _inspector.UsedBy.Refresh(Form.Definition, draft);
 
-    public override void Attach(IProjectSession? session) => Form.AttachSession(session);
+    public override void Attach(IProjectSession session) => Form.AttachSession(session);
 
     public override void Load(object definition, ContentSnapshot draft) =>
         Form.Load((EventDefinition)definition, draft);
@@ -50,6 +50,7 @@ internal sealed class EventDefinitionEditor : DefinitionEditor
     {
         Form.EditStaged -= OnEditStaged;
         _inspector.UsedBy.Dispose();
+        Form.DetachSession();
         base.Dispose();
     }
 

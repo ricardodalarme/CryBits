@@ -73,7 +73,7 @@ public sealed class NpcFormTests : IDisposable
             folder.Snapshot,
             new FakeContentStore { BaseSnapshot = folder.Snapshot }
         );
-        var form = new DefinitionForm(typeof(NpcDefinition), DefinitionFormRegistry.Default, session);
+        var form = new DefinitionForm(typeof(NpcDefinition), session, DefinitionFormRegistry.Default);
         form.LoadExisting(folder.Snapshot.Definitions.Npcs.Get(id));
         change(form);
         Assert.True(session.TryGetDraftSnapshot(out var draft));

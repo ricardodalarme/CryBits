@@ -47,7 +47,7 @@ public sealed class ShellAssets
     {
         var session = _shell.Session;
         var store = _shell.Projects.Folder;
-        if (store is null || _shell.IsBusy || !session.TryGetDraftSnapshot(out var draft))
+        if (_shell.IsBusy || !session.TryGetDraftSnapshot(out var draft))
         {
             return;
         }
@@ -78,7 +78,7 @@ public sealed class ShellAssets
             var assets = store.Folder.Remove(id);
             _images.Open(store.Folder.Path);
             session.ReplaceAssets(assets);
-            _shell.AssetsModule.Show(store.Folder, session);
+            _shell.AssetsModule.Show(session);
             _shell.StatusMessage = $"Removed {name}.";
             _ = _shell.Checking.ValidateAfterEditAsync();
         }
@@ -92,11 +92,7 @@ public sealed class ShellAssets
     internal AssetId? EnsureBlankTile()
     {
         var session = _shell.Session;
-        if (_shell.Projects.Folder is not { } store)
-        {
-            return null;
-        }
-
+        var store = _shell.Projects.Folder;
         try
         {
             if (!store.Folder.Snapshot.Assets.TryGet(BlankTileAsset.Id, out _))
@@ -104,7 +100,7 @@ public sealed class ShellAssets
                 var assets = store.Folder.EnsureBlankTile();
                 _images.Open(store.Folder.Path);
                 session.ReplaceAssets(assets);
-                _shell.AssetsModule.Show(store.Folder, session);
+                _shell.AssetsModule.Show(session);
             }
 
             return BlankTileAsset.Id;
@@ -121,12 +117,6 @@ public sealed class ShellAssets
     {
         var session = _shell.Session;
         var store = _shell.Projects.Folder;
-        if (store is null)
-        {
-            _shell.StatusMessage = "This project has no folder to import into.";
-            return;
-        }
-
         if (_shell.IsBusy)
         {
             _shell.StatusMessage = "Wait for the current operation to finish, then import again.";
@@ -139,7 +129,7 @@ public sealed class ShellAssets
             var (assets, what) = await Task.Run(() => import(store.Folder)).ConfigureAwait(true);
             _images.Open(store.Folder.Path);
             session.ReplaceAssets(assets);
-            _shell.AssetsModule.Show(store.Folder, session);
+            _shell.AssetsModule.Show(session);
             _shell.StatusMessage = $"Imported {what}.";
             _ = _shell.Checking.ValidateAfterEditAsync();
         }

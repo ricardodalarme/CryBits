@@ -1,4 +1,5 @@
 using CryBits.Content.Catalogs;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions.Forms;
@@ -10,6 +11,9 @@ namespace CryBits.Editor.Panels.Definitions.Kinds;
 /// <summary>What the editor of one definition kind may use.</summary>
 internal sealed record DefinitionEditorContext
 {
+    /// <summary>The session edits are staged into.</summary>
+    public required Func<IProjectSession> Session { get; init; }
+
     public required Func<ContentSnapshot?> Draft { get; init; }
 
     public required Func<IEditorDialogs?> Dialogs { get; init; }

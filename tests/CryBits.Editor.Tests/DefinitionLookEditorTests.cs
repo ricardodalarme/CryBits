@@ -25,7 +25,7 @@ public sealed class DefinitionLookEditorTests
         var snapshot = SnapshotWithLookAndAppearance();
         var classDefinition = snapshot.Definitions.Classes.Get(EditorTestData.ClassId);
         using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
-        var form = new DefinitionForm(typeof(ClassDefinition), DefinitionFormRegistry.Default, session);
+        var form = new DefinitionForm(typeof(ClassDefinition), session, DefinitionFormRegistry.Default);
         form.LoadExisting(classDefinition);
 
         var looks = Assert.IsType<PropertyGridListValue>(form.GetValue("Looks"));
@@ -102,7 +102,7 @@ public sealed class DefinitionLookEditorTests
         var snapshot = SnapshotWithLookAndAppearance();
         var item = snapshot.Definitions.Items.Get(EditorTestData.ItemId);
         using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
-        var form = new DefinitionForm(typeof(ItemDefinition), DefinitionFormRegistry.Default, session);
+        var form = new DefinitionForm(typeof(ItemDefinition), session, DefinitionFormRegistry.Default);
         form.LoadExisting(item);
 
         Assert.Equal(true, form.GetValue("Appearance"));
@@ -162,7 +162,7 @@ public sealed class DefinitionLookEditorTests
                 folder.Snapshot,
                 new FakeContentStore { BaseSnapshot = folder.Snapshot }
             );
-            var form = new DefinitionForm(typeof(ClassDefinition), DefinitionFormRegistry.Default, session);
+            var form = new DefinitionForm(typeof(ClassDefinition), session, DefinitionFormRegistry.Default);
             form.LoadExisting(paladin);
 
             form.SetValue("ExperienceTable", "100, 250, 900");
@@ -209,8 +209,8 @@ public sealed class DefinitionLookEditorTests
                 folder.Snapshot,
                 new FakeContentStore { BaseSnapshot = folder.Snapshot }
             );
-            var classForm = new DefinitionForm(typeof(ClassDefinition), DefinitionFormRegistry.Default, session);
-            var itemForm = new DefinitionForm(typeof(ItemDefinition), DefinitionFormRegistry.Default, session);
+            var classForm = new DefinitionForm(typeof(ClassDefinition), session, DefinitionFormRegistry.Default);
+            var itemForm = new DefinitionForm(typeof(ItemDefinition), session, DefinitionFormRegistry.Default);
             classForm.LoadExisting(classDefinition);
             itemForm.LoadExisting(item);
 

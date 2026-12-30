@@ -19,7 +19,7 @@ public sealed class DefinitionFormGenerationTests
     {
         var draft = EditorTestData.DefinitionBase();
         var registry = DefinitionFormRegistry.CreateDefault();
-        var form = new DefinitionForm(typeof(TestOreDefinition), registry);
+        var form = new DefinitionForm(typeof(TestOreDefinition), EditorTestData.Session(), registry);
         form.Sync(draft, null, sameId: true);
         form.StartNew();
 

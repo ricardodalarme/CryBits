@@ -19,7 +19,7 @@ public sealed class StaffRoleFormTests
         var rightsField = fields.Single(static field => field.Name == "Rights");
         Assert.Equal(DefinitionFieldKind.Flags, rightsField.Kind);
 
-        var form = new DefinitionForm(typeof(StaffRoleDefinition));
+        var form = new DefinitionForm(typeof(StaffRoleDefinition), EditorTestData.Session());
         form.StartNew();
         form.SetValue("Rights", StaffRight.Mute | StaffRight.ReadReports);
         Assert.Equal(StaffRight.Mute | StaffRight.ReadReports, ((StaffRoleDefinition)form.Record!).Rights);
@@ -42,7 +42,7 @@ public sealed class StaffRoleFormTests
     public Task Flags_field_shows_no_none_flag_and_combines_two_rights() =>
         AvaloniaTestHost.RunAsync(() =>
         {
-            var form = new DefinitionForm(typeof(StaffRoleDefinition));
+            var form = new DefinitionForm(typeof(StaffRoleDefinition), EditorTestData.Session());
             form.StartNew();
             form.SetValue("Rights", StaffRight.Mute | StaffRight.ReadReports);
 

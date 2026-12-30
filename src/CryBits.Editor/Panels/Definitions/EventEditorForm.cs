@@ -1,11 +1,12 @@
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
 using CryBits.Content.Definitions.Events;
+using CryBits.Content.Definitions.Items;
 using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions.Fields;
+using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Ui.Dialogs;
 
 namespace CryBits.Editor.Panels.Definitions;
@@ -17,8 +18,15 @@ namespace CryBits.Editor.Panels.Definitions;
 public sealed partial class EventEditorForm : ViewModelBase
 {
     /// <summary>Creates the form.</summary>
-    public EventEditorForm(Func<AssetId, string?>? assetName = null, Func<IEditorDialogs?>? dialogs = null)
+    public EventEditorForm(
+        IProjectSession session,
+        Func<AssetId, string?>? assetName = null,
+        Func<IEditorDialogs?>? dialogs = null
+    )
     {
+        _session = session;
+        _rules = new DefinitionForm(typeof(ItemDefinition), session);
+        _vocabulary = session.Vocabulary;
         _assetName = assetName;
         AddPageCommand = new RelayCommand(() =>
             ChangePages(pages => pages.Add(new EventPage()), pages => pages.Length - 1)
@@ -117,13 +125,14 @@ public sealed partial class EventEditorForm : ViewModelBase
     /// <summary>Adds an answer to the selected question.</summary>
     public RelayCommand AddChoiceCommand { get; }
 
-    /// <summary>Attaches or detaches a workspace session.</summary>
-    public void AttachSession(IProjectSession? session)
+    /// <summary>Follows the session the form stages edits into, such as one read again from the folder.</summary>
+    public void AttachSession(IProjectSession session)
     {
         _session = session;
-        _vocabulary = session?.Vocabulary ?? ContentVocabulary.BuiltIn;
+        _rules.AttachSession(session);
+        _vocabulary = session.Vocabulary;
         RefreshCommandKinds();
-        if (session is not null && session.TryGetDraftSnapshot(out var snapshot))
+        if (session.TryGetDraftSnapshot(out var snapshot))
         {
             UpdateDraft(snapshot);
         }
@@ -132,6 +141,9 @@ public sealed partial class EventEditorForm : ViewModelBase
             _draft = null;
         }
     }
+
+    /// <summary>Stops following the session.</summary>
+    public void DetachSession() => _rules.DetachSession();
 
     /// <summary>Shows an event of the project.</summary>
     public void Load(EventDefinition definition, ContentSnapshot draft)

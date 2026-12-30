@@ -18,7 +18,7 @@ public sealed class ShellPlay : ViewModelBase, IDisposable
         _play.Changed += OnPlayChanged;
         PlayCommand = new AsyncRelayCommand(
             () => PlayAsync(),
-            () => _shell.Projects.Folder is not null && !_shell.IsBusy && !IsPlayStarting && !_play.IsActive,
+            () => !_shell.IsBusy && !IsPlayStarting && !_play.IsActive,
             _shell.Fault("Play")
         );
         StopPlayCommand = new RelayCommand(StopPlayback, () => IsPlaying || IsPlayStarting);
@@ -68,12 +68,6 @@ public sealed class ShellPlay : ViewModelBase, IDisposable
     {
         var session = _shell.Session;
         var folder = _shell.Projects.Folder;
-        if (folder is null)
-        {
-            _shell.StatusMessage = "This project has no folder to play.";
-            return;
-        }
-
         if (IsPlayStarting || _play.IsActive)
         {
             return;

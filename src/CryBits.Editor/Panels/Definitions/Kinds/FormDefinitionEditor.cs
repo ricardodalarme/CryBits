@@ -17,6 +17,7 @@ internal class FormDefinitionEditor : DefinitionEditor
     {
         Form = new DefinitionForm(
             kind.Type,
+            context.Session(),
             context.Forms,
             assetName: context.AssetName,
             assetThumbnail: context.AssetThumbnail
@@ -62,7 +63,7 @@ internal class FormDefinitionEditor : DefinitionEditor
 
     public override ImmutableArray<DefinitionFormIssue> Issues => Form.IsPristine ? [] : Form.Issues;
 
-    public override void Attach(IProjectSession? session) => Form.AttachSession(session);
+    public override void Attach(IProjectSession session) => Form.AttachSession(session);
 
     public override void Load(object definition, ContentSnapshot draft)
     {

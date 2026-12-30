@@ -11,6 +11,7 @@ using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Maps.Tiles;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Diffs;
 using CryBits.Content.Pipeline.Workspace.Documents;
@@ -31,6 +32,17 @@ namespace CryBits.Editor.Tests;
 /// <summary>Deterministic editor fixtures.</summary>
 internal static class EditorTestData
 {
+    /// <summary>A new empty game folder for a workspace to stand on, deleted when the tests end.</summary>
+    public static ProjectFolder Folder()
+    {
+        var path = Directory.CreateTempSubdirectory("crybits-editor-").FullName;
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => Directory.Delete(path, recursive: true);
+        return ProjectFolder.CreateEmpty(path);
+    }
+
+    /// <summary>A session over <see cref="EmptyBase"/> that saves into memory.</summary>
+    public static ProjectSession Session() => new(EmptyBase(), new FakeContentStore());
+
     /// <summary>The revision every fixture base snapshot reports.</summary>
     public static readonly ContentRevision BaseRevision = new(Guid.Parse("c0c0c0c0-c0c0-c0c0-c0c0-c0c0c0c0c0c0"));
 

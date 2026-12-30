@@ -1,11 +1,12 @@
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
 using CryBits.Content.Definitions.Dialogues;
+using CryBits.Content.Definitions.Items;
 using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Editing;
+using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Ui.Dialogs;
 
@@ -23,7 +24,7 @@ namespace CryBits.Editor.Panels.Definitions;
 public sealed partial class DialogueEditorForm : ViewModelBase
 {
     private readonly ObservableCollection<DialogueNodeRow> _nodes = [];
-    private IProjectSession? _session;
+    private IProjectSession _session;
     private ContentSnapshot? _draft;
     private LocalizationSet _localization = LocalizationSet.Empty;
     private DialogueDefinition? _baseRecord;
@@ -31,8 +32,12 @@ public sealed partial class DialogueEditorForm : ViewModelBase
     private static readonly ImmutableArray<QuestState> States = [.. Enum.GetValues<QuestState>()];
 
     /// <summary>Creates the dialogue form.</summary>
-    public DialogueEditorForm(Func<IEditorDialogs?>? dialogs = null)
+    public DialogueEditorForm(IProjectSession session, Func<IEditorDialogs?>? dialogs = null)
     {
+        _session = session;
+        _rules = new DefinitionForm(typeof(ItemDefinition), session);
+        _vocabulary = session.Vocabulary;
+        _session.StateChanged += OnSessionStateChanged;
         Dialogs = dialogs ?? (static () => null);
         AddNodeCommand = new RelayCommand(AddNode, () => _draft is not null);
     }
@@ -57,29 +62,28 @@ public sealed partial class DialogueEditorForm : ViewModelBase
     /// <summary>Whether the form is staging its own edit.</summary>
     public bool IsApplying { get; private set; }
 
-    /// <summary>Attaches or detaches a workspace session.</summary>
-    public void AttachSession(IProjectSession? session)
+    /// <summary>Follows the session the form stages edits into, such as one read again from the folder.</summary>
+    public void AttachSession(IProjectSession session)
     {
-        if (ReferenceEquals(_session, session))
+        if (!ReferenceEquals(_session, session))
         {
-            UpdateDraftFromSession();
-            return;
-        }
-
-        _session?.StateChanged -= OnSessionStateChanged;
-
-        _session = session;
-        _vocabulary = session?.Vocabulary ?? ContentVocabulary.BuiltIn;
-        if (_session is not null)
-        {
+            DetachSession();
+            _session = session;
+            _rules.AttachSession(session);
+            _vocabulary = session.Vocabulary;
             _session.StateChanged += OnSessionStateChanged;
-            UpdateDraftFromSession();
-        }
-        else
-        {
             _draft = null;
             _localization = LocalizationSet.Empty;
         }
+
+        UpdateDraftFromSession();
+    }
+
+    /// <summary>Stops following the session.</summary>
+    public void DetachSession()
+    {
+        _session.StateChanged -= OnSessionStateChanged;
+        _rules.DetachSession();
     }
 
     /// <summary>Loads an existing dialogue into the editable rows.</summary>
@@ -216,7 +220,7 @@ public sealed partial class DialogueEditorForm : ViewModelBase
 
     private void UpdateDraftFromSession()
     {
-        if (_session is not null && _session.TryGetDraftSnapshot(out var snapshot))
+        if (_session.TryGetDraftSnapshot(out var snapshot))
         {
             UpdateDraft(snapshot);
         }
