@@ -6,7 +6,7 @@ using CryBits.Core.Math;
 namespace CryBits.Editor.Panels.Maps;
 
 /// <summary>Changes the tiles of the open map: painting, erasing, autotile edges, collision and attributes.</summary>
-public sealed class MapTileEditor
+public sealed partial class MapTileEditor
 {
     private readonly MapDraft _draft;
     private readonly MapBrush _brush;
@@ -74,7 +74,9 @@ public sealed class MapTileEditor
         var stamped = entry.Autotile is null;
         var width = stamped ? _brush.StampWidth : 1;
         var height = stamped ? _brush.StampHeight : 1;
-        var cells = Block(tile, width, height)
+        var covered = Block(tile, width, height).ToArray();
+        var before = BlockedByTiles(covered);
+        var cells = covered
             .GroupBy(cell => (X: Wrap(cell.X - _anchor.X, width), Y: Wrap(cell.Y - _anchor.Y, height)))
             .ToArray();
         var (sourceX, sourceY, size) = (_brush.SourceX, _brush.SourceY, _brush.TileSize);
@@ -100,7 +102,7 @@ public sealed class MapTileEditor
             applied |= Stage(painted, continueStroke || applied);
         }
 
-        return applied;
+        return ApplyBlocking(covered, before, continueStroke || applied) || applied;
     }
 
     /// <summary>Erases what the brush covers on the active layer.</summary>
@@ -114,14 +116,16 @@ public sealed class MapTileEditor
             return false;
         }
 
+        var covered = Block(tile, 1, 1).ToArray();
+        var before = BlockedByTiles(covered);
         var applied = false;
-        foreach (var cell in Block(tile, 1, 1))
+        foreach (var cell in covered)
         {
             var erased = MapEditing.EraseTile(_draft.Map, _draft.Definitions.Tilesets.Items, _layer(), cell);
             applied |= Stage(erased, continueStroke || applied);
         }
 
-        return applied;
+        return ApplyBlocking(covered, before, continueStroke || applied) || applied;
     }
 
     // The tiles one click covers that lie on the map, with the clicked tile at the top left.

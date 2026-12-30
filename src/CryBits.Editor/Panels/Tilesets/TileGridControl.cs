@@ -40,6 +40,11 @@ public sealed class TileGridControl : Control
         IBrush?
     >(nameof(SelectionBrush));
 
+    /// <summary>Whether blocked tiles are tinted.</summary>
+    public static readonly StyledProperty<bool> ShowBlockedProperty = AvaloniaProperty.Register<TileGridControl, bool>(
+        nameof(ShowBlocked)
+    );
+
     /// <summary>Runs after a click picked a tile, also the one already picked.</summary>
     public static readonly StyledProperty<ICommand?> PickedCommandProperty = AvaloniaProperty.Register<
         TileGridControl,
@@ -53,8 +58,16 @@ public sealed class TileGridControl : Control
             SelectedProperty,
             ZoomProperty,
             GridBrushProperty,
-            SelectionBrushProperty
+            SelectionBrushProperty,
+            ShowBlockedProperty
         );
+    }
+
+    /// <inheritdoc cref="ShowBlockedProperty" />
+    public bool ShowBlocked
+    {
+        get => GetValue(ShowBlockedProperty);
+        set => SetValue(ShowBlockedProperty, value);
     }
 
     /// <inheritdoc cref="PickedCommandProperty" />
@@ -108,7 +121,12 @@ public sealed class TileGridControl : Control
         var line = new Pen(GridBrush, 1 / scale);
         foreach (var tile in Tiles ?? [])
         {
-            context.DrawRectangle(line, new Rect(tile.X, tile.Y, tile.Width, tile.Height));
+            var area = new Rect(tile.X, tile.Y, tile.Width, tile.Height);
+            context.DrawRectangle(line, area);
+            if (ShowBlocked && tile.Blocked)
+            {
+                context.FillRectangle(new SolidColorBrush(Color.FromArgb(110, 230, 70, 60)), area);
+            }
         }
 
         if (Selected is { } picked)

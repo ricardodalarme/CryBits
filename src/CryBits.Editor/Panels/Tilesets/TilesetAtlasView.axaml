@@ -30,6 +30,17 @@
           Content="Autotile"
           IsChecked="{Binding IsAutotileMode, Mode=TwoWay}"
         />
+        <RadioButton
+          GroupName="TilesetMode"
+          Content="Collision"
+          IsChecked="{Binding IsCollisionMode, Mode=TwoWay}"
+        />
+        <TextBlock
+          Classes="caption"
+          VerticalAlignment="Center"
+          IsVisible="{Binding IsCollisionMode}"
+          Text="Click a tile to block it. Painting it on a map blocks that cell."
+        />
       </StackPanel>
     </Border>
     <nox:ZoomCanvas
@@ -60,6 +71,7 @@
           Selected="{Binding Atlas.Selected, Mode=TwoWay}"
           Zoom="{Binding Atlas.Zoom}"
           PickedCommand="{Binding AtlasClickedCommand}"
+          ShowBlocked="{Binding IsCollisionMode}"
           GridBrush="{DynamicResource NoxBorderBrush}"
           SelectionBrush="{DynamicResource NoxAccentBrush}"
         />

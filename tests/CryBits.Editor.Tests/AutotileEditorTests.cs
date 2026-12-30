@@ -42,5 +42,10 @@ public sealed class AutotileEditorTests
         session.Undo();
         Assert.Equal("Water", Assert.Single(Tileset().Autotiles).Name);
         Assert.Empty(module.EditorDiagnostics);
+
+        module.ToggleBlocked(3);
+        Assert.True(Tileset().Tiles.Single(static tile => tile.Index == 3).Blocked);
+        session.Undo();
+        Assert.False(Tileset().Tiles.Single(static tile => tile.Index == 3).Blocked);
     }
 }

@@ -39,6 +39,34 @@ public sealed class MapToolTests
     }
 
     [Fact]
+    public void Painting_a_blocked_tile_blocks_the_cell_and_erasing_frees_it()
+    {
+        using var session = Session(out _);
+        using var module = Module(session);
+        Assert.True(session.TryGetDraftSnapshot(out var draft));
+        var tileset = new TilesetDefinition
+        {
+            Id = new ContentId<TilesetDefinition>(Guid.NewGuid()),
+            Name = draft.Definitions.Tilesets.Items.Count > 0 ? draft.Definitions.Tilesets.All[0].Name : default,
+            Texture = module.Brush.Entry!.Asset,
+            TileWidth = 32,
+            TileHeight = 32,
+            Tiles = [new TilesetTile(0, 0, 0, 32, 32, Blocked: true)],
+        };
+        session.Apply(new AddDefinitionEdit<TilesetDefinition>(tileset));
+        module.AttachSession(session);
+        var tile = new TilePosition(1, 1);
+
+        Assert.True(module.Tiles.Paint(tile, continueStroke: false));
+        Assert.True(Chunk(session).Collision.IsBlocked(1, 1));
+
+        Assert.True(module.Tiles.Erase(tile, continueStroke: false));
+        Assert.False(Chunk(session).Collision.IsBlocked(1, 1));
+        session.Undo();
+        Assert.True(Chunk(session).Collision.IsBlocked(1, 1));
+    }
+
+    [Fact]
     public void Paint_KeepsATileSourcePast255()
     {
         using var session = Session(out _);

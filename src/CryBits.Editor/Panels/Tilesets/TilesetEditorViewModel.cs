@@ -98,7 +98,7 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     /// <summary>Making and filling autotiles.</summary>
     public AutotileEditor Autotile { get; }
 
-    /// <summary>What a click on the atlas does: 0 shows the tile, 1 fills an autotile pattern.</summary>
+    /// <summary>What a click on the atlas does: 0 shows the tile, 1 fills an autotile pattern, 2 blocks or frees it.</summary>
     public int Mode
     {
         get;
@@ -108,6 +108,7 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
             {
                 OnPropertyChanged(nameof(IsAtlasMode));
                 OnPropertyChanged(nameof(IsAutotileMode));
+                OnPropertyChanged(nameof(IsCollisionMode));
             }
         }
     }
@@ -124,6 +125,13 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     {
         get => Mode == 1;
         set => Mode = value ? 1 : Mode;
+    }
+
+    /// <summary>Whether a click blocks or frees the tile.</summary>
+    public bool IsCollisionMode
+    {
+        get => Mode == 2;
+        set => Mode = value ? 2 : Mode;
     }
 
     /// <summary>Runs after a tile of the atlas was clicked.</summary>
@@ -158,6 +166,25 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
         {
             Autotile.Assign(tile.Index);
         }
+        else if (IsCollisionMode && Atlas.Selected is { } picked)
+        {
+            ToggleBlocked(picked.Index);
+        }
+    }
+
+    /// <summary>Blocks a tile of the selected tileset, or frees it.</summary>
+    public void ToggleBlocked(int index)
+    {
+        if (SelectedDefinition is not { } tileset)
+        {
+            return;
+        }
+
+        var tiles = tileset.Tiles.Select(tile => tile.Index == index ? tile with { Blocked = !tile.Blocked } : tile);
+        Stage(
+            new UpdateDefinitionEdit<TilesetDefinition>(tileset.Id, tileset with { Tiles = [.. tiles] }),
+            "Changed which tiles block. Tiles painted from now on follow."
+        );
     }
 
     private async Task RequestDeleteAsync()
