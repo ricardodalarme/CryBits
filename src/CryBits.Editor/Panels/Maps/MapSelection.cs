@@ -18,10 +18,10 @@ namespace CryBits.Editor.Panels.Maps;
 /// <param name="Descriptor">The asset metadata, or <see langword="null"/> when the catalog lacks it.</param>
 public sealed record MapPaletteEntry(int Index, AssetId Asset, AssetDescriptor? Descriptor)
 {
-    /// <summary>The source X cell the paint tool writes inside the asset.</summary>
     /// <summary>The name of the tileset that uses this image, when there is one.</summary>
     public string? Name { get; init; }
 
+    /// <summary>The source X pixel the paint tool writes inside the asset.</summary>
     public int SourceX { get; init; }
 
     /// <summary>The source Y cell the paint tool writes inside the asset.</summary>

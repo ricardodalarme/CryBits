@@ -413,8 +413,8 @@ public sealed class EditorTools
         [Description("Starting tile Y")] int y,
         [Description("Rectangle width in tiles")] int width,
         [Description("Rectangle height in tiles")] int height,
-        [Description("Tileset source X")] int sourceX = 0,
-        [Description("Tileset source Y")] int sourceY = 0,
+        [Description("Left edge of the tile in the tileset image, in pixels")] int sourceX = 0,
+        [Description("Top edge of the tile in the tileset image, in pixels")] int sourceY = 0,
         [Description("Layer index (0 = ground)")] int layer = 0,
         CancellationToken cancellationToken = default,
         [Description("Optional project folder to target")] string project = ""
