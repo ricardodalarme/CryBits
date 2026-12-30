@@ -6,8 +6,6 @@ namespace CryBits.Editor.Panels.Localization;
 /// <summary>The locales of the game and the checks of the selected one.</summary>
 public sealed class LocaleListViewModel : ViewModelBase
 {
-    // A new table has no entry yet, so the draft does not know it. It stays listed until the session ends.
-    private readonly SortedSet<string> _opened = [with(StringComparer.Ordinal)];
     private readonly ObservableCollection<LocaleItem> _items = [];
     private readonly Func<string, bool> _open;
 
@@ -67,20 +65,14 @@ public sealed class LocaleListViewModel : ViewModelBase
         }
     }
 
-    internal void Clear()
-    {
-        _opened.Clear();
-        _items.Clear();
-    }
+    internal void Clear() => _items.Clear();
 
     internal LocaleItem? Find(string code) => _items.FirstOrDefault(item => item.Code == code);
 
-    internal void Load(LocalizationSet set, string selected)
+    internal void Load(LocalizationSet set)
     {
         Fallback = set.FallbackLocale;
-        _opened.Add(selected);
         var codes = new SortedSet<string>(set.SortedLocales, StringComparer.Ordinal) { set.FallbackLocale };
-        codes.UnionWith(_opened);
         var keys = LocalizationTable.Keys(set);
 
         // Changed in place: clearing would drop the list box selection, and this can run while the list box
@@ -96,7 +88,10 @@ public sealed class LocaleListViewModel : ViewModelBase
         var position = 0;
         foreach (var code in codes)
         {
-            var item = new LocaleItem(code, keys.Count(key => !set.ContainsInLocale(key, code)));
+            var item = new LocaleItem(code, keys.Count(key => !set.ContainsInLocale(key, code)))
+            {
+                IsFallback = code == set.FallbackLocale,
+            };
             if (position == _items.Count || _items[position].Code != code)
             {
                 _items.Insert(position, item);

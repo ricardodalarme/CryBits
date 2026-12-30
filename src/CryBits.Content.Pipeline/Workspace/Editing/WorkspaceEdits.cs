@@ -59,3 +59,57 @@ public sealed record SetLocalizationEdit(string Locale, LocalizationKey Key, str
         return Value;
     }
 }
+
+/// <summary>Adds a language. It is kept and saved before it has any translation.</summary>
+/// <param name="Locale">The locale code.</param>
+public sealed record AddLocaleEdit(string Locale) : WorkspaceEdit
+{
+    /// <inheritdoc />
+    public override DocumentPath Path => DocumentPath.Language(Locale);
+
+    /// <inheritdoc />
+    internal override object? ApplyTo(IWorkspaceEditContext context, object? current)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(Locale);
+        return string.Empty;
+    }
+}
+
+/// <summary>
+/// Removes a language with all its translations. The fallback language cannot be removed. Stage the
+/// removal of its entries with it, so that adding the language again starts empty.
+/// </summary>
+/// <param name="Locale">The locale code.</param>
+public sealed record RemoveLocaleEdit(string Locale) : WorkspaceEdit
+{
+    /// <inheritdoc />
+    public override DocumentPath Path => DocumentPath.Language(Locale);
+
+    /// <inheritdoc />
+    internal override object? ApplyTo(IWorkspaceEditContext context, object? current)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(Locale);
+        context.TryGetDocument(DocumentPath.FallbackLocale(), out var fallback);
+        if (string.Equals(fallback as string, Locale, StringComparison.Ordinal))
+        {
+            throw EditValidation.Reject("The fallback language cannot be removed. Choose another one first.");
+        }
+
+        return null;
+    }
+}
+
+/// <summary>Chooses the language that answers for a text another language lacks.</summary>
+/// <param name="Locale">The locale code of a language of the game.</param>
+public sealed record SetFallbackLocaleEdit(string Locale) : WorkspaceEdit
+{
+    /// <inheritdoc />
+    public override DocumentPath Path => DocumentPath.FallbackLocale();
+
+    /// <inheritdoc />
+    internal override object? ApplyTo(IWorkspaceEditContext context, object? current)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(Locale);
+        return Locale;
+    }
+}

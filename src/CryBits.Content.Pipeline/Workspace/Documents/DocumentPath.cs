@@ -111,6 +111,13 @@ public readonly record struct DocumentPath : IComparable<DocumentPath>
         return new(DocumentKind.Localization, null, Guid.Empty, default, false, locale, key);
     }
 
+    /// <summary>The path that says a language exists, apart from its entries. Its value is empty text.</summary>
+    /// <param name="locale">The locale code.</param>
+    public static DocumentPath Language(string locale) => Localization(locale, default);
+
+    /// <summary>The path of the locale that answers for a missing key. Its value is the locale code.</summary>
+    public static DocumentPath FallbackLocale() => Localization(string.Empty, default);
+
     /// <summary>The path of an asset's metadata.</summary>
     /// <param name="id">The asset identity.</param>
     public static DocumentPath Asset(AssetId id) =>

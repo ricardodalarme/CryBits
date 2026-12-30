@@ -8,7 +8,7 @@
 >
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel>
-      <nox:Pane Header="Locales">
+      <nox:Pane Header="Languages">
         <StackPanel Spacing="4">
           <ListBox
             Classes="flush"
@@ -68,10 +68,19 @@
             Foreground="{DynamicResource NoxErrorBrush}"
             Text="{Binding Locales.Error}"
           />
-          <TextBlock
-            Margin="8,0,8,8"
-            Text="{Binding Locales.Fallback, StringFormat='Fallback: {0}'}"
-          />
+          <TextBlock Margin="8,0" Text="{Binding Locales.Fallback, StringFormat='Fallback: {0}'}" />
+          <WrapPanel Margin="8,0,8,8" ItemSpacing="4" LineSpacing="4">
+            <Button
+              Content="Make fallback"
+              AutomationProperties.Name="Make selected language the fallback"
+              Command="{Binding MakeFallbackCommand}"
+            />
+            <Button
+              Content="Remove language"
+              AutomationProperties.Name="Remove selected language"
+              Command="{Binding RemoveLocaleCommand}"
+            />
+          </WrapPanel>
         </StackPanel>
       </nox:Pane>
       <nox:Pane Header="Checks">

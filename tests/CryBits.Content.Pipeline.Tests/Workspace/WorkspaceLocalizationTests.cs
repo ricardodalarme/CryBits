@@ -25,9 +25,9 @@ public sealed class WorkspaceLocalizationTests
         Assert.False(draft.Localization.TryGet(key, out _));
     }
 
-    /// <summary>A non-fallback locale disappears when its last entry is removed.</summary>
+    /// <summary>A language stays until it is removed, even with no translation left.</summary>
     [Fact]
-    public void Removing_the_last_entry_of_a_non_fallback_locale_drops_it()
+    public void Removing_the_last_entry_of_a_non_fallback_locale_keeps_the_language()
     {
         var key = new LocalizationKey("item.only");
         var snapshot = WorkspaceTestData.SnapshotWithLocalization(
@@ -38,8 +38,30 @@ public sealed class WorkspaceLocalizationTests
         workspace.Apply(new SetLocalizationEdit("pt-BR", key, Value: null));
 
         var draft = workspace.BuildDraftSnapshot();
-        Assert.Equal(["en"], draft.Localization.SortedLocales);
+        Assert.Equal(["en", "pt-BR"], draft.Localization.SortedLocales);
         Assert.True(draft.Localization.ContainsInLocale(key, "en"));
+    }
+
+    /// <summary>A language is added empty, chosen as fallback and removed, one undo step each.</summary>
+    [Fact]
+    public void Languages_are_added_removed_and_chosen_as_fallback()
+    {
+        var key = new LocalizationKey("item.only");
+        var workspace = new ProjectSession(
+            WorkspaceTestData.SnapshotWithLocalization(WorkspaceTestData.LocalizationSet("en", ("en", key, "Text")))
+        );
+
+        workspace.Apply(new AddLocaleEdit("fr"));
+
+        Assert.True(workspace.HasChanges);
+        Assert.Equal(["en", "fr"], workspace.BuildDraftSnapshot().Localization.SortedLocales);
+        workspace.Apply(new SetFallbackLocaleEdit("fr"));
+        Assert.Equal("fr", workspace.BuildDraftSnapshot().Localization.FallbackLocale);
+        Assert.Throws<ArgumentException>(() => workspace.Apply(new RemoveLocaleEdit("fr")));
+        workspace.ApplyAll([new SetLocalizationEdit("en", key, null), new RemoveLocaleEdit("en")]);
+        Assert.Equal(["fr"], workspace.BuildDraftSnapshot().Localization.SortedLocales);
+        workspace.Undo();
+        Assert.True(workspace.BuildDraftSnapshot().Localization.ContainsInLocale(key, "en"));
     }
 
     /// <summary>The fallback catalog stays present while another locale still has text.</summary>

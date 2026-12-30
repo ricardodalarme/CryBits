@@ -24,6 +24,9 @@ public sealed record LocaleItem(string Code, int Missing)
         }
     }
 
+    /// <summary>Whether it answers for the texts other languages lack.</summary>
+    public bool IsFallback { get; init; }
+
     /// <summary>Whether no key is missing.</summary>
     public bool IsComplete => Missing == 0;
 

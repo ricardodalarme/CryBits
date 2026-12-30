@@ -8,7 +8,6 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Reading;
-using CryBits.Content.Rules;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
@@ -204,8 +203,8 @@ public sealed class ProjectFolder
         SaveDefinitions(draft, documents, removedModuleFiles);
         var created = new Dictionary<(Type Type, Guid Id), string>();
         SaveModuleDefinitions(draft, documents, removedModuleFiles, created);
-        SaveLocalization(draft.Localization, documents);
-        SaveRules(draft.Rules, documents);
+        SaveLocalization(draft.Localization, documents, removedModuleFiles);
+        SaveRules(draft, documents);
         SaveAssets(draft.Assets, documents);
         var maps = ChangedMaps(draft.Maps);
 
@@ -767,15 +766,24 @@ public sealed class ProjectFolder
         return changed;
     }
 
-    private void SaveRules(GameRules draft, Dictionary<string, Document> documents)
+    private void SaveRules(ContentSnapshot draft, Dictionary<string, Document> documents)
     {
-        if (draft == Snapshot.Rules)
+        // The fallback language is kept with the rules.
+        var (saved, chosen) = (Snapshot.Localization.FallbackLocale, draft.Localization.FallbackLocale);
+        var fallbackChanged = draft.Localization.Locales.Count > 0 && saved != chosen;
+        if (draft.Rules == Snapshot.Rules && !fallbackChanged)
         {
             return;
         }
 
+        var (before, after) = (RulesJson.Write(Snapshot.Rules), RulesJson.Write(draft.Rules));
+        if (fallbackChanged)
+        {
+            (before["fallbackLocale"], after["fallbackLocale"]) = (saved, chosen);
+        }
+
         var document = Load(documents, "rules.json");
-        document.Merge(RulesJson.Write(Snapshot.Rules), RulesJson.Write(draft), document.Root, []);
+        document.Merge(before, after, document.Root, []);
     }
 
     private void SaveAssets(AssetCatalog draft, Dictionary<string, Document> documents)
@@ -959,13 +967,25 @@ public sealed class ProjectFolder
         }
     }
 
-    private void SaveLocalization(LocalizationSet draft, Dictionary<string, Document> documents)
+    private void SaveLocalization(
+        LocalizationSet draft,
+        Dictionary<string, Document> documents,
+        HashSet<string> removedFiles
+    )
     {
         foreach (var locale in Snapshot.Localization.SortedLocales.Union(draft.SortedLocales))
         {
+            var existed = Snapshot.Localization.Locales.ContainsKey(locale);
+            var exists = draft.Locales.ContainsKey(locale);
+            if (existed && !exists && locale != draft.FallbackLocale)
+            {
+                removedFiles.UnionWith(LocaleFiles(locale));
+                continue;
+            }
+
             var before = Entries(Snapshot.Localization, locale);
             var after = Entries(draft, locale);
-            if (JsonNode.DeepEquals(before, after))
+            if (existed == exists && JsonNode.DeepEquals(before, after))
             {
                 continue;
             }
@@ -974,12 +994,13 @@ public sealed class ProjectFolder
         }
     }
 
+    private string[] LocaleFiles(string locale) =>
+        [.. Files("localization").Where(candidate => ((string?)Parse(candidate)["locale"])?.Trim() == locale)];
+
     /// <summary>A locale may be split over several files: each key is written where it lives.</summary>
     private void SaveLocale(string locale, JsonObject before, JsonObject after, Dictionary<string, Document> documents)
     {
-        var files = Files("localization")
-            .Where(candidate => ((string?)Parse(candidate)["locale"])?.Trim() == locale)
-            .ToArray();
+        var files = LocaleFiles(locale);
         if (files.Length == 0)
         {
             var created = $"localization/{locale}.json";

@@ -6,6 +6,7 @@ using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Diagnostics;
+using CryBits.Editor.Ui.Dialogs;
 
 namespace CryBits.Editor.Panels.Localization;
 
@@ -48,9 +49,21 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
         });
         SaveAndNextCommand = new RelayCommand(SaveAndNext, CanChangeEntry);
         RemoveEntryCommand = new RelayCommand(RemoveEntry, CanChangeEntry);
+        RemoveLocaleCommand = new AsyncRelayCommand(
+            RemoveLocaleAsync,
+            () => CanChangeLocale,
+            exception => Status = exception.Message
+        );
+        MakeFallbackCommand = new RelayCommand(MakeFallback, () => CanChangeLocale);
         _session.StateChanged += OnSessionStateChanged;
         Reload();
     }
+
+    /// <summary>Removes the selected language after asking.</summary>
+    public AsyncRelayCommand RemoveLocaleCommand { get; }
+
+    /// <summary>Makes the selected language answer for the texts others lack.</summary>
+    public RelayCommand MakeFallbackCommand { get; }
 
     /// <summary>The locales.</summary>
     public LocaleListViewModel Locales { get; }
@@ -320,13 +333,81 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
     private bool OpenLocale(string code)
     {
         var existed = Locales.Find(code) is not null;
+        if (!existed && !Stage([new AddLocaleEdit(code)]))
+        {
+            return false;
+        }
+
         _selectedLocale = code;
         _selectedKey = string.Empty;
         Refresh();
-        Status = existed
-            ? $"{code} is already in the list, and is now selected."
-            : $"Added {code}. It is saved with its first translation.";
+        Status = existed ? $"{code} is already in the list, and is now selected." : $"Added {code}.";
         return true;
+    }
+
+    // The fallback language answers for the others, so it stays.
+    private bool CanChangeLocale =>
+        !_disposed
+        && Locales.Find(_selectedLocale) is not null
+        && _selectedLocale != _draft.Localization.FallbackLocale;
+
+    private async Task RemoveLocaleAsync()
+    {
+        var code = _selectedLocale;
+        var keys = _draft.Localization.Locales.TryGetValue(code, out var catalog)
+            ? [.. catalog.Entries.Keys.Order()]
+            : Array.Empty<LocalizationKey>();
+        if (
+            Dialogs is null
+            || !await Dialogs
+                .ConfirmAsync(
+                    "Remove language",
+                    FormattableString.Invariant(
+                        $"Remove {code} and its {keys.Length} translations? Undo brings them back until you close the game folder."
+                    )
+                )
+                .ConfigureAwait(true)
+        )
+        {
+            return;
+        }
+
+        if (Stage([.. keys.Select(key => new SetLocalizationEdit(code, key, null)), new RemoveLocaleEdit(code)]))
+        {
+            Status = $"Removed {code}.";
+        }
+    }
+
+    private void MakeFallback()
+    {
+        var code = _selectedLocale;
+        if (!Stage([new SetFallbackLocaleEdit(code)]))
+        {
+            return;
+        }
+
+        var missing = Locales.Find(code)?.Missing ?? 0;
+        Status =
+            missing == 0
+                ? $"{code} is now the fallback language."
+                : FormattableString.Invariant(
+                    $"{code} is now the fallback language. It lacks {missing} texts, which players would see as keys."
+                );
+    }
+
+    private bool Stage(IReadOnlyList<WorkspaceEdit> edits)
+    {
+        try
+        {
+            _session.ApplyAll(edits);
+            RaiseEditStaged();
+            return true;
+        }
+        catch (ArgumentException exception)
+        {
+            Status = exception.Message;
+            return false;
+        }
     }
 
     private bool CanChangeEntry() => !_disposed && SelectedEntry is not null;
@@ -361,7 +442,13 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
     // Rebuilds the lists and keeps the selected key, or takes the first.
     private void Refresh()
     {
-        Locales.Load(_draft.Localization, _selectedLocale);
+        Locales.Load(_draft.Localization);
+        // A removed or undone language leaves the list.
+        if (Locales.Find(_selectedLocale) is null)
+        {
+            _selectedLocale = _draft.Localization.FallbackLocale;
+        }
+
         OnPropertyChanged(nameof(SelectedLocale));
         OnPropertyChanged(nameof(SelectedLocaleItem));
         Entries = LocalizationTable.Rows(_draft.Localization, _selectedLocale);
@@ -380,5 +467,7 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
         SaveAndNextCommand.RaiseCanExecuteChanged();
         RemoveEntryCommand.RaiseCanExecuteChanged();
         AddEntryCommand.RaiseCanExecuteChanged();
+        RemoveLocaleCommand.RaiseCanExecuteChanged();
+        MakeFallbackCommand.RaiseCanExecuteChanged();
     }
 }

@@ -609,7 +609,7 @@ public sealed class ProjectSession : IProjectSession, IWorkspaceEditContext
 
         foreach (var path in _overlay.Keys)
         {
-            if (path.Kind == DocumentKind.Localization)
+            if (path.Kind == DocumentKind.Localization && !path.Key.IsEmpty)
             {
                 locales.Add(path.Locale);
             }

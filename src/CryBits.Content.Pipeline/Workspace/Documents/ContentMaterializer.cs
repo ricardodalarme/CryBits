@@ -27,11 +27,9 @@ namespace CryBits.Content.Pipeline.Workspace.Documents;
 /// the overlay therefore never changes the result.
 /// </para>
 /// <para>
-/// Locale presence is derived from entries, not an independent identity: a locale whose last entry is
-/// removed disappears from the set. The one exception is the fallback locale, which a non-empty
-/// <see cref="LocalizationSet"/> requires; when every fallback entry is removed while another locale
-/// still has text, the set keeps an empty fallback catalog. Removing the last entry of the last locale
-/// yields the empty localization set.
+/// A language stays when its last entry is removed; only removing the language drops it. A non-empty
+/// <see cref="LocalizationSet"/> always holds the fallback locale, and removing the last entry of the only
+/// locale yields the empty localization set.
 /// </para>
 /// </remarks>
 internal static class ContentMaterializer
@@ -230,6 +228,8 @@ internal static class ContentMaterializer
     {
         var touched = false;
         var locales = baseSet.Locales.ToBuilder();
+        var fallback = baseSet.FallbackLocale;
+        var languages = new List<(string Locale, bool Exists)>();
         foreach (var pair in overlay)
         {
             if (pair.Key.Kind != DocumentKind.Localization)
@@ -238,8 +238,27 @@ internal static class ContentMaterializer
             }
 
             touched = true;
+            if (pair.Key.Key.IsEmpty)
+            {
+                if (pair.Key.Locale.Length == 0)
+                {
+                    fallback = (string)pair.Value!;
+                }
+                else
+                {
+                    languages.Add((pair.Key.Locale, pair.Value is not null));
+                }
+
+                continue;
+            }
+
             if (!locales.TryGetValue(pair.Key.Locale, out var catalog))
             {
+                if (pair.Value is null)
+                {
+                    continue;
+                }
+
                 catalog = new LocalizationCatalog(pair.Key.Locale, []);
             }
 
@@ -255,23 +274,30 @@ internal static class ContentMaterializer
             return baseSet;
         }
 
-        return BuildLocalizationSet(locales, baseSet.FallbackLocale);
+        // After the entries: a removed language takes what is left of them with it.
+        foreach (var (locale, exists) in languages)
+        {
+            if (!exists)
+            {
+                locales.Remove(locale);
+            }
+            else if (!locales.ContainsKey(locale))
+            {
+                locales.Add(locale, new LocalizationCatalog(locale, []));
+            }
+        }
+
+        // A language the user added or kept while removing another one stays, even with no text.
+        return BuildLocalizationSet(locales, fallback, keepEmpty: languages.Count > 0);
     }
 
     private static LocalizationSet BuildLocalizationSet(
         ImmutableDictionary<string, LocalizationCatalog>.Builder locales,
-        string fallbackLocale
+        string fallbackLocale,
+        bool keepEmpty
     )
     {
-        foreach (var locale in locales.Keys.ToArray())
-        {
-            if (locales[locale].Count == 0 && !string.Equals(locale, fallbackLocale, StringComparison.Ordinal))
-            {
-                locales.Remove(locale);
-            }
-        }
-
-        if (locales.Count == 1 && locales.TryGetValue(fallbackLocale, out var only) && only.Count == 0)
+        if (!keepEmpty && locales.Count == 1 && locales.TryGetValue(fallbackLocale, out var only) && only.Count == 0)
         {
             locales.Clear();
         }
