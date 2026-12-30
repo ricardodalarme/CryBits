@@ -18,7 +18,7 @@
           PlaceholderText="Empty: use the numbers"
           TextWrapping="Wrap"
           Text="{Binding Formula.Input}"
-          behaviors:CommitOnEnterOrLeave.Command="{Binding Formula.ApplyCommand}"
+          nox:CommitOnEnterOrLeave.Command="{Binding Formula.ApplyCommand}"
           behaviors:FocusAtEndWhen.Changed="{Binding Formula.Insertions}"
         />
         <DockPanel>
