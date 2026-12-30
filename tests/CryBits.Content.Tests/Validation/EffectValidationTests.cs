@@ -93,6 +93,9 @@ public sealed class EffectValidationTests
         Assert.Contains(messages, message => message.Contains("effects[7].status", StringComparison.Ordinal));
         Assert.Contains(messages, message => message.Contains("effects[7].durationTicks", StringComparison.Ordinal));
         Assert.Contains(messages, message => message.Contains("effects[8].status", StringComparison.Ordinal));
+        Assert.DoesNotContain(messages, message =>
+            message.Contains(Guid.Empty.ToString("D"), StringComparison.Ordinal)
+        );
         Assert.Contains(report.Diagnostics, diagnostic =>
             diagnostic.Code == ValidationCodes.UndefinedEnum && diagnostic.Source == source
         );

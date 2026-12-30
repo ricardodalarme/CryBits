@@ -581,9 +581,11 @@ internal static class EffectRules
         {
             context.Error(
                 ValidationCodes.MissingItem,
-                FormattableString.Invariant(
-                    $"The field '{field}.item' references the item '{item.Value:D}', which does not exist in the item catalog."
-                ),
+                item.IsEmpty
+                    ? FormattableString.Invariant($"The field '{field}.item' is empty. Choose an item.")
+                    : FormattableString.Invariant(
+                        $"The field '{field}.item' references the item '{item.Value:D}', which does not exist in the item catalog."
+                    ),
                 source
             );
         }
@@ -601,9 +603,11 @@ internal static class EffectRules
         {
             context.Error(
                 ValidationCodes.MissingMap,
-                FormattableString.Invariant(
-                    $"The field '{field}.map' references the map '{mapId.Value:D}', which does not exist in the map catalog."
-                ),
+                mapId.IsEmpty
+                    ? FormattableString.Invariant($"The field '{field}.map' is empty. Choose a map.")
+                    : FormattableString.Invariant(
+                        $"The field '{field}.map' references the map '{mapId.Value:D}', which does not exist in the map catalog."
+                    ),
                 source
             );
             return;

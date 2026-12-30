@@ -234,6 +234,12 @@ internal sealed class FormReferenceChoices
             return existing;
         }
 
+        // A new row has not named anything yet, which is not the same as naming something that is gone.
+        if (Guid.TryParse(id, out var guid) && guid == Guid.Empty)
+        {
+            return ReferenceChoice.None;
+        }
+
         return new ReferenceChoice(
             id,
             FormattableString.Invariant($"Missing {displayName.ToLowerInvariant()} {ShortId(id)}")

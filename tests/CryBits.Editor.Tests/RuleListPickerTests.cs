@@ -66,6 +66,10 @@ public sealed class RuleListPickerTests
             .Select(AutomationProperties.GetName)
             .Where(name => name?.StartsWith(list, StringComparison.Ordinal) == true)
             .ToArray();
+        // A new row names nothing yet, which is not a reference to something deleted.
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<Button>(), static button =>
+            button.Content is string shown && shown.StartsWith("Missing", StringComparison.Ordinal)
+        );
         DefinitionScreen.Press(
             window,
             Assert.Single(names, name => name!.EndsWith(": choose", StringComparison.Ordinal))!

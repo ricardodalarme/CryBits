@@ -103,9 +103,11 @@ internal static class ReferenceRules
         void Missing(string code, string what, Guid id) =>
             context.Error(
                 code,
-                FormattableString.Invariant(
-                    $"The field '{site.Field}' refers to the {what} '{id:D}', which does not exist."
-                ),
+                id == Guid.Empty
+                    ? FormattableString.Invariant($"The field '{site.Field}' is empty. Choose one {what}.")
+                    : FormattableString.Invariant(
+                        $"The field '{site.Field}' refers to the {what} '{id:D}', which does not exist."
+                    ),
                 source
             );
 
