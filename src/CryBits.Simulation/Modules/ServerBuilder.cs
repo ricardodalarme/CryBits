@@ -15,14 +15,6 @@ public interface IServerModule
     void Configure(ServerBuilder server);
 }
 
-/// <summary>Declares that a system reads a command, so startup can tell when nothing would ever arrive.</summary>
-[AttributeUsage(AttributeTargets.Class, AllowMultiple = true)]
-public sealed class HandlesAttribute(Type command) : Attribute
-{
-    /// <summary>The command struct.</summary>
-    public Type Command => command;
-}
-
 /// <summary>Collects the systems of a game.</summary>
 public sealed class ServerBuilder : GamePartBuilder
 {
