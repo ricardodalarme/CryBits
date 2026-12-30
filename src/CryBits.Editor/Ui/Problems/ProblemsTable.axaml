@@ -16,7 +16,7 @@
     </Border>
     <ListBox
       Classes="flush"
-      AutomationProperties.Name="Problem list"
+      AutomationProperties.Name="{Binding $parent[problems:ProblemsTable].ListName}"
       ItemsSource="{Binding $parent[problems:ProblemsTable].ItemsSource}"
       SelectedItem="{Binding $parent[problems:ProblemsTable].SelectedItem, Mode=TwoWay}"
     >

@@ -41,6 +41,16 @@ public sealed class ShellValidation : ViewModelBase, IDisposable
     /// <summary>The validation diagnostics of the current draft.</summary>
     public ObservableCollection<DiagnosticItemViewModel> Diagnostics { get; } = [];
 
+    /// <summary>Raised after <see cref="Diagnostics"/> were replaced.</summary>
+    public event EventHandler? Published;
+
+    /// <summary>When the draft was last checked, or <see langword="null"/>.</summary>
+    public DateTime? CheckedAt
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    }
+
     /// <summary>The background validation command.</summary>
     public AsyncRelayCommand ValidateCommand { get; }
 
@@ -159,6 +169,8 @@ public sealed class ShellValidation : ViewModelBase, IDisposable
             ProjectName = "No project open";
             _workspaceDiagnostics = [];
             Diagnostics.Clear();
+            CheckedAt = null;
+            Published?.Invoke(this, EventArgs.Empty);
             _shell.RaiseCommandStates();
             return;
         }
@@ -255,6 +267,7 @@ public sealed class ShellValidation : ViewModelBase, IDisposable
             return;
         }
 
+        CheckedAt = DateTime.Now;
         ApplyDiagnostics(result.Diagnostics);
     }
 
@@ -274,6 +287,7 @@ public sealed class ShellValidation : ViewModelBase, IDisposable
             ErrorCount > 0 ? FormattableString.Invariant($"{ErrorCount} error(s) · {WarningCount} warning(s)")
             : WarningCount > 0 ? FormattableString.Invariant($"Valid · {WarningCount} warning(s)")
             : "Valid";
+        Published?.Invoke(this, EventArgs.Empty);
     }
 
     private void ShowDiagnostics(IEnumerable<Diagnostic> diagnostics)

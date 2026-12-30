@@ -2,24 +2,18 @@
   x:Class="CryBits.Editor.Panels.Validation.ValidationModuleView"
   xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-  xmlns:nox="using:Nox.Avalonia"
-  xmlns:problems="using:CryBits.Editor.Ui.Problems"
+  xmlns:layout="using:CryBits.Editor.Ui.Layout"
   xmlns:vm="using:CryBits.Editor.Panels.Validation"
   x:DataType="vm:ValidationModuleViewModel"
 >
-  <DockPanel>
-    <nox:PageHeader
-      DockPanel.Dock="Top"
-      Title="Validation"
-      Caption="{Binding Shell.Checking.ValidationSummary}"
-    >
-      <nox:PageHeader.Actions>
-        <Button Content="Run validation" Command="{Binding Shell.Checking.ValidateCommand}" />
-      </nox:PageHeader.Actions>
-    </nox:PageHeader>
-    <problems:ProblemsTable
-      ItemsSource="{Binding Shell.Checking.Diagnostics}"
-      SelectedItem="{Binding Shell.Checking.SelectedDiagnostic, Mode=TwoWay}"
-    />
-  </DockPanel>
+  <layout:ModuleLayout LeftWidth="220" RightWidth="290">
+    <layout:ModuleLayout.Left>
+      <vm:ValidationFilterView />
+    </layout:ModuleLayout.Left>
+    <layout:ModuleLayout.Right>
+      <vm:SelectedProblemView />
+    </layout:ModuleLayout.Right>
+
+    <vm:ValidationListView />
+  </layout:ModuleLayout>
 </UserControl>

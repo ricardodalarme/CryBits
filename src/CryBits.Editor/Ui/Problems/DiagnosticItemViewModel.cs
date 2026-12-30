@@ -58,6 +58,9 @@ public sealed class DiagnosticItemViewModel
     /// <summary>Whether the diagnostic can navigate to an editable document.</summary>
     public bool CanNavigate => Target is not null;
 
+    /// <inheritdoc />
+    public override string ToString() => Message;
+
     /// <summary>Navigates to the source document.</summary>
     public ICommand NavigateCommand { get; }
 }

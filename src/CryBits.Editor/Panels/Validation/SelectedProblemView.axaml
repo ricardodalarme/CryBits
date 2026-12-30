@@ -1,0 +1,47 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Validation.SelectedProblemView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:problems="using:CryBits.Editor.Ui.Problems"
+  xmlns:vm="using:CryBits.Editor.Panels.Validation"
+  x:DataType="vm:ValidationModuleViewModel"
+>
+  <nox:Pane Header="Selected problem" Classes="form">
+    <ContentControl Content="{Binding Shell.Checking.SelectedDiagnostic}">
+      <ContentControl.ContentTemplate>
+        <DataTemplate x:DataType="problems:DiagnosticItemViewModel">
+          <StackPanel Spacing="8">
+            <TextBlock
+              FontWeight="SemiBold"
+              Foreground="{DynamicResource NoxErrorBrush}"
+              Text="{Binding Severity}"
+              IsVisible="{Binding IsError}"
+            />
+            <TextBlock
+              FontWeight="SemiBold"
+              Foreground="{DynamicResource NoxWarningBrush}"
+              Text="{Binding Severity}"
+              IsVisible="{Binding !IsError}"
+            />
+            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+            <TextBlock Classes="caption" Text="{Binding Location}" TextWrapping="Wrap" />
+            <TextBlock Classes="caption" Text="{Binding Code}" TextWrapping="Wrap" />
+            <TextBlock
+              Classes="caption"
+              Text="Errors should be fixed before playing."
+              TextWrapping="Wrap"
+              IsVisible="{Binding IsError}"
+            />
+            <Button
+              Content="Go to source"
+              AutomationProperties.Name="Open selected problem"
+              Command="{Binding NavigateCommand}"
+              IsVisible="{Binding CanNavigate}"
+            />
+          </StackPanel>
+        </DataTemplate>
+      </ContentControl.ContentTemplate>
+    </ContentControl>
+  </nox:Pane>
+</UserControl>

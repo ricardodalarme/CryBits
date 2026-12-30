@@ -1,0 +1,55 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Validation.ValidationFilterView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:vm="using:CryBits.Editor.Panels.Validation"
+  x:DataType="vm:ValidationModuleViewModel"
+>
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel>
+      <nox:Pane Header="Show">
+        <ListBox
+          Classes="flush"
+          AutomationProperties.Name="Problem kinds"
+          ItemsSource="{Binding Severities}"
+          SelectedItem="{Binding Severity}"
+        >
+          <ListBox.Styles>
+            <Style Selector="ListBoxItem" x:DataType="vm:SeverityFilter">
+              <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+            </Style>
+          </ListBox.Styles>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:SeverityFilter">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" />
+                <TextBlock Text="{Binding Title}" />
+              </DockPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </nox:Pane>
+      <nox:Pane Header="Module">
+        <ItemsControl Margin="8,4" ItemsSource="{Binding Modules}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ModuleFilter">
+              <DockPanel>
+                <TextBlock
+                  DockPanel.Dock="Right"
+                  VerticalAlignment="Center"
+                  Text="{Binding Count}"
+                />
+                <CheckBox
+                  AutomationProperties.Name="{Binding BoxName}"
+                  Content="{Binding Title}"
+                  IsChecked="{Binding IsShown, Mode=TwoWay}"
+                />
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </nox:Pane>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

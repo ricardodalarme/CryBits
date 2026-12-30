@@ -95,6 +95,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         TilesetModule.Usage.Used.OpenDocument = path => Navigator.Reveal(path);
         AssetsModule.Details.Used.OpenDocument = path => Navigator.Reveal(path);
         Checking = new ShellValidation(this, options);
+        Modules.OfType<ValidationModuleViewModel>().Single().Follow(Checking);
         Playing = new ShellPlay(this, options, play);
         Assistant = new ShellAssistant(this, dialogs);
 

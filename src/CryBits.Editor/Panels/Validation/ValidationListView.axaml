@@ -1,0 +1,90 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Validation.ValidationListView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:problems="using:CryBits.Editor.Ui.Problems"
+  xmlns:vm="using:CryBits.Editor.Panels.Validation"
+  x:DataType="vm:ValidationModuleViewModel"
+>
+  <UserControl.Styles>
+    <Style Selector="Border.stat">
+      <Setter Property="Padding" Value="14,6" />
+      <Setter Property="MinWidth" Value="140" />
+    </Style>
+    <Style Selector="TextBlock.figure">
+      <Setter Property="FontSize" Value="24" />
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+  </UserControl.Styles>
+  <DockPanel>
+    <DockPanel DockPanel.Dock="Top" Margin="8">
+      <StackPanel
+        DockPanel.Dock="Right"
+        Orientation="Horizontal"
+        Spacing="8"
+        VerticalAlignment="Center"
+      >
+        <TextBlock Classes="caption" VerticalAlignment="Center" Text="{Binding CheckedText}" />
+        <Button
+          Content="Validate again"
+          AutomationProperties.Name="Run validation"
+          Command="{Binding Shell.Checking.ValidateCommand}"
+        />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Border Classes="outlined stat">
+          <StackPanel>
+            <TextBlock
+              Classes="figure"
+              Foreground="{DynamicResource NoxErrorBrush}"
+              Text="{Binding Shell.Checking.ErrorCount}"
+            />
+            <TextBlock Classes="caption" Text="errors" />
+          </StackPanel>
+        </Border>
+        <Border Classes="outlined stat">
+          <StackPanel>
+            <TextBlock
+              Classes="figure"
+              Foreground="{DynamicResource NoxWarningBrush}"
+              Text="{Binding Shell.Checking.WarningCount}"
+            />
+            <TextBlock Classes="caption" Text="warnings" />
+          </StackPanel>
+        </Border>
+        <Border Classes="outlined stat">
+          <StackPanel>
+            <TextBlock Classes="figure" Text="{Binding EntriesChecked}" />
+            <TextBlock Classes="caption" Text="entries checked" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </DockPanel>
+    <DockPanel DockPanel.Dock="Top" Margin="8,0,8,8">
+      <ListBox
+        DockPanel.Dock="Right"
+        Classes="tabs"
+        Margin="8,0,0,0"
+        AutomationProperties.Name="Severity filter"
+        ItemsSource="{Binding Severities}"
+        SelectedItem="{Binding Severity}"
+      >
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:SeverityFilter">
+            <TextBlock Text="{Binding Short}" />
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <TextBox
+        AutomationProperties.Name="Filter problems"
+        PlaceholderText="Filter problems"
+        Text="{Binding Search}"
+      />
+    </DockPanel>
+    <problems:ProblemsTable
+      ListName="Validation problems"
+      ItemsSource="{Binding Problems}"
+      SelectedItem="{Binding Shell.Checking.SelectedDiagnostic, Mode=TwoWay}"
+    />
+  </DockPanel>
+</UserControl>

@@ -19,10 +19,23 @@ public sealed partial class ProblemsTable : UserControl
         object?
     >(nameof(SelectedItem), defaultBindingMode: BindingMode.TwoWay);
 
+    /// <summary>The automation name of the list.</summary>
+    public static readonly StyledProperty<string> ListNameProperty = AvaloniaProperty.Register<ProblemsTable, string>(
+        nameof(ListName),
+        "Problem list"
+    );
+
     /// <summary>Creates the table.</summary>
     public ProblemsTable()
     {
         AvaloniaXamlLoader.Load(this);
+    }
+
+    /// <inheritdoc cref="ListNameProperty" />
+    public string ListName
+    {
+        get => GetValue(ListNameProperty);
+        set => SetValue(ListNameProperty, value);
     }
 
     /// <inheritdoc cref="ItemsSourceProperty" />
