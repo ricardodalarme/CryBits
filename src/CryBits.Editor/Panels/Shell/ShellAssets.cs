@@ -1,6 +1,6 @@
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Core.Ids;
-using CryBits.Editor.Panels.Tilesets;
+using CryBits.Editor.Panels.Usage;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Ui.Dialogs;
 

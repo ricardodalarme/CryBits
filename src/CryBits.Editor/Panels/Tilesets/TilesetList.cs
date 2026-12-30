@@ -3,6 +3,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions.Tilesets;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Rendering;
+using CryBits.Editor.Ui.Controls;
 
 namespace CryBits.Editor.Panels.Tilesets;
 
@@ -10,7 +11,7 @@ namespace CryBits.Editor.Panels.Tilesets;
 public sealed class TilesetList : ViewModelBase, IDisposable
 {
     private readonly EditorAssetImageSource _images;
-    private readonly Dictionary<string, Bitmap> _sheets = [];
+    private readonly BitmapCache _sheets = new();
     private TilesetListEntry[] _all = [];
     private TilesetListEntry? _selected;
 
@@ -69,26 +70,11 @@ public sealed class TilesetList : ViewModelBase, IDisposable
         if (draft.Assets.TryGet(tileset.Texture, out var asset))
         {
             caption = FormattableString.Invariant($"{asset.Width} × {asset.Height} · {caption}");
-            thumbnail = Sheet(_images.FileOf(asset.Id));
+            thumbnail = _sheets.Get(_images.FileOf(asset.Id));
         }
 
         var label = DefinitionLabel.For(tileset.Id.Value, tileset.Name, draft.Localization);
         return new TilesetListEntry(tileset.Id.Value, label, caption, thumbnail);
-    }
-
-    private Bitmap? Sheet(string? file)
-    {
-        if (file is null || !File.Exists(file))
-        {
-            return null;
-        }
-
-        if (!_sheets.TryGetValue(file, out var sheet))
-        {
-            _sheets[file] = sheet = new Bitmap(file);
-        }
-
-        return sheet;
     }
 
     private void ApplyFilter()
@@ -101,13 +87,5 @@ public sealed class TilesetList : ViewModelBase, IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose()
-    {
-        foreach (var sheet in _sheets.Values)
-        {
-            sheet.Dispose();
-        }
-
-        _sheets.Clear();
-    }
+    public void Dispose() => _sheets.Dispose();
 }

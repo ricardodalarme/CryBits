@@ -1,0 +1,25 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Usage.AssetUsageListView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:usage="using:CryBits.Editor.Panels.Usage"
+  x:DataType="usage:AssetUsageList"
+>
+  <ItemsControl AutomationProperties.Name="Usage list" ItemsSource="{Binding Rows}">
+    <ItemsControl.ItemTemplate>
+      <DataTemplate x:DataType="usage:UsageRow">
+        <DockPanel Margin="0,0,0,4">
+          <TextBlock DockPanel.Dock="Right" Classes="caption" Text="{Binding Kind}" />
+          <Button
+            Classes="link"
+            HorizontalAlignment="Left"
+            AutomationProperties.Name="{Binding Name}"
+            Command="{Binding Open}"
+          >
+            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+          </Button>
+        </DockPanel>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</UserControl>

@@ -11,9 +11,14 @@ public sealed class FileImageConverter : IValueConverter
     public static FileImageConverter Instance { get; } = new();
 
     /// <inheritdoc />
-    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is string path ? Load(path) : null;
+
+    /// <summary>The image of a file, or <see langword="null"/> when it cannot be read.</summary>
+    /// <param name="path">The file.</param>
+    public static Bitmap? Load(string path)
     {
-        if (value is not string path || !File.Exists(path))
+        if (!File.Exists(path))
         {
             return null;
         }

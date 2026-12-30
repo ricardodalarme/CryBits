@@ -3,7 +3,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Ids;
 
-namespace CryBits.Editor.Panels.Tilesets;
+namespace CryBits.Editor.Panels.Usage;
 
 /// <summary>One document reference to one asset.</summary>
 /// <param name="Asset">The referenced asset.</param>

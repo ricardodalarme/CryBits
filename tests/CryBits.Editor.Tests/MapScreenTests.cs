@@ -124,7 +124,7 @@ public sealed class MapScreenTests : IDisposable
             AvaloniaTestHost.Pump();
             AvaloniaTestHost.Screenshot(window, "tilesets");
             Assert.NotNull(tilesets.List.Selected!.Thumbnail);
-            Assert.NotEmpty(tilesets.Usage.Rows);
+            Assert.NotEmpty(tilesets.Usage.Used.Rows);
             window.Close();
         });
 }

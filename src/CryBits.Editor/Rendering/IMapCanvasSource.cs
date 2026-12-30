@@ -87,7 +87,7 @@ public sealed class EditorAssetImageSource : IAssetImageSource
             {
                 var file = asset.GetProperty("path").GetString()!;
                 names[new AssetId(asset.GetProperty("id").GetGuid())] = Path.GetFileName(file);
-                if (file.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+                if (Path.GetExtension(file).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg")
                 {
                     files[new AssetId(asset.GetProperty("id").GetGuid())] = Path.Combine(folder!, "assets", file);
                 }

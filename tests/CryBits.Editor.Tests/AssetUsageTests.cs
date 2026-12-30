@@ -2,7 +2,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
 using CryBits.Core.Ids;
-using CryBits.Editor.Panels.Tilesets;
+using CryBits.Editor.Panels.Usage;
 
 namespace CryBits.Editor.Tests;
 

@@ -34,11 +34,6 @@ public sealed record AutotileRow(string Name, string Caption)
     public override string ToString() => Name;
 }
 
-/// <summary>One document that uses an asset.</summary>
-/// <param name="Name">The name the author knows it by.</param>
-/// <param name="Kind">What it is, such as a map.</param>
-public sealed record UsageRow(string Name, string Kind);
-
 /// <summary>One asset offered by the usage view.</summary>
 /// <param name="Id">The asset identity.</param>
 /// <param name="Hash">The asset content hash.</param>

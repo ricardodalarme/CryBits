@@ -95,8 +95,8 @@ public sealed class TilesetEditorTests
 
         module.Usage.SelectAsset(EditorTestData.TextureId);
         Assert.NotNull(module.Usage.SelectedAsset);
-        Assert.Contains(module.Usage.Rows, static row => row.Kind == "map");
-        Assert.Contains(module.Usage.Rows, static row => row.Kind == "tileset");
+        Assert.Contains(module.Usage.Used.Rows, static row => row.Kind == "map");
+        Assert.Contains(module.Usage.Used.Rows, static row => row.Kind == "tileset");
     }
 
     [Fact]

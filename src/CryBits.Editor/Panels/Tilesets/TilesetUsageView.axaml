@@ -4,6 +4,7 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:ts="using:CryBits.Editor.Panels.Tilesets"
   xmlns:nox="using:Nox.Avalonia"
+  xmlns:usage="using:CryBits.Editor.Panels.Usage"
   x:DataType="ts:TilesetEditorViewModel"
 >
   <nox:Pane Header="Image used by" Classes="form">
@@ -14,16 +15,7 @@
         ItemsSource="{Binding Usage.Assets}"
         SelectedItem="{Binding Usage.SelectedAsset, Mode=TwoWay}"
       />
-      <ItemsControl AutomationProperties.Name="Usage list" ItemsSource="{Binding Usage.Rows}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="ts:UsageRow">
-            <DockPanel Margin="0,0,0,4">
-              <TextBlock DockPanel.Dock="Right" Classes="caption" Text="{Binding Kind}" />
-              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-            </DockPanel>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
+      <usage:AssetUsageListView DataContext="{Binding Usage.Used}" />
     </StackPanel>
   </nox:Pane>
 </UserControl>
