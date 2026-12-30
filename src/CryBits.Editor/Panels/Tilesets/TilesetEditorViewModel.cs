@@ -39,6 +39,8 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
         Usage = new TilesetUsage(images);
         Grid = new TilesetGridEditor(this);
         Creator = new TilesetCreator(this);
+        Autotile = new AutotileEditor(this);
+        AtlasClickedCommand = new RelayCommand(AtlasClicked);
         DeleteTilesetCommand = new AsyncRelayCommand(
             RequestDeleteAsync,
             () => Session is not null && SelectedTileset is not null,
@@ -93,6 +95,40 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     /// <summary>The autotile rules of the selected tileset.</summary>
     public IReadOnlyList<AutotileRow> Autotiles { get; private set; } = [];
 
+    /// <summary>Making and filling autotiles.</summary>
+    public AutotileEditor Autotile { get; }
+
+    /// <summary>What a click on the atlas does: 0 shows the tile, 1 fills an autotile pattern.</summary>
+    public int Mode
+    {
+        get;
+        set
+        {
+            if (value >= 0 && SetProperty(ref field, value))
+            {
+                OnPropertyChanged(nameof(IsAtlasMode));
+                OnPropertyChanged(nameof(IsAutotileMode));
+            }
+        }
+    }
+
+    /// <summary>Whether a click only shows the tile.</summary>
+    public bool IsAtlasMode
+    {
+        get => Mode == 0;
+        set => Mode = value ? 0 : Mode;
+    }
+
+    /// <summary>Whether a click fills the selected autotile pattern.</summary>
+    public bool IsAutotileMode
+    {
+        get => Mode == 1;
+        set => Mode = value ? 1 : Mode;
+    }
+
+    /// <summary>Runs after a tile of the atlas was clicked.</summary>
+    public RelayCommand AtlasClickedCommand { get; }
+
     /// <summary>The command that removes the selected tileset.</summary>
     public AsyncRelayCommand DeleteTilesetCommand { get; }
 
@@ -115,6 +151,14 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     /// <inheritdoc />
     public override string? NameOf(DocumentPath path) =>
         Draft is null || path.Type is not { } type ? null : DefinitionNames.Find(Draft, type, path.Id);
+
+    private void AtlasClicked()
+    {
+        if (IsAutotileMode && Atlas.Selected is { } tile)
+        {
+            Autotile.Assign(tile.Index);
+        }
+    }
 
     private async Task RequestDeleteAsync()
     {
@@ -282,6 +326,7 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
                 )),
             ];
         OnPropertyChanged(nameof(Autotiles));
+        Autotile.Load();
         OnPropertyChanged(nameof(Heading));
         OnPropertyChanged(nameof(Subtitle));
         OnPropertyChanged(nameof(HasTileset));

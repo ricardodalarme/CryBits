@@ -18,6 +18,20 @@
         <TextBlock Classes="caption" Text="{Binding Atlas.SelectionStatus}" />
       </DockPanel>
     </Border>
+    <Border DockPanel.Dock="Top" Classes="bar" Padding="8,3">
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <RadioButton
+          GroupName="TilesetMode"
+          Content="Atlas"
+          IsChecked="{Binding IsAtlasMode, Mode=TwoWay}"
+        />
+        <RadioButton
+          GroupName="TilesetMode"
+          Content="Autotile"
+          IsChecked="{Binding IsAutotileMode, Mode=TwoWay}"
+        />
+      </StackPanel>
+    </Border>
     <nox:ZoomCanvas
       AutomationProperties.Name="Tileset atlas"
       Title="Atlas"
@@ -45,6 +59,7 @@
           Tiles="{Binding Atlas.Tiles}"
           Selected="{Binding Atlas.Selected, Mode=TwoWay}"
           Zoom="{Binding Atlas.Zoom}"
+          PickedCommand="{Binding AtlasClickedCommand}"
           GridBrush="{DynamicResource NoxBorderBrush}"
           SelectionBrush="{DynamicResource NoxAccentBrush}"
         />

@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
@@ -39,6 +40,12 @@ public sealed class TileGridControl : Control
         IBrush?
     >(nameof(SelectionBrush));
 
+    /// <summary>Runs after a click picked a tile, also the one already picked.</summary>
+    public static readonly StyledProperty<ICommand?> PickedCommandProperty = AvaloniaProperty.Register<
+        TileGridControl,
+        ICommand?
+    >(nameof(PickedCommand));
+
     static TileGridControl()
     {
         AffectsRender<TileGridControl>(
@@ -48,6 +55,13 @@ public sealed class TileGridControl : Control
             GridBrushProperty,
             SelectionBrushProperty
         );
+    }
+
+    /// <inheritdoc cref="PickedCommandProperty" />
+    public ICommand? PickedCommand
+    {
+        get => GetValue(PickedCommandProperty);
+        set => SetValue(PickedCommandProperty, value);
     }
 
     /// <inheritdoc cref="TilesProperty" />
@@ -117,5 +131,6 @@ public sealed class TileGridControl : Control
 
         var at = e.GetPosition(this);
         Selected = Tiles?.FirstOrDefault(tile => new Rect(tile.X, tile.Y, tile.Width, tile.Height).Contains(at));
+        PickedCommand?.Execute(null);
     }
 }

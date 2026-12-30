@@ -4,25 +4,113 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:ts="using:CryBits.Editor.Panels.Tilesets"
   xmlns:nox="using:Nox.Avalonia"
+  xmlns:media="using:Avalonia.Media"
   x:DataType="ts:TilesetEditorViewModel"
 >
   <nox:Pane Header="Autotiles" Classes="form">
-    <StackPanel>
+    <StackPanel Spacing="6">
       <TextBlock
         Classes="caption"
         Text="This tileset has no autotile."
         IsVisible="{Binding !Autotiles.Count}"
       />
-      <ItemsControl AutomationProperties.Name="Autotile list" ItemsSource="{Binding Autotiles}">
-        <ItemsControl.ItemTemplate>
+      <ListBox
+        AutomationProperties.Name="Autotile list"
+        ItemsSource="{Binding Autotiles}"
+        SelectedIndex="{Binding Autotile.SelectedIndex, Mode=TwoWay}"
+      >
+        <ListBox.ItemTemplate>
           <DataTemplate x:DataType="ts:AutotileRow">
-            <StackPanel Margin="0,0,0,4">
+            <StackPanel>
               <TextBlock Text="{Binding Name}" />
               <TextBlock Classes="caption" Text="{Binding Caption}" />
             </StackPanel>
           </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+        <ComboBox
+          HorizontalAlignment="Stretch"
+          AutomationProperties.Name="New autotile layout"
+          ItemsSource="{Binding Autotile.Layouts}"
+          SelectedIndex="{Binding Autotile.NewLayout, Mode=TwoWay}"
+        />
+        <Button Grid.Column="1" Content="Add autotile" Command="{Binding Autotile.AddCommand}" />
+      </Grid>
+      <StackPanel Spacing="6" IsVisible="{Binding Autotile.HasSelection}">
+        <TextBox
+          AutomationProperties.Name="Autotile name"
+          Text="{Binding Autotile.Name, Mode=TwoWay}"
+        />
+        <StackPanel Orientation="Horizontal" Spacing="4">
+          <Button Content="Rename autotile" Command="{Binding Autotile.RenameCommand}" />
+          <Button Content="Delete autotile" Command="{Binding Autotile.DeleteCommand}" />
+        </StackPanel>
+        <TextBlock
+          Classes="caption"
+          Text="Pick a pattern, then click its tile on the atlas in Autotile mode."
+          TextWrapping="Wrap"
+        />
+        <ItemsControl
+          AutomationProperties.Name="Autotile patterns"
+          ItemsSource="{Binding Autotile.Slots}"
+        >
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="ts:AutotileSlot">
+              <Button
+                Classes="flat"
+                Classes.accent="{Binding IsSelected}"
+                Margin="0,0,4,4"
+                Padding="2"
+                AutomationProperties.Name="{Binding Name}"
+                Command="{Binding SelectCommand}"
+              >
+                <StackPanel Spacing="2">
+                  <ts:NeighborIcon
+                    Width="24"
+                    Height="24"
+                    Mask="{Binding Mask}"
+                    Fill="{DynamicResource NoxAccentBrush}"
+                  />
+                  <Image
+                    Width="24"
+                    Height="24"
+                    Source="{Binding Picture}"
+                    RenderOptions.BitmapInterpolationMode="None"
+                  />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="caption" Text="Preview" />
+        <ItemsControl
+          HorizontalAlignment="Left"
+          AutomationProperties.Name="Autotile preview"
+          ItemsSource="{Binding Autotile.Preview}"
+        >
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <UniformGrid Columns="7" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="media:IImage">
+              <Image
+                Width="32"
+                Height="32"
+                Source="{Binding}"
+                RenderOptions.BitmapInterpolationMode="None"
+              />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
     </StackPanel>
   </nox:Pane>
 </UserControl>
