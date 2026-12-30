@@ -144,11 +144,11 @@ public sealed class DialogueQuestEditorTests : IDisposable
         Assert.Equal(SaveOutcome.Saved, result.Outcome);
         Assert.True(
             File.Exists(
-                Path.Combine(_game, "definitions", FormattableString.Invariant($"dialogues-{dialogueId:N}.json"))
+                Path.Combine(_game, "definitions", "dialogues", FormattableString.Invariant($"{dialogueId:N}.json"))
             )
         );
         Assert.True(
-            File.Exists(Path.Combine(_game, "definitions", FormattableString.Invariant($"quests-{questId:N}.json")))
+            File.Exists(Path.Combine(_game, "definitions", "quests", FormattableString.Invariant($"{questId:N}.json")))
         );
 
         var reopened = EditorProjects.Open(_game).Snapshot;

@@ -127,7 +127,7 @@ public sealed class EditorAgentTests
                 Assert.Equal("Saved.", saved.State.Status);
                 Assert.False(saved.State.Dirty);
 
-                var items = File.ReadAllText(Path.Combine(folder, "definitions", "items-consumables.json"));
+                var items = File.ReadAllText(Path.Combine(folder, "definitions", "items", "consumables.json"));
                 Assert.Contains("\"price\": 42", items, StringComparison.Ordinal);
 
                 var picture = agent.Picture();
@@ -368,7 +368,7 @@ public sealed class EditorAgentTests
                 await agent.ChooseAsync("Modules", "Definitions", ct);
                 await agent.ClickAsync("Items", ct);
                 await agent.ClickAsync("Health potion", ct);
-                var items = Path.Combine(folder, "definitions", "items-consumables.json");
+                var items = Path.Combine(folder, "definitions", "items", "consumables.json");
                 void ChangePrice(int from, int to) =>
                     File.WriteAllText(
                         items,

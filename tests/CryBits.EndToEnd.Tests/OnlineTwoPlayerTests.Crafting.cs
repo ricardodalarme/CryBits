@@ -102,7 +102,7 @@ public sealed partial class OnlineTwoPlayerTests
                 """,
                 source =>
                 {
-                    var path = Path.Combine(source, "definitions", "items-consumables.json");
+                    var path = Path.Combine(source, "definitions", "items", "consumables.json");
                     var items = JsonNode.Parse(File.ReadAllText(path))!;
                     var scroll = items["items"]!
                         .AsArray()
@@ -169,7 +169,7 @@ public sealed partial class OnlineTwoPlayerTests
                 File.Copy(file, target);
             }
 
-            File.WriteAllText(Path.Combine(copy.FullName, "definitions", "recipes-test.json"), recipes);
+            File.WriteAllText(Path.Combine(copy.FullName, "definitions", "recipes", "test.json"), recipes);
             change?.Invoke(copy.FullName);
             var result = ContentCompiler.Compile(
                 new ContentCompileRequest(

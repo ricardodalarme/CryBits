@@ -243,11 +243,11 @@ public sealed class DefinitionLookEditorTests
             Assert.NotEmpty(written);
             Assert.Contains(
                 "\"looks\"",
-                File.ReadAllText(Path.Combine(game, "definitions", "classes.json")),
+                File.ReadAllText(Path.Combine(game, "definitions", "classes", "classes.json")),
                 StringComparison.Ordinal
             );
             var itemFile = Directory
-                .EnumerateFiles(Path.Combine(game, "definitions"), "*.json")
+                .EnumerateFiles(Path.Combine(game, "definitions"), "*.json", SearchOption.AllDirectories)
                 .Single(file =>
                     File.ReadAllText(file).Contains(item.Id.Value.ToString("D"), StringComparison.OrdinalIgnoreCase)
                     && File.ReadAllText(file).Contains("\"appearance\"", StringComparison.Ordinal)

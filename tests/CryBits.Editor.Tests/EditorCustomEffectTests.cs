@@ -28,7 +28,7 @@ public sealed class EditorCustomEffectTests : IDisposable
     [Fact]
     public async Task Custom_effect_survives_folder_open_validation_and_save()
     {
-        var path = Path.Combine(_game, "definitions", "items-consumables.json");
+        var path = Path.Combine(_game, "definitions", "items", "consumables.json");
         var document = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
         document["items"]![0]!.AsObject()["effects"] = JsonNode.Parse(
             """[ { "type": "mygame.custom", "power": 5 } ]"""

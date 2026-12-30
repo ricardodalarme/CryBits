@@ -77,7 +77,9 @@ internal static class ModuleDefinitionCompiler
         CompileDiagnosticBag diagnostics
     )
     {
-        var names = known.ToHashSet(StringComparer.Ordinal);
+        var names = known
+            .Concat(ContentType.BuiltIn.Select(static type => type.ListName))
+            .ToHashSet(StringComparer.Ordinal);
         foreach (
             var directory in roots
                 .Select(static root => Path.Combine(root, ModuleDefinitions.Folder))

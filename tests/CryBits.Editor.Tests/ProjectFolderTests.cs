@@ -23,7 +23,7 @@ public sealed class ProjectFolderTests : IDisposable
 
     private string Game => Path.Combine(_root, "game");
 
-    private string PotionFile => Path.Combine(Game, "definitions", "health-potion.json");
+    private string PotionFile => Path.Combine(Game, "definitions", "items", "health-potion.json");
 
     public void Dispose()
     {

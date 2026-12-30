@@ -120,7 +120,7 @@ public sealed class DialogueQuestCompilationTests
             candidate.Code == CompileDiagnosticCodes.InvalidId
         );
         Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
-        Assert.Contains("definitions/core.json", diagnostic.Source, StringComparison.Ordinal);
+        Assert.Contains("definitions/dialogues/core.json", diagnostic.Source, StringComparison.Ordinal);
         Assert.Contains("dialogues[0]", diagnostic.Source, StringComparison.Ordinal);
         Assert.Contains("nodes[0]", diagnostic.Source, StringComparison.Ordinal);
         Assert.Contains("choices[0]", diagnostic.Source, StringComparison.Ordinal);
@@ -156,7 +156,7 @@ public sealed class DialogueQuestCompilationTests
         var diagnostic = Assert.Single(result.Diagnostics, static candidate =>
             candidate.Code == CompileDiagnosticCodes.InvalidId
         );
-        Assert.Contains("definitions/core.json", diagnostic.Source, StringComparison.Ordinal);
+        Assert.Contains("definitions/quests/core.json", diagnostic.Source, StringComparison.Ordinal);
         Assert.Contains("quests[0]", diagnostic.Source, StringComparison.Ordinal);
         Assert.Contains("objectives[0]", diagnostic.Source, StringComparison.Ordinal);
         Assert.Contains("kill", diagnostic.Message, StringComparison.Ordinal);

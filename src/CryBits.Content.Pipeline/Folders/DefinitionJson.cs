@@ -10,17 +10,19 @@ using CryBits.Content.Serialization;
 namespace CryBits.Content.Pipeline.Folders;
 
 /// <summary>
-/// Definition files: <c>{ "items": [ ... ] }</c>, each entry being the record itself.
+/// Definition files: <c>definitions/items/*.json</c> holding <c>{ "items": [ ... ] }</c>, each entry being the
+/// record itself.
 /// </summary>
 internal static partial class DefinitionJson
 {
-    /// <summary>Reads one file into the lists, reporting every entry that cannot be read.</summary>
+    /// <summary>Reads one file of a kind's folder, reporting every entry that cannot be read.</summary>
     internal static void Read(
         string path,
         string relativePath,
+        ContentType list,
         ContentVocabulary effects,
         CompileDiagnosticBag diagnostics,
-        IReadOnlyDictionary<ContentType, List<object>> into
+        List<object> into
     )
     {
         var source = CompileSources.Document(relativePath);
@@ -51,23 +53,24 @@ internal static partial class DefinitionJson
         {
             diagnostics.Error(
                 CompileDiagnosticCodes.InvalidDocument,
-                "A definition file is a JSON object of lists.",
+                "A definition file is a JSON object with one list.",
                 source,
-                "Write { \"items\": [ ... ] }."
+                FormattableString.Invariant($"Write {{ \"{list.ListName}\": [ ... ] }}.")
             );
             return;
         }
 
         foreach (var property in document.RootElement.EnumerateObject())
         {
-            var list = ContentType.BuiltIn.FirstOrDefault(found => found.ListName == property.Name);
-            if (list is null || property.Value.ValueKind != JsonValueKind.Array)
+            if (property.Name != list.ListName || property.Value.ValueKind != JsonValueKind.Array)
             {
                 diagnostics.Error(
                     CompileDiagnosticCodes.InvalidDocument,
-                    FormattableString.Invariant($"'{property.Name}' is not a list of definitions."),
+                    FormattableString.Invariant($"'{property.Name}' is not the list of this folder."),
                     source,
-                    "Use one of: " + string.Join(", ", ContentType.BuiltIn.Select(static found => found.ListName)) + "."
+                    FormattableString.Invariant(
+                        $"Files in definitions/{list.ListName}/ hold a '{list.ListName}' list. Other kinds go in their own folder."
+                    )
                 );
                 continue;
             }
@@ -78,7 +81,7 @@ internal static partial class DefinitionJson
                 var at = CompileSources.Entry(relativePath, FormattableString.Invariant($"{list.ListName}[{index++}]"));
                 if (ReadOne(entry, list, at, effects, diagnostics) is { } definition)
                 {
-                    into[list].Add(definition);
+                    into.Add(definition);
                 }
             }
         }

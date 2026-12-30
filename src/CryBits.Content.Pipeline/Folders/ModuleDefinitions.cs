@@ -6,7 +6,7 @@ namespace CryBits.Content.Pipeline.Folders;
 /// <summary>Reads the definition files that modules add, under <c>definitions/&lt;name&gt;/</c>.</summary>
 internal static class ModuleDefinitions
 {
-    /// <summary>The authoring folder that holds module definition folders.</summary>
+    /// <summary>The authoring folder that holds one folder per kind of definition.</summary>
     internal const string Folder = "definitions";
 
     /// <summary>One definition record read from a module file.</summary>
@@ -40,7 +40,8 @@ internal static class ModuleDefinitions
     {
         var errors = ImmutableArray.CreateBuilder<ReadError>();
         var result = ImmutableArray.CreateBuilder<TypeFiles>();
-        var names = new HashSet<string>(StringComparer.Ordinal);
+        // The engine's folders are taken.
+        var names = ContentType.BuiltIn.Select(static type => type.ListName).ToHashSet(StringComparer.Ordinal);
         foreach (
             var type in types
                 .Distinct()
@@ -51,7 +52,7 @@ internal static class ModuleDefinitions
             if (!names.Add(name))
             {
                 var message = FormattableString.Invariant(
-                    $"definitions/{name}: more than one module definition type uses this name."
+                    $"definitions/{name}: another definition type already uses this folder name."
                 );
                 errors.Add(new ReadError(FormattableString.Invariant($"definitions/{name}"), message));
                 continue;

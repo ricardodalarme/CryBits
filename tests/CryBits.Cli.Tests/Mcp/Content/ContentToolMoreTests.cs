@@ -300,7 +300,7 @@ public sealed class ContentToolMoreTests
         {
             await using var client = await ContentTestClient.ConnectAsync(ct);
             await ContentTestClient.CallAsync(client, "open_project", new() { ["path"] = game }, ct);
-            var file = Path.Combine(game, "definitions", "items-consumables.json");
+            var file = Path.Combine(game, "definitions", "items", "consumables.json");
             File.AppendAllText(file, "\n");
             const string ItemId = "3f3fbc82-1cc1-57c1-8981-958a3893510d";
 

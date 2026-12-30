@@ -44,9 +44,9 @@ public sealed class CustomEffectRoundTripTests
     {
         var registry = new GameBuilder().Add<RpgShared>().Add<MiningShared>().Build().Effects;
         var sampleRoot = Path.Combine(AppContext.BaseDirectory, "content");
-        var sampleItems = JsonNode.Parse(File.ReadAllText(Path.Combine(sampleRoot, "definitions", "items.json")))![
-            "items"
-        ]!.AsArray();
+        var sampleItems = JsonNode.Parse(
+            File.ReadAllText(Path.Combine(sampleRoot, "definitions", "items", "mining.json"))
+        )!["items"]!.AsArray();
         var sampleLocalization = JsonNode.Parse(File.ReadAllText(Path.Combine(sampleRoot, "localization", "en.json")))![
             "entries"
         ]!.AsObject();

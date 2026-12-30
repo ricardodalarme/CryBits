@@ -201,7 +201,7 @@ public sealed class ProjectFolder
 
         var documents = new Dictionary<string, Document>(StringComparer.Ordinal);
         var removedModuleFiles = new HashSet<string>(StringComparer.Ordinal);
-        SaveDefinitions(draft, documents);
+        SaveDefinitions(draft, documents, removedModuleFiles);
         var created = new Dictionary<(Type Type, Guid Id), string>();
         SaveModuleDefinitions(draft, documents, removedModuleFiles, created);
         SaveLocalization(draft.Localization, documents);
@@ -365,7 +365,7 @@ public sealed class ProjectFolder
                     continue;
                 }
 
-                var created = file ?? NewModuleFile(name, id, documents, removed);
+                var created = file ?? NewDefinitionFile(name, id, documents, removed);
                 var newDocument = new Document(null, []);
                 newDocument.Merge([], afterJson, newDocument.Root, []);
                 documents[created] = newDocument;
@@ -402,7 +402,11 @@ public sealed class ProjectFolder
         }
 
         // Writing a second file with the same id would stop the project from opening.
-        if (Files($"definitions/{ContentType.Of(type).Name}").FirstOrDefault(found => Holds(found, id)) is { } renamed)
+        if (
+            Files($"{ModuleDefinitions.Folder}/{ContentType.Of(type).Name}")
+                .FirstOrDefault(found => Holds(found, id)) is
+            { } renamed
+        )
         {
             _moduleFiles[(type, id)] = renamed;
             return renamed;
@@ -430,9 +434,14 @@ public sealed class ProjectFolder
         }
     }
 
-    private string NewModuleFile(string name, Guid id, Dictionary<string, Document> documents, HashSet<string> removed)
+    private string NewDefinitionFile(
+        string folder,
+        Guid id,
+        Dictionary<string, Document> documents,
+        HashSet<string> removed
+    )
     {
-        var stem = FormattableString.Invariant($"definitions/{name}/{id:N}");
+        var stem = FormattableString.Invariant($"{ModuleDefinitions.Folder}/{folder}/{id:N}");
         var file = stem + ".json";
         for (var suffix = 2; File.Exists(Full(file)) || documents.ContainsKey(file) || removed.Contains(file); suffix++)
         {
@@ -906,7 +915,7 @@ public sealed class ProjectFolder
         return json;
     }
 
-    private void SaveDefinitions(ContentSnapshot draft, Dictionary<string, Document> documents)
+    private void SaveDefinitions(ContentSnapshot draft, Dictionary<string, Document> documents, HashSet<string> removed)
     {
         var before = DefinitionJson.All(Snapshot.Definitions, Effects);
         var after = DefinitionJson.All(draft.Definitions, Effects);
@@ -919,18 +928,17 @@ public sealed class ProjectFolder
             return;
         }
 
-        var files = Files("definitions");
         foreach (var key in changed)
         {
             var (list, id) = key;
-            var found = files
+            var found = Files($"{ModuleDefinitions.Folder}/{list}")
                 .Select(file => (File: file, Index: IndexOf(documents, file, list, id)))
                 .FirstOrDefault(candidate => candidate.Index >= 0);
             if (found.File is null)
             {
                 if (after.TryGetValue(key, out var created))
                 {
-                    var file = $"definitions/{list}-{id:N}.json";
+                    var file = NewDefinitionFile(list, id, documents, removed);
                     documents[file] = new Document(null, new JsonObject { [list] = new JsonArray(created) });
                 }
 

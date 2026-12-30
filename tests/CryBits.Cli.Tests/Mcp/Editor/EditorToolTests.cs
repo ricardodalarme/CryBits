@@ -27,10 +27,10 @@ public sealed class EditorToolTests
             var saved = await tools.Click("Save", ct);
             Assert.Contains("Saved.", saved, StringComparison.Ordinal);
 
-            var file = Path.Combine(folder, "definitions", "items-consumables.json");
+            var file = Path.Combine(folder, "definitions", "items", "consumables.json");
             Assert.Contains("\"price\": 42", File.ReadAllText(file), StringComparison.Ordinal);
             var diff = Run("git", folder, "diff", "--name-only");
-            Assert.Contains("items-consumables.json", diff, StringComparison.Ordinal);
+            Assert.Contains("definitions/items/consumables.json", diff, StringComparison.Ordinal);
             var picture = await tools.Picture(ct);
             Assert.Equal(2, picture.Count());
         }
@@ -63,12 +63,12 @@ public sealed class EditorToolTests
 
             Assert.Contains(
                 "\"price\": 42",
-                File.ReadAllText(Path.Combine(first, "definitions", "items-consumables.json")),
+                File.ReadAllText(Path.Combine(first, "definitions", "items", "consumables.json")),
                 StringComparison.Ordinal
             );
             Assert.Contains(
                 "\"price\": 43",
-                File.ReadAllText(Path.Combine(second, "definitions", "items-consumables.json")),
+                File.ReadAllText(Path.Combine(second, "definitions", "items", "consumables.json")),
                 StringComparison.Ordinal
             );
         }
@@ -104,7 +104,7 @@ public sealed class EditorToolTests
             var saved = await new EditorTools(repository, registry).Click("Save", ct);
             Assert.Contains("Saved.", saved, StringComparison.Ordinal);
 
-            var file = Path.Combine(folder, "definitions", "items-consumables.json");
+            var file = Path.Combine(folder, "definitions", "items", "consumables.json");
             Assert.Contains("\"price\": 42", File.ReadAllText(file), StringComparison.Ordinal);
 
             var tools = new EditorTools(repository, registry);
@@ -131,7 +131,7 @@ public sealed class EditorToolTests
     {
         var ct = TestContext.Current.CancellationToken;
         var folder = CopySample();
-        var file = Path.Combine(folder, "definitions", "items-consumables.json");
+        var file = Path.Combine(folder, "definitions", "items", "consumables.json");
         var tools = new EditorTools(new Repository(Root()));
         try
         {
@@ -202,12 +202,12 @@ public sealed class EditorToolTests
 
             Assert.Contains(
                 "\"price\": 42",
-                File.ReadAllText(Path.Combine(first, "definitions", "items-consumables.json")),
+                File.ReadAllText(Path.Combine(first, "definitions", "items", "consumables.json")),
                 StringComparison.Ordinal
             );
             Assert.Contains(
                 "\"price\": 43",
-                File.ReadAllText(Path.Combine(second, "definitions", "items-consumables.json")),
+                File.ReadAllText(Path.Combine(second, "definitions", "items", "consumables.json")),
                 StringComparison.Ordinal
             );
 
@@ -278,10 +278,10 @@ public sealed class EditorToolTests
             var saved = await server.CallAsync("editor_click", new JsonObject { ["name"] = "Save" }, ct);
             Assert.Contains("Saved.", saved, StringComparison.Ordinal);
 
-            var file = Path.Combine(folder, "definitions", "items-consumables.json");
+            var file = Path.Combine(folder, "definitions", "items", "consumables.json");
             Assert.Contains("\"price\": 42", File.ReadAllText(file), StringComparison.Ordinal);
             Assert.Contains(
-                "items-consumables.json",
+                "definitions/items/consumables.json",
                 Run("git", folder, "diff", "--name-only"),
                 StringComparison.Ordinal
             );

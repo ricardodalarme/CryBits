@@ -55,7 +55,7 @@ public sealed class ColorFieldTests
                 await agent.ClickAsync("Save", ct);
                 Assert.Contains(
                     "#11223380",
-                    File.ReadAllText(Path.Combine(folder, "definitions", "npcs-slime.json")),
+                    File.ReadAllText(Path.Combine(folder, "definitions", "npcs", "slime.json")),
                     StringComparison.Ordinal
                 );
 

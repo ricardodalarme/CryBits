@@ -98,10 +98,7 @@ internal static class AuthoringLoader
         string[] contentRoots = [authoringRoot, .. overlays ?? []];
         foreach (var root in contentRoots)
         {
-            foreach (var file in AuthoringPaths.JsonFiles(root, DefinitionsDirectory, diagnostics))
-            {
-                DefinitionJson.Read(file, AuthoringPaths.Relative(root, file), registry, diagnostics, definitions);
-            }
+            LoadDefinitions(root, registry, diagnostics, definitions);
         }
 
         var maps = new List<MapSource>();
@@ -162,6 +159,36 @@ internal static class AuthoringLoader
             uiFiles,
             AssetManifestLoader.Load(authoringRoot, assetRoot, diagnostics)
         );
+    }
+
+    /// <summary>Reads the engine's definitions of one root, each kind from its own folder.</summary>
+    private static void LoadDefinitions(
+        string root,
+        ContentVocabulary effects,
+        CompileDiagnosticBag diagnostics,
+        Dictionary<ContentType, List<object>> into
+    )
+    {
+        foreach (var file in AuthoringPaths.JsonFiles(root, DefinitionsDirectory, diagnostics))
+        {
+            var relative = AuthoringPaths.Relative(root, file);
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidDocument,
+                "A definition file is in no folder, so it would not be in the game.",
+                CompileSources.Document(relative),
+                "Move it into the folder of its kind, such as definitions/items/."
+            );
+        }
+
+        foreach (var kind in ContentType.BuiltIn)
+        {
+            var folder = DefinitionsDirectory + "/" + kind.ListName;
+            foreach (var file in AuthoringPaths.JsonFiles(root, folder, diagnostics))
+            {
+                var relative = AuthoringPaths.Relative(root, file);
+                DefinitionJson.Read(file, relative, kind, effects, diagnostics, into[kind]);
+            }
+        }
     }
 
     /// <summary>Reads the rules document.</summary>

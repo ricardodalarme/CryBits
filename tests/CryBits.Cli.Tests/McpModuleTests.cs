@@ -119,8 +119,8 @@ public sealed class McpModuleTests
         }
 
         File.Copy(
-            Path.Combine(content, "definitions", "items.json"),
-            Path.Combine(game, "definitions", "items-mining.json")
+            Path.Combine(content, "definitions", "items", "mining.json"),
+            Path.Combine(game, "definitions", "items", "mining.json")
         );
         var added = JsonNode.Parse(File.ReadAllText(Path.Combine(content, "localization", "en.json")))!["entries"]!;
         foreach (var file in Directory.GetFiles(Path.Combine(game, "localization"), "*.json"))

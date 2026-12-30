@@ -95,8 +95,8 @@ public sealed class DialogueQuestFolderTests : IDisposable
 
         var written = folder.Save(draft);
 
-        var dialogueFile = $"definitions/dialogues-{DialogueId.Value:N}.json";
-        var questFile = $"definitions/quests-{QuestId.Value:N}.json";
+        var dialogueFile = $"definitions/dialogues/{DialogueId.Value:N}.json";
+        var questFile = $"definitions/quests/{QuestId.Value:N}.json";
         Assert.Contains(dialogueFile, written);
         Assert.Contains(questFile, written);
         var dialogueJson = File.ReadAllText(Path.Combine(_game, dialogueFile));

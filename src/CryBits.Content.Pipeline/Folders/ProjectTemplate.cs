@@ -99,7 +99,7 @@ internal static class ProjectTemplate
         );
         Text(
             root,
-            "definitions/health-potion.json",
+            "definitions/items/health-potion.json",
             /*lang=json,strict*/
             """
             {

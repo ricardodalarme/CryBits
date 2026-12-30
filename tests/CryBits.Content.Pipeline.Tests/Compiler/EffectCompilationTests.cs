@@ -69,7 +69,7 @@ public sealed class EffectCompilationTests
             candidate.Code == CompileDiagnosticCodes.UnknownEffectType
         );
         Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
-        Assert.Contains("definitions/core.json", diagnostic.Source, StringComparison.Ordinal);
+        Assert.Contains("definitions/items/core.json", diagnostic.Source, StringComparison.Ordinal);
         Assert.Contains("items[0]", diagnostic.Source, StringComparison.Ordinal);
         Assert.Contains("effects[0]", diagnostic.Source, StringComparison.Ordinal);
         Assert.Contains("mygame.unknown", diagnostic.Message, StringComparison.Ordinal);

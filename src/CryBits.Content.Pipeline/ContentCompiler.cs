@@ -39,7 +39,7 @@ namespace CryBits.Content.Pipeline;
 /// <see langword="null"/> for <see cref="ContentVocabulary.BuiltIn"/>.
 /// </param>
 /// <param name="Overlays">
-/// Folders whose <c>definitions/*.json</c> and <c>localization/*.json</c> documents are compiled together with
+/// Folders whose <c>definitions/&lt;kind&gt;/*.json</c> and <c>localization/*.json</c> documents are compiled together with
 /// the authoring root's, such as the content a module brings, or <see langword="null"/> for none.
 /// </param>
 /// <param name="ModuleDefinitionTypes">

@@ -1,4 +1,6 @@
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using CryBits.Content.Assets;
 using CryBits.Content.Bundles;
 using CryBits.Content.Catalogs;
@@ -190,9 +192,42 @@ internal sealed class CompilerTestWorkspace : IDisposable
         }
     }
 
+    /// <summary>
+    /// A fixture document directly in <c>definitions/</c> holds any lists, to be written where the compiler
+    /// reads them: one file per kind. Other documents, and text that is not JSON, keep their content.
+    /// </summary>
+    private static KeyValuePair<string, string>[] Filed(string path, string content)
+    {
+        var parts = path.Split('/');
+        if (parts is not ["definitions", var file])
+        {
+            return [KeyValuePair.Create(path, content)];
+        }
+
+        try
+        {
+            return
+            [
+                .. JsonNode
+                    .Parse(content)!
+                    .AsObject()
+                    .Select(list =>
+                        KeyValuePair.Create(
+                            $"definitions/{list.Key}/{file}",
+                            new JsonObject { [list.Key] = list.Value!.DeepClone() }.ToJsonString()
+                        )
+                    ),
+            ];
+        }
+        catch (JsonException)
+        {
+            return [KeyValuePair.Create($"definitions/classes/{file}", content)];
+        }
+    }
+
     private void WriteFiles()
     {
-        foreach (var pair in Files.Authoring)
+        foreach (var pair in Files.Authoring.SelectMany(static file => Filed(file.Key, file.Value)))
         {
             var path = Path.Combine(AuthoringRoot, pair.Key.Replace('/', Path.DirectorySeparatorChar));
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
