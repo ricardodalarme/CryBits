@@ -1,4 +1,3 @@
-using Avalonia;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -10,18 +9,12 @@ using CryBits.Core.Math;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Skia;
+using CryBits.Editor.Ui.Timeline;
 using CryBits.Rendering.Atmosphere;
 using CryBits.Rendering.Map;
 using CryBits.Rendering.Text;
 
 namespace CryBits.Editor.Panels.Effects;
-
-/// <summary>One part of an effect on the time line.</summary>
-/// <param name="Name">What the part is.</param>
-/// <param name="Times">When it starts and how long it takes, in words.</param>
-/// <param name="Left">Where its bar begins.</param>
-/// <param name="Width">How long its bar is.</param>
-public sealed record EffectPartBar(string Name, string Times, Thickness Left, double Width);
 
 /// <summary>
 /// The live preview of the effect being edited: it plays by itself, starts over after every change, and
@@ -29,9 +22,6 @@ public sealed record EffectPartBar(string Name, string Times, Thickness Left, do
 /// </summary>
 public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
 {
-    /// <summary>The width of the time line in the view.</summary>
-    public const double TrackWidth = 180;
-
     private const int GapMs = 400;
 
     private readonly Func<(ContentSnapshot? Game, VisualEffectDefinition? Effect)> _read;
@@ -53,6 +43,7 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
     {
         _read = read;
         _images = images;
+        Timeline = new TimelineViewModel(ms => Time = ms);
         PlayPauseCommand = new RelayCommand(PlayPause);
         RestartCommand = new RelayCommand(() =>
         {
@@ -161,6 +152,7 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
             _time = Math.Clamp(value, 0, Length);
             _scrubbed = true;
             IsPlaying = false;
+            ShowPosition();
             OnPropertyChanged();
             OnPropertyChanged(nameof(TimeText));
             Invalidate();
@@ -182,8 +174,11 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
     /// <summary>What the preview cannot show as things are.</summary>
     public string Notes { get; private set; } = string.Empty;
 
-    /// <summary>The parts of the effect in time.</summary>
-    public IReadOnlyList<EffectPartBar> Parts { get; private set; } = [];
+    /// <summary>The parts of the effect.</summary>
+    public IReadOnlyList<TimelineClip> Parts { get; private set; } = [];
+
+    /// <summary>The parts laid out on tracks.</summary>
+    public TimelineViewModel Timeline { get; }
 
     /// <summary>Who uses the effect.</summary>
     public IReadOnlyList<string> UsedBy { get; private set; } = [];
@@ -254,6 +249,7 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
             IsPlaying = false;
         }
 
+        ShowPosition();
         OnPropertyChanged(nameof(Time));
         OnPropertyChanged(nameof(TimeText));
         Invalidate();
@@ -351,7 +347,15 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
         Length = _effect is null ? 500 : EffectScene.LengthMs(_effect, (EffectPlayAs)PlayAsIndex);
         OnPropertyChanged(nameof(Length));
         OnPropertyChanged(nameof(TimeText));
+        ShowPosition();
         Invalidate();
+    }
+
+    // Something that lasts or flies runs on another clock than the parts, so no moment is marked for it.
+    private void ShowPosition()
+    {
+        Timeline.ShowsPosition = PlayAsIndex == (int)EffectPlayAs.Once;
+        Timeline.Position = Math.Min(_time, Length);
     }
 
     private void Invalidate() => FrameInvalidated?.Invoke(this, EventArgs.Empty);
@@ -366,8 +370,14 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
         {
             CostText = Cost(effect);
             Notes = string.Join(" ", NotesOf(effect));
-            Parts = PartsOf(effect);
+            var whole = EffectScene.LengthMs(effect, EffectPlayAs.Once);
+            Parts = EffectTimeline.Clips(effect, id => _images.NameOf(id) ?? "Missing file", ms => Time = ms);
+            Timeline.Show(EffectTimeline.Tracks(Parts, whole), whole, EffectTimeline.Seconds);
             UsedBy = UsersOf(_game, effect);
+        }
+        else
+        {
+            Timeline.Show([], 1, EffectTimeline.Seconds);
         }
 
         OnPropertyChanged(nameof(HasEffect));
@@ -411,55 +421,6 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
         {
             yield return "Something that lasts never shakes or flashes the screen.";
         }
-    }
-
-    private static List<EffectPartBar> PartsOf(VisualEffectDefinition effect)
-    {
-        var whole = Math.Max(1, EffectScene.LengthMs(effect, EffectPlayAs.Once));
-        var parts = new List<EffectPartBar>();
-        void Add(string name, int start, int length) =>
-            parts.Add(
-                new EffectPartBar(
-                    name,
-                    FormattableString.Invariant($"{start}–{start + length} ms"),
-                    new Thickness(TrackWidth * start / whole, 0, 0, 0),
-                    Math.Max(2, TrackWidth * length / whole)
-                )
-            );
-
-        for (var index = 0; index < effect.Particles.Length; index++)
-        {
-            var group = effect.Particles[index];
-            Add(FormattableString.Invariant($"Particles {index + 1}"), group.StartMs, group.EmitMs + group.LifeMs);
-        }
-
-        for (var index = 0; index < effect.Pictures.Length; index++)
-        {
-            var picture = effect.Pictures[index];
-            Add(FormattableString.Invariant($"Picture {index + 1}"), picture.StartMs, picture.ShownMs);
-        }
-
-        if (effect.LightRadius > 0)
-        {
-            Add("Light", effect.LightStartMs, effect.LightMs);
-        }
-
-        if (effect.ShakePixels > 0)
-        {
-            Add("Shake", 0, effect.ShakeMs);
-        }
-
-        if (effect.FlashOpacity > 0)
-        {
-            Add("Flash", 0, effect.FlashMs);
-        }
-
-        if (effect.Sound is not null)
-        {
-            Add("Sound", effect.SoundDelayMs, 0);
-        }
-
-        return parts;
     }
 
     private static List<string> UsersOf(ContentSnapshot game, VisualEffectDefinition effect)

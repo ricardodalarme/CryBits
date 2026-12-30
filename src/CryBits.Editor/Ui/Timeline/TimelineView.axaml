@@ -1,0 +1,124 @@
+<UserControl
+  x:Class="CryBits.Editor.Ui.Timeline.TimelineView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:time="using:CryBits.Editor.Ui.Timeline"
+  x:DataType="time:TimelineViewModel"
+>
+  <UserControl.Styles>
+    <Style Selector="Button.clip">
+      <Setter Property="MinWidth" Value="36" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Height" Value="20" />
+      <Setter Property="Padding" Value="4,0" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="CornerRadius" Value="2" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Background" Value="{DynamicResource NoxSurface2Brush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderStrongBrush}" />
+    </Style>
+    <Style Selector="Button.clip.accent">
+      <Setter Property="BorderBrush" Value="{DynamicResource NoxAccentBrush}" />
+    </Style>
+    <Style Selector="Button.clip.success">
+      <Setter Property="BorderBrush" Value="{DynamicResource NoxSuccessBrush}" />
+    </Style>
+    <Style Selector="Button.clip.warning">
+      <Setter Property="BorderBrush" Value="{DynamicResource NoxWarningBrush}" />
+    </Style>
+    <Style Selector="Button.clip.error">
+      <Setter Property="BorderBrush" Value="{DynamicResource NoxErrorBrush}" />
+    </Style>
+    <Style Selector="Button.clip.selected">
+      <Setter Property="Background" Value="{DynamicResource NoxSelectionBrush}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+  </UserControl.Styles>
+  <Grid time:TimelinePanel.Span="{Binding Span}" ColumnDefinitions="72,*" RowDefinitions="Auto,*">
+    <TextBlock Classes="caption" Margin="4,0" VerticalAlignment="Center" Text="Track" />
+    <Border Name="Ruler" Grid.Column="1" Background="Transparent">
+      <ItemsControl ItemsSource="{Binding Ruler}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <time:TimelinePanel />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="time:TimelineMark">
+            <TextBlock
+              Classes="caption"
+              time:TimelinePanel.Start="{Binding Start}"
+              time:TimelinePanel.Length="{Binding $parent[UserControl].((time:TimelineViewModel)DataContext).MarkLength}"
+              Text="{Binding Text}"
+            />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Border>
+    <ScrollViewer Grid.Row="1" Grid.ColumnSpan="2">
+      <Grid ColumnDefinitions="72,*">
+        <ItemsControl Grid.ColumnSpan="2" ItemsSource="{Binding Tracks}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="time:TimelineTrack">
+              <Border
+                BorderThickness="0,1,0,0"
+                BorderBrush="{DynamicResource NoxBorderSubtleBrush}"
+              >
+                <Grid ColumnDefinitions="72,*">
+                  <TextBlock
+                    Classes="caption"
+                    Margin="4,0"
+                    VerticalAlignment="Center"
+                    Text="{Binding Name}"
+                  />
+                  <ItemsControl Grid.Column="1" ItemsSource="{Binding Clips}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <time:TimelinePanel />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="time:TimelineClip">
+                        <Button
+                          Classes="clip"
+                          Classes.accent="{Binding IsAccent}"
+                          Classes.success="{Binding IsSuccess}"
+                          Classes.warning="{Binding IsWarning}"
+                          Classes.error="{Binding IsError}"
+                          Classes.selected="{Binding IsSelected}"
+                          time:TimelinePanel.Start="{Binding Start}"
+                          time:TimelinePanel.Length="{Binding Length}"
+                          time:TimelinePanel.Lane="{Binding Lane}"
+                          ClipToBounds="True"
+                          AutomationProperties.Name="{Binding Name}"
+                          ToolTip.Tip="{Binding Tip}"
+                          Command="{Binding Select}"
+                        >
+                          <TextBlock
+                            Classes="caption"
+                            Text="{Binding Label}"
+                            TextTrimming="CharacterEllipsis"
+                          />
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <time:TimelinePanel Name="Lanes" Grid.Column="1" IsHitTestVisible="False">
+          <Border
+            Width="1"
+            time:TimelinePanel.Lane="-1"
+            time:TimelinePanel.Start="{Binding Position}"
+            IsVisible="{Binding ShowsPosition}"
+            Background="{DynamicResource NoxTextBrush}"
+          />
+        </time:TimelinePanel>
+      </Grid>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

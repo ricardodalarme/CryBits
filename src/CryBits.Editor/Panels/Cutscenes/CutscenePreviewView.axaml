@@ -4,10 +4,11 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:scenes="using:CryBits.Editor.Panels.Cutscenes"
   xmlns:controls="using:CryBits.Editor.Ui.Controls"
+  xmlns:time="using:CryBits.Editor.Ui.Timeline"
   xmlns:rendering="using:CryBits.Editor.Rendering"
   x:DataType="scenes:CutscenePreviewViewModel"
 >
-  <Grid Margin="8" RowDefinitions="*,Auto,Auto,Auto,180" RowSpacing="6">
+  <Grid Margin="8" RowDefinitions="*,Auto,Auto,Auto,210" RowSpacing="6">
     <Border ClipToBounds="True">
       <rendering:MapCanvasControl AutomationProperties.Name="Cutscene preview" Source="{Binding}" />
     </Border>
@@ -65,40 +66,10 @@
       />
       <TextBlock Classes="caption" Text="{Binding Heard}" />
     </StackPanel>
-    <ScrollViewer Grid.Row="4" HorizontalScrollBarVisibility="Auto">
-      <ItemsControl AutomationProperties.Name="Scene steps" ItemsSource="{Binding Steps}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="scenes:CutsceneStepBar">
-            <Button
-              Theme="{DynamicResource NoxQuietButtonTheme}"
-              Padding="4,1"
-              HorizontalAlignment="Stretch"
-              HorizontalContentAlignment="Left"
-              Classes.primary="{Binding IsSelected}"
-              AutomationProperties.Name="{Binding Name}"
-              Command="{Binding Select}"
-            >
-              <Grid ColumnDefinitions="130,170,Auto" ColumnSpacing="6">
-                <TextBlock
-                  Classes="caption"
-                  Text="{Binding Name}"
-                  TextTrimming="CharacterEllipsis"
-                />
-                <Border
-                  Grid.Column="1"
-                  Height="8"
-                  HorizontalAlignment="Left"
-                  Margin="{Binding Left}"
-                  Width="{Binding Width}"
-                  CornerRadius="2"
-                  Background="{DynamicResource NoxAccentBrush}"
-                />
-                <TextBlock Grid.Column="2" Classes="caption" Text="{Binding Times}" />
-              </Grid>
-            </Button>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-    </ScrollViewer>
+    <time:TimelineView
+      Grid.Row="4"
+      AutomationProperties.Name="Scene timeline"
+      DataContext="{Binding Timeline}"
+    />
   </Grid>
 </UserControl>

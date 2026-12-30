@@ -15,6 +15,7 @@ using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Skia;
 using CryBits.Editor.Ui.Controls;
+using CryBits.Editor.Ui.Timeline;
 using CryBits.Rendering.Animation;
 using CryBits.Rendering.Cutscenes;
 using CryBits.Rendering.DrawLists;
@@ -22,25 +23,8 @@ using CryBits.Rendering.Map;
 using CryBits.Rendering.Scenes;
 using CryBits.Rendering.Text;
 using CryBits.Rendering.Views;
-using Thickness = Avalonia.Thickness;
 
 namespace CryBits.Editor.Panels.Cutscenes;
-
-/// <summary>One step of a scene on the time line.</summary>
-/// <param name="Name">What the step does.</param>
-/// <param name="Times">When it starts and how long it takes.</param>
-/// <param name="Left">Where its bar begins.</param>
-/// <param name="Width">How long its bar is.</param>
-/// <param name="IsSelected">Whether the buttons act on it.</param>
-/// <param name="Select">Picks it and goes to its start.</param>
-public sealed record CutsceneStepBar(
-    string Name,
-    string Times,
-    Thickness Left,
-    double Width,
-    bool IsSelected,
-    RelayCommand Select
-);
 
 /// <summary>
 /// The time line of the cutscene being edited and a picture of any moment of it, on one of the game's maps.
@@ -48,9 +32,6 @@ public sealed record CutsceneStepBar(
 /// </summary>
 public sealed class CutscenePreviewViewModel : ViewModelBase, IMapCanvasSource
 {
-    /// <summary>The width of the time line in the view.</summary>
-    public const double TrackWidth = 170;
-
     // The game shows this many tiles across at its usual size.
     private const int TilesAcross = 20;
 
@@ -75,6 +56,7 @@ public sealed class CutscenePreviewViewModel : ViewModelBase, IMapCanvasSource
     {
         _read = read;
         _images = images;
+        Timeline = new TimelineViewModel(ticks => Time = ticks);
         PlayPauseCommand = new RelayCommand(() =>
         {
             if (!IsPlaying && _time >= Length)
@@ -189,8 +171,11 @@ public sealed class CutscenePreviewViewModel : ViewModelBase, IMapCanvasSource
         }
     }
 
-    /// <summary>The steps in time.</summary>
-    public IReadOnlyList<CutsceneStepBar> Steps { get; private set; } = [];
+    /// <summary>The steps, in their own order.</summary>
+    public IReadOnlyList<TimelineClip> Steps { get; private set; } = [];
+
+    /// <summary>The steps laid out on tracks.</summary>
+    public TimelineViewModel Timeline { get; }
 
     /// <summary>The large words shown now.</summary>
     public string Heading { get; private set; } = string.Empty;
@@ -494,6 +479,7 @@ public sealed class CutscenePreviewViewModel : ViewModelBase, IMapCanvasSource
             )
                 ? "♪ Sound plays here in the game."
                 : string.Empty;
+        Timeline.Position = Time;
         OnPropertyChanged(nameof(Time));
         OnPropertyChanged(nameof(TimeText));
         OnPropertyChanged(nameof(Heading));
@@ -516,36 +502,26 @@ public sealed class CutscenePreviewViewModel : ViewModelBase, IMapCanvasSource
             _selected = -1;
         }
 
-        var whole = (double)Math.Max(1, Length);
-        Steps =
-        [
-            .. steps.Select(
-                (step, index) =>
-                    new CutsceneStepBar(
-                        Name(step),
-                        FormattableString.Invariant($"{step.At}–{(long)step.At + step.Duration}"),
-                        new Thickness(TrackWidth * Math.Clamp(step.At / whole, 0, 1), 0, 0, 0),
-                        Math.Clamp(TrackWidth * step.Duration / whole, 3, TrackWidth),
-                        index == _selected,
-                        new RelayCommand(() => Select(index))
-                    )
-            ),
-        ];
+        Steps = CutsceneTimeline.Clips(
+            steps,
+            _selected,
+            Words,
+            id => _images.NameOf(id) ?? "Missing file",
+            NpcName,
+            Select
+        );
+        Timeline.Show(CutsceneTimeline.Tracks(steps, Steps, Length), Length, CutsceneTimeline.Seconds);
+        Timeline.Position = Time;
         OnPropertyChanged(nameof(Length));
         OnPropertyChanged(nameof(Steps));
         StartHereCommand.RaiseCanExecuteChanged();
         EndHereCommand.RaiseCanExecuteChanged();
     }
 
-    private static string Name(CutsceneStep step)
-    {
-        var name = step switch
-        {
-            ActorWalkStep => "Walk",
-            _ => step.GetType().Name.Replace("Step", string.Empty, StringComparison.Ordinal),
-        };
-        return step is ActorStep { Actor.Length: > 0 } acting ? name + " " + acting.Actor : name;
-    }
+    private string NpcName(CutsceneStep step) =>
+        _game is not null && step is CameraStep { Npc: var id } && _game.Definitions.Npcs.TryGet(id, out var npc)
+            ? DefinitionLabel.For(id.Value, npc.Name, _game.Localization)
+            : "Creature";
 
     private void Select(int index)
     {
