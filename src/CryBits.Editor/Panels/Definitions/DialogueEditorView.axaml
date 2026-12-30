@@ -7,14 +7,5 @@
   x:DataType="kinds:DialogueDefinitionEditor"
   def:CommitDialogue.Editor="{Binding}"
 >
-  <UserControl.Resources>
-    <DataTemplate x:Key="DialogueNodeTemplate" x:DataType="def:DialogueNodeRow">
-      <def:DialogueNodeView />
-    </DataTemplate>
-  </UserControl.Resources>
-  <def:DialogueGraphView
-    Margin="8"
-    DataContext="{Binding Graph}"
-    InspectorTemplate="{StaticResource DialogueNodeTemplate}"
-  />
+  <def:DialogueGraphView Margin="8" DataContext="{Binding Graph}" />
 </UserControl>

@@ -46,6 +46,9 @@
     <DataTemplate DataType="kinds:DialogueDefinitionEditor">
       <def:DialogueEditorView />
     </DataTemplate>
+    <DataTemplate DataType="def:DialogueInspectorViewModel">
+      <def:DialogueInspectorView />
+    </DataTemplate>
     <DataTemplate DataType="def:EventEditorForm">
       <def:EventEditorView />
     </DataTemplate>

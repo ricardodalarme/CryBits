@@ -6,7 +6,7 @@
   xmlns:graph="clr-namespace:Nox.Avalonia.Graph;assembly=Nox.Avalonia.Graph"
   x:DataType="def:DialogueGraph"
 >
-  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+  <Grid>
     <Grid RowDefinitions="Auto,Auto,*" RowSpacing="6">
       <WrapPanel>
         <Button
@@ -97,27 +97,6 @@
           AddPortNameFormat="Add choice to {0}"
         />
       </Border>
-    </Grid>
-
-    <Grid
-      Grid.Column="1"
-      Width="350"
-      RowDefinitions="Auto,*"
-      RowSpacing="6"
-      IsVisible="{Binding HasSelection}"
-    >
-      <Grid ColumnDefinitions="*,Auto">
-        <TextBlock Text="Selected line" FontWeight="SemiBold" VerticalAlignment="Center" />
-        <Button
-          Grid.Column="1"
-          Content="Close"
-          AutomationProperties.Name="Close selected line"
-          Click="OnCloseInspector"
-        />
-      </Grid>
-      <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
-        <Decorator x:Name="Inspector" />
-      </ScrollViewer>
     </Grid>
   </Grid>
 </UserControl>

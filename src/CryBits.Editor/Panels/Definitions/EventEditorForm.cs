@@ -5,6 +5,8 @@ using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
+using CryBits.Editor.Panels.Definitions.Fields;
+using CryBits.Editor.Ui.Dialogs;
 
 namespace CryBits.Editor.Panels.Definitions;
 
@@ -15,7 +17,7 @@ namespace CryBits.Editor.Panels.Definitions;
 public sealed partial class EventEditorForm : ViewModelBase
 {
     /// <summary>Creates the form.</summary>
-    public EventEditorForm(Func<AssetId, string?>? assetName = null)
+    public EventEditorForm(Func<AssetId, string?>? assetName = null, Func<IEditorDialogs?>? dialogs = null)
     {
         _assetName = assetName;
         AddPageCommand = new RelayCommand(() =>
@@ -36,14 +38,22 @@ public sealed partial class EventEditorForm : ViewModelBase
         MoveLineDownCommand = new RelayCommand(() => MoveLine(1));
         AddChoiceCommand = new RelayCommand(AddChoice);
         BuildAddCommandMenu();
-        PageConditionsField = RuleList(
+        var choose = dialogs ?? (static () => null);
+        PageConditionsField = RuleListField.Create(
             "Page condition",
             () => ConditionColumns,
             () => PageConditions,
-            v => PageConditions = v
+            v => PageConditions = v,
+            choose
         );
-        ConditionsField = RuleList("Condition", () => ConditionColumns, () => Conditions, v => Conditions = v);
-        EffectsField = RuleList("Effect", () => EffectColumns, () => Effects, v => Effects = v);
+        ConditionsField = RuleListField.Create(
+            "Condition",
+            () => ConditionColumns,
+            () => Conditions,
+            v => Conditions = v,
+            choose
+        );
+        EffectsField = RuleListField.Create("Effect", () => EffectColumns, () => Effects, v => Effects = v, choose);
     }
 
     /// <summary>Raised after a change was staged.</summary>

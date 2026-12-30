@@ -16,8 +16,11 @@ internal sealed record RuleKindChoice(string Name, Type? Type)
     /// <summary>The choice shown for a kind the editor does not know; its value is kept as written.</summary>
     public static readonly RuleKindChoice Unknown = new("Unknown (kept as written)", null);
 
+    /// <summary>The words a game maker reads: "give_item" is "Give item".</summary>
+    public string Label => Type is null ? Name : char.ToUpperInvariant(Name[0]) + Name[1..].Replace('_', ' ');
+
     /// <inheritdoc />
-    public override string ToString() => Name;
+    public override string ToString() => Label;
 }
 
 /// <summary>One field a condition or effect record can have, read and written through a rule row.</summary>

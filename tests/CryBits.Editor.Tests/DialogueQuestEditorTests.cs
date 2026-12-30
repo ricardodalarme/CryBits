@@ -191,10 +191,10 @@ public sealed class DialogueQuestEditorTests : IDisposable
             .ConditionColumns.Single(column => column.Name == "Item")
             .Choices!.Single(entry => entry.Id == itemId.Value.ToString("D"));
 
-        choice.Conditions = Row(choice.ConditionColumns, ("Kind", "has_item"), ("Item", item), ("Amount", 2));
+        choice.Conditions = Row(choice.ConditionColumns, ("Kind", "Has item"), ("Item", item), ("Amount", 2));
         choice.Effects = Row(
             choice.EffectColumns,
-            ("Kind", "set_variable"),
+            ("Kind", "Set variable"),
             ("Key", "gate_open"),
             ("Value", 1L),
             ("ChancePercent", 100)

@@ -1,0 +1,84 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Definitions.DialogueChoiceView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:def="using:CryBits.Editor.Panels.Definitions"
+  xmlns:kinds="using:CryBits.Editor.Panels.Definitions.Kinds"
+  xmlns:fields="using:CryBits.Editor.Panels.Definitions.Fields"
+  x:DataType="def:DialogueChoiceRow"
+>
+  <StackPanel Spacing="6">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+      <TextBox AutomationProperties.Name="Choice text" Text="{Binding Text, Mode=TwoWay}" />
+      <Button
+        Grid.Column="1"
+        Content="Remove choice"
+        AutomationProperties.Name="Remove dialogue choice"
+        Command="{Binding RemoveCommand}"
+      />
+    </Grid>
+    <TextBox
+      AutomationProperties.Name="Choice locked text"
+      PlaceholderText="Shown locked with this reason (empty hides it)"
+      Text="{Binding LockedText, Mode=TwoWay}"
+    />
+    <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+      <ComboBox
+        HorizontalAlignment="Stretch"
+        AutomationProperties.Name="Choice next node"
+        ItemsSource="{Binding NextOptions}"
+        SelectedItem="{Binding Next, Mode=TwoWay}"
+      />
+      <CheckBox
+        Grid.Column="1"
+        Content="Opens the shop"
+        AutomationProperties.Name="Choice opens shop"
+        IsChecked="{Binding OpensShop, Mode=TwoWay}"
+      />
+    </Grid>
+    <TextBlock Classes="caption" Text="Starts quest" />
+    <ComboBox
+      HorizontalAlignment="Stretch"
+      AutomationProperties.Name="Choice starts quest"
+      ItemsSource="{Binding QuestChoices}"
+      SelectedItem="{Binding StartsQuest, Mode=TwoWay}"
+    />
+    <TextBlock Classes="caption" Text="Finishes quest" />
+    <ComboBox
+      HorizontalAlignment="Stretch"
+      AutomationProperties.Name="Choice finishes quest"
+      ItemsSource="{Binding QuestChoices}"
+      SelectedItem="{Binding FinishesQuest, Mode=TwoWay}"
+    />
+    <TextBlock Classes="caption" Text="Offered only when the quest is" />
+    <ComboBox
+      HorizontalAlignment="Stretch"
+      AutomationProperties.Name="Choice condition state"
+      ItemsSource="{Binding QuestStates}"
+      SelectedItem="{Binding ConditionState, Mode=TwoWay}"
+    />
+    <Grid ColumnDefinitions="*,110" ColumnSpacing="6">
+      <ComboBox
+        HorizontalAlignment="Stretch"
+        AutomationProperties.Name="Choice condition quest"
+        ItemsSource="{Binding QuestChoices}"
+        SelectedItem="{Binding ConditionQuest, Mode=TwoWay}"
+      />
+      <TextBox
+        Grid.Column="1"
+        AutomationProperties.Name="Choice condition min level"
+        Text="{Binding ConditionMinLevel, Mode=TwoWay}"
+      />
+    </Grid>
+    <DockPanel>
+      <fields:ListAddView DockPanel.Dock="Right" DataContext="{Binding EffectsField}" />
+      <TextBlock Classes="heading" VerticalAlignment="Center" Text="Effects" />
+    </DockPanel>
+    <ContentControl Content="{Binding EffectsField}" />
+    <DockPanel>
+      <fields:ListAddView DockPanel.Dock="Right" DataContext="{Binding ConditionsField}" />
+      <TextBlock Classes="heading" VerticalAlignment="Center" Text="Choice conditions" />
+    </DockPanel>
+    <ContentControl Content="{Binding ConditionsField}" />
+  </StackPanel>
+</UserControl>

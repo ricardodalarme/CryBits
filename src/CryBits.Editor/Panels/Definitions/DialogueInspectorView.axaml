@@ -1,0 +1,34 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Definitions.DialogueInspectorView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:def="using:CryBits.Editor.Panels.Definitions"
+  xmlns:kinds="using:CryBits.Editor.Panels.Definitions.Kinds"
+  xmlns:fields="using:CryBits.Editor.Panels.Definitions.Fields"
+  x:DataType="def:DialogueInspectorViewModel"
+  def:CommitDialogue.Editor="{Binding Editor}"
+>
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel>
+      <Border Classes="sectionHeader" IsVisible="{Binding Editor.Graph.HasSelection}">
+        <DockPanel>
+          <Button
+            DockPanel.Dock="Right"
+            Content="Close"
+            AutomationProperties.Name="Close selected line"
+            Command="{Binding Editor.Graph.CloseCommand}"
+          />
+          <TextBlock Classes="heading" VerticalAlignment="Center" Text="Selected line" />
+        </DockPanel>
+      </Border>
+      <ItemsControl ItemsSource="{Binding Editor.Graph.Inspected}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="def:DialogueNodeRow">
+            <def:DialogueNodeView />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <ContentControl Content="{Binding UsedBy}" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

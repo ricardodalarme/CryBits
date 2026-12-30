@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Templates;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
@@ -11,16 +10,8 @@ namespace CryBits.Editor.Panels.Definitions;
 /// <summary>The dialogue as a graph, with the full form of the selected line beside it.</summary>
 public sealed partial class DialogueGraphView : UserControl
 {
-    /// <summary>Defines <see cref="InspectorTemplate"/>.</summary>
-    public static readonly StyledProperty<IDataTemplate?> InspectorTemplateProperty = AvaloniaProperty.Register<
-        DialogueGraphView,
-        IDataTemplate?
-    >(nameof(InspectorTemplate));
-
     private readonly GraphView _graph;
-    private readonly Decorator _inspector;
     private DialogueGraph? _model;
-    private DialogueNodeRow? _inspected;
     private Guid _shown;
     private bool _queued;
 
@@ -29,7 +20,6 @@ public sealed partial class DialogueGraphView : UserControl
     {
         AvaloniaXamlLoader.Load(this);
         _graph = this.FindControl<GraphView>("Graph")!;
-        _inspector = this.FindControl<Decorator>("Inspector")!;
         var zoom = this.FindControl<TextBlock>("ZoomText")!;
         var bar = this.FindControl<Border>("LinkBar")!;
         _graph.ZoomChanged += () => zoom.Text = FormattableString.Invariant($"{Math.Round(_graph.Zoom * 100)}%");
@@ -39,7 +29,6 @@ public sealed partial class DialogueGraphView : UserControl
         {
             _model?.Select(id);
             _graph.Selected = _model?.SelectedId;
-            Inspect();
         };
         _graph.LinkRequested += request =>
             Edit(model =>
@@ -70,12 +59,6 @@ public sealed partial class DialogueGraphView : UserControl
     }
 
     /// <summary>The form of one line, shown for the selected node.</summary>
-    public IDataTemplate? InspectorTemplate
-    {
-        get => GetValue(InspectorTemplateProperty);
-        set => SetValue(InspectorTemplateProperty, value);
-    }
-
     private void Watch()
     {
         _model?.Changed -= OnChanged;
@@ -108,36 +91,18 @@ public sealed partial class DialogueGraphView : UserControl
         _queued = false;
         if (_model is not { } model)
         {
-            _inspected = null;
-            _inspector.Child = null;
             return;
         }
 
         var nodes = model.Build();
         _graph.Show(nodes, model.Places);
         _graph.Selected = model.SelectedId;
-        Inspect();
         if (_shown != model.Dialogue)
         {
             _shown = model.Dialogue;
             _graph.Disarm();
             _graph.Home();
         }
-    }
-
-    // A new form for each line: a reused one would write the old line's choices into the new one.
-    private void Inspect()
-    {
-        var row = _model?.Selected;
-        if (ReferenceEquals(row, _inspected))
-        {
-            return;
-        }
-
-        _inspected = row;
-        _inspector.Child = row is null
-            ? null
-            : new ContentControl { Content = row, ContentTemplate = InspectorTemplate };
     }
 
     private void Edit(Action<DialogueGraph> edit)
@@ -203,11 +168,4 @@ public sealed partial class DialogueGraphView : UserControl
     }
 
     private void OnCancelLink(object? sender, RoutedEventArgs e) => _graph.Disarm();
-
-    private void OnCloseInspector(object? sender, RoutedEventArgs e)
-    {
-        _model?.Select(null);
-        _graph.Selected = null;
-        Inspect();
-    }
 }

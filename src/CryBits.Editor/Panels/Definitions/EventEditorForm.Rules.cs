@@ -91,27 +91,6 @@ public sealed partial class EventEditorForm
     /// <summary>The builder of the effects of the selected command.</summary>
     internal ListFieldViewModel EffectsField { get; }
 
-    // The shared list builder, so that rules are added and edited as everywhere else.
-    private static ListFieldViewModel RuleList(
-        string label,
-        Func<IReadOnlyList<PropertyGridListColumn>> columns,
-        Func<PropertyGridListValue> read,
-        Action<PropertyGridListValue> write
-    )
-    {
-        var binding = new FieldBinding
-        {
-            Name = label,
-            Label = label,
-            ValueType = typeof(PropertyGridListValue),
-            Columns = columns,
-            Read = () => read(),
-            Write = value => write((PropertyGridListValue)value!),
-        };
-        var context = new FieldContext(static () => null, new Dictionary<string, TableStyle>());
-        return new ListFieldViewModel(binding, context) { IsBare = true };
-    }
-
     // Called once the draft and the selection are known, and after every change.
     private void ShowRules()
     {

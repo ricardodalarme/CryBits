@@ -33,40 +33,29 @@ internal sealed class ListFieldViewModel : FieldViewModel
         }
 
         AddCommand = new RelayCommand(() => Add(null));
-        if (Columns is [{ Options: { } options }, ..] && options.OfType<RuleKindChoice>().Any())
-        {
-            AddMenu = new AddMenuViewModel(
-                "Add",
-                AddName,
-                options
-                    .OfType<RuleKindChoice>()
-                    .Where(static kind => kind.Type is not null)
-                    .Select(kind => (RuleGroups.Of(kind.Type!), kind.Name, (Action)(() => Add(kind))))
-            );
-        }
-        else if (Columns is [{ ValueType: var type }, ..] && type == typeof(CutsceneStepKind))
-        {
-            AddMenu = new AddMenuViewModel(
-                "Add step",
-                AddName,
-                Enum.GetValues<CutsceneStepKind>()
-                    .Select(kind =>
-                        (
-                            RuleGroups.OfStep(kind),
-                            DefinitionFormSchema.Humanize(kind.ToString()),
-                            (Action)(() => Add(kind))
-                        )
-                    )
-            );
-        }
     }
 
     /// <summary>What can be added, for lists whose rows are of many kinds.</summary>
-    public AddMenuViewModel? AddMenu { get; }
+    public AddMenuViewModel? AddMenu
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    }
 
-    public bool HasAddMenu => AddMenu is not null;
+    public bool HasAddMenu => AddMenu is not null && !AddElsewhere;
 
-    public bool HasAddButton => AddMenu is null;
+    /// <summary>Whether another view shows the add menu of this list.</summary>
+    public bool AddElsewhere
+    {
+        get;
+        set
+        {
+            SetProperty(ref field, value);
+            OnPropertyChanged(nameof(HasAddMenu));
+        }
+    }
+
+    public bool HasAddButton => AddMenu is null && !AddElsewhere;
 
     private IReadOnlyList<PropertyGridListColumn> Columns => Binding.Columns!();
 
@@ -134,6 +123,17 @@ internal sealed class ListFieldViewModel : FieldViewModel
     private IEnumerable<PropertyGridListColumn> Shown =>
         Columns.Where(static column => column.ValueType != typeof(LocalizationKey));
 
+    // Rule lists read their columns from the draft, which can arrive after the list was made.
+    protected override void RefreshChoices()
+    {
+        if (AddMenu is null && BuildAddMenu() is { } menu)
+        {
+            AddMenu = menu;
+            OnPropertyChanged(nameof(HasAddMenu));
+            OnPropertyChanged(nameof(HasAddButton));
+        }
+    }
+
     public override void Flush()
     {
         foreach (var cell in Rows.SelectMany(static row => row.All).ToArray())
@@ -197,6 +197,39 @@ internal sealed class ListFieldViewModel : FieldViewModel
 
             Judge(row);
         }
+    }
+
+    private AddMenuViewModel? BuildAddMenu()
+    {
+        if (Columns is [{ Options: { } options }, ..] && options.OfType<RuleKindChoice>().Any())
+        {
+            return new AddMenuViewModel(
+                "Add",
+                AddName,
+                options
+                    .OfType<RuleKindChoice>()
+                    .Where(static kind => kind.Type is not null)
+                    .Select(kind => (RuleGroups.Of(kind.Type!), kind.Label, (Action)(() => Add(kind))))
+            );
+        }
+
+        if (Columns is [{ ValueType: var type }, ..] && type == typeof(CutsceneStepKind))
+        {
+            return new AddMenuViewModel(
+                "Add step",
+                AddName,
+                Enum.GetValues<CutsceneStepKind>()
+                    .Select(kind =>
+                        (
+                            RuleGroups.OfStep(kind),
+                            DefinitionFormSchema.Humanize(kind.ToString()),
+                            (Action)(() => Add(kind))
+                        )
+                    )
+            );
+        }
+
+        return null;
     }
 
     private void Add(object? kind)

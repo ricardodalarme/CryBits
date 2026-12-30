@@ -3,168 +3,77 @@
   xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:def="using:CryBits.Editor.Panels.Definitions"
-  xmlns:props="using:CryBits.Editor.Panels.Properties"
+  xmlns:kinds="using:CryBits.Editor.Panels.Definitions.Kinds"
+  xmlns:fields="using:CryBits.Editor.Panels.Definitions.Fields"
   x:DataType="def:DialogueNodeRow"
 >
-  <Border
-    Padding="10"
-    Margin="0,0,0,10"
-    CornerRadius="6"
-    BorderThickness="1"
-    BorderBrush="{DynamicResource NoxBorderBrush}"
-    Background="{DynamicResource NoxSurface2Brush}"
-  >
-    <StackPanel Spacing="6">
-      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-        <TextBlock Text="Node key" FontSize="11" VerticalAlignment="Center" />
-        <TextBox
-          Grid.Column="1"
-          AutomationProperties.Name="Node key"
-          Text="{Binding Key, Mode=TwoWay}"
-        />
-        <Button
-          Grid.Column="2"
-          Content="Remove node"
-          AutomationProperties.Name="Remove dialogue node"
-          Command="{Binding RemoveCommand}"
-        />
-      </Grid>
-      <TextBlock Text="What the NPC says" FontSize="11" />
+  <StackPanel Spacing="6" Margin="8">
+    <TextBlock Classes="caption" Text="Node key" />
+    <TextBox AutomationProperties.Name="Node key" Text="{Binding Key, Mode=TwoWay}" />
+    <TextBlock Classes="caption" Text="What the NPC says" />
+    <TextBox
+      AutomationProperties.Name="Node text"
+      Text="{Binding Text, Mode=TwoWay}"
+      TextWrapping="Wrap"
+    />
+    <Button
+      Content="Remove node"
+      AutomationProperties.Name="Remove dialogue node"
+      Command="{Binding RemoveCommand}"
+    />
+
+    <DockPanel>
+      <fields:ListAddView DockPanel.Dock="Right" DataContext="{Binding ConditionsField}" />
+      <TextBlock Classes="heading" VerticalAlignment="Center" Text="Shown only when" />
+    </DockPanel>
+    <Grid ColumnDefinitions="*,110,70" ColumnSpacing="6">
+      <ComboBox
+        HorizontalAlignment="Stretch"
+        AutomationProperties.Name="Node condition quest"
+        ItemsSource="{Binding QuestChoices}"
+        SelectedItem="{Binding ConditionQuest, Mode=TwoWay}"
+      />
+      <ComboBox
+        Grid.Column="1"
+        HorizontalAlignment="Stretch"
+        AutomationProperties.Name="Node condition state"
+        ItemsSource="{Binding QuestStates}"
+        SelectedItem="{Binding ConditionState, Mode=TwoWay}"
+      />
       <TextBox
-        AutomationProperties.Name="Node text"
-        Text="{Binding Text, Mode=TwoWay}"
-        TextWrapping="Wrap"
+        Grid.Column="2"
+        AutomationProperties.Name="Node condition min level"
+        Text="{Binding ConditionMinLevel, Mode=TwoWay}"
       />
-      <TextBlock Text="Starts only when" FontSize="11" />
-      <Grid ColumnDefinitions="*,120,110" ColumnSpacing="6">
-        <ComboBox
-          HorizontalAlignment="Stretch"
-          AutomationProperties.Name="Node condition quest"
-          ItemsSource="{Binding QuestChoices}"
-          SelectedItem="{Binding ConditionQuest, Mode=TwoWay}"
-        />
-        <ComboBox
-          Grid.Column="1"
-          HorizontalAlignment="Stretch"
-          AutomationProperties.Name="Node condition state"
-          ItemsSource="{Binding QuestStates}"
-          SelectedItem="{Binding ConditionState, Mode=TwoWay}"
-        />
-        <TextBox
-          Grid.Column="2"
-          AutomationProperties.Name="Node condition min level"
-          Text="{Binding ConditionMinLevel, Mode=TwoWay}"
-        />
-      </Grid>
+    </Grid>
+    <ContentControl Content="{Binding ConditionsField}" />
 
-      <props:RuleListView
-        Title="Start condition"
-        Columns="{Binding ConditionColumns}"
-        Value="{Binding Conditions}"
-      />
-
-      <TextBlock Text="Choices" FontWeight="SemiBold" FontSize="12" />
-      <ItemsControl ItemsSource="{Binding Choices}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="def:DialogueChoiceRow">
-            <Border
-              Padding="8"
-              Margin="0,4"
-              CornerRadius="4"
-              BorderThickness="1"
-              BorderBrush="{DynamicResource NoxBorderBrush}"
-              Background="{DynamicResource NoxSurface1Brush}"
-            >
-              <StackPanel Spacing="6">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                  <TextBox
-                    AutomationProperties.Name="Choice text"
-                    Text="{Binding Text, Mode=TwoWay}"
-                  />
-                  <Button
-                    Grid.Column="1"
-                    Content="Remove choice"
-                    AutomationProperties.Name="Remove dialogue choice"
-                    Command="{Binding RemoveCommand}"
-                  />
-                </Grid>
-                <TextBox
-                  AutomationProperties.Name="Choice locked text"
-                  PlaceholderText="Shown locked with this reason (empty hides it)"
-                  Text="{Binding LockedText, Mode=TwoWay}"
-                />
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
-                  <ComboBox
-                    HorizontalAlignment="Stretch"
-                    AutomationProperties.Name="Choice next node"
-                    ItemsSource="{Binding NextOptions}"
-                    SelectedItem="{Binding Next, Mode=TwoWay}"
-                  />
-                  <CheckBox
-                    Grid.Column="1"
-                    Content="Opens the shop"
-                    AutomationProperties.Name="Choice opens shop"
-                    IsChecked="{Binding OpensShop, Mode=TwoWay}"
-                  />
-                </Grid>
-                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
-                  <ComboBox
-                    HorizontalAlignment="Stretch"
-                    AutomationProperties.Name="Choice starts quest"
-                    ItemsSource="{Binding QuestChoices}"
-                    SelectedItem="{Binding StartsQuest, Mode=TwoWay}"
-                  />
-                  <ComboBox
-                    Grid.Column="1"
-                    HorizontalAlignment="Stretch"
-                    AutomationProperties.Name="Choice finishes quest"
-                    ItemsSource="{Binding QuestChoices}"
-                    SelectedItem="{Binding FinishesQuest, Mode=TwoWay}"
-                  />
-                  <Grid Grid.Column="2" ColumnDefinitions="Auto,*" ColumnSpacing="4">
-                    <TextBlock Text="If" FontSize="11" VerticalAlignment="Center" />
-                    <ComboBox
-                      Grid.Column="1"
-                      HorizontalAlignment="Stretch"
-                      AutomationProperties.Name="Choice condition state"
-                      ItemsSource="{Binding QuestStates}"
-                      SelectedItem="{Binding ConditionState, Mode=TwoWay}"
-                    />
-                  </Grid>
-                </Grid>
-                <Grid ColumnDefinitions="*,110" ColumnSpacing="6">
-                  <ComboBox
-                    HorizontalAlignment="Stretch"
-                    AutomationProperties.Name="Choice condition quest"
-                    ItemsSource="{Binding QuestChoices}"
-                    SelectedItem="{Binding ConditionQuest, Mode=TwoWay}"
-                  />
-                  <TextBox
-                    Grid.Column="1"
-                    AutomationProperties.Name="Choice condition min level"
-                    Text="{Binding ConditionMinLevel, Mode=TwoWay}"
-                  />
-                </Grid>
-                <props:RuleListView
-                  Title="Choice condition"
-                  Columns="{Binding ConditionColumns}"
-                  Value="{Binding Conditions}"
-                />
-                <props:RuleListView
-                  Title="Choice effect"
-                  Columns="{Binding EffectColumns}"
-                  Value="{Binding Effects}"
-                />
-              </StackPanel>
-            </Border>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
+    <DockPanel>
       <Button
-        Content="Add choice"
+        DockPanel.Dock="Right"
+        Content="+ Choice"
         AutomationProperties.Name="Add dialogue choice"
         Command="{Binding AddChoiceCommand}"
       />
-    </StackPanel>
-  </Border>
+      <TextBlock Classes="heading" VerticalAlignment="Center" Text="Choices" />
+    </DockPanel>
+    <ListBox
+      AutomationProperties.Name="Dialogue choices"
+      ItemsSource="{Binding Choices}"
+      SelectedItem="{Binding SelectedChoice, Mode=TwoWay}"
+    >
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="def:DialogueChoiceRow">
+          <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <ItemsControl ItemsSource="{Binding Chosen}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="def:DialogueChoiceRow">
+          <def:DialogueChoiceView />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
 </UserControl>

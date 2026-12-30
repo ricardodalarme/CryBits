@@ -65,6 +65,7 @@ internal sealed class CutsceneDefinitionEditor : FormDefinitionEditor
 
         _steps = steps;
         steps.OneAtATime = true;
+        steps.AddElsewhere = true;
         Preview.AddStep = steps.AddMenu;
         steps.PropertyChanged += (_, e) =>
         {

@@ -6,60 +6,6 @@ using Nox.Avalonia.Graph;
 
 namespace CryBits.Editor.Panels.Definitions;
 
-/// <summary>Which lines of a dialogue a conversation can ever say.</summary>
-public static class DialogueReach
-{
-    /// <summary>
-    /// The lines a conversation can start at: it takes the first whose conditions hold, so none after a
-    /// line without conditions.
-    /// </summary>
-    public static IEnumerable<DialogueNodeRow> Starts(IReadOnlyList<DialogueNodeRow> nodes)
-    {
-        foreach (var node in nodes)
-        {
-            yield return node;
-            if (!HasStartCondition(node))
-            {
-                yield break;
-            }
-        }
-    }
-
-    /// <summary>Whether the line is said only when something holds.</summary>
-    public static bool HasStartCondition(DialogueNodeRow node) =>
-        !node.ConditionQuest.IsNone || node.ConditionMinLevel > 0 || node.Conditions.Rows.Count > 0;
-
-    /// <summary>The lines no start and no chain of choices leads to.</summary>
-    public static IReadOnlySet<DialogueNodeRow> Unreachable(IReadOnlyList<DialogueNodeRow> nodes)
-    {
-        var byKey = new Dictionary<string, DialogueNodeRow>(StringComparer.Ordinal);
-        foreach (var node in nodes)
-        {
-            byKey.TryAdd(node.Key, node);
-        }
-
-        var rest = new HashSet<DialogueNodeRow>(nodes);
-        var open = new Stack<DialogueNodeRow>(Starts(nodes));
-        while (open.TryPop(out var node))
-        {
-            if (!rest.Remove(node))
-            {
-                continue;
-            }
-
-            foreach (var choice in node.Choices)
-            {
-                if (choice.Next.Id is { } key && byKey.TryGetValue(key, out var next))
-                {
-                    open.Push(next);
-                }
-            }
-        }
-
-        return rest;
-    }
-}
-
 /// <summary>
 /// The dialogue of the form as a graph: lines are nodes and choices are links. It holds no content of its
 /// own, so every change is an edit of the form.
@@ -97,12 +43,24 @@ public sealed class DialogueGraph : ViewModelBase
             if (SetProperty(ref _selected, value))
             {
                 OnPropertyChanged(nameof(HasSelection));
+                OnPropertyChanged(nameof(Inspected));
             }
         }
     }
 
     /// <summary>Whether a line is selected.</summary>
     public bool HasSelection => _selected is not null;
+
+    /// <summary>The selected line as a list, so that each line gets its own fields.</summary>
+    public IReadOnlyList<DialogueNodeRow> Inspected => _selected is null ? [] : [_selected];
+
+    /// <summary>Puts the selected line's fields away.</summary>
+    public RelayCommand CloseCommand =>
+        new(() =>
+        {
+            Select(null);
+            Changed?.Invoke(this, EventArgs.Empty);
+        });
 
     /// <summary>The node id of the selected line.</summary>
     public string? SelectedId { get; private set; }
@@ -208,6 +166,8 @@ public sealed class DialogueGraph : ViewModelBase
         if (opened)
         {
             _selected = null;
+            OnPropertyChanged(nameof(Inspected));
+            OnPropertyChanged(nameof(HasSelection));
             SelectedId = ids.Count > 0 ? ids[0] : null;
         }
 
@@ -278,6 +238,7 @@ public sealed class DialogueGraph : ViewModelBase
             Build();
             OnPropertyChanged(nameof(Selected));
             OnPropertyChanged(nameof(HasSelection));
+            OnPropertyChanged(nameof(Inspected));
         }
     }
 

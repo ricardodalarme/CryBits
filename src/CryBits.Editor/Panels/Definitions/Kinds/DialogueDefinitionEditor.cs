@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions.Dialogues;
 using CryBits.Content.Pipeline.Session;
+using CryBits.Editor.Panels.Definitions.Side;
 
 namespace CryBits.Editor.Panels.Definitions.Kinds;
 
@@ -11,12 +12,15 @@ internal sealed class DialogueDefinitionEditor : DefinitionEditor
     public DialogueDefinitionEditor(DefinitionEditorContext context)
         : base(ContentType.Of<DialogueDefinition>())
     {
-        Form = new DialogueEditorForm();
+        Form = new DialogueEditorForm(context.Dialogs);
         Graph = new DialogueGraph(Form, context.ProjectFolder);
         Form.EditStaged += OnEditStaged;
         Form.DiagnosticsChanged += OnStateChanged;
         Form.PropertyChanged += OnFormChanged;
+        _inspector = new DialogueInspectorViewModel(this, new UsedByPanelViewModel(context, Kind, () => Form.Id));
     }
+
+    private readonly DialogueInspectorViewModel _inspector;
 
     public DialogueEditorForm Form { get; }
 
@@ -29,6 +33,12 @@ internal sealed class DialogueDefinitionEditor : DefinitionEditor
     public override bool IsApplying => Form.IsApplying;
 
     public override object Body => this;
+
+    public override object Inspector => _inspector;
+
+    public override double InspectorWidth => 340;
+
+    public override void Refresh(ContentSnapshot draft) => _inspector.UsedBy.Refresh(Form.IsNew ? null : Form, draft);
 
     public override ImmutableArray<DefinitionFormIssue> Issues => Form.Issues;
 
@@ -84,6 +94,7 @@ internal sealed class DialogueDefinitionEditor : DefinitionEditor
         Form.EditStaged -= OnEditStaged;
         Form.DiagnosticsChanged -= OnStateChanged;
         Form.PropertyChanged -= OnFormChanged;
+        _inspector.UsedBy.Dispose();
         base.Dispose();
     }
 

@@ -11,7 +11,7 @@ internal sealed class EventDefinitionEditor : DefinitionEditor
     public EventDefinitionEditor(DefinitionEditorContext context)
         : base(ContentType.Of<EventDefinition>())
     {
-        Form = new EventEditorForm(context.AssetName);
+        Form = new EventEditorForm(context.AssetName, context.Dialogs);
         Form.EditStaged += OnEditStaged;
         _inspector = new EventInspectorViewModel(Form, new UsedByPanelViewModel(context, Kind, () => Form.Id));
     }
