@@ -144,7 +144,7 @@ public sealed class LocalizationEditorTests
         );
         Assert.Equal("pt-BR", module.SelectedLocale);
         Assert.Equal("score", module.SelectedEntry?.KeyText);
-        Assert.Contains("localization/pt-BR/score", shell.StatusMessage, StringComparison.Ordinal);
+        Assert.Equal("Opened Localization › score.", shell.StatusMessage);
     }
 
     [Fact]

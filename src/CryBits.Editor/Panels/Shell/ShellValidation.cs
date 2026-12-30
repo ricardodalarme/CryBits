@@ -335,7 +335,7 @@ public sealed class ShellValidation : ViewModelBase, IDisposable
             return;
         }
 
-        _shell.StatusMessage = FormattableString.Invariant($"Navigate to {path}.");
+        _shell.StatusMessage = FormattableString.Invariant($"Opened {item.Location}.");
     }
 
     /// <summary>A changed document as a dialog lists it.</summary>
