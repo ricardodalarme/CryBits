@@ -38,12 +38,12 @@ internal static class ItemPreview
     }
 
     // The kind of the effect and its numbers, as in "Heal 60".
-    private static string Sentence(Effect effect)
+    internal static string Sentence(Effect effect)
     {
         var type = effect.GetType();
         var name = DefinitionFormSchema.Humanize(type.Name.Replace("Effect", string.Empty, StringComparison.Ordinal));
         var numbers = type.GetProperties(BindingFlags.Instance | BindingFlags.Public)
-            .Where(static property => property.PropertyType == typeof(int))
+            .Where(static property => property.PropertyType == typeof(int) && property.Name != "ChancePercent")
             .Select(property => (int)property.GetValue(effect)!)
             .Where(static number => number != 0)
             .Select(static number => number.ToString(CultureInfo.InvariantCulture));

@@ -178,7 +178,8 @@ public sealed partial class DefinitionEditorViewModel : EditorModuleViewModel, I
     public string ListTitle => _kind.Title;
 
     /// <summary>The hint of the search box.</summary>
-    public string SearchHint => $"Search {_kind.Title.ToLowerInvariant()}";
+    public string SearchHint =>
+        $"Search {_kind.Title.ToLowerInvariant().Replace("npcs", "NPCs", StringComparison.Ordinal)}";
 
     /// <summary>The selected definition, or <see langword="null"/> when the author started a new one.</summary>
     public DefinitionListEntry? SelectedDefinition

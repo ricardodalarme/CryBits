@@ -1,5 +1,7 @@
 using CryBits.Content.Localization;
+using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
+using CryBits.Editor.Ui.Controls;
 
 namespace CryBits.Editor.Panels.Definitions.Fields;
 
@@ -30,8 +32,26 @@ internal sealed class ListFieldViewModel : FieldViewModel
             _rowColumns = [.. Shown.Select(static column => column.Name)];
         }
 
-        AddCommand = new RelayCommand(Add);
+        AddCommand = new RelayCommand(() => Add(null));
+        if (Columns is [{ Options: { } options }, ..] && options.OfType<RuleKindChoice>().Any())
+        {
+            AddMenu = new AddMenuViewModel(
+                "Add",
+                AddName,
+                options
+                    .OfType<RuleKindChoice>()
+                    .Where(static kind => kind.Type is not null)
+                    .Select(kind => (RuleGroups.Of(kind.Type!), kind.Name, (Action)(() => Add(kind))))
+            );
+        }
     }
+
+    /// <summary>What can be added, for lists whose rows are of many kinds.</summary>
+    public AddMenuViewModel? AddMenu { get; }
+
+    public bool HasAddMenu => AddMenu is not null;
+
+    public bool HasAddButton => AddMenu is null;
 
     private IReadOnlyList<PropertyGridListColumn> Columns => Binding.Columns!();
 
@@ -150,10 +170,15 @@ internal sealed class ListFieldViewModel : FieldViewModel
         }
     }
 
-    private void Add()
+    private void Add(object? kind)
     {
         var rows = Copy();
         rows.Add(new PropertyGridListRow([.. Columns.Select(static column => column.DefaultValue)]));
+        if (kind is not null)
+        {
+            rows[^1].Values[0] = kind;
+        }
+
         Commit(rows);
         SelectAt(Count - 1);
     }

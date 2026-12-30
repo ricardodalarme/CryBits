@@ -1,0 +1,22 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Definitions.Fields.ListAddView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:fields="using:CryBits.Editor.Panels.Definitions.Fields"
+  xmlns:controls="using:CryBits.Editor.Ui.Controls"
+  x:DataType="fields:ListFieldViewModel"
+>
+  <Panel>
+    <controls:AddMenuView
+      DataContext="{Binding AddMenu}"
+      IsVisible="{Binding $parent[Panel].((fields:ListFieldViewModel)DataContext).HasAddMenu}"
+    />
+    <Button
+      HorizontalAlignment="Left"
+      IsVisible="{Binding HasAddButton}"
+      AutomationProperties.Name="{Binding AddName}"
+      Command="{Binding AddCommand}"
+      Content="Add"
+    />
+  </Panel>
+</UserControl>

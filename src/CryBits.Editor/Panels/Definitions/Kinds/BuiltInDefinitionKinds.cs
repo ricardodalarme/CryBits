@@ -6,9 +6,7 @@ using CryBits.Content.Definitions.Dialogues;
 using CryBits.Content.Definitions.Events;
 using CryBits.Content.Definitions.Items;
 using CryBits.Content.Definitions.Npcs;
-using CryBits.Content.Definitions.Quests;
 using CryBits.Content.Definitions.Shops;
-using CryBits.Content.Definitions.Spells;
 using CryBits.Content.Definitions.Stats;
 using CryBits.Content.Definitions.Statuses;
 
@@ -44,7 +42,7 @@ internal static class BuiltInDefinitionKinds
         new(typeof(VitalDefinition), Combat),
         new(typeof(DamageTypeDefinition), Combat),
         new(typeof(StatusDefinition), Combat),
-        new(typeof(SpellDefinition), Combat),
+        SpellKind.Create(Combat),
         new(typeof(AreaDefinition), Combat),
         new(typeof(VisualEffectDefinition), Combat)
         {
@@ -55,7 +53,7 @@ internal static class BuiltInDefinitionKinds
         {
             Editor = static (context, _) => new DialogueDefinitionEditor(context),
         },
-        new(typeof(QuestDefinition), Story),
+        QuestKind.Create(Story),
         new(typeof(CutsceneDefinition), Story)
         {
             Editor = static (context, kind) => new CutsceneDefinitionEditor(context, kind),

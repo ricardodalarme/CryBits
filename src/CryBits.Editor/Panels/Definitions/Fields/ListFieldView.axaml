@@ -124,11 +124,12 @@
       <TextBlock Classes="caption" Text="{Binding DetailTitle}" />
       <fields:CellsView DataContext="{Binding SelectedRow}" />
     </StackPanel>
-    <Button
-      HorizontalAlignment="Left"
-      AutomationProperties.Name="{Binding AddName}"
-      Command="{Binding AddCommand}"
-      Content="Add"
-    />
+    <ContentControl IsVisible="{Binding !IsBare}" Content="{Binding}">
+      <ContentControl.ContentTemplate>
+        <DataTemplate x:DataType="fields:ListFieldViewModel">
+          <fields:ListAddView />
+        </DataTemplate>
+      </ContentControl.ContentTemplate>
+    </ContentControl>
   </StackPanel>
 </UserControl>

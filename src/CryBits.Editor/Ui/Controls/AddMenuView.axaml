@@ -1,0 +1,52 @@
+<UserControl
+  x:Class="CryBits.Editor.Ui.Controls.AddMenuView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:controls="using:CryBits.Editor.Ui.Controls"
+  x:DataType="controls:AddMenuViewModel"
+>
+  <Button
+    HorizontalAlignment="Left"
+    Content="{Binding Text}"
+    AutomationProperties.Name="{Binding Name}"
+  >
+    <Button.Flyout>
+      <Flyout Placement="BottomEdgeAlignedLeft">
+        <StackPanel Width="230" Spacing="6" x:DataType="controls:AddMenuViewModel">
+          <TextBox
+            PlaceholderText="Search"
+            AutomationProperties.Name="{Binding SearchName}"
+            Text="{Binding Search}"
+          />
+          <ScrollViewer MaxHeight="360">
+            <ItemsControl ItemsSource="{Binding Groups}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="controls:AddMenuGroup">
+                  <StackPanel>
+                    <TextBlock Margin="4,6,0,2" Classes="caption" Text="{Binding Title}" />
+                    <ItemsControl ItemsSource="{Binding Items}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="controls:AddMenuItem">
+                          <Button
+                            Theme="{DynamicResource NoxQuietButtonTheme}"
+                            Padding="16,2,8,2"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            controls:CloseFlyout.OnClick="True"
+                            AutomationProperties.Name="{Binding Name}"
+                            Command="{Binding Command}"
+                            Content="{Binding Label}"
+                          />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </StackPanel>
+      </Flyout>
+    </Button.Flyout>
+  </Button>
+</UserControl>

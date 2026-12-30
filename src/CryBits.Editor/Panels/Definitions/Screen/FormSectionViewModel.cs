@@ -29,6 +29,11 @@ internal sealed class FormSectionViewModel : ViewModelBase
 
     public string Title { get; }
 
+    /// <summary>The list whose add button sits in the header, when the section is that one list.</summary>
+    public ListFieldViewModel? HeaderList => Fields is [ListFieldViewModel list] ? list : null;
+
+    public bool HasHeaderList => HeaderList is not null;
+
     public IReadOnlyList<FieldViewModel> Fields { get; }
 
     public bool IsVisible => Fields.Any(static item => item.IsVisible);

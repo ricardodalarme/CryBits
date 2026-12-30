@@ -9,7 +9,14 @@
 >
   <StackPanel IsVisible="{Binding IsVisible}">
     <Border Classes="sectionHeader">
-      <TextBlock Classes="heading" Text="{Binding Title}" />
+      <DockPanel>
+        <fields:ListAddView
+          DockPanel.Dock="Right"
+          DataContext="{Binding HeaderList}"
+          IsVisible="{Binding $parent[DockPanel].((screen:FormSectionViewModel)DataContext).HasHeaderList}"
+        />
+        <TextBlock Classes="heading" VerticalAlignment="Center" Text="{Binding Title}" />
+      </DockPanel>
     </Border>
     <ItemsControl Margin="8,6" ItemsSource="{Binding Fields}">
       <ItemsControl.ItemTemplate>
