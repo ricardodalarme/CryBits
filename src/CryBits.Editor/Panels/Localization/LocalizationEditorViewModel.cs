@@ -318,10 +318,13 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
 
     private bool OpenLocale(string code)
     {
+        var existed = Locales.Find(code) is not null;
         _selectedLocale = code;
         _selectedKey = string.Empty;
         Refresh();
-        Status = $"Locale table {code} selected. Add an entry to stage it in the workspace.";
+        Status = existed
+            ? $"{code} is already in the list, and is now selected."
+            : $"Added {code}. It is saved with its first translation.";
         return true;
     }
 
