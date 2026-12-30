@@ -1,10 +1,9 @@
-using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Editor.Rendering;
+using CryBits.Editor.Panels.Previews;
 using CryBits.Rendering.Atmosphere;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Effects;
@@ -134,13 +133,13 @@ public static class EffectScene
         var to = new WorldPosition(from.X + (across * Apart * tile), from.Y + (down * Apart * tile));
         var back = Opposite(options.Facing);
 
-        var casterSprite = Sheet(content, classDefinition?.Sprite);
+        var casterSprite = PreviewStage.Sheet(content, classDefinition?.Sprite);
         var otherSprite = content
-            .Definitions.Npcs.Items.Select(npc => Sheet(content, npc.Sprite))
+            .Definitions.Npcs.Items.Select(npc => PreviewStage.Sheet(content, npc.Sprite))
             .FirstOrDefault(static sheet => sheet is not null)
             ?? casterSprite;
-        var casterAt = Anchors(from, casterSprite, pixel, options.Facing);
-        var otherAt = Anchors(to, otherSprite, pixel, back);
+        var casterAt = PreviewStage.Anchors(from, casterSprite, pixel, options.Facing);
+        var otherAt = PreviewStage.Anchors(to, otherSprite, pixel, back);
 
         // What the effect happens to, and who did it.
         var (subject, subjectAt) = options.OnSelf ? (Caster, casterAt) : (Other, otherAt);
@@ -233,27 +232,30 @@ public static class EffectScene
         var area = new RectF(view.X, view.Y, view.Width, view.Height);
         var builder = new DrawListBuilder();
         builder.Add(new SetCamera(camera));
-        AddGround(builder, view, options.Background);
+        PreviewStage.AddGround(builder, view, options.Background);
         if (map is not null)
         {
-            foreach (var entry in map.Definition.Chunks.All)
-            {
-                if (map.TryGetChunk(entry.Coord, out _))
-                {
-                    var chunk = maps!.GetChunk(map, content.Revision, entry.Coord);
-                    builder.AddRange(chunk.Ground);
-                    builder.AddRange(chunk.Fringe);
-                }
-            }
+            PreviewStage.AddMap(builder, content, map, maps!);
         }
 
         // Legs stop with the hit, as they do in the game.
         var stopped = Math.Min(milliseconds, options.OnSelf ? 0 : effect.HitStopMs);
         var clock = (ulong)((milliseconds - stopped) * TickRate.DefaultHertz / 1000);
-        AddCharacter(builder, content, classDefinition, casterSprite, from, options.Facing, clock, pixel, default, 0);
+        PreviewStage.AddCharacter(
+            builder,
+            content,
+            classDefinition,
+            casterSprite,
+            from,
+            options.Facing,
+            clock,
+            pixel,
+            default,
+            0
+        );
         if (!options.OnSelf)
         {
-            AddCharacter(
+            PreviewStage.AddCharacter(
                 builder,
                 content,
                 null,
@@ -299,126 +301,4 @@ public static class EffectScene
             Direction.Left => Direction.Right,
             _ => Direction.Left,
         };
-
-    private static AssetDescriptor? Sheet(ContentSnapshot content, AssetId? id) =>
-        id is { } wanted && content.Assets.TryGet(wanted, out var asset) && asset.SpriteSheet is not null
-            ? asset
-            : null;
-
-    private static VisualAnchors Anchors(WorldPosition feet, AssetDescriptor? sheet, int pixel, Direction facing) =>
-        VisualAnchors.Standing(feet, (sheet is null || sheet.PivotY <= 0 ? 24 : sheet.PivotY) * pixel) with
-        {
-            Angle = VisualAnchors.AngleOf(facing),
-        };
-
-    private static void AddGround(DrawListBuilder into, WorldBounds view, EffectBackground background)
-    {
-        var (one, two) = background switch
-        {
-            EffectBackground.Light => (new Rgba(214, 214, 208, 255), new Rgba(202, 202, 196, 255)),
-            EffectBackground.Dark => (new Rgba(38, 40, 48, 255), new Rgba(46, 48, 58, 255)),
-            _ => (new Rgba(92, 140, 72, 255), new Rgba(100, 150, 78, 255)),
-        };
-        var tile = WorldUnits.PerTile;
-        static int Floor(int value, int size) => (int)Math.Floor(value / (double)size);
-        for (var y = Floor(view.Y, tile); y * tile < view.Bottom; y++)
-        {
-            for (var x = Floor(view.X, tile); x * tile < view.Right; x++)
-            {
-                into.Add(
-                    new DrawQuad(
-                        new RectF(x * tile, y * tile, tile, tile),
-                        ((x + y) & 1) == 0 ? one : two,
-                        SceneLayers.Ground,
-                        0
-                    )
-                );
-            }
-        }
-    }
-
-    private static void AddCharacter(
-        DrawListBuilder into,
-        ContentSnapshot content,
-        ClassDefinition? dressed,
-        AssetDescriptor? body,
-        WorldPosition feet,
-        Direction facing,
-        ulong clock,
-        int pixel,
-        (int X, int Y) push,
-        byte flash
-    )
-    {
-        var (x, y) = (feet.X + push.X, feet.Y + push.Y);
-        if (body?.SpriteSheet is not { } sheet || !sheet.TryGetAnimation("idle", out var idle))
-        {
-            // A game without pictures yet still shows where the characters are.
-            into.Add(
-                new DrawQuad(
-                    new RectF(x - (8 * pixel), y - (24 * pixel), 16 * pixel, 24 * pixel),
-                    flash > 127 ? Rgba.White : new Rgba(150, 120, 100, 255),
-                    SceneLayers.Characters,
-                    y
-                )
-            );
-            return;
-        }
-
-        var direction = sheet.Directions switch
-        {
-            SpriteSheetDirections.Four => facing switch
-            {
-                Direction.Up => 0,
-                Direction.Right => 1,
-                Direction.Left => 3,
-                _ => 2,
-            },
-            SpriteSheetDirections.Eight => facing switch
-            {
-                Direction.Up => 0,
-                Direction.Right => 2,
-                Direction.Left => 6,
-                _ => 4,
-            },
-            _ => 0,
-        };
-        var layers = LayerPreview
-            .Dress(body.Id, dressed?.Looks.FirstOrDefault(), [])
-            .Select(layer =>
-                content.Assets.TryGet(layer.Sheet, out var asset) ? new PreviewLayer(null, asset, layer) : null
-            )
-            .OfType<PreviewLayer>()
-            .ToArray();
-        var elapsed = (ulong)SheetPreviewControl.Elapsed(body, idle!, (long)clock);
-
-        var order = 0;
-        foreach (
-            var placed in LayerPreview.Place(body, layers, "idle", direction, (asset, played, row) =>
-                CryBits.Rendering.Animation.CharacterAnimationPlayer.PictureAt(asset, played, row, elapsed)
-            )
-        )
-        {
-            var tint = placed.Layer.Layer.Tint;
-            var sprite = new DrawSprite(
-                placed.Layer.Asset.Id,
-                new RectF(
-                    x + ((placed.X - body.PivotX) * pixel),
-                    y + ((placed.Y - body.PivotY) * pixel),
-                    placed.Frame.Width * pixel,
-                    placed.Frame.Height * pixel
-                ),
-                new RectF(placed.Frame.X, placed.Frame.Y, placed.Frame.Width, placed.Frame.Height),
-                SceneLayers.Characters,
-                y + order++,
-                tint is { } colour ? new Rgba(colour.R, colour.G, colour.B, colour.A) : Rgba.White,
-                placed.Frame.Mirrored ? SpriteFlip.Horizontal : SpriteFlip.None
-            );
-            into.Add(sprite);
-            if (flash > 0)
-            {
-                into.Add(sprite with { Tint = new Rgba(255, 255, 255, flash), Additive = true });
-            }
-        }
-    }
 }

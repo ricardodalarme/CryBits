@@ -1,0 +1,18 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Previews.ScenePanelView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:previews="using:CryBits.Editor.Panels.Previews"
+  xmlns:rendering="using:CryBits.Editor.Rendering"
+  x:DataType="previews:ScenePanelViewModel"
+>
+  <StackPanel>
+    <Border Classes="paneHeader">
+      <TextBlock Classes="title" VerticalAlignment="Center" Text="{Binding Title}" />
+    </Border>
+    <Border ClipToBounds="True" Height="200">
+      <rendering:MapCanvasControl AutomationProperties.Name="{Binding Title}" Source="{Binding}" />
+    </Border>
+    <TextBlock Margin="8,4" Classes="caption" TextWrapping="Wrap" Text="{Binding Caption}" />
+  </StackPanel>
+</UserControl>

@@ -7,6 +7,7 @@
   xmlns:screen="using:CryBits.Editor.Panels.Definitions.Screen"
   xmlns:fields="using:CryBits.Editor.Panels.Definitions.Fields"
   xmlns:side="using:CryBits.Editor.Panels.Definitions.Side"
+  xmlns:previews="using:CryBits.Editor.Panels.Previews"
   xmlns:effects="using:CryBits.Editor.Panels.Effects"
   xmlns:scenes="using:CryBits.Editor.Panels.Cutscenes"
   xmlns:nox="using:Nox.Avalonia"
@@ -75,6 +76,9 @@
     </DataTemplate>
     <DataTemplate DataType="side:LootPanelViewModel">
       <side:LootPanelView />
+    </DataTemplate>
+    <DataTemplate DataType="previews:ScenePanelViewModel">
+      <previews:ScenePanelView />
     </DataTemplate>
     <DataTemplate DataType="effects:EffectPreviewViewModel">
       <effects:EffectPreviewView />

@@ -3,6 +3,7 @@ using CryBits.Editor.Panels.Definitions.Fields;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Definitions.Screen;
 using CryBits.Editor.Panels.Definitions.Side;
+using CryBits.Editor.Panels.Previews;
 
 namespace CryBits.Editor.Panels.Definitions.Kinds;
 
@@ -32,6 +33,7 @@ internal static class ItemKinds
                 new SectionLayout("Equipment bonuses", "Modifiers"),
                 new SectionLayout("Look when equipped", "Appearance", "Appearance.*")
             ),
+            Panels = static (context, _) => [new LookPanelViewModel(context.Images)],
             Subtitle = static (item, _) => DefinitionFormSchema.Humanize(((ItemDefinition)item).Kind.ToString()),
         };
 

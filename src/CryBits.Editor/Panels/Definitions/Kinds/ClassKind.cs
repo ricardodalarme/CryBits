@@ -1,6 +1,7 @@
 using CryBits.Content.Definitions;
 using CryBits.Editor.Panels.Definitions.Screen;
 using CryBits.Editor.Panels.Definitions.Side;
+using CryBits.Editor.Panels.Previews;
 
 namespace CryBits.Editor.Panels.Definitions.Kinds;
 
@@ -35,7 +36,7 @@ internal static class ClassKind
                 new SectionLayout("Experience table", "ExperienceTable"),
                 new SectionLayout("Looks offered", "Looks")
             ),
-            Panels = static (_, _) => [new ClassStatsPanelViewModel()],
+            Panels = static (context, _) => [new LookPanelViewModel(context.Images), new ClassStatsPanelViewModel()],
             Subtitle = static (hero, content) =>
                 ((ClassDefinition)hero) is { ParentClass: { } parent }
                     ? $"From {DefinitionNames.Find(content, Content.Catalogs.ContentType.Of<ClassDefinition>(), parent.Value)}"

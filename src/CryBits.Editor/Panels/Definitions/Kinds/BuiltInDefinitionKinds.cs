@@ -12,6 +12,7 @@ using CryBits.Content.Definitions.Stats;
 using CryBits.Content.Definitions.Statuses;
 using CryBits.Editor.Panels.Definitions.Screen;
 using CryBits.Editor.Panels.Definitions.Side;
+using CryBits.Editor.Panels.Previews;
 
 namespace CryBits.Editor.Panels.Definitions.Kinds;
 
@@ -67,7 +68,10 @@ internal static class BuiltInDefinitionKinds
         },
         new(typeof(VariableDefinition), Story),
         new(typeof(EventDefinition), Story) { Editor = static (context, _) => new EventDefinitionEditor(context) },
-        new(typeof(WeatherDefinition), World),
+        new(typeof(WeatherDefinition), World)
+        {
+            Panels = static (context, _) => [new WeatherPanelViewModel(context.Images)],
+        },
     ];
 
     private static DefinitionKind Previewed<T>(string group, Func<object, ContentSnapshot, Preview> read) =>
