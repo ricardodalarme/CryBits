@@ -11,7 +11,7 @@
       <DockPanel>
         <TextBox
           DockPanel.Dock="Right"
-          Width="180"
+          Width="140"
           VerticalAlignment="Center"
           PlaceholderText="Filter properties"
           AutomationProperties.Name="Filter properties"
@@ -27,8 +27,16 @@
           Source="{Binding Header.ImagePath, Converter={x:Static files:FileImageConverter.Instance}}"
         />
         <StackPanel VerticalAlignment="Center">
-          <TextBlock Classes="title" Text="{Binding Header.Title}" />
-          <TextBlock Classes="caption" Text="{Binding Header.Caption}" />
+          <TextBlock
+            Classes="title"
+            Text="{Binding Header.Title}"
+            TextTrimming="CharacterEllipsis"
+          />
+          <TextBlock
+            Classes="caption"
+            Text="{Binding Header.Caption}"
+            TextTrimming="CharacterEllipsis"
+          />
         </StackPanel>
       </DockPanel>
     </Border>
