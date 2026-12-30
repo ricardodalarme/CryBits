@@ -11,19 +11,6 @@
 >
   <Border Classes="bar tools">
     <DockPanel>
-      <StackPanel
-        DockPanel.Dock="Right"
-        Orientation="Horizontal"
-        Spacing="8"
-        Margin="0,0,12,0"
-        VerticalAlignment="Center"
-      >
-        <TextBlock VerticalAlignment="Center" Text="{Binding Checking.ProjectName}" />
-        <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding Checking.IsDirty}">
-          <nox:Badge Kind="Unsaved" VerticalAlignment="Center" />
-          <TextBlock Classes="caption" VerticalAlignment="Center" Text="unsaved" />
-        </StackPanel>
-      </StackPanel>
       <nox:Toolbar OverflowText="More">
         <Button
           Classes="quiet"
