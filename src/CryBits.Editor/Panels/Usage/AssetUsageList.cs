@@ -5,7 +5,7 @@ using CryBits.Editor.Panels.Definitions;
 
 namespace CryBits.Editor.Panels.Usage;
 
-/// <summary>One document that uses an asset.</summary>
+/// <summary>One document that uses something.</summary>
 /// <param name="Name">The name the author knows it by.</param>
 /// <param name="Kind">What it is, such as a map.</param>
 /// <param name="Open">Goes to the document.</param>
@@ -16,7 +16,7 @@ public sealed record UsageRow(string Name, string Kind, RelayCommand Open)
 }
 
 /// <summary>The documents of the draft that use one image or sound.</summary>
-public sealed class AssetUsageList : ViewModelBase
+public sealed class AssetUsageList : ViewModelBase, IUsageRows
 {
     private ContentSnapshot _draft = ContentSnapshot.Empty;
     private AssetUsageIndex _index = AssetUsageIndex.Build(ContentSnapshot.Empty);

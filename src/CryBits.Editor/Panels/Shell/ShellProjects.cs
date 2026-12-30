@@ -110,6 +110,7 @@ public sealed class ShellProjects : ViewModelBase
     {
         // What is typed but not written yet belongs to the save.
         _shell.DefinitionModule.Flush();
+        _shell.LocalizationModule.CommitTyped();
         var session = _shell.Session;
         var folder = Folder;
         if (session is null || folder is null)

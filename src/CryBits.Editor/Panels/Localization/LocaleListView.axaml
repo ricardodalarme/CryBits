@@ -1,0 +1,107 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Localization.LocaleListView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:loc="using:CryBits.Editor.Panels.Localization"
+  x:DataType="loc:LocalizationEditorViewModel"
+>
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel>
+      <nox:Pane Header="Locales">
+        <StackPanel Spacing="4">
+          <ListBox
+            Classes="flush"
+            AutomationProperties.Name="Locale list"
+            ItemsSource="{Binding Locales.Items}"
+            SelectedItem="{Binding SelectedLocaleItem}"
+          >
+            <ListBox.Styles>
+              <Style Selector="ListBoxItem" x:DataType="loc:LocaleItem">
+                <Setter Property="AutomationProperties.Name" Value="{Binding Code}" />
+              </Style>
+            </ListBox.Styles>
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="loc:LocaleItem">
+                <DockPanel>
+                  <nox:Badge
+                    DockPanel.Dock="Right"
+                    Kind="Success"
+                    Value="complete"
+                    VerticalAlignment="Center"
+                    IsVisible="{Binding IsComplete}"
+                  />
+                  <TextBlock
+                    DockPanel.Dock="Right"
+                    Classes="caption"
+                    VerticalAlignment="Center"
+                    Foreground="{DynamicResource NoxWarningBrush}"
+                    Text="{Binding MissingText}"
+                    IsVisible="{Binding HasMissing}"
+                  />
+                  <StackPanel>
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="caption" Text="{Binding Code}" />
+                  </StackPanel>
+                </DockPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <DockPanel Margin="8,0">
+            <Button
+              DockPanel.Dock="Right"
+              Margin="4,0,0,0"
+              Content="Add"
+              AutomationProperties.Name="Open locale"
+              Command="{Binding Locales.AddCommand}"
+            />
+            <TextBox
+              AutomationProperties.Name="New locale code"
+              PlaceholderText="Code, such as fr"
+              Text="{Binding Locales.NewCode}"
+            />
+          </DockPanel>
+          <TextBlock
+            Margin="8,0"
+            Classes="caption"
+            TextWrapping="Wrap"
+            Foreground="{DynamicResource NoxErrorBrush}"
+            Text="{Binding Locales.Error}"
+          />
+          <TextBlock
+            Margin="8,0,8,8"
+            Text="{Binding Locales.Fallback, StringFormat='Fallback: {0}'}"
+          />
+        </StackPanel>
+      </nox:Pane>
+      <nox:Pane Header="Checks">
+        <StackPanel>
+          <Button
+            Classes="flat"
+            HorizontalAlignment="Stretch"
+            HorizontalContentAlignment="Stretch"
+            AutomationProperties.Name="Show missing keys"
+            Command="{Binding Keys.ShowMissingCommand}"
+          >
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Right" Text="{Binding Keys.MissingCount}" />
+              <TextBlock Text="Missing keys" />
+            </DockPanel>
+          </Button>
+          <Button
+            Classes="flat"
+            HorizontalAlignment="Stretch"
+            HorizontalContentAlignment="Stretch"
+            AutomationProperties.Name="Show placeholder problems"
+            Command="{Binding Keys.ShowPlaceholdersCommand}"
+          >
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Right" Text="{Binding Keys.PlaceholderCount}" />
+              <TextBlock Text="Placeholders" />
+            </DockPanel>
+          </Button>
+        </StackPanel>
+      </nox:Pane>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

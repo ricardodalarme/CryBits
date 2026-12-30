@@ -3,9 +3,7 @@ using Avalonia.Markup.Xaml;
 
 namespace CryBits.Editor.Panels.Localization;
 
-/// <summary>
-/// The Localization module: locale tables, entry editing, preview, and validation.
-/// </summary>
+/// <summary>The Localization module: locales, keys and the selected entry.</summary>
 public sealed partial class LocalizationModuleView : UserControl
 {
     /// <summary>Creates the view.</summary>

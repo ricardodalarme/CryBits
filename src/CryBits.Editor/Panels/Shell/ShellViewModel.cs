@@ -90,6 +90,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
 
         _selectedModule = Modules[0];
         Navigator = new DocumentNavigator(Modules, module => SelectedModule = module);
+        LocalizationModule.Entry.OpenDocument = path => Navigator.Reveal(path);
         DefinitionModule.Navigator = path => Navigator.Reveal(path);
         TilesetModule.Usage.Used.OpenDocument = path => Navigator.Reveal(path);
         AssetsModule.Details.Used.OpenDocument = path => Navigator.Reveal(path);

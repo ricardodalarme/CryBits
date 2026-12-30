@@ -1,0 +1,125 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Localization.KeyTableView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:loc="using:CryBits.Editor.Panels.Localization"
+  x:DataType="loc:LocalizationEditorViewModel"
+>
+  <DockPanel>
+    <DockPanel DockPanel.Dock="Top" Margin="8">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+        <Button
+          Content="+ Key"
+          AutomationProperties.Name="New key"
+          Command="{Binding NewEntry.ToggleCommand}"
+        />
+        <Button
+          Content="Check placeholders"
+          AutomationProperties.Name="Check placeholders"
+          Command="{Binding Keys.ShowPlaceholdersCommand}"
+        />
+        <Button
+          Classes="accent"
+          Content="Save entry"
+          AutomationProperties.Name="Save entry"
+          Command="{Binding SaveEntryCommand}"
+        />
+      </StackPanel>
+      <ListBox
+        DockPanel.Dock="Right"
+        Classes="tabs"
+        Margin="4,0,8,0"
+        AutomationProperties.Name="Key filter"
+        ItemsSource="{Binding Keys.Filters}"
+        SelectedItem="{Binding Keys.Filter}"
+      >
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="loc:KeyFilter">
+            <TextBlock Text="{Binding Title}" />
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <TextBox
+        AutomationProperties.Name="Search keys and values"
+        PlaceholderText="Search keys and values"
+        Text="{Binding Keys.Search}"
+      />
+    </DockPanel>
+    <Grid
+      DockPanel.Dock="Top"
+      Margin="8,0,8,8"
+      ColumnDefinitions="*,2*,Auto"
+      ColumnSpacing="8"
+      IsVisible="{Binding NewEntry.IsOpen}"
+    >
+      <TextBox
+        AutomationProperties.Name="Key name"
+        PlaceholderText="Key"
+        Text="{Binding NewEntry.Key}"
+      />
+      <TextBox
+        Grid.Column="1"
+        AutomationProperties.Name="Key text"
+        PlaceholderText="Text"
+        Text="{Binding NewEntry.Value}"
+      />
+      <Button
+        Grid.Column="2"
+        Content="Add entry"
+        AutomationProperties.Name="Add entry"
+        Command="{Binding AddEntryCommand}"
+      />
+    </Grid>
+    <TextBlock
+      DockPanel.Dock="Bottom"
+      Classes="caption"
+      Margin="8,2"
+      TextWrapping="Wrap"
+      Text="{Binding Status}"
+    />
+    <Border DockPanel.Dock="Top" Classes="tableHeader">
+      <Grid ColumnDefinitions="220,*,100" ColumnSpacing="8">
+        <TextBlock Classes="caption" Text="Key" />
+        <TextBlock Classes="caption" Grid.Column="1" Text="{Binding Keys.ValueHeader}" />
+        <TextBlock Classes="caption" Grid.Column="2" Text="State" />
+      </Grid>
+    </Border>
+    <ListBox
+      Classes="flush"
+      AutomationProperties.Name="Key list"
+      ItemsSource="{Binding Keys.Rows}"
+      SelectedItem="{Binding Keys.Selected}"
+    >
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="loc:LocalizationEntryRow">
+          <Grid ColumnDefinitions="220,*,100" ColumnSpacing="8">
+            <TextBlock
+              FontFamily="monospace"
+              Text="{Binding KeyText}"
+              TextTrimming="CharacterEllipsis"
+            />
+            <TextBlock
+              Grid.Column="1"
+              Classes="value"
+              Classes.fallback="{Binding IsMissing}"
+              Text="{Binding DisplayValue}"
+              TextTrimming="CharacterEllipsis"
+              MaxLines="1"
+            />
+            <TextBlock
+              Grid.Column="2"
+              Foreground="{DynamicResource NoxWarningBrush}"
+              Text="{Binding State}"
+              IsVisible="{Binding HasState}"
+            />
+          </Grid>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+      <ListBox.Styles>
+        <Style Selector="TextBlock.value.fallback">
+          <Setter Property="Opacity" Value="0.6" />
+        </Style>
+      </ListBox.Styles>
+    </ListBox>
+  </DockPanel>
+</UserControl>

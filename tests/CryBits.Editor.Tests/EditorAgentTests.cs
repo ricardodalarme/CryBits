@@ -13,6 +13,36 @@ namespace CryBits.Editor.Tests;
 public sealed class EditorAgentTests
 {
     [Fact]
+    public Task A_typed_translation_is_staged_when_the_box_is_left() =>
+        AvaloniaTestHost.RunAsync(async () =>
+        {
+            var folder = StarterGameCopy.Create();
+            try
+            {
+                var ct = TestContext.Current.CancellationToken;
+                var dialogs = new EditorAgentDialogs();
+                using var provider = EditorComposition.Build(EditorTestData.Options(), dialogs);
+                var shell = provider.GetRequiredService<ShellViewModel>();
+                var window = provider.GetRequiredService<ShellWindow>();
+                window.Show();
+                AvaloniaTestHost.Pump();
+                var agent = new EditorAgent(window, shell, dialogs);
+                await agent.OpenAsync(folder, ct);
+                await agent.ChooseAsync("Modules", "Localization", ct);
+
+                await agent.TypeAsync("Changed", "Translation", commit: false, ct);
+                var left = await agent.ClickAsync("admin.ban.done", ct);
+
+                Assert.True(left.State.Dirty);
+                Assert.Contains(left.Controls, static c => c.Name == "Key list" && c.Value == "admin.ban.done");
+            }
+            finally
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        });
+
+    [Fact]
     public Task An_agent_fills_in_a_dialog_and_yes_cannot_accept_an_empty_one() =>
         AvaloniaTestHost.RunAsync(async () =>
         {

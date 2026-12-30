@@ -106,6 +106,8 @@ public sealed class EditorAgent
     public async Task<EditorSnapshot> ClickAsync(string name, CancellationToken ct = default)
     {
         var control = Resolve(name);
+        // The click may rebuild the list, and its rows are then reused for other entries.
+        var clicked = (control as ListBoxItem)?.DataContext;
         if (_headless)
         {
             var point = Center(control, name);
@@ -134,10 +136,11 @@ public sealed class EditorAgent
         if (
             control is ListBoxItem item
             && !item.IsSelected
+            && Equals(item.DataContext, clicked)
             && item.GetVisualAncestors().OfType<ListBox>().FirstOrDefault() is { } list
         )
         {
-            list.SelectedItem = item.DataContext;
+            list.SelectedItem = clicked;
         }
         else if (
             control is TabItem tab

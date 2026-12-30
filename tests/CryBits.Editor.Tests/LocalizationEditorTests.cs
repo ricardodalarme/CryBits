@@ -53,7 +53,7 @@ public sealed class LocalizationEditorTests
 
         module.SelectedLocale = "pt-BR";
         module.SelectedEntry = module.Entries.Single(row => row.Key.Equals(Greeting));
-        module.EntryValue = "Ola";
+        module.Entry.Value = "Ola";
         module.SaveEntry();
 
         var mismatch = Assert.Single(module.EditorDiagnostics, diagnostic =>
@@ -63,16 +63,16 @@ public sealed class LocalizationEditorTests
         Assert.Contains("missing {name}", mismatch.Message, StringComparison.Ordinal);
         Assert.Equal("localization/pt-BR/greeting", mismatch.Source);
         Assert.True(session.HasChanges);
-        Assert.Equal("Ola", module.EntryValue);
+        Assert.Equal("Ola", module.Entry.Value);
 
         session.Undo();
-        Assert.Equal("Ola {name}", module.EntryValue);
+        Assert.Equal("Ola {name}", module.Entry.Value);
         Assert.DoesNotContain(module.EditorDiagnostics, diagnostic =>
             diagnostic.Code == LocalizationDiagnosticCodes.PlaceholderMismatch
         );
 
         session.Redo();
-        Assert.Equal("Ola", module.EntryValue);
+        Assert.Equal("Ola", module.Entry.Value);
         Assert.Contains(module.EditorDiagnostics, diagnostic =>
             diagnostic.Code == LocalizationDiagnosticCodes.PlaceholderMismatch
         );
@@ -91,20 +91,20 @@ public sealed class LocalizationEditorTests
 
         Assert.False(module.SelectedEntry!.HasValue);
         Assert.True(module.SelectedEntry.HasFallback);
-        Assert.True(module.PreviewUsesFallback);
-        Assert.False(module.PreviewMissing);
-        Assert.Equal("en", module.PreviewSource);
-        Assert.Equal("Score: {0}", module.PreviewText);
+        Assert.True(module.Entry.PreviewUsesFallback);
+        Assert.False(module.Entry.PreviewMissing);
+        Assert.Equal("en", module.Entry.PreviewSource);
+        Assert.Equal("Score: {0}", module.Entry.PreviewText);
 
-        module.EntryValue = "Pontos: {0}";
+        module.Entry.Value = "Pontos: {0}";
         module.SaveEntry();
 
-        Assert.Equal("Pontos: {0}", module.PreviewText);
-        Assert.Equal("pt-BR", module.PreviewSource);
-        Assert.False(module.PreviewUsesFallback);
+        Assert.Equal("Pontos: {0}", module.Entry.PreviewText);
+        Assert.Equal("pt-BR", module.Entry.PreviewSource);
+        Assert.False(module.Entry.PreviewUsesFallback);
 
-        module.NewKey = "only.pt";
-        module.NewValue = "Somente";
+        module.NewEntry.Key = "only.pt";
+        module.NewEntry.Value = "Somente";
         module.AddEntry();
 
         var missingFallback = Assert.Single(module.EditorDiagnostics, diagnostic =>
@@ -114,9 +114,9 @@ public sealed class LocalizationEditorTests
         Assert.Equal("localization/en/only.pt", missingFallback.Source);
 
         module.SelectedLocale = "en";
-        module.PreviewKey = "only.pt";
-        Assert.True(module.PreviewMissing);
-        Assert.Equal("only.pt", module.PreviewText);
+        module.SelectedEntry = module.Entries.Single(row => row.KeyText == "only.pt");
+        Assert.True(module.Entry.PreviewMissing);
+        Assert.Equal("only.pt", module.Entry.PreviewText);
     }
 
     [Fact]
@@ -158,13 +158,13 @@ public sealed class LocalizationEditorTests
         var localization = Assert.IsType<LocalizationEditorViewModel>(
             shell.Modules.Single(static module => module.Id == "localization")
         );
-        localization.NewKey = "menu.play";
-        localization.NewValue = "Play";
+        localization.NewEntry.Key = "menu.play";
+        localization.NewEntry.Value = "Play";
         localization.AddEntry();
-        localization.NewLocaleCode = "pt-BR";
-        localization.AddLocale();
-        localization.NewKey = "menu.play";
-        localization.NewValue = "Jogar";
+        localization.Locales.NewCode = "pt-BR";
+        localization.Locales.Add();
+        localization.NewEntry.Key = "menu.play";
+        localization.NewEntry.Value = "Jogar";
         localization.AddEntry();
 
         Assert.True(shell.Checking.IsDirty);
@@ -203,12 +203,12 @@ public sealed class LocalizationEditorTests
         using var session = new ProjectSession(MultiLocaleBase(), gateway);
         using var module = new LocalizationEditorViewModel();
         module.AttachSession(session);
-        string[] before = [.. module.Locales];
+        string[] before = [.. module.Locales.Codes];
 
-        module.NewLocaleCode = code;
-        module.AddLocale();
+        module.Locales.NewCode = code;
+        module.Locales.Add();
 
-        Assert.Equal(before, module.Locales);
+        Assert.Equal(before, module.Locales.Codes);
         Assert.Equal("en", module.SelectedLocale);
     }
 
@@ -220,14 +220,14 @@ public sealed class LocalizationEditorTests
         using var module = new LocalizationEditorViewModel();
         module.AttachSession(session);
 
-        module.NewLocaleCode = "PT-br";
-        module.AddLocale();
+        module.Locales.NewCode = "PT-br";
+        module.Locales.Add();
         Assert.Equal("pt-BR", module.SelectedLocale);
 
-        module.NewLocaleCode = "zh-hant-tw";
-        module.AddLocale();
+        module.Locales.NewCode = "zh-hant-tw";
+        module.Locales.Add();
         Assert.Equal("zh-Hant-TW", module.SelectedLocale);
-        Assert.Equal(["en", "pt-BR", "zh-Hant-TW"], module.Locales);
+        Assert.Equal(["en", "pt-BR", "zh-Hant-TW"], module.Locales.Codes);
     }
 
     [Fact]
@@ -237,8 +237,8 @@ public sealed class LocalizationEditorTests
         using var session = new ProjectSession(MultiLocaleBase(), gateway);
         using var module = new LocalizationEditorViewModel();
         module.AttachSession(session);
-        module.NewKey = "temporary";
-        module.NewValue = "Soon gone";
+        module.NewEntry.Key = "temporary";
+        module.NewEntry.Value = "Soon gone";
         module.AddEntry();
         module.SelectedEntry = module.Entries.Single(row => row.KeyText == "temporary");
 
@@ -261,8 +261,8 @@ public sealed class LocalizationEditorTests
         module.SaveEntry();
 
         Assert.False(session.HasChanges);
-        Assert.True(module.PreviewUsesFallback);
-        Assert.Equal("Score: {0}", module.PreviewText);
+        Assert.True(module.Entry.PreviewUsesFallback);
+        Assert.Equal("Score: {0}", module.Entry.PreviewText);
     }
 
     [Fact]
@@ -272,13 +272,13 @@ public sealed class LocalizationEditorTests
         using var session = new ProjectSession(MultiLocaleBase(), gateway);
         using var module = new LocalizationEditorViewModel();
         module.AttachSession(session);
-        module.NewKey = "greeting";
-        module.NewValue = "Overwritten";
+        module.NewEntry.Key = "greeting";
+        module.NewEntry.Value = "Overwritten";
 
         module.AddEntry();
 
         Assert.False(session.HasChanges);
-        Assert.Equal("Overwritten", module.NewValue);
+        Assert.Equal("Overwritten", module.NewEntry.Value);
         Assert.Equal("Hello {name}", module.Entries.Single(row => row.Key.Equals(Greeting)).Value);
     }
 
@@ -290,18 +290,18 @@ public sealed class LocalizationEditorTests
         using var module = new LocalizationEditorViewModel();
         module.AttachSession(session);
         module.SelectedEntry = module.Entries.Single(row => row.Key.Equals(Greeting));
-        module.EntryValue = "Half typed";
+        module.Entry.Value = "Half typed";
 
         module.SelectedEntry = module.Entries.Single(row => row.Key.Equals(Score));
-        Assert.Equal("Score: {0}", module.EntryValue);
+        Assert.Equal("Score: {0}", module.Entry.Value);
         module.SelectedLocale = "pt-BR";
         module.SelectedLocale = "en";
-        module.NewKey = "unrelated";
-        module.NewValue = "Unrelated";
+        module.NewEntry.Key = "unrelated";
+        module.NewEntry.Value = "Unrelated";
         module.AddEntry();
         module.SelectedEntry = module.Entries.Single(row => row.Key.Equals(Greeting));
 
-        Assert.Equal("Half typed", module.EntryValue);
+        Assert.Equal("Half typed", module.Entry.Value);
     }
 
     [Fact]
@@ -312,14 +312,41 @@ public sealed class LocalizationEditorTests
         using var module = new LocalizationEditorViewModel();
         module.AttachSession(session);
         module.SelectedEntry = module.Entries.Single(row => row.Key.Equals(Greeting));
-        module.EntryValue = "Saved";
+        module.Entry.Value = "Saved";
         module.SaveEntry();
-        module.EntryValue = "Half typed";
+        module.Entry.Value = "Half typed";
 
         session.Undo();
 
-        Assert.Equal("Hello {name}", module.EntryValue);
+        Assert.Equal("Hello {name}", module.Entry.Value);
     }
+
+    [Fact]
+    public Task UsedBy_OpensTheDocumentThatShowsTheKey() =>
+        AvaloniaTestHost.RunAsync(async () =>
+        {
+            var game = StarterGameCopy.Create();
+            try
+            {
+                using var shell = new ShellViewModel(new FakeEditorDialogs(), EditorTestData.Options());
+                await shell.Projects.OpenProjectAsync(game, TestContext.Current.CancellationToken);
+                var module = shell.Modules.OfType<LocalizationEditorViewModel>().Single();
+                shell.SelectedModule = module;
+                module.SelectedEntry = module.Entries.First(entry =>
+                {
+                    module.SelectedEntry = entry;
+                    return module.Entry.Rows.Count > 0;
+                });
+
+                module.Entry.Rows[0].Open.Execute(null);
+
+                Assert.NotSame(module, shell.SelectedModule);
+            }
+            finally
+            {
+                Directory.Delete(game, recursive: true);
+            }
+        });
 
     private static ContentSnapshot MultiLocaleBase()
     {
