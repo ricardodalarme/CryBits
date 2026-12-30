@@ -20,7 +20,6 @@ public sealed class ChatClient : IClientModule
                             Subject = line.From.IsEmpty ? events.KeyOf(line.Sender) : line.From,
                             Channel = line.Channel,
                             Message = line.Message,
-                            Command = line.Command,
                             FromName = line.FromName,
                             ToName = line.ToName,
                         }

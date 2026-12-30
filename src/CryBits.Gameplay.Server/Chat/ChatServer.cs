@@ -1,7 +1,5 @@
 using CryBits.Core.Ids;
-using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Services;
-using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Simulation.Modules;
 
@@ -18,9 +16,6 @@ public sealed class ChatServer : IServerModule
             .AddSystem(services => new ChatSystem(
                 ZoneServiceLookup.Optional<IChatModerationQuery>(services),
                 ZoneServiceLookup.Optional<IChatRoutingQuery>(services),
-                ZoneServiceLookup.Optional<VariableStore>(services),
-                ZoneServiceLookup.Optional<PartyRegistry>(services),
-                ZoneServiceLookup.Optional<IGameDay>(services),
                 ZoneServiceLookup.Optional<ChatCooldownStore>(services)
             ))
             .SendEvent<ChatMessageEvent, ChatLine>(ShowChat);
@@ -35,7 +30,6 @@ public sealed class ChatServer : IServerModule
             fact.Channel,
             fact.Message.ToString(),
             fact.Tick,
-            fact.Command.ToString(),
             fact.From,
             fact.FromName.ToString(),
             fact.ToName.ToString()

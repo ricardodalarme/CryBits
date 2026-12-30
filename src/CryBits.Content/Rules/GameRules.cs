@@ -114,6 +114,23 @@ public readonly record struct GameRules(
         }
     }
 
+    /// <summary>The settings of the chat channels.</summary>
+    [AllowNull]
+    public ChatRules Chat
+    {
+        get => field ?? ChatRules.Default;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            if (!value.IsValid)
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "A chat rule is out of range.");
+            }
+
+            field = value == ChatRules.Default ? null : value;
+        }
+    }
+
     /// <summary>
     /// The baseline rules used by an empty content snapshot.
     /// </summary>

@@ -2,19 +2,16 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
-using CryBits.Gameplay.Server.Conditions;
 using CryBits.Gameplay.Server.Party;
-using CryBits.Gameplay.Server.Services;
-using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
@@ -76,7 +73,14 @@ namespace CryBits.Gameplay.Server.Chat;
 [System(
     Name = "rpg.chat",
     Phase = SystemPhase.Simulation,
-    Reads = [typeof(PlayerProfile), typeof(Position), typeof(VitalPools), typeof(Appearance), typeof(InventoryState)],
+    Reads = [
+        typeof(PlayerProfile),
+        typeof(Position),
+        typeof(VitalPools),
+        typeof(Appearance),
+        typeof(InventoryState),
+        typeof(ProgressionState),
+    ],
     RunsAfter = ["rpg.movement", "rpg.combat", "rpg.vitals_regen", "rpg.inventory", "rpg.equipment"],
     Cadence = 1
 )]
@@ -95,7 +99,6 @@ public sealed partial class ChatSystem : ISystem
     public const int MaxLinks = 3;
 
     private const string OfflineText = "ui.chat.refused.offline";
-    private const string ReadOnlyText = "ui.chat.refused.read_only";
     private const string ConditionText = "ui.chat.refused.condition";
     private const string NoPartyText = "ui.chat.refused.no_party";
     private const string NoTradeText = "ui.chat.refused.no_trade";
@@ -106,12 +109,9 @@ public sealed partial class ChatSystem : ISystem
     private const string TooLongText = "ui.chat.refused.too_long";
 
     private readonly Dictionary<
-        (EntityKey Sender, string Channel, EntityKey To),
+        (EntityKey Sender, ChatChannel Channel, EntityKey To),
         (string Line, int Times, long Tick)
     > _last = [];
-    private readonly VariableStore? _variables;
-    private readonly IPartyQuery? _parties;
-    private readonly IGameDay? _day;
     private readonly IChatModerationQuery? _moderation;
     private readonly IChatRoutingQuery? _routing;
     private readonly ChatCooldownStore? _cooldowns;
@@ -120,22 +120,13 @@ public sealed partial class ChatSystem : ISystem
     /// <summary>Initializes the chat system.</summary>
     /// <param name="moderation">The mute and ban seam, or <see langword="null"/> when none is attached.</param>
     /// <param name="routing">The party and trade audience seam, or <see langword="null"/> until W4-J.</param>
-    /// <param name="variables">The variables for channel conditions.</param>
-    /// <param name="parties">The parties, for channel conditions.</param>
-    /// <param name="day">The calendar, for channel conditions.</param>
     /// <param name="cooldowns">Where waits between lines are kept.</param>
     public ChatSystem(
         IChatModerationQuery? moderation = null,
         IChatRoutingQuery? routing = null,
-        VariableStore? variables = null,
-        IPartyQuery? parties = null,
-        IGameDay? day = null,
         ChatCooldownStore? cooldowns = null
     )
     {
-        _variables = variables;
-        _parties = parties;
-        _day = day;
         _moderation = moderation;
         _routing = routing;
         _cooldowns = cooldowns;
@@ -209,12 +200,11 @@ public sealed partial class ChatSystem : ISystem
         }
     }
 
-    // Finds the channel, checks its rules and tells whoever hears it. Refusals are told to the writer.
+    // Finds the channel, checks its settings and tells whoever hears it. Refusals are told to the writer.
     private bool Say(in SystemContext context, in PlayerCommand<SendChat> command, EntityKey sender, string line)
     {
         var world = context.World;
         var actor = command.Actor;
-        ChatChannelDefinition? channel = null;
         var kind = command.Command.Channel;
         var recipient = EntityKey.Empty;
         var recipientName = default(FixedString64);
@@ -233,9 +223,9 @@ public sealed partial class ChatSystem : ISystem
 
                 kind = ChatChannel.Private;
             }
-            else if (ChatChannelDefinition.Of(context.Content).FirstOrDefault(c => c.Command == word) is { } named)
+            else if (ChannelOf(word) is { } named)
             {
-                channel = named;
+                kind = named;
                 line = rest;
             }
             else
@@ -251,21 +241,6 @@ public sealed partial class ChatSystem : ISystem
             }
         }
 
-        if (kind != ChatChannel.Private)
-        {
-            // A command names the channel; otherwise the audience asked for picks the first such channel.
-            channel ??=
-                kind == ChatChannel.Local
-                    ? ChatChannelDefinition.Default(context.Content)
-                    : ChatChannelDefinition.Of(context.Content).FirstOrDefault(c => KindOf(c.Range) == kind);
-            if (channel is null || channel.ReadOnly)
-            {
-                return Refuse(context, command, ReadOnlyText);
-            }
-
-            kind = KindOf(channel.Range);
-        }
-
         line = line.Trim();
         if (line.Length == 0)
         {
@@ -273,21 +248,10 @@ public sealed partial class ChatSystem : ISystem
             return false;
         }
 
-        if (channel is not null && !channel.Conditions.IsEmpty)
+        var rules = context.Content.Rules.Chat.For(kind);
+        if (rules is { MinLevel: > 0 } && LevelOf(world, actor) < rules.MinLevel)
         {
-            var conditions = new ConditionContext(
-                world,
-                context.Content,
-                actor,
-                variables: _variables,
-                parties: _parties,
-                tick: context.Tick,
-                day: _day
-            );
-            if (!ConditionEvaluator.EvaluateAll(in conditions, channel.Conditions).Passed)
-            {
-                return Refuse(context, command, ConditionText);
-            }
+            return Refuse(context, command, ConditionText);
         }
 
         if (kind is ChatChannel.Party or ChatChannel.Trade && _routing is not null && !_routing.CanRoute(sender, kind))
@@ -295,14 +259,14 @@ public sealed partial class ChatSystem : ISystem
             return Refuse(context, command, kind == ChatChannel.Party ? NoPartyText : NoTradeText);
         }
 
-        if (channel?.AllowWebAddresses != true && HasWebAddress(line))
+        if (rules?.AllowWebAddresses != true && HasWebAddress(line))
         {
             return Refuse(context, command, WebAddressText);
         }
 
         var now = context.Tick.Tick.Value;
-        var waitKey = channel is { WaitSeconds: > 0 } ? channel.Command : null;
-        var wait = (long)(channel?.WaitSeconds ?? 0) * context.Tick.Rate.Hertz;
+        var waitKey = rules is { WaitSeconds: > 0 } ? kind.ToString() : null;
+        var wait = (long)(rules?.WaitSeconds ?? 0) * context.Tick.Rate.Hertz;
         if (waitKey is not null && _cooldowns is not null)
         {
             // Ticks start again with the server, so a time further off than the wait is from before.
@@ -321,7 +285,7 @@ public sealed partial class ChatSystem : ISystem
             return Refuse(context, command, TooLongText);
         }
 
-        if (IsRepeat((sender, channel?.Command ?? string.Empty, recipient), line, now, context.Tick.Rate.Hertz))
+        if (IsRepeat((sender, kind, recipient), line, now, context.Tick.Rate.Hertz))
         {
             return Refuse(context, command, RepeatText);
         }
@@ -341,7 +305,6 @@ public sealed partial class ChatSystem : ISystem
             message,
             context.Tick.Tick,
             recipient,
-            FixedString64.From(channel?.Command ?? string.Empty),
             sender,
             name,
             recipientName
@@ -366,15 +329,18 @@ public sealed partial class ChatSystem : ISystem
         return true;
     }
 
-    private static ChatChannel KindOf(ChatRange range) =>
-        range switch
+    private static ChatChannel? ChannelOf(string command) =>
+        command switch
         {
-            ChatRange.Map => ChatChannel.Map,
-            ChatRange.Server => ChatChannel.Global,
-            ChatRange.Party => ChatChannel.Party,
-            ChatRange.Trade => ChatChannel.Trade,
-            _ => ChatChannel.Local,
+            "say" => ChatChannel.Local,
+            "g" => ChatChannel.Global,
+            "p" => ChatChannel.Party,
+            "t" => ChatChannel.Trade,
+            _ => null,
         };
+
+    private static int LevelOf(World world, EntityHandle actor) =>
+        world.Has<ProgressionState>(actor) ? world.Read<ProgressionState>(actor).Level : 0;
 
     // A name can have spaces, so the longest start of the line that names a player wins.
     private bool TryTakeName(World world, string rest, out EntityKey player, out FixedString64 name, out string message)
@@ -483,7 +449,7 @@ public sealed partial class ChatSystem : ISystem
 
     // The same words to the same readers more than twice in a row, shortly after each other, are refused.
     // Kept by the zone only, so it is never saved.
-    private bool IsRepeat((EntityKey, string, EntityKey) to, string line, long now, int hertz)
+    private bool IsRepeat((EntityKey, ChatChannel, EntityKey) to, string line, long now, int hertz)
     {
         var times =
             _last.TryGetValue(to, out var last)

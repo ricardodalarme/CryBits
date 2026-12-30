@@ -359,7 +359,6 @@
     "ui.chat.named": "{0} citou você",
     "ui.chat.nobody_to_reply": "Ninguém escreveu para você ainda.",
     "ui.chat.refused.offline": "Ninguém com esse nome está online.",
-    "ui.chat.refused.read_only": "Esse canal é só para leitura.",
     "ui.chat.refused.condition": "Você ainda não pode escrever nesse canal.",
     "ui.chat.refused.no_party": "Você não está em um grupo.",
     "ui.chat.refused.no_trade": "Você não está trocando.",

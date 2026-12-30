@@ -161,7 +161,7 @@ public sealed partial class NoxThemeTests
             AvaloniaTestHost.Pump();
 
             var titles = DefinitionScreen.Kinds(module);
-            Assert.Equal(28, titles.Count);
+            Assert.Equal(27, titles.Count);
             var tree = DefinitionScreen.Named<ItemsControl>(view, "Definition kinds");
             var shown = tree.GetVisualDescendants()
                 .OfType<TextBlock>()

@@ -3,6 +3,7 @@
   xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:nox="using:Nox.Avalonia"
+  xmlns:controls="using:CryBits.Editor.Ui.Controls"
   xmlns:behaviors="using:CryBits.Editor.Ui.Behaviors"
   xmlns:properties="using:CryBits.Editor.Panels.Properties"
   xmlns:rules="using:CryBits.Editor.Panels.Rules"
@@ -52,6 +53,16 @@
           AutomationProperties.Name="{Binding Label}"
           ItemsSource="{Binding Choices}"
           SelectedItem="{Binding Selected, Mode=TwoWay}"
+        />
+      </Grid>
+    </DataTemplate>
+    <DataTemplate x:DataType="rules:ColorRuleField">
+      <Grid ColumnDefinitions="*,188" ColumnSpacing="6" Margin="0,2">
+        <TextBlock VerticalAlignment="Center" Text="{Binding Label}" TextWrapping="Wrap" />
+        <controls:EditorColorField
+          Grid.Column="1"
+          Label="{Binding Label}"
+          Value="{Binding Hex, Mode=TwoWay}"
         />
       </Grid>
     </DataTemplate>

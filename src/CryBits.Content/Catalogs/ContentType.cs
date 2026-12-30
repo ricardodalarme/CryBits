@@ -64,7 +64,6 @@ public abstract class ContentType
         Engine<VisualEffectDefinition>(),
         Engine<BankDefinition>(),
         Engine<CutsceneDefinition>(),
-        Engine<ChatChannelDefinition>(),
         Engine<CraftingStationDefinition>(),
         Engine<ProfessionDefinition>(),
         Engine<RecipeDefinition>(),

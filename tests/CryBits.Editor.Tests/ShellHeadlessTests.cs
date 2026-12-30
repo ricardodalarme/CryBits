@@ -263,7 +263,6 @@ public sealed class ShellHeadlessTests
                             "Effects",
                             "Banks",
                             "Cutscenes",
-                            "Chat channels",
                             "Crafting places",
                             "Professions",
                             "Recipes",
@@ -297,7 +296,7 @@ public sealed class ShellHeadlessTests
             }
 
             DefinitionScreen.ChooseKind(view, module, "Staff roles");
-            Assert.Equal(26, module.SelectedKindIndex);
+            Assert.Equal(25, module.SelectedKindIndex);
             Assert.Equal(ContentType.Of<StaffRoleDefinition>(), module.SelectedKind);
             Assert.NotNull(module.CurrentGeneratedForm);
 

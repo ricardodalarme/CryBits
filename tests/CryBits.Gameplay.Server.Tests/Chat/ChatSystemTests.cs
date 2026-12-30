@@ -1,5 +1,6 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions.Items;
+using CryBits.Content.Rules;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
@@ -18,6 +19,7 @@ using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
@@ -248,7 +250,6 @@ public sealed class ChatSystemTests
 
         var message = Assert.Single(zone.Events<ChatMessageEvent>().ToArray());
         Assert.Equal(ChatChannel.Global, message.Channel);
-        Assert.Equal("g", message.Command.ToString());
         Assert.Equal("to everyone", message.Message.ToString());
     }
 
@@ -372,6 +373,35 @@ public sealed class ChatSystemTests
         );
     }
 
+    /// <summary>The rules set who may write a channel, how often and whether web addresses pass.</summary>
+    [Fact]
+    public void The_rules_of_a_channel_apply()
+    {
+        var chat = ChatRules.Default;
+        var rules = GameRules.Default with
+        {
+            Chat = chat with { Global = chat.Global with { MinLevel = 5, WaitSeconds = 10, AllowWebAddresses = true } },
+        };
+        var zone = new ChatZone(null, null, rules: rules);
+        var newcomer = zone.AddPlayer(1, "Newcomer");
+        var veteran = zone.AddPlayer(2, "Veteran");
+        zone.World.Add(veteran, new ProgressionState(0, 5, 0, 0, 0, 0, 0, 0));
+
+        zone.Send(newcomer, 1, ChatChannel.Local, "/g hi");
+        zone.Send(veteran, 1, ChatChannel.Local, "/g see www.example.com");
+        zone.Send(veteran, 2, ChatChannel.Local, "/g again");
+        zone.Send(newcomer, 2, ChatChannel.Local, "hi all");
+        zone.Run();
+
+        Assert.Equal(
+            ["see www.example.com", "hi all"],
+            zone.Events<ChatMessageEvent>().ToArray().Select(static fact => fact.Message.ToString()!)
+        );
+        var rejections = zone.Events<CommandRejectedEvent>().ToArray();
+        Assert.Equal(RefusalText.From("ui.chat.refused.condition"), rejections[0].Text);
+        Assert.Equal(CommandRejectionReason.OnCooldown, rejections[1].Reason);
+    }
+
     /// <summary>A staff mark is joined before the chat name without splitting a UTF-8 sequence.</summary>
     [Fact]
     public void Staff_mark_precedes_the_chat_name()
@@ -426,26 +456,30 @@ internal sealed class ChatZone
     /// <param name="moderation">The moderation seam, or <see langword="null"/>.</param>
     /// <param name="routing">The routing seam, or <see langword="null"/>.</param>
     /// <param name="definitions">The definitions, or <see langword="null"/> for the usual ones.</param>
-    internal ChatZone(IChatModerationQuery? moderation, IChatRoutingQuery? routing, DefinitionSet? definitions = null)
+    /// <param name="rules">The rules, or <see langword="null"/> for the usual ones.</param>
+    internal ChatZone(
+        IChatModerationQuery? moderation,
+        IChatRoutingQuery? routing,
+        DefinitionSet? definitions = null,
+        GameRules? rules = null
+    )
     {
         var content = AiTestKit.NewContent();
-        Content = definitions is null
-            ? content
-            : new ContentSnapshot(
-                content.Revision,
-                content.SchemaVersion,
-                definitions,
-                content.Maps,
-                content.Assets,
-                content.Rules,
-                content.Localization
-            );
+        Content = new ContentSnapshot(
+            content.Revision,
+            content.SchemaVersion,
+            definitions ?? content.Definitions,
+            content.Maps,
+            content.Assets,
+            rules ?? content.Rules,
+            content.Localization
+        );
         World = AiTestKit.NewWorld();
         Spatial = new ZoneSpatialIndex();
         Boundary = new BuffersPhaseBoundary(World);
         Random = new ZoneRandomStreams(AiTestKit.WorldSeed, AiTestKit.Zone);
 
-        var descriptor = SystemDescriptor.FromInstance(new ChatSystem(moderation, routing));
+        var descriptor = SystemDescriptor.FromInstance(new ChatSystem(moderation, routing, new ChatCooldownStore()));
         SystemDescriptor[] descriptors =
         [
             SystemDescriptor.FromInstance(new MovementSystem()),

@@ -59,19 +59,6 @@ internal static class KindPreviews
         );
     }
 
-    public static Preview Channel(object definition, ContentSnapshot content)
-    {
-        var channel = (ChatChannelDefinition)definition;
-        var name = DefinitionLabel.For(channel.Id.Value, channel.Name, content.Localization);
-        List<PreviewLine> lines = [new($"[{name}] Player: Hello!", IsTitle: true)];
-        if (channel.Command.Length > 0)
-        {
-            lines.Add(new PreviewLine($"Typed as /{channel.Command}", IsDim: true));
-        }
-
-        return new Preview(lines, Swatch: Brush(channel.Color));
-    }
-
     public static Preview Shop(object definition, ContentSnapshot content)
     {
         var shop = (Content.Definitions.Shops.ShopDefinition)definition;

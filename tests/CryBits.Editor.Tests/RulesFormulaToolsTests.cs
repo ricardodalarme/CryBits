@@ -6,6 +6,7 @@ using CryBits.Content.Formulas;
 using CryBits.Editor.Panels.Agent;
 using CryBits.Editor.Panels.Rules;
 using CryBits.Editor.Panels.Shell;
+using CryBits.Editor.Ui.Controls;
 using CryBits.Editor.Ui.Dialogs;
 using CryBits.Editor.Workspace;
 using Microsoft.Extensions.DependencyInjection;
@@ -112,6 +113,18 @@ public sealed class RulesFormulaToolsTests : IDisposable
             Assert.True(OnScreen<LevelCurvesView>());
             Assert.False(OnScreen<DamageFormulaView>());
             Assert.False(OnScreen<FormulaTesterView>());
+
+            // The chat channels are set up here, colours included.
+            Show("Chat");
+            var color = (ColorRuleField)rules.Fields.Single(static field => field.Label == "Global: color");
+            var box = view.GetVisualDescendants()
+                .OfType<EditorColorField>()
+                .Single(static field => field.Label == "Global: color");
+            Assert.Equal("#FFC85A", box.Value);
+            box.Value = "#112233";
+            Assert.Equal("#112233", color.Hex);
+            shell.UndoCommand.Execute(null);
+            Assert.Equal("#FFC85A", color.Hex);
 
             Show("Death");
             Assert.False(OnScreen<LevelCurvesView>());

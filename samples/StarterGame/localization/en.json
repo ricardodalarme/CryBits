@@ -358,7 +358,6 @@
     "ui.chat.named": "{0} mentioned you",
     "ui.chat.nobody_to_reply": "Nobody has written to you yet.",
     "ui.chat.refused.offline": "Nobody of that name is online.",
-    "ui.chat.refused.read_only": "That channel is only for reading.",
     "ui.chat.refused.condition": "You cannot write in that channel yet.",
     "ui.chat.refused.no_party": "You are not in a party.",
     "ui.chat.refused.no_trade": "You are not trading.",

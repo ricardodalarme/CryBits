@@ -16,6 +16,7 @@ internal static class RuleCatalog
             Group(Levels, LevelFields.All, writer),
             Group("Death", DeathFields.All, writer),
             Group("Fair play", FairPlayFields.All, writer),
+            Group("Chat", ChatFields.All, writer),
             Group("Day and night", ClockFields.All, writer),
             Group("Screen", ScreenFields.All, writer),
             Group("Sizes", SizeFields.All, writer),

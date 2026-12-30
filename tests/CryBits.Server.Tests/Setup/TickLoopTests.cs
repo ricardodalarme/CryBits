@@ -331,7 +331,6 @@ public sealed class TickLoopTests
                 Gameplay.Shared.Chat.ChatChannel.Local,
                 "hello",
                 harness.CurrentTick,
-                string.Empty,
                 default,
                 string.Empty,
                 string.Empty

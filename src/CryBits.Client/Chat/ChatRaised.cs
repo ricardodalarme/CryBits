@@ -28,9 +28,6 @@ public sealed record ChatRaised : ClientEvent
     /// <summary>The chat text.</summary>
     public string? Message { get; init; }
 
-    /// <summary>The command word of a chat line's channel, or empty.</summary>
-    public string Command { get; init; } = string.Empty;
-
     /// <summary>The name of a chat line's writer as the server has it.</summary>
     public string FromName { get; init; } = string.Empty;
 

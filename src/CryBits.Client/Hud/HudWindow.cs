@@ -155,15 +155,16 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
         else
         {
             var mine = raised.Subject == Context.Player.Key;
-            var channel = ChatFormat.Channel(Context, raised);
-            var line = ChatFormat.Line(Context, raised, channel, message, mine);
+            var line = ChatFormat.Line(Context, raised, message, mine);
             var tab = raised.Channel == ChatChannel.Private ? ChatTab.Private : ChatTab.Talk;
             Context
                 .State<ChatLog>()
                 .Add(
                     tab,
                     line,
-                    raised.Channel == ChatChannel.Private ? ChatFormat.PrivateColor : channel?.Color ?? LookTint.White,
+                    raised.Channel == ChatChannel.Private
+                        ? ChatFormat.PrivateColor
+                        : Context.Content.Rules.Chat.For(raised.Channel)?.Color ?? LookTint.White,
                     [
                         .. ChatText
                             .Parts(raised.Message ?? string.Empty)

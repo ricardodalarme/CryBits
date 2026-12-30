@@ -24,7 +24,6 @@ namespace CryBits.Gameplay.Shared.Chat;
 /// The one player this fact is for: a private message's recipient, a party or trade member, or who a notice is
 /// about. Otherwise empty.
 /// </param>
-/// <param name="Command">The command word of the channel written to, or empty.</param>
 /// <param name="From">The durable identity of the writer, or empty for the server and characters.</param>
 /// <param name="FromName">The writer's name, for readers who do not see them.</param>
 /// <param name="ToName">The recipient's name of a private message.</param>
@@ -34,7 +33,6 @@ public readonly record struct ChatMessageEvent(
     FixedString256 Message,
     Tick Tick,
     EntityKey Target = default,
-    FixedString64 Command = default,
     EntityKey From = default,
     FixedString64 FromName = default,
     FixedString64 ToName = default

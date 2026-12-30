@@ -68,7 +68,6 @@ internal static class BuiltInDefinitionKinds
         new(typeof(VariableDefinition), Story),
         new(typeof(EventDefinition), Story) { Editor = static (context, _) => new EventDefinitionEditor(context) },
         new(typeof(WeatherDefinition), World),
-        Previewed<ChatChannelDefinition>(World, KindPreviews.Channel),
     ];
 
     private static DefinitionKind Previewed<T>(string group, Func<object, ContentSnapshot, Preview> read) =>

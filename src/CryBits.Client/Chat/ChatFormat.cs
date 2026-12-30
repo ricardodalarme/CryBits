@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using CryBits.Client.Screens;
-using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Definitions.Items;
 using CryBits.Core.Ids;
@@ -74,21 +73,16 @@ internal static class ChatFormat
         return text;
     }
 
-    public static ChatChannelDefinition? Channel(ScreenContext context, in ChatRaised raised)
-    {
-        var command = raised.Command;
-        return command.Length == 0
-            ? null
-            : ChatChannelDefinition.Of(context.Content).FirstOrDefault(c => c.Command == command);
-    }
+    private static string? ChannelName(ScreenContext context, ChatChannel channel) =>
+        channel switch
+        {
+            ChatChannel.Global => context.Texts.Local("ui.chat.channel.global", "Global"),
+            ChatChannel.Party => context.Texts.Local("ui.chat.channel.party", "Party"),
+            ChatChannel.Trade => context.Texts.Local("ui.chat.channel.trade", "Trade"),
+            _ => null,
+        };
 
-    public static string Line(
-        ScreenContext context,
-        in ChatRaised raised,
-        ChatChannelDefinition? channel,
-        string message,
-        bool mine
-    )
+    public static string Line(ScreenContext context, in ChatRaised raised, string message, bool mine)
     {
         var name = raised.FromName.Length > 0 ? raised.FromName : context.Names.Of(raised.Subject);
         string line;
@@ -104,9 +98,9 @@ internal static class ChatFormat
                 ? context.Texts.Format("ui.chat.you", "You: {0}", message)
                 : context.Texts.Format("ui.chat.other", "{0}: {1}", name, message);
             // The nearby channel needs no tag; every other one is named, so colour is not the only sign.
-            if (channel is { Range: not ChatRange.Near })
+            if (ChannelName(context, raised.Channel) is { } channel)
             {
-                line = "(" + context.Texts.Text(channel.Name) + ") " + line;
+                line = "(" + channel + ") " + line;
             }
         }
 
