@@ -160,72 +160,19 @@ public sealed partial class NoxThemeTests
             window.Show();
             AvaloniaTestHost.Pump();
 
-            var tabs = view.GetVisualDescendants()
-                .OfType<TabControl>()
-                .Single(control =>
-                    string.Equals(
-                        Avalonia.Automation.AutomationProperties.GetName(control),
-                        "Definition kinds",
-                        StringComparison.Ordinal
-                    )
-                );
-            Assert.Equal(28, tabs.ItemCount);
-            string[] headers =
-            [
-                .. tabs.Items.OfType<TabItem>().Select(static tab => tab.Header?.ToString() ?? string.Empty),
-            ];
-            Assert.Equal(["Staff roles", "Events"], headers[^2..]);
-            var tabsOrigin = tabs.TranslatePoint(default, view)!.Value;
-            foreach (var tab in tabs.Items.OfType<TabItem>())
-            {
-                Assert.True(tab.IsEffectivelyVisible, FormattableString.Invariant($"The {tab.Header} tab is hidden."));
-                Assert.True(
-                    tab.Bounds.Width > 0 && tab.Bounds.Height > 0,
-                    FormattableString.Invariant($"The {tab.Header} tab has no size.")
-                );
-                var origin = tab.TranslatePoint(default, view)!.Value;
-                Assert.True(
-                    origin.X >= tabsOrigin.X - 0.5,
-                    FormattableString.Invariant($"The {tab.Header} tab starts off the left edge at {origin.X}.")
-                );
-                Assert.True(
-                    origin.Y >= tabsOrigin.Y - 0.5,
-                    FormattableString.Invariant($"The {tab.Header} tab starts above the top edge at {origin.Y}.")
-                );
-                Assert.True(
-                    origin.X + tab.Bounds.Width <= tabsOrigin.X + tabs.Bounds.Width + 0.5,
-                    FormattableString.Invariant(
-                        $"The {tab.Header} tab is cut off on the right: ends at {origin.X + tab.Bounds.Width}, the tab strip ends at {tabsOrigin.X + tabs.Bounds.Width}."
-                    )
-                );
-                Assert.True(
-                    origin.Y + tab.Bounds.Height <= tabsOrigin.Y + tabs.Bounds.Height + 0.5,
-                    FormattableString.Invariant(
-                        $"The {tab.Header} tab is cut off at the bottom: ends at {origin.Y + tab.Bounds.Height}, the tab strip ends at {tabsOrigin.Y + tabs.Bounds.Height}."
-                    )
-                );
-                var header = tab.GetVisualDescendants()
-                    .OfType<TextBlock>()
-                    .First(block =>
-                        string.Equals(DisplayText(block), tab.Header?.ToString(), StringComparison.Ordinal)
-                    );
-                Assert.True(
-                    header.Bounds.Width + 0.5 >= header.DesiredSize.Width,
-                    FormattableString.Invariant($"The {tab.Header} tab header text is clipped.")
-                );
-            }
+            var titles = DefinitionScreen.Kinds(module);
+            Assert.Equal(28, titles.Count);
+            var tree = DefinitionScreen.Named<ItemsControl>(view, "Definition kinds");
+            var shown = tree.GetVisualDescendants()
+                .OfType<TextBlock>()
+                .Where(static block => block.IsEffectivelyVisible)
+                .Select(DisplayText)
+                .ToHashSet(StringComparer.Ordinal);
+            Assert.All(titles, title => Assert.Contains(title, shown));
 
-            var grid = view.GetVisualDescendants()
-                .OfType<Avalonia.PropertyGrid.Controls.PropertyGrid>()
-                .Single(control =>
-                    string.Equals(
-                        Avalonia.Automation.AutomationProperties.GetName(control),
-                        "Definition form",
-                        StringComparison.Ordinal
-                    )
-                );
+            var grid = DefinitionScreen.Named<ItemsControl>(view, "Definition form");
 
-            string[] longLabels = ["Changes look when equipped", "Attribute bonuses", "Potion experience"];
+            string[] longLabels = ["Changes look when equipped", "Equipment bonuses", "Potion experience"];
             foreach (var label in longLabels)
             {
                 var block = grid.GetVisualDescendants()

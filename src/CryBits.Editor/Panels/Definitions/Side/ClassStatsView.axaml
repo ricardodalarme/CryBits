@@ -1,0 +1,54 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Definitions.Side.ClassStatsView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:side="using:CryBits.Editor.Panels.Definitions.Side"
+  xmlns:files="using:CryBits.Editor.Ui.Controls"
+  x:DataType="side:ClassStatsPanelViewModel"
+>
+  <StackPanel>
+    <Border Classes="sectionHeader">
+      <TextBlock Classes="heading" Text="Stat example" />
+    </Border>
+    <Grid Margin="8,6" ColumnDefinitions="70,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
+      <TextBlock VerticalAlignment="Center" Text="Level" />
+      <NumericUpDown
+        Grid.Column="1"
+        Minimum="1"
+        Maximum="999"
+        FormatString="0"
+        AutomationProperties.Name="Example level"
+        Value="{Binding Level}"
+      />
+      <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="Weapon" />
+      <ComboBox
+        Grid.Row="1"
+        Grid.Column="1"
+        HorizontalAlignment="Stretch"
+        AutomationProperties.Name="Example weapon"
+        ItemsSource="{Binding Weapons}"
+        SelectedItem="{Binding Weapon}"
+      />
+      <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="Armor" />
+      <ComboBox
+        Grid.Row="2"
+        Grid.Column="1"
+        HorizontalAlignment="Stretch"
+        AutomationProperties.Name="Example armor"
+        ItemsSource="{Binding Armors}"
+        SelectedItem="{Binding Armor}"
+      />
+    </Grid>
+    <side:FactListView
+      Margin="8,4"
+      AutomationProperties.Name="Class stats"
+      ItemsSource="{Binding Facts}"
+    />
+    <TextBlock
+      Margin="8,0,8,8"
+      Classes="caption"
+      TextWrapping="Wrap"
+      Text="Computed from this class and the gear. Nothing is saved."
+    />
+  </StackPanel>
+</UserControl>

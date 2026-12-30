@@ -309,6 +309,12 @@ internal sealed class FakeEditorDialogs : IEditorDialogs
     /// <summary>The folder returned by <see cref="PickFolderAsync"/>.</summary>
     public string? Folder { get; set; }
 
+    /// <summary>The identity chosen in the next picker.</summary>
+    public string? Pick { get; set; }
+
+    /// <summary>What the last picker offered.</summary>
+    public IReadOnlyList<PickerItem> Offered { get; private set; } = [];
+
     /// <inheritdoc />
     public async Task<TResult> ShowAsync<TResult>(EditorDialog<TResult> dialog, CancellationToken ct = default)
     {
@@ -319,6 +325,11 @@ internal sealed class FakeEditorDialogs : IEditorDialogs
         }
 
         Confirmations.Add((dialog.Title, dialog.Summary));
+        if (dialog is PickerDialog shown)
+        {
+            Offered = shown.Items;
+        }
+
         switch (dialog)
         {
             case NewProjectDialog project when Folder is not null:
@@ -327,6 +338,10 @@ internal sealed class FakeEditorDialogs : IEditorDialogs
                 break;
             case OpenProjectDialog open when Folder is not null:
                 open.BrowseCommand.Execute(null);
+                break;
+            case PickerDialog picker when Pick is not null:
+                picker.Selected = picker.Items.Single(item => item.Id == Pick);
+                dialog.Choose(DialogResult.Primary);
                 break;
             default:
                 if (!ConfirmResult)

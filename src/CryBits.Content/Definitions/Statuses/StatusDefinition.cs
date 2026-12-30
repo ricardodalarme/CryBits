@@ -243,7 +243,8 @@ public sealed partial record StatusDefinition : Definition<StatusDefinition>
         "Icon",
         "Optional icon shown on the player HUD, target frame, and party list.",
         Group = "General",
-        Required = true
+        Required = true,
+        Asset = AssetFamily.Image
     )]
     public AssetId Icon { get; init; } = AssetId.Empty;
 

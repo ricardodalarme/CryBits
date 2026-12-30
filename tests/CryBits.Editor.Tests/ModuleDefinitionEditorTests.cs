@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.VisualTree;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Session;
@@ -17,41 +16,6 @@ namespace CryBits.Editor.Tests;
 /// </summary>
 public sealed class ModuleDefinitionEditorTests
 {
-    private static string DisplayText(TextBlock block) =>
-        !string.IsNullOrEmpty(block.Text)
-            ? block.Text
-            : string.Concat(
-                block.Inlines?.OfType<Avalonia.Controls.Documents.Run>().Select(static run => run.Text) ?? []
-            );
-
-    private static Control? FindCell(Control root, string displayName)
-    {
-        foreach (
-            var label in root.GetVisualDescendants()
-                .OfType<TextBlock>()
-                .Where(block => DisplayText(block) == displayName)
-        )
-        {
-            if (label.Parent is not Grid grid)
-            {
-                continue;
-            }
-
-            var row = Grid.GetRow(label);
-            var cell = grid
-                .Children.OfType<Control>()
-                .FirstOrDefault(child =>
-                    !ReferenceEquals(child, label) && Grid.GetRow(child) == row && Grid.GetColumn(child) == 1
-                );
-            if (cell is not null)
-            {
-                return cell;
-            }
-        }
-
-        return null;
-    }
-
     private static readonly ContentId<OreDefinition> CopperId = new(Guid.Parse("0198f2d4-6c1a-7b3e-9d20-5a1c2e3f4a5b"));
 
     private static readonly ContentId<OreDefinition> IronId = new(Guid.Parse("0198f2d4-6c1a-7b3e-9d20-5a1c2e3f4a5c"));
@@ -153,34 +117,14 @@ public sealed class ModuleDefinitionEditorTests
             window.Show();
             AvaloniaTestHost.Pump();
 
-            var tabs = view.GetVisualDescendants()
-                .OfType<TabControl>()
-                .Single(control => Avalonia.Automation.AutomationProperties.GetName(control) == "Definition kinds");
-            var headers = tabs.Items.OfType<TabItem>().Select(static tab => tab.Header?.ToString()).ToArray();
-            Assert.Contains("Ore", headers);
-            tabs.SelectedIndex = Array.IndexOf(headers, "Ore");
-            AvaloniaTestHost.Pump();
+            Assert.Contains("Ore", DefinitionScreen.Kinds(module));
+            DefinitionScreen.ChooseKind(view, module, "Ore");
             Assert.Equal("mygame.ore", module.SelectedKind.Name);
             Assert.Single(module.Definitions);
 
-            var grid = Assert.IsType<Avalonia.PropertyGrid.Controls.PropertyGrid>(
-                view.FindControl<Avalonia.PropertyGrid.Controls.PropertyGrid>("DefinitionPropertyGrid")
-            );
-            var label = grid.GetVisualDescendants()
-                .OfType<TextBlock>()
-                .FirstOrDefault(block => DisplayText(block) == "Experience");
-            Assert.NotNull(label);
-            Assert.True(label!.IsEffectivelyVisible);
-            var experience = FindCell(grid, "Experience") as NumericUpDown;
-            Assert.NotNull(experience);
-            experience!.Value = 33;
-            experience.RaiseEvent(
-                new Avalonia.Input.FocusChangedEventArgs(Avalonia.Input.InputElement.LostFocusEvent)
-                {
-                    OldFocusedElement = experience,
-                }
-            );
-            AvaloniaTestHost.Pump();
+            var experience = DefinitionScreen.Named<NumericUpDown>(view, "Experience");
+            experience.Value = 33;
+            DefinitionScreen.Leave(experience);
 
             Assert.True(session.TryGetDraftSnapshot(out var draft));
             Assert.Equal(33, draft!.Definitions.Get<OreDefinition>().Get(CopperId).Experience);

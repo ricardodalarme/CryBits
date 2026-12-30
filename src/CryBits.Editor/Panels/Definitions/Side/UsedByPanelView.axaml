@@ -1,0 +1,43 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Definitions.Side.UsedByPanelView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:side="using:CryBits.Editor.Panels.Definitions.Side"
+  xmlns:files="using:CryBits.Editor.Ui.Controls"
+  x:DataType="side:UsedByPanelViewModel"
+>
+  <StackPanel>
+    <Border Classes="sectionHeader">
+      <TextBlock Classes="heading" Text="Used by" />
+    </Border>
+    <ItemsControl Margin="8,4" AutomationProperties.Name="Used by" ItemsSource="{Binding Rows}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="side:UseRow">
+          <DockPanel Margin="0,2">
+            <TextBlock
+              DockPanel.Dock="Right"
+              Margin="8,0,0,0"
+              Classes="caption"
+              VerticalAlignment="Center"
+              Text="{Binding Kind}"
+            />
+            <Button
+              Classes="link"
+              HorizontalAlignment="Left"
+              AutomationProperties.Name="{Binding Name}"
+              Command="{Binding OpenCommand}"
+            >
+              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+            </Button>
+          </DockPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <TextBlock
+      Margin="8,0,8,8"
+      Classes="caption"
+      Text="Nothing uses it."
+      IsVisible="{Binding !Rows.Count}"
+    />
+  </StackPanel>
+</UserControl>

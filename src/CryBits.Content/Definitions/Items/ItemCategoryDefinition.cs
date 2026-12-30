@@ -23,6 +23,7 @@ public sealed record ItemCategoryDefinition : Definition<ItemCategoryDefinition>
     } = string.Empty;
 
     /// <summary>The icon shown for the category, or <see langword="null"/> when it has none.</summary>
+    [Form(Asset = AssetFamily.Image)]
     public AssetId? Icon { get; init; }
 
     /// <summary>The parent category, or <see langword="null"/> for a root category.</summary>

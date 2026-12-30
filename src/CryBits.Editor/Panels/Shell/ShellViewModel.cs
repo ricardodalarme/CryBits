@@ -6,6 +6,7 @@ using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Animations;
 using CryBits.Editor.Panels.Assets;
 using CryBits.Editor.Panels.Definitions;
+using CryBits.Editor.Panels.Definitions.Kinds;
 using CryBits.Editor.Panels.Localization;
 using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Panels.Rules;
@@ -37,7 +38,13 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
     /// <param name="dialogs">The blocking interaction port.</param>
     /// <param name="options">The shell options.</param>
     /// <param name="play">The Play service, or <see langword="null"/> to create the real one.</param>
-    public ShellViewModel(IEditorDialogs dialogs, EditorShellOptions options, IEditorPlayService? play = null)
+    /// <param name="kinds">The definition kinds, or <see langword="null"/> for the built-in ones.</param>
+    public ShellViewModel(
+        IEditorDialogs dialogs,
+        EditorShellOptions options,
+        IEditorPlayService? play = null,
+        DefinitionKindCatalog? kinds = null
+    )
     {
         Dialogs = dialogs;
         Projects = new ShellProjects(this, dialogs, options, _images);
@@ -52,7 +59,8 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
             _images.NameOf,
             assetThumbnail: id => _images.FileOf(id),
             images: _images,
-            projectFolder: () => Projects.ProjectPath
+            projectFolder: () => Projects.ProjectPath,
+            kinds: kinds
         );
         TilesetModule = new TilesetEditorViewModel(_images);
         AnimationsModule = new AnimationsViewModel(_images) { ImportPictures = Assets.ImportPicturesAsync };
@@ -78,6 +86,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
 
         _selectedModule = Modules[0];
         Navigator = new DocumentNavigator(Modules, module => SelectedModule = module);
+        DefinitionModule.Navigator = path => Navigator.Reveal(path);
         Checking = new ShellValidation(this, options);
         Playing = new ShellPlay(this, options, play);
         Assistant = new ShellAssistant(this, dialogs);

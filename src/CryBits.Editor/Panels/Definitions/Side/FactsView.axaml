@@ -1,0 +1,26 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Definitions.Side.FactsView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:side="using:CryBits.Editor.Panels.Definitions.Side"
+  xmlns:files="using:CryBits.Editor.Ui.Controls"
+  x:DataType="side:FactsPanelViewModel"
+>
+  <StackPanel>
+    <Border Classes="sectionHeader">
+      <TextBlock Classes="heading" Text="{Binding Title}" />
+    </Border>
+    <side:FactListView
+      Margin="8,4"
+      AutomationProperties.Name="{Binding Title}"
+      ItemsSource="{Binding Facts}"
+    />
+    <TextBlock
+      Margin="8,0,8,8"
+      Classes="caption"
+      TextWrapping="Wrap"
+      Text="{Binding Note}"
+      IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}"
+    />
+  </StackPanel>
+</UserControl>

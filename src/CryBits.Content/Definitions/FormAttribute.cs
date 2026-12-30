@@ -33,6 +33,9 @@ public sealed class FormAttribute(string label = "", string help = "") : Attribu
     /// <summary>Whether an asset or map must be chosen although the record accepts none.</summary>
     public bool Required { get; set; }
 
+    /// <summary>Which files an asset member takes.</summary>
+    public AssetFamily Asset { get; set; }
+
     /// <summary>Whether spaces around typed text are removed.</summary>
     public bool Trim { get; set; }
 

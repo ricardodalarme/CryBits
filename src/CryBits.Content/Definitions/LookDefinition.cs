@@ -73,6 +73,7 @@ public sealed record LookLayer
     public required LookLayerRole Role { get; init; }
 
     /// <summary>The sprite sheet asset drawn by the layer.</summary>
+    [Form(Asset = AssetFamily.Image)]
     public required AssetId Sheet { get; init; }
 
     /// <summary>The colour multiplied into the layer, or <see langword="null"/> for no tint.</summary>

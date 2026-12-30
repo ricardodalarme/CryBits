@@ -16,6 +16,7 @@ public sealed record WeatherDefinition : Definition<WeatherDefinition>
 
     /// <summary>The picture of one particle, or <see langword="null"/> for a flat drop of <see cref="Color"/>.</summary>
     [Description("The picture of one drop, flake or leaf. Leave it empty for a flat drop of the chosen colour.")]
+    [Form(Asset = AssetFamily.Image)]
     public AssetId? Picture { get; init; }
 
     /// <summary>The colour of a flat particle, and the tint of a picture.</summary>
@@ -65,6 +66,7 @@ public sealed record WeatherDefinition : Definition<WeatherDefinition>
     /// <summary>A picture that drifts over the map.</summary>
     [DisplayName("Fog picture")]
     [Description("A picture that drifts over the whole map while this weather lasts.")]
+    [Form(Asset = AssetFamily.Image)]
     public AssetId? FogPicture { get; init; }
 
     /// <summary>How much the fog hides, in percent.</summary>
@@ -81,9 +83,11 @@ public sealed record WeatherDefinition : Definition<WeatherDefinition>
 
     /// <summary>The sound that loops while this weather lasts.</summary>
     [Description("A sound that repeats while this weather lasts, such as rain.")]
+    [Form(Asset = AssetFamily.Audio)]
     public AssetId? Sound { get; init; }
 
     /// <summary>The sound after a lightning flash.</summary>
     [Description("The sound that follows each lightning flash.")]
+    [Form(Asset = AssetFamily.Audio)]
     public AssetId? Thunder { get; init; }
 }

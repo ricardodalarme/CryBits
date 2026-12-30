@@ -1,0 +1,31 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Definitions.Screen.FormSectionView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:screen="using:CryBits.Editor.Panels.Definitions.Screen"
+  xmlns:fields="using:CryBits.Editor.Panels.Definitions.Fields"
+  x:DataType="screen:FormSectionViewModel"
+>
+  <StackPanel IsVisible="{Binding IsVisible}">
+    <Border Classes="sectionHeader">
+      <TextBlock Classes="heading" Text="{Binding Title}" />
+    </Border>
+    <ItemsControl Margin="8,6" ItemsSource="{Binding Fields}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="fields:FieldViewModel">
+          <nox:FormRow
+            Margin="0,3"
+            IsVisible="{Binding IsVisible}"
+            Label="{Binding RowLabel}"
+            LabelWidth="{Binding LabelWidth}"
+            Error="{Binding Error}"
+            ToolTip.Tip="{Binding Help}"
+          >
+            <ContentControl Content="{Binding}" />
+          </nox:FormRow>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>

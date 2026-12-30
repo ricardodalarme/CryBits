@@ -324,6 +324,7 @@ internal static class RecordFields
             {
                 ReferenceKind = target.Kind,
                 ReferenceType = target.Type,
+                Assets = form?.Asset ?? default,
                 OptionalReference = nullable || emptiable,
                 IsRequired = !nullable && !emptiable,
             };
@@ -510,6 +511,7 @@ internal static class RecordFields
                     Kind = rowType.IsEnum ? DefinitionFieldKind.Enum : DefinitionFieldKind.Reference,
                     ReferenceKind = target?.Kind ?? DefinitionReferenceKind.None,
                     ReferenceType = target?.Type,
+                    Assets = form?.Asset ?? default,
                     Optional = false,
                     Getter = static row => row,
                     Setter = static (_, value) => value!,
@@ -625,6 +627,7 @@ internal static class RecordFields
                 Kind = DefinitionFieldKind.Reference,
                 ReferenceKind = target.Kind,
                 ReferenceType = target.Type,
+                Assets = form?.Asset ?? default,
             };
         }
 

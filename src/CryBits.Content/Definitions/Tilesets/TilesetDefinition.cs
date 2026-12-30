@@ -10,6 +10,7 @@ namespace CryBits.Content.Definitions.Tilesets;
 public sealed record TilesetDefinition : Definition<TilesetDefinition>
 {
     /// <summary>The asset that holds the tileset texture.</summary>
+    [Form(Asset = AssetFamily.Image)]
     public required AssetId Texture { get; init; }
 
     /// <summary>The width of one tile in pixels.</summary>

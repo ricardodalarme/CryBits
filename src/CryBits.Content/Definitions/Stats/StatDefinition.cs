@@ -40,6 +40,7 @@ public sealed record StatDefinition : Definition<StatDefinition>
     public LocalizationKey? ShortName { get; init; }
 
     /// <summary>The icon shown beside the stat, or <see langword="null"/> when it has none.</summary>
+    [Form(Asset = AssetFamily.Image)]
     public AssetId? Icon { get; init; }
 
     /// <summary>The smallest value the stat can hold.</summary>

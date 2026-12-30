@@ -1,11 +1,6 @@
-using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Documents;
-using Avalonia.Controls.Primitives;
 using Avalonia.Input;
-using Avalonia.Interactivity;
-using Avalonia.PropertyGrid.Controls;
 using Avalonia.VisualTree;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -22,6 +17,7 @@ using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Ui.Dialogs;
 using CryBits.Editor.Workspace;
 using Microsoft.Extensions.DependencyInjection;
+using Nox.Avalonia;
 
 namespace CryBits.Editor.Tests;
 
@@ -32,7 +28,7 @@ namespace CryBits.Editor.Tests;
 public sealed class DefinitionFormsTests
 {
     [Fact]
-    public Task GeneratedForm_EditsThroughThePropertyGridWithUndoKeyboardAndValidation() =>
+    public Task GeneratedForm_EditsThroughTheFormWithUndoKeyboardAndValidation() =>
         AvaloniaTestHost.RunAsync(() =>
         {
             var baseSnapshot = EditorTestData.DefinitionBase();
@@ -40,6 +36,8 @@ public sealed class DefinitionFormsTests
             using var module = new DefinitionEditorViewModel(assetName: id =>
                 id == EditorTestData.IconId ? "icon.png" : "tiles.png"
             );
+            var dialogs = new FakeEditorDialogs();
+            module.Dialogs = dialogs;
             module.AttachSession(session);
             module.SelectedKind = ContentType.Of<ItemDefinition>();
             var view = new DefinitionModuleView { DataContext = module };
@@ -52,27 +50,22 @@ public sealed class DefinitionFormsTests
             window.Show();
             AvaloniaTestHost.Pump();
 
-            var grid = Assert.IsType<PropertyGrid>(view.FindControl<PropertyGrid>("DefinitionPropertyGrid"));
-            Assert.NotNull(CellFor(grid, "Name"));
-            Assert.NotNull(CellFor(grid, "Icon"));
-            Assert.NotNull(CellFor(grid, "Kind"));
-            Assert.NotNull(CellFor(grid, "Price"));
-            Assert.NotNull(CellFor(grid, "Attribute bonuses"));
+            DefinitionScreen.Named<TextBox>(view, "Name");
+            DefinitionScreen.Named<Button>(view, "Icon: choose");
+            DefinitionScreen.Named<NumericUpDown>(view, "Price");
+            DefinitionScreen.Named<StackPanel>(view, "Attribute bonuses");
 
-            var name = Assert.IsType<TextBox>(CellFor(grid, "Name"));
-            name.Text = "Super Potion";
-            name.RaiseEvent(new FocusChangedEventArgs(InputElement.LostFocusEvent) { OldFocusedElement = name });
-            AvaloniaTestHost.Pump();
+            DefinitionScreen.Type(view, "Name", "Super Potion");
             Assert.True(session.TryGetDraftSnapshot(out var draft));
             var savedItem = draft!.Definitions.Items.Get(EditorTestData.ItemId);
             Assert.Equal("Super Potion", draft.Localization.Get(savedItem.Name));
 
             session.Undo();
             AvaloniaTestHost.Pump();
-            Assert.Equal("Potion", Assert.IsType<TextBox>(CellFor(grid, "Name")).Text);
+            Assert.Equal("Potion", DefinitionScreen.Named<TextBox>(view, "Name").Text);
 
             // Enter commits a typed value, so the form works with the keyboard.
-            var typed = Assert.IsType<TextBox>(CellFor(grid, "Name"));
+            var typed = DefinitionScreen.Named<TextBox>(view, "Name");
             typed.Text = "Typed Potion";
             typed.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
             AvaloniaTestHost.Pump();
@@ -84,62 +77,37 @@ public sealed class DefinitionFormsTests
             session.Undo();
             AvaloniaTestHost.Pump();
 
-            var price = Assert.IsAssignableFrom<NumericUpDown>(CellFor(grid, "Price"));
+            var price = DefinitionScreen.Named<NumericUpDown>(view, "Price");
             price.Value = 12;
-            price.RaiseEvent(new FocusChangedEventArgs(InputElement.LostFocusEvent) { OldFocusedElement = price });
-            AvaloniaTestHost.Pump();
+            DefinitionScreen.Leave(price);
             Assert.True(session.TryGetDraftSnapshot(out draft));
             Assert.Equal(12, draft!.Definitions.Items.Get(EditorTestData.ItemId).Price);
             session.Undo();
             AvaloniaTestHost.Pump();
-            Assert.Equal(5, Assert.IsAssignableFrom<NumericUpDown>(CellFor(grid, "Price")).Value);
+            Assert.Equal(5, DefinitionScreen.Named<NumericUpDown>(view, "Price").Value);
 
-            // A value below the field's minimum does not change the record and shows a field error.
-            var stack = Assert.IsAssignableFrom<NumericUpDown>(CellFor(grid, "Max stack"));
+            // A value below the field's minimum does not change the record.
+            var stack = DefinitionScreen.Named<NumericUpDown>(view, "Max stack");
             stack.Value = 0;
-            stack.RaiseEvent(new FocusChangedEventArgs(InputElement.LostFocusEvent) { OldFocusedElement = stack });
-            AvaloniaTestHost.Pump();
+            DefinitionScreen.Leave(stack);
             Assert.True(session.TryGetDraftSnapshot(out draft));
             Assert.Equal(10, draft!.Definitions.Items.Get(EditorTestData.ItemId).MaxStack);
-            Assert.NotEmpty(DataValidationErrors.GetErrors(stack) ?? []);
+            Assert.NotNull(stack.FindAncestorOfType<FormRow>()!.Error);
 
-            // A reference row uses the searchable picker.
-            var icon = Assert.IsType<ReferencePickerControl>(CellFor(grid, "Icon"));
-            var choose = icon.GetVisualDescendants()
-                .OfType<Button>()
-                .Single(static button => AutomationProperties.GetName(button) == "Icon: choose");
-            choose.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            AvaloniaTestHost.Pump();
-            var popup = icon.GetVisualDescendants().OfType<Popup>().Single();
-            var list = popup.Child!.GetVisualDescendants().OfType<ListBox>().Single();
-            Assert.Contains(list.ItemsSource!.Cast<ReferenceChoice>(), choice =>
-                choice.Id == EditorTestData.TextureId.Value.ToString("D") && choice.Label == "tiles.png"
-            );
-            list.SelectedItem = list.ItemsSource!.Cast<ReferenceChoice>()
-                .Single(choice => choice.Id == EditorTestData.TextureId.Value.ToString("D"));
-            AvaloniaTestHost.Pump();
+            // A reference row opens the searchable picker.
+            dialogs.Pick = EditorTestData.TextureId.Value.ToString("D");
+            DefinitionScreen.Press(view, "Icon: choose");
             Assert.True(session.TryGetDraftSnapshot(out draft));
             Assert.Equal(EditorTestData.TextureId, draft!.Definitions.Items.Get(EditorTestData.ItemId).Icon);
 
             // A list field adds a row and edits its cells.
-            var modifiersCell = CellFor(grid, "Attribute bonuses")!;
-            var addModifier = modifiersCell
-                .GetVisualDescendants()
-                .OfType<Button>()
-                .Single(static button => AutomationProperties.GetName(button) == "Add Attribute bonuses");
-            addModifier.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            AvaloniaTestHost.Pump();
+            DefinitionScreen.Press(view, "Add Attribute bonuses");
             Assert.True(session.TryGetDraftSnapshot(out draft));
             Assert.Equal(2, draft!.Definitions.Items.Get(EditorTestData.ItemId).Modifiers.Length);
 
-            modifiersCell = CellFor(grid, "Attribute bonuses")!;
-            var bonus = modifiersCell
-                .GetVisualDescendants()
-                .OfType<NumericUpDown>()
-                .Single(control => AutomationProperties.GetName(control) == "Attribute bonuses row 2 Bonus");
+            var bonus = DefinitionScreen.Named<NumericUpDown>(view, "Attribute bonuses row 2 Bonus");
             bonus.Value = 3;
-            bonus.RaiseEvent(new FocusChangedEventArgs(InputElement.LostFocusEvent) { OldFocusedElement = bonus });
-            AvaloniaTestHost.Pump();
+            DefinitionScreen.Leave(bonus);
             Assert.True(session.TryGetDraftSnapshot(out draft));
             Assert.Equal(3, draft!.Definitions.Items.Get(EditorTestData.ItemId).Modifiers[1].Amount);
 
@@ -155,6 +123,8 @@ public sealed class DefinitionFormsTests
             var baseSnapshot = EditorTestData.DefinitionBase();
             using var session = new ProjectSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
             using var module = new DefinitionEditorViewModel();
+            var dialogs = new FakeEditorDialogs();
+            module.Dialogs = dialogs;
             module.AttachSession(session);
             module.SelectedKind = ContentType.Of<DialogueDefinition>();
             module.StartNew();
@@ -221,51 +191,24 @@ public sealed class DefinitionFormsTests
             module.StartNew();
             var questId = module.Form<QuestDefinition>().Id;
             AvaloniaTestHost.Pump();
-            var grid = Assert.IsType<PropertyGrid>(view.FindControl<PropertyGrid>("DefinitionPropertyGrid"));
-            Assert.NotNull(CellFor(grid, "Name"));
-            Assert.NotNull(CellFor(grid, "Description"));
-            Assert.NotNull(CellFor(grid, "Objectives"));
-            Assert.NotNull(CellFor(grid, "Rewards"));
-            Assert.NotNull(CellFor(grid, "Experience"));
+            DefinitionScreen.Named<TextBox>(view, "Description");
+            DefinitionScreen.Named<StackPanel>(view, "Objectives");
+            DefinitionScreen.Named<StackPanel>(view, "Rewards");
+            DefinitionScreen.Named<NumericUpDown>(view, "Experience");
 
-            var questName = Assert.IsType<TextBox>(CellFor(grid, "Name"));
-            questName.Text = "Lost Ring";
-            questName.RaiseEvent(
-                new FocusChangedEventArgs(InputElement.LostFocusEvent) { OldFocusedElement = questName }
-            );
-            AvaloniaTestHost.Pump();
+            DefinitionScreen.Type(view, "Name", "Lost Ring");
             Assert.True(session.TryGetDraftSnapshot(out draft));
             var quest = draft!.Definitions.Get<QuestDefinition>().Get(new ContentId<QuestDefinition>(questId));
             Assert.Equal("Lost Ring", draft.Localization.Get(quest.Name));
 
-            var objectives = CellFor(grid, "Objectives")!;
-            var addObjective = objectives
-                .GetVisualDescendants()
-                .OfType<Button>()
-                .Single(button => AutomationProperties.GetName(button) == "Add Objectives");
-            addObjective.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            AvaloniaTestHost.Pump();
+            DefinitionScreen.Press(view, "Add Objectives");
             Assert.True(session.TryGetDraftSnapshot(out draft));
             Assert.Single(
                 draft!.Definitions.Get<QuestDefinition>().Get(new ContentId<QuestDefinition>(questId)).Objectives
             );
 
-            var picker = objectives
-                .GetVisualDescendants()
-                .OfType<ReferencePickerControl>()
-                .Single(control => AutomationProperties.GetName(control) == "Objectives row 1 Bring item");
-            var choose = picker
-                .GetVisualDescendants()
-                .OfType<Button>()
-                .Single(button => AutomationProperties.GetName(button) == "Objectives row 1 Bring item: choose");
-            choose.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            AvaloniaTestHost.Pump();
-            var popup = picker.GetVisualDescendants().OfType<Popup>().Single();
-            var items = popup.Child!.GetVisualDescendants().OfType<ListBox>().Single();
-            items.SelectedItem = items
-                .ItemsSource!.Cast<ReferenceChoice>()
-                .Single(choice => choice.Id == EditorTestData.ItemId.Value.ToString("D"));
-            AvaloniaTestHost.Pump();
+            dialogs.Pick = EditorTestData.ItemId.Value.ToString("D");
+            DefinitionScreen.Press(view, "Objectives row 1 Bring item: choose");
             Assert.True(session.TryGetDraftSnapshot(out draft));
             quest = draft!.Definitions.Get<QuestDefinition>().Get(new ContentId<QuestDefinition>(questId));
             Assert.Equal(EditorTestData.ItemId, quest.Objectives[0].Item);
@@ -392,37 +335,4 @@ public sealed class DefinitionFormsTests
                 Directory.Delete(game, recursive: true);
             }
         });
-
-    private static string DisplayText(TextBlock block) =>
-        !string.IsNullOrEmpty(block.Text)
-            ? block.Text
-            : string.Concat(block.Inlines?.OfType<Run>().Select(static run => run.Text) ?? []);
-
-    private static Control? CellFor(Visual root, string displayName)
-    {
-        foreach (
-            var label in root.GetVisualDescendants()
-                .OfType<TextBlock>()
-                .Where(block => !block.Classes.Contains("Header") && DisplayText(block) == displayName)
-        )
-        {
-            if (label.Parent is not Grid grid)
-            {
-                continue;
-            }
-
-            var row = Grid.GetRow(label);
-            var cell = grid
-                .Children.OfType<Control>()
-                .FirstOrDefault(child =>
-                    !ReferenceEquals(child, label) && Grid.GetRow(child) == row && Grid.GetColumn(child) == 1
-                );
-            if (cell is not null)
-            {
-                return cell;
-            }
-        }
-
-        return null;
-    }
 }

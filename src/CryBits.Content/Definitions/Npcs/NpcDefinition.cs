@@ -143,7 +143,7 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
     public int LeashTiles { get; init; }
 
     /// <summary>The asset used to render the NPC.</summary>
-    [Form("Sprite", "The sprite drawn for the NPC.", Group = "Appearance")]
+    [Form("Sprite", "The sprite drawn for the NPC.", Group = "Appearance", Asset = AssetFamily.Image)]
     public required AssetId Sprite { get; init; }
 
     /// <summary>The decision policy the NPC follows.</summary>

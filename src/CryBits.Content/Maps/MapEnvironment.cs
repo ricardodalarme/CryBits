@@ -14,7 +14,12 @@ namespace CryBits.Content.Maps;
 /// <param name="Weather">The weather of the map, or <see langword="null"/> for clear skies.</param>
 /// <param name="FogTexture">The fog overlay asset, or <see langword="null"/> when the map has no fog.</param>
 public readonly record struct MapEnvironment(
-    [property: Form("Music", "The music that plays while players are on this map.", Group = "Environment")]
+    [property: Form(
+        "Music",
+        "The music that plays while players are on this map.",
+        Group = "Environment",
+        Asset = AssetFamily.Audio
+    )]
         AssetId? Music,
     [property: Form(
         "Darkness",
@@ -26,7 +31,13 @@ public readonly record struct MapEnvironment(
         int Darkness,
     [property: Form("Weather", "The weather of this map. Make and change weathers in Definitions.", Group = "Sky")]
         ContentId<WeatherDefinition>? Weather,
-    [property: Form("Fog image", "The image drawn over this map as fog.", Group = "Environment")] AssetId? FogTexture
+    [property: Form(
+        "Fog image",
+        "The image drawn over this map as fog.",
+        Group = "Environment",
+        Asset = AssetFamily.Image
+    )]
+        AssetId? FogTexture
 )
 {
     /// <summary>The darkest a map can be.</summary>
@@ -78,11 +89,17 @@ public readonly record struct MapEnvironment(
     [Form(
         "Ambient sound",
         "A sound that repeats while players are on this map, such as wind or water.",
-        Group = "Sound"
+        Group = "Sound",
+        Asset = AssetFamily.Audio
     )]
     public AssetId? AmbientSound { get; init; }
 
     /// <summary>The sound of a step on this map, or <see langword="null"/> for the game's default.</summary>
-    [Form("Step sound", "The sound of a step on this map. Empty uses the game's step sound.", Group = "Sound")]
+    [Form(
+        "Step sound",
+        "The sound of a step on this map. Empty uses the game's step sound.",
+        Group = "Sound",
+        Asset = AssetFamily.Audio
+    )]
     public AssetId? StepSound { get; init; }
 }

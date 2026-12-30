@@ -127,7 +127,7 @@ public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
 
     /// <summary>The sound played with the effect.</summary>
     [Description("A sound that plays once with the effect.")]
-    [Form("Sound", "A sound that plays once with the effect.", Group = "Sound")]
+    [Form("Sound", "A sound that plays once with the effect.", Group = "Sound", Asset = AssetFamily.Audio)]
     public AssetId? Sound { get; init; }
 
     /// <summary>How long after the start the sound plays.</summary>
@@ -339,7 +339,7 @@ public sealed record VisualEffectParticles
     public const int MaxSize = 64;
 
     /// <summary>The picture of one piece, or <see langword="null"/> for a flat square.</summary>
-    [Form("Picture (empty: square)")]
+    [Form("Picture (empty: square)", Asset = AssetFamily.Image)]
     public AssetId? Picture { get; init; }
 
     /// <summary>
@@ -455,7 +455,7 @@ public sealed record VisualEffectPicture
     public const int MaxScalePercent = 800;
 
     /// <summary>The image holding the frames.</summary>
-    [Form("Image with the frames")]
+    [Form("Image with the frames", Asset = AssetFamily.Image)]
     public AssetId Picture { get; init; }
 
     /// <summary>How many frames across the image.</summary>

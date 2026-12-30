@@ -1,4 +1,5 @@
 using System.Reflection;
+using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Definitions.Dialogues;
@@ -47,6 +48,7 @@ internal sealed class FormReferenceChoices
                 ReferenceKind = column.ReferenceKind,
                 ReferenceType = column.ReferenceType,
                 AssetKind = column.AssetKind,
+                Assets = column.Assets,
                 OptionalReference = column.Optional,
             }
         );
@@ -57,6 +59,20 @@ internal sealed class FormReferenceChoices
 
     internal bool Knows(DefinitionFieldSpec spec, string id) =>
         Known(spec).Any(choice => string.Equals(choice.Id, id, StringComparison.OrdinalIgnoreCase));
+
+    private static bool Takes(DefinitionFieldSpec spec, AssetKind kind) =>
+        spec.AssetKind is { } only
+            ? kind == only
+            : spec.Assets switch
+            {
+                AssetFamily.Image => kind
+                    is AssetKind.Texture
+                        or AssetKind.SpriteSheet
+                        or AssetKind.Animation
+                        or AssetKind.UiAtlas,
+                AssetFamily.Audio => kind is AssetKind.Sound or AssetKind.Music,
+                _ => true,
+            };
 
     private IEnumerable<ReferenceChoice> Known(DefinitionFieldSpec spec)
     {
@@ -70,7 +86,7 @@ internal sealed class FormReferenceChoices
             case DefinitionReferenceKind.Asset:
                 foreach (var asset in draft.Assets.Items)
                 {
-                    if (asset.Id.IsEmpty || (spec.AssetKind is { } only && asset.Kind != only))
+                    if (asset.Id.IsEmpty || !Takes(spec, asset.Kind))
                     {
                         continue;
                     }

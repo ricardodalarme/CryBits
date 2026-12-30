@@ -329,6 +329,7 @@ internal static class RuleLists
                 ValueType = nullableType,
                 ReferenceKind = reference.Kind,
                 ReferenceType = reference.Type,
+                Assets = field.Form?.Asset ?? default,
                 Optional = true,
             };
         }

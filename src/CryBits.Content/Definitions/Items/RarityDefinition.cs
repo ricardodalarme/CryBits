@@ -25,6 +25,7 @@ public sealed record RarityDefinition : Definition<RarityDefinition>
     public int SortOrder { get; init; }
 
     /// <summary>The sound played when an item of this rarity drops, or <see langword="null"/> for none.</summary>
+    [Form(Asset = AssetFamily.Audio)]
     public AssetId? DropSound { get; init; }
 
     /// <summary>The radius in world units of the light an item of this rarity sheds on the ground, or zero.</summary>

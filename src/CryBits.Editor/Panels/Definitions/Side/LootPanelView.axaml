@@ -1,0 +1,55 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Definitions.Side.LootPanelView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:side="using:CryBits.Editor.Panels.Definitions.Side"
+  xmlns:files="using:CryBits.Editor.Ui.Controls"
+  x:DataType="side:LootPanelViewModel"
+>
+  <StackPanel>
+    <Border Classes="sectionHeader">
+      <TextBlock Classes="heading" Text="Loot roll simulator" />
+    </Border>
+    <StackPanel Margin="8,6" Spacing="6">
+      <NumericUpDown
+        Minimum="1"
+        Maximum="1000000"
+        FormatString="0"
+        AutomationProperties.Name="Loot roll times"
+        Value="{Binding Times}"
+      />
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <Button
+          Content="Roll"
+          AutomationProperties.Name="Roll loot"
+          Command="{Binding RollCommand}"
+        />
+        <Button
+          Content="Roll once"
+          AutomationProperties.Name="Roll loot once"
+          Command="{Binding RollOnceCommand}"
+        />
+      </StackPanel>
+      <ItemsControl AutomationProperties.Name="Loot roll result" ItemsSource="{Binding Bars}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="side:LootBar">
+            <StackPanel Margin="0,2">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Classes="caption" Text="{Binding Count}" />
+                <TextBlock Text="{Binding Name}" />
+              </DockPanel>
+              <ProgressBar
+                MinWidth="0"
+                MinHeight="4"
+                Height="4"
+                Maximum="1"
+                Value="{Binding Share}"
+              />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock Classes="caption" Text="{Binding Summary}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

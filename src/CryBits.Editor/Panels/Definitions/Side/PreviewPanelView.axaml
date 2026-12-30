@@ -1,0 +1,36 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Definitions.Side.PreviewPanelView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:side="using:CryBits.Editor.Panels.Definitions.Side"
+  xmlns:files="using:CryBits.Editor.Ui.Controls"
+  x:DataType="side:PreviewPanelViewModel"
+>
+  <StackPanel>
+    <Border Classes="sectionHeader">
+      <TextBlock Classes="heading" Text="{Binding Title}" />
+    </Border>
+    <Border Classes="preview">
+      <StackPanel Spacing="2">
+        <Image
+          MaxHeight="128"
+          HorizontalAlignment="Left"
+          IsVisible="{Binding ImagePath, Converter={x:Static ObjectConverters.IsNotNull}}"
+          Source="{Binding ImagePath, Converter={x:Static files:FileImageConverter.Instance}}"
+        />
+        <ItemsControl AutomationProperties.Name="Preview" ItemsSource="{Binding Lines}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="side:PreviewLine">
+              <TextBlock
+                Text="{Binding Text}"
+                TextWrapping="Wrap"
+                Classes.heading="{Binding IsTitle}"
+                Classes.caption="{Binding IsDim}"
+              />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

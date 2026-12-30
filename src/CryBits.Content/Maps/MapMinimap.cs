@@ -53,7 +53,8 @@ public readonly record struct MapMinimap
     [Form(
         "Minimap picture",
         "An image drawn on the minimap instead of the map's tiles. Empty draws the map itself.",
-        Group = "Minimap"
+        Group = "Minimap",
+        Asset = AssetFamily.Image
     )]
     public AssetId? Picture { get; init; }
 }

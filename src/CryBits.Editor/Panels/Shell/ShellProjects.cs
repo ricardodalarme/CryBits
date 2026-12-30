@@ -108,6 +108,8 @@ public sealed class ShellProjects : ViewModelBase
     /// </summary>
     public async Task SaveAsync(CancellationToken ct = default)
     {
+        // What is typed but not written yet belongs to the save.
+        _shell.DefinitionModule.Flush();
         var session = _shell.Session;
         var folder = Folder;
         if (session is null || folder is null)

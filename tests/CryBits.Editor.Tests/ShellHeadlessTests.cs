@@ -214,7 +214,7 @@ public sealed class ShellHeadlessTests
     }
 
     [Fact]
-    public Task DefinitionModule_TabIndexShowsTheMatchingForm() =>
+    public Task DefinitionModule_EachKindShowsTheMatchingForm() =>
         AvaloniaTestHost.RunAsync(async () =>
         {
             using var provider = BuildProvider(out var shell);
@@ -231,44 +231,46 @@ public sealed class ShellHeadlessTests
             AvaloniaTestHost.Pump();
 
             var view = Assert.IsType<DefinitionModuleView>(FindModuleHost(window)!.Presenter?.Child);
-            var tabs = view.GetVisualDescendants().OfType<TabControl>().First();
-            Assert.Equal(
-                [
-                    "Classes",
-                    "Items",
-                    "NPCs",
-                    "Shops",
-                    "Dialogues",
-                    "Quests",
-                    "Stats",
-                    "Vitals",
-                    "Slots",
-                    "Categories",
-                    "Damage",
-                    "Rarities",
-                    "Weather",
-                    "Variables",
-                    "Statuses",
-                    "Spells",
-                    "Areas",
-                    "Summons",
-                    "Loot",
-                    "Effects",
-                    "Banks",
-                    "Cutscenes",
-                    "Chat channels",
-                    "Crafting places",
-                    "Professions",
-                    "Recipes",
-                    "Staff roles",
-                    "Events",
-                ],
-                tabs.Items.OfType<TabItem>().Select(static tab => tab.Header?.ToString()).ToArray()
-            );
-
             var module = Assert.IsType<DefinitionEditorViewModel>(
                 shell.Modules.Single(static candidate => candidate.Id == "definitions")
             );
+            Assert.Equal(
+                (
+                    (string[])
+                        [
+                            "Classes",
+                            "Items",
+                            "NPCs",
+                            "Shops",
+                            "Dialogues",
+                            "Quests",
+                            "Stats",
+                            "Vitals",
+                            "Slots",
+                            "Categories",
+                            "Damage",
+                            "Rarities",
+                            "Weather",
+                            "Variables",
+                            "Statuses",
+                            "Spells",
+                            "Areas",
+                            "Summons",
+                            "Loot",
+                            "Effects",
+                            "Banks",
+                            "Cutscenes",
+                            "Chat channels",
+                            "Crafting places",
+                            "Professions",
+                            "Recipes",
+                            "Staff roles",
+                            "Events",
+                        ]
+                ).Order(StringComparer.Ordinal),
+                DefinitionScreen.Kinds(module).Order(StringComparer.Ordinal)
+            );
+
             (int Index, ContentType Kind, Guid ExpectedId)[] expectations =
             [
                 (0, ContentType.Of<ClassDefinition>(), EditorTestData.ClassId.Value),
@@ -279,8 +281,7 @@ public sealed class ShellHeadlessTests
 
             foreach (var (index, kind, expectedId) in expectations)
             {
-                tabs.SelectedIndex = index;
-                AvaloniaTestHost.Pump();
+                DefinitionScreen.ChooseKind(view, module, module.Kinds[index].Title);
 
                 Assert.Equal(index, module.SelectedKindIndex);
                 Assert.Equal(kind, module.SelectedKind);
@@ -292,13 +293,11 @@ public sealed class ShellHeadlessTests
                 );
             }
 
-            tabs.SelectedIndex = 26;
-            AvaloniaTestHost.Pump();
+            DefinitionScreen.ChooseKind(view, module, "Staff roles");
             Assert.Equal(26, module.SelectedKindIndex);
             Assert.Equal(ContentType.Of<StaffRoleDefinition>(), module.SelectedKind);
             Assert.NotNull(module.CurrentGeneratedForm);
 
-            Assert.True(tabs.IsVisible);
             window.Close();
             AvaloniaTestHost.Pump();
         });

@@ -84,6 +84,7 @@ internal static class LookFormFields
                 ValueType = typeof(AssetId),
                 Kind = DefinitionFieldKind.Reference,
                 ReferenceKind = DefinitionReferenceKind.Asset,
+                Assets = AssetFamily.Image,
                 Optional = false,
             },
             new DefinitionListColumn

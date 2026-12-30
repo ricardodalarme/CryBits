@@ -19,6 +19,7 @@ public sealed record DamageTypeDefinition : Definition<DamageTypeDefinition>
     } = string.Empty;
 
     /// <summary>The icon shown for the damage type, or <see langword="null"/> when it has none.</summary>
+    [Form(Asset = AssetFamily.Image)]
     public AssetId? Icon { get; init; }
 
     /// <summary>
@@ -31,9 +32,11 @@ public sealed record DamageTypeDefinition : Definition<DamageTypeDefinition>
     public LookTint Color { get; init; } = LookTint.White;
 
     /// <summary>The sound played when a hit of this type lands, or <see langword="null"/> for none.</summary>
+    [Form(Asset = AssetFamily.Audio)]
     public AssetId? HitSound { get; init; }
 
     /// <summary>The effect played when a hit of this type lands, or <see langword="null"/> for none.</summary>
+    [Form(Asset = AssetFamily.Image)]
     public AssetId? HitEffect { get; init; }
 
     private static string ValidateKey(string value)

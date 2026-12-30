@@ -386,13 +386,13 @@ public sealed class EditorAgentTests
 
                 await agent.PressAsync("Tab", ct: ct);
                 var open = await agent.PressAsync("Enter", ct: ct);
-                Assert.Contains(open.Controls, static c => c.Name == "Drop choices");
+                Assert.Contains(open.Controls, static c => c.Name == "Choices");
                 await agent.PressAsync("Down", ct: ct);
                 await agent.PressAsync("Down", ct: ct);
                 var chosen = await agent.PressAsync("Enter", ct: ct);
 
                 Assert.True(chosen.State.Dirty);
-                Assert.DoesNotContain(chosen.Controls, static c => c.Name == "Drop choices");
+                Assert.DoesNotContain(chosen.Controls, static c => c.Name == "Choices");
                 Assert.True(chosen.Controls.Single(static c => c.Name == "Clear Drop").Enabled);
 
                 window.Close();

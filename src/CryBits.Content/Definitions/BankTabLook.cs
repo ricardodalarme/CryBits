@@ -8,5 +8,5 @@ namespace CryBits.Content.Definitions;
 /// <param name="Icon">The tab's picture.</param>
 public sealed record BankTabLook(
     [property: Form("Name", "What the tab is called.")] LocalizationKey Name,
-    [property: Form("Picture", "A small picture beside the name.")] AssetId Icon
+    [property: Form("Picture", "A small picture beside the name.", Asset = AssetFamily.Image)] AssetId Icon
 );

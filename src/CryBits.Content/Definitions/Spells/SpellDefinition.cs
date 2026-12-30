@@ -61,7 +61,13 @@ public sealed partial record SpellDefinition : Definition<SpellDefinition>
     } = string.Empty;
 
     /// <summary>The picture on the hotbar and in the spell book.</summary>
-    [Form("Icon", "The picture in the spell book and on the hotbar.", Group = "General", Required = true)]
+    [Form(
+        "Icon",
+        "The picture in the spell book and on the hotbar.",
+        Group = "General",
+        Required = true,
+        Asset = AssetFamily.Image
+    )]
     public AssetId Icon { get; init; } = AssetId.Empty;
 
     /// <summary>Spells with the same school are listed together in the spell book; empty for none.</summary>
@@ -217,11 +223,11 @@ public sealed partial record SpellDefinition : Definition<SpellDefinition>
     public bool ProjectileHoming { get; init; }
 
     /// <summary>The picture of the projectile.</summary>
-    [Form("Projectile picture", "The picture drawn in flight.", Group = "Projectile")]
+    [Form("Projectile picture", "The picture drawn in flight.", Group = "Projectile", Asset = AssetFamily.Image)]
     public AssetId ProjectileSprite { get; init; } = AssetId.Empty;
 
     /// <summary>The sound of a cast.</summary>
-    [Form("Cast sound", "The sound of a cast.", Group = "Presentation")]
+    [Form("Cast sound", "The sound of a cast.", Group = "Presentation", Asset = AssetFamily.Audio)]
     public AssetId CastSound { get; init; } = AssetId.Empty;
 
     /// <summary>The effect on the caster while the spell is being cast.</summary>

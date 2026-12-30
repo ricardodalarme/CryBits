@@ -265,7 +265,7 @@ public sealed class ReferencePickerControl : UserControl
 
         try
         {
-            return new Image
+            var image = new Image
             {
                 Source = new Bitmap(path),
                 Width = 16,
@@ -273,6 +273,8 @@ public sealed class ReferencePickerControl : UserControl
                 Stretch = Stretch.Uniform,
                 VerticalAlignment = VerticalAlignment.Center,
             };
+            RenderOptions.SetBitmapInterpolationMode(image, BitmapInterpolationMode.None);
+            return image;
         }
         catch (Exception exception)
             when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)

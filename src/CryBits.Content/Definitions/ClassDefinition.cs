@@ -20,7 +20,7 @@ namespace CryBits.Content.Definitions;
 public sealed record ClassDefinition : Definition<ClassDefinition>
 {
     /// <summary>The asset used to render the male avatar, and the default avatar for both genders.</summary>
-    [Form("Sprite", "The sheet drawn for the default avatar.", Group = "Appearance")]
+    [Form("Sprite", "The sheet drawn for the default avatar.", Group = "Appearance", Asset = AssetFamily.Image)]
     public required AssetId Sprite { get; init; }
 
     /// <summary>
@@ -126,7 +126,12 @@ public sealed record ClassDefinition : Definition<ClassDefinition>
     /// <see cref="Sprite"/> for female characters.
     /// </summary>
     /// <exception cref="ArgumentException">The value is an empty <see cref="AssetId"/>.</exception>
-    [Form("Female sprite", "The sheet drawn for a female avatar; empty reuses the sprite.", Group = "Appearance")]
+    [Form(
+        "Female sprite",
+        "The sheet drawn for a female avatar; empty reuses the sprite.",
+        Group = "Appearance",
+        Asset = AssetFamily.Image
+    )]
     public AssetId? FemaleSprite
     {
         get;

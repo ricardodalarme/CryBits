@@ -102,6 +102,9 @@ public sealed record DefinitionListColumn
     /// <summary>The one kind of file an asset column offers, or <see langword="null"/> for any.</summary>
     public Content.Assets.AssetKind? AssetKind { get; init; }
 
+    /// <summary>The files an asset takes when <see cref="AssetKind"/> names no single kind.</summary>
+    public AssetFamily Assets { get; init; }
+
     /// <summary>Whether the value may be empty.</summary>
     public bool Optional { get; init; } = true;
 
@@ -178,6 +181,9 @@ public sealed record DefinitionFieldSpec
 
     /// <summary>The one kind of file an asset field offers, or <see langword="null"/> for any.</summary>
     public Content.Assets.AssetKind? AssetKind { get; init; }
+
+    /// <summary>The files an asset takes when <see cref="AssetKind"/> names no single kind.</summary>
+    public AssetFamily Assets { get; init; }
 
     /// <summary>Whether a reference field may be cleared.</summary>
     public bool OptionalReference { get; init; } = true;

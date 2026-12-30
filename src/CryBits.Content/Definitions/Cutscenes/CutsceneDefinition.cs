@@ -225,6 +225,7 @@ public sealed record AnimateStep : ActorStep
 public sealed record PictureStep : CutsceneStep
 {
     /// <summary>The image.</summary>
+    [Form(Asset = AssetFamily.Image)]
     public AssetId Picture { get; init; }
 
     /// <summary>Where its middle starts, in thousandths of the screen from the left.</summary>
@@ -250,6 +251,7 @@ public sealed record PictureStep : CutsceneStep
 public sealed record MusicStep : CutsceneStep
 {
     /// <summary>The music.</summary>
+    [Form(Asset = AssetFamily.Audio)]
     public AssetId Music { get; init; }
 }
 
@@ -257,6 +259,7 @@ public sealed record MusicStep : CutsceneStep
 public sealed record SoundStep : CutsceneStep
 {
     /// <summary>The sound.</summary>
+    [Form(Asset = AssetFamily.Audio)]
     public AssetId Sound { get; init; }
 }
 

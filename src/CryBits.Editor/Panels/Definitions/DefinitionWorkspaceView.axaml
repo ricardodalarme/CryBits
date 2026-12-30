@@ -1,0 +1,44 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Definitions.DefinitionWorkspaceView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:def="using:CryBits.Editor.Panels.Definitions"
+  xmlns:files="using:CryBits.Editor.Ui.Controls"
+  x:DataType="def:DefinitionEditorViewModel"
+>
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Classes="paneHeader">
+      <DockPanel>
+        <TextBox
+          DockPanel.Dock="Right"
+          Width="180"
+          VerticalAlignment="Center"
+          PlaceholderText="Filter properties"
+          AutomationProperties.Name="Filter properties"
+          Text="{Binding Filter}"
+          IsVisible="{Binding CanFilter}"
+        />
+        <Image
+          DockPanel.Dock="Left"
+          Width="40"
+          Height="40"
+          Margin="0,0,8,0"
+          IsVisible="{Binding Header.ImagePath, Converter={x:Static ObjectConverters.IsNotNull}}"
+          Source="{Binding Header.ImagePath, Converter={x:Static files:FileImageConverter.Instance}}"
+        />
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Classes="title" Text="{Binding Header.Title}" />
+          <TextBlock Classes="caption" Text="{Binding Header.Caption}" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+    <TextBlock
+      DockPanel.Dock="Bottom"
+      Margin="8,2"
+      Classes="caption"
+      TextWrapping="Wrap"
+      Text="{Binding Status}"
+    />
+    <ContentControl Content="{Binding Body}" />
+  </DockPanel>
+</UserControl>

@@ -1,0 +1,15 @@
+<ItemsControl
+  x:Class="CryBits.Editor.Panels.Definitions.Side.FactListView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:side="using:CryBits.Editor.Panels.Definitions.Side"
+>
+  <ItemsControl.ItemTemplate>
+    <DataTemplate x:DataType="side:Fact">
+      <DockPanel Margin="0,2">
+        <TextBlock DockPanel.Dock="Right" VerticalAlignment="Top" Text="{Binding Value}" />
+        <TextBlock TextWrapping="Wrap" Text="{Binding Label}" />
+      </DockPanel>
+    </DataTemplate>
+  </ItemsControl.ItemTemplate>
+</ItemsControl>

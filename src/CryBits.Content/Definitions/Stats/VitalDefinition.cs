@@ -51,6 +51,7 @@ public sealed record VitalDefinition : Definition<VitalDefinition>
     public LocalizationKey? ShortName { get; init; }
 
     /// <summary>The icon shown beside the bar, or <see langword="null"/> when it has none.</summary>
+    [Form(Asset = AssetFamily.Image)]
     public AssetId? Icon { get; init; }
 
     /// <summary>The colour of the bar, used by the default interface.</summary>

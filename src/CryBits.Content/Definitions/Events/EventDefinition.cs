@@ -154,6 +154,7 @@ public sealed record EventPage
     public int CooldownSeconds { get; init; }
 
     /// <summary>The texture drawn on each tile of the placement, or empty for nothing.</summary>
+    [Form(Asset = AssetFamily.Image)]
     public AssetId Picture { get; init; } = AssetId.Empty;
 
     /// <summary>Whether characters cannot walk through it.</summary>

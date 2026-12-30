@@ -1,0 +1,73 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Definitions.DefinitionListView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:def="using:CryBits.Editor.Panels.Definitions"
+  xmlns:lists="using:CryBits.Editor.Ui.Lists"
+  x:DataType="def:DefinitionEditorViewModel"
+>
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Classes="paneHeader">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2">
+          <Button
+            Classes="flat"
+            Content="⧉"
+            ToolTip.Tip="Duplicate"
+            AutomationProperties.Name="Duplicate definition"
+            Command="{Binding DuplicateCommand}"
+          />
+          <Button
+            Classes="flat"
+            Content="+"
+            ToolTip.Tip="New"
+            AutomationProperties.Name="New definition"
+            Command="{Binding NewCommand}"
+          />
+          <Button
+            Classes="flat"
+            Content="−"
+            ToolTip.Tip="Remove"
+            AutomationProperties.Name="Remove definition"
+            Command="{Binding DeleteCommand}"
+          />
+        </StackPanel>
+        <TextBlock Classes="heading" VerticalAlignment="Center" Text="{Binding ListTitle}" />
+      </DockPanel>
+    </Border>
+    <StackPanel DockPanel.Dock="Top" Margin="4" Spacing="4" IsVisible="{Binding HasPresets}">
+      <ComboBox
+        HorizontalAlignment="Stretch"
+        AutomationProperties.Name="Effect preset"
+        ItemsSource="{Binding EffectPresets}"
+        SelectedItem="{Binding SelectedPreset}"
+      />
+      <Button
+        Content="New from preset"
+        AutomationProperties.Name="New effect from preset"
+        Command="{Binding NewFromPresetCommand}"
+      />
+    </StackPanel>
+    <lists:SearchListPane
+      SearchName="Search definitions"
+      ListName="Definitions"
+      SearchHint="{Binding SearchHint}"
+      SearchText="{Binding Search}"
+      ItemsSource="{Binding Definitions}"
+      SelectedItem="{Binding SelectedDefinition}"
+    >
+      <lists:SearchListPane.ItemTemplate>
+        <DataTemplate x:DataType="def:DefinitionListEntry">
+          <StackPanel>
+            <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+            <TextBlock
+              Classes="caption"
+              Text="{Binding Subtitle}"
+              IsVisible="{Binding Subtitle.Length}"
+            />
+          </StackPanel>
+        </DataTemplate>
+      </lists:SearchListPane.ItemTemplate>
+    </lists:SearchListPane>
+  </DockPanel>
+</UserControl>

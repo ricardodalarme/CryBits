@@ -18,7 +18,7 @@ namespace CryBits.Content.Definitions.Items;
 public sealed record ItemDefinition : Definition<ItemDefinition>
 {
     /// <summary>The asset used to draw the item icon.</summary>
-    [Form("Icon", "The picture drawn for the item.", Group = "Appearance")]
+    [Form("Icon", "The picture drawn for the item.", Group = "Appearance", Asset = AssetFamily.Image)]
     public required AssetId Icon { get; init; }
 
     /// <summary>The broad category of the item.</summary>

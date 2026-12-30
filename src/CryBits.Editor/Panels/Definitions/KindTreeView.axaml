@@ -1,0 +1,56 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Definitions.KindTreeView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:def="using:CryBits.Editor.Panels.Definitions"
+  x:DataType="def:KindTreeViewModel"
+>
+  <UserControl.Styles>
+    <Style Selector="ListBox ListBoxItem">
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="4,1" />
+    </Style>
+    <Style Selector="Button.flat">
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="6,2" />
+    </Style>
+  </UserControl.Styles>
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <ItemsControl AutomationProperties.Name="Definition kinds" ItemsSource="{Binding Groups}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="def:KindGroupViewModel">
+          <StackPanel>
+            <Button
+              Classes="flat"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Stretch"
+              AutomationProperties.Name="{Binding Title}"
+              Command="{Binding ToggleCommand}"
+            >
+              <TextBlock Classes="heading" Text="{Binding Title}" />
+            </Button>
+            <ListBox
+              Classes="flush"
+              IsVisible="{Binding IsExpanded}"
+              AutomationProperties.Name="{Binding Title, StringFormat='{}{0} kinds'}"
+              ItemsSource="{Binding Kinds}"
+              SelectedItem="{Binding Selected}"
+              ScrollViewer.VerticalScrollBarVisibility="Disabled"
+            >
+              <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel />
+                </ItemsPanelTemplate>
+              </ListBox.ItemsPanel>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="def:KindRow">
+                  <TextBlock Margin="12,0,0,0" Text="{Binding Title}" />
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </StackPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </ScrollViewer>
+</UserControl>

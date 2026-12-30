@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using Avalonia.Controls;
+using Avalonia.VisualTree;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Definitions.Combat;
@@ -427,7 +429,7 @@ public sealed class DefinitionEditorTests
     }
 
     [Fact]
-    public void StatsPage_ShowsALiveExampleCharacterAndWhoUsesTheStat()
+    public async Task StatsPage_ShowsALiveExampleCharacterAndWhoUsesTheStat()
     {
         var baseSnapshot = EditorTestData.DefinitionBase();
         var luck = new StatDefinition
@@ -463,18 +465,50 @@ public sealed class DefinitionEditorTests
         };
         var snapshot = baseSnapshot.WithDefinitions(definitions);
         using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
-        using var module = new DefinitionEditorViewModel();
-        module.AttachSession(session);
-        module.SelectedKind = ContentType.Of<StatDefinition>();
-        module.SelectedDefinition = module.Definitions.First(entry => entry.Id == luck.Id.Value);
+        await AvaloniaTestHost.Run(() =>
+        {
+            using var module = new DefinitionEditorViewModel();
+            module.AttachSession(session);
+            module.SelectedKind = ContentType.Of<StatDefinition>();
+            module.SelectedDefinition = module.Definitions.First(entry => entry.Id == luck.Id.Value);
+            var window = new Window
+            {
+                Content = new DefinitionModuleView { DataContext = module },
+                Width = 1440,
+                Height = 900,
+            };
+            window.Show();
+            AvaloniaTestHost.Pump();
 
-        Assert.True(module.IsStatKind);
-        Assert.Contains(module.StatExamples, static row => row.Name == "stat.strength.name" && row.Value == "1");
-        Assert.Contains(module.StatExamples, static row => row.Name == "stat.luck.name" && row.Value == "1");
-        Assert.Contains(module.StatExamples, static row => row.Name == "stat.max_luck.name" && row.Value == "3");
-        Assert.Contains(module.StatUsages, static usage => usage == "Item: Potion");
-        Assert.Contains(module.StatUsages, static usage => usage == "Stat: stat.max_luck.name (formula)");
+            var example = Texts(window, "Stat example");
+            Assert.Contains("Strength|1", example);
+            Assert.Contains("Luck|1", example);
+            Assert.Contains("Max luck|3", example);
+            var uses = Texts(window, "Used by");
+            Assert.Contains("Potion|Item", uses);
+            Assert.Contains("stat.max_luck.name|Stat formula", uses);
+
+            window.Close();
+            AvaloniaTestHost.Pump();
+        });
     }
+
+    // The two texts of each row of a list, as "left|right".
+    private static List<string> Texts(Window window, string list) =>
+        [
+            .. window
+                .GetVisualDescendants()
+                .OfType<ItemsControl>()
+                .Single(control => Avalonia.Automation.AutomationProperties.GetName(control) == list)
+                .GetVisualDescendants()
+                .OfType<DockPanel>()
+                .Select(static row =>
+                {
+                    var texts = row.GetVisualDescendants().OfType<TextBlock>().Select(static t => t.Text).ToArray();
+                    var right = row.Children.OfType<TextBlock>().First(t => DockPanel.GetDock(t) == Dock.Right).Text;
+                    return $"{texts.First(t => t != right)}|{right}";
+                }),
+        ];
 
     [Fact]
     public void SelectedKindIndex_MapsEveryTabToItsForm()
@@ -531,7 +565,6 @@ public sealed class DefinitionEditorTests
 
         module.SelectedKindIndex = 4;
         Assert.Equal(ContentType.Of<DialogueDefinition>(), module.SelectedKind);
-        Assert.True(module.IsDialogueKind);
         Assert.NotEqual(Guid.Empty, module.DialogueForm.Id);
 
         module.SelectedKindIndex = 5;

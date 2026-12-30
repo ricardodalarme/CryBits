@@ -1,0 +1,28 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Definitions.Screen.FormBodyView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:screen="using:CryBits.Editor.Panels.Definitions.Screen"
+  x:DataType="screen:FormBodyViewModel"
+>
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <ItemsControl AutomationProperties.Name="Definition form" ItemsSource="{Binding Blocks}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="screen:FormBlockViewModel">
+          <Grid ColumnDefinitions="*,*">
+            <screen:FormSectionView
+              Grid.ColumnSpan="{Binding $parent[Grid].((screen:FormBlockViewModel)DataContext).LeftSpan}"
+              DataContext="{Binding Left}"
+            />
+            <screen:FormSectionView
+              Grid.Column="1"
+              DataContext="{Binding Right}"
+              IsVisible="{Binding $parent[Grid].((screen:FormBlockViewModel)DataContext).IsPair}"
+            />
+          </Grid>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </ScrollViewer>
+</UserControl>

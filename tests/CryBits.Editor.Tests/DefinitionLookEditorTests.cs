@@ -1,9 +1,4 @@
-using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
-using Avalonia.Interactivity;
-using Avalonia.PropertyGrid.Controls;
-using Avalonia.VisualTree;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Definitions.Items;
@@ -279,12 +274,14 @@ public sealed class DefinitionLookEditorTests
     }
 
     [Fact]
-    public Task ClassLookForm_AddsReordersAndPicksSheetsThroughThePropertyGrid() =>
+    public Task ClassLookForm_AddsReordersAndPicksSheetsThroughTheForm() =>
         AvaloniaTestHost.RunAsync(() =>
         {
             var snapshot = SnapshotWithLookAndAppearance();
             using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
             using var module = new DefinitionEditorViewModel(assetName: static id => id.Value.ToString("N"));
+            var dialogs = new FakeEditorDialogs();
+            module.Dialogs = dialogs;
             module.AttachSession(session);
             module.SelectedKind = ContentType.Of<ClassDefinition>();
             module.SelectedDefinition = module.Definitions.Single();
@@ -298,73 +295,28 @@ public sealed class DefinitionLookEditorTests
             window.Show();
             AvaloniaTestHost.Pump();
 
-            var grid = Assert.IsType<PropertyGrid>(view.FindControl<PropertyGrid>("DefinitionPropertyGrid"));
             Assert.NotNull(module.Form<ClassDefinition>().GetValue("Looks"));
-            var looksControl = LooksControl(grid);
 
             // Add a second look.
-            var addLook = looksControl
-                .GetVisualDescendants()
-                .OfType<Button>()
-                .Single(button => AutomationProperties.GetName(button) == "Add Looks");
-            addLook.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            AvaloniaTestHost.Pump();
+            DefinitionScreen.Press(view, "Add Looks");
             Assert.True(session.TryGetDraftSnapshot(out var draft));
             Assert.Equal(2, draft!.Definitions.Classes.Get(EditorTestData.ClassId).Looks.Length);
             Assert.True(!draft.Definitions.Classes.Get(EditorTestData.ClassId).Looks[1].Id.IsEmpty);
 
             // Add a layer to the new look and move the existing layers up.
-            looksControl = LooksControl(grid);
-            var newLayers = looksControl
-                .GetVisualDescendants()
-                .OfType<DefinitionListControl>()
-                .Single(control => AutomationProperties.GetName(control) == "Looks row 2 Layers");
-            var addLayer = newLayers
-                .GetVisualDescendants()
-                .OfType<Button>()
-                .Single(button => AutomationProperties.GetName(button) == "Add Looks row 2 Layers");
-            addLayer.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            AvaloniaTestHost.Pump();
+            DefinitionScreen.Press(view, "Add Looks row 2 Layers");
             Assert.True(session.TryGetDraftSnapshot(out draft));
             Assert.Single(draft!.Definitions.Classes.Get(EditorTestData.ClassId).Looks[1].Layers);
 
-            looksControl = LooksControl(grid);
-            var firstLayers = looksControl
-                .GetVisualDescendants()
-                .OfType<DefinitionListControl>()
-                .Single(control => AutomationProperties.GetName(control) == "Looks row 1 Layers");
-            var moveUp = firstLayers
-                .GetVisualDescendants()
-                .OfType<Button>()
-                .Single(button => AutomationProperties.GetName(button) == "Move Looks row 1 Layers row 2 up");
-            moveUp.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            AvaloniaTestHost.Pump();
+            DefinitionScreen.Press(view, "Move Looks row 1 Layers row 2 up");
             Assert.True(session.TryGetDraftSnapshot(out draft));
             var reordered = draft!.Definitions.Classes.Get(EditorTestData.ClassId).Looks[0].Layers;
             Assert.Equal(LookLayerRole.Hair, reordered[0].Role);
             Assert.Equal(LookLayerRole.Body, reordered[1].Role);
 
             // Pick a different sheet on the moved hair layer.
-            looksControl = LooksControl(grid);
-            firstLayers = looksControl
-                .GetVisualDescendants()
-                .OfType<DefinitionListControl>()
-                .Single(control => AutomationProperties.GetName(control) == "Looks row 1 Layers");
-            var picker = firstLayers
-                .GetVisualDescendants()
-                .OfType<ReferencePickerControl>()
-                .Single(control => AutomationProperties.GetName(control) == "Looks row 1 Layers row 1 Sheet");
-            var choose = picker
-                .GetVisualDescendants()
-                .OfType<Button>()
-                .Single(button => AutomationProperties.GetName(button) == "Looks row 1 Layers row 1 Sheet: choose");
-            choose.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            AvaloniaTestHost.Pump();
-            var popup = picker.GetVisualDescendants().OfType<Popup>().Single();
-            var list = popup.Child!.GetVisualDescendants().OfType<ListBox>().Single();
-            list.SelectedItem = list.ItemsSource!.Cast<ReferenceChoice>()
-                .Single(choice => choice.Id == EditorTestData.IconId.Value.ToString("D"));
-            AvaloniaTestHost.Pump();
+            dialogs.Pick = EditorTestData.IconId.Value.ToString("D");
+            DefinitionScreen.Press(view, "Looks row 1 Layers row 1 Sheet: choose");
             Assert.True(session.TryGetDraftSnapshot(out draft));
             Assert.Equal(
                 EditorTestData.IconId,
@@ -375,11 +327,6 @@ public sealed class DefinitionLookEditorTests
             AvaloniaTestHost.Pump();
             return Task.CompletedTask;
         });
-
-    private static DefinitionListControl LooksControl(PropertyGrid grid) =>
-        grid.GetVisualDescendants()
-            .OfType<DefinitionListControl>()
-            .Single(static control => AutomationProperties.GetName(control) == "Looks");
 
     private static ContentSnapshot SnapshotWithLookAndAppearance()
     {

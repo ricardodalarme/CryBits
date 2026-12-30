@@ -66,11 +66,11 @@ public sealed record WeaponProfile
     public int ProjectileSpeed { get; init; }
 
     /// <summary>The picture of the shot.</summary>
-    [Form("Shot picture", "The picture of the shot. Empty draws a plain arrow shaft.")]
+    [Form("Shot picture", "The picture of the shot. Empty draws a plain arrow shaft.", Asset = AssetFamily.Image)]
     public AssetId ProjectileSprite { get; init; } = AssetId.Empty;
 
     /// <summary>The sound of an attack; empty uses the game's swing sound.</summary>
-    [Form("Attack sound", "The sound of an attack. Empty uses the swing sound of the game.")]
+    [Form("Attack sound", "The sound of an attack. Empty uses the swing sound of the game.", Asset = AssetFamily.Audio)]
     public AssetId SwingSound { get; init; } = AssetId.Empty;
 
     /// <summary>The effect on the attacker when it swings or shoots.</summary>

@@ -11,7 +11,9 @@
   Height="900"
   MinWidth="1024"
   MinHeight="640"
+  RenderOptions.BitmapInterpolationMode="None"
 >
+  <!-- game art stays crisp pixel art: every picture in the window inherits the sampling above -->
   <Window.KeyBindings>
     <KeyBinding Gesture="Ctrl+S" Command="{Binding Projects.SaveCommand}" />
     <KeyBinding Gesture="Meta+S" Command="{Binding Projects.SaveCommand}" />

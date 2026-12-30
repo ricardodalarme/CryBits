@@ -29,6 +29,7 @@ public sealed record EquipmentSlotDefinition : Definition<EquipmentSlotDefinitio
     public LocalizationKey? ShortName { get; init; }
 
     /// <summary>The icon shown for the empty slot, or <see langword="null"/> when it has none.</summary>
+    [Form(Asset = AssetFamily.Image)]
     public AssetId? Icon { get; init; }
 
     /// <summary>The position of the slot in the equipment window; lower values come first.</summary>
