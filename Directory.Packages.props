@@ -32,9 +32,10 @@
     <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.2.2" />
     <PackageVersion Include="Dock.Avalonia" Version="12.2.0" />
     <PackageVersion Include="Dock.Model.Avalonia" Version="12.2.0" />
-    <PackageVersion Include="Nox.Avalonia" Version="1.1.1" />
-    <PackageVersion Include="Nox.Avalonia.Dock" Version="1.1.1" />
-    <PackageVersion Include="Nox.Avalonia.PropertyGrid" Version="1.1.1" />
+    <PackageVersion Include="Nox.Avalonia" Version="2.0.0" />
+    <PackageVersion Include="Nox.Avalonia.Dock" Version="2.0.0" />
+    <PackageVersion Include="Nox.Avalonia.Graph" Version="2.0.0" />
+    <PackageVersion Include="Nox.Avalonia.PropertyGrid" Version="2.0.0" />
     <PackageVersion Include="bodong.Avalonia.PropertyGrid" Version="12.2.1" />
   </ItemGroup>
   <ItemGroup Label="Rendering backends">

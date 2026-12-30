@@ -22,8 +22,8 @@
         Margin="0,0,0,10"
         CornerRadius="6"
         BorderThickness="1"
-        BorderBrush="{DynamicResource PanelBorderBrush}"
-        Background="{DynamicResource PanelBackground2}"
+        BorderBrush="{DynamicResource NoxBorderBrush}"
+        Background="{DynamicResource NoxSurface2Brush}"
       >
         <StackPanel Spacing="6">
           <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
@@ -83,8 +83,8 @@
                   Margin="0,4"
                   CornerRadius="4"
                   BorderThickness="1"
-                  BorderBrush="{DynamicResource PanelBorderBrush}"
-                  Background="{DynamicResource PanelBackground1}"
+                  BorderBrush="{DynamicResource NoxBorderBrush}"
+                  Background="{DynamicResource NoxSurface1Brush}"
                 >
                   <StackPanel Spacing="6">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -223,7 +223,7 @@
         Grid.Column="0"
         Padding="10"
         CornerRadius="6"
-        Background="{DynamicResource PanelBackground2}"
+        Background="{DynamicResource NoxSurface2Brush}"
       >
         <Grid RowDefinitions="Auto,*" RowSpacing="8" ColumnDefinitions="Auto,*" ColumnSpacing="8">
           <TextBlock Text="Definition kind" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -280,8 +280,8 @@
             Padding="10"
             CornerRadius="6"
             BorderThickness="1"
-            BorderBrush="{DynamicResource PanelBorderBrush}"
-            Background="{DynamicResource PanelBackground2}"
+            BorderBrush="{DynamicResource NoxBorderBrush}"
+            Background="{DynamicResource NoxSurface2Brush}"
           >
             <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
               <StackPanel Spacing="4">

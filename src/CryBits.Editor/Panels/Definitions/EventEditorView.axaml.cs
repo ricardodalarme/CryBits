@@ -3,7 +3,7 @@ using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
-using CryBits.Editor.Panels.Graph;
+using Nox.Avalonia.Graph;
 
 namespace CryBits.Editor.Panels.Definitions;
 

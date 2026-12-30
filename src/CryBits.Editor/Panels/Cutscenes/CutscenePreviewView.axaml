@@ -82,7 +82,7 @@
               Margin="0,1"
               HorizontalAlignment="Stretch"
               HorizontalContentAlignment="Left"
-              Classes.accent="{Binding IsSelected}"
+              Classes.primary="{Binding IsSelected}"
             >
               <Grid ColumnDefinitions="110,170,Auto" ColumnSpacing="6">
                 <TextBlock Text="{Binding Name}" FontSize="11" TextTrimming="CharacterEllipsis" />
@@ -93,7 +93,7 @@
                   Margin="{Binding Left}"
                   Width="{Binding Width}"
                   CornerRadius="2"
-                  Background="{DynamicResource ABrush}"
+                  Background="{DynamicResource NoxAccentBrush}"
                 />
                 <TextBlock Grid.Column="2" Text="{Binding Times}" FontSize="10" Opacity="0.7" />
               </Grid>

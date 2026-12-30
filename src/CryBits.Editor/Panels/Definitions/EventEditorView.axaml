@@ -4,7 +4,7 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:def="using:CryBits.Editor.Panels.Definitions"
   xmlns:props="using:CryBits.Editor.Panels.Properties"
-  xmlns:graph="using:CryBits.Editor.Panels.Graph"
+  xmlns:graph="clr-namespace:Nox.Avalonia.Graph;assembly=Nox.Avalonia.Graph"
   x:DataType="def:EventEditorForm"
 >
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
@@ -181,13 +181,16 @@
           Height="460"
           CornerRadius="6"
           BorderThickness="1"
-          BorderBrush="{DynamicResource PanelBorderBrush}"
-          Background="{DynamicResource PanelBackground0}"
+          BorderBrush="{DynamicResource NoxBorderBrush}"
+          Background="{DynamicResource NoxSurface0Brush}"
         >
           <graph:GraphView
             x:Name="CommandGraph"
             AutomationProperties.Name="Command graph"
             CanLink="False"
+            NodeNameFormat="Line {0}"
+            TextNameFormat="Text of {0}"
+            PortNameFormat="Choice {1} of {0}"
           />
         </Border>
       </StackPanel>

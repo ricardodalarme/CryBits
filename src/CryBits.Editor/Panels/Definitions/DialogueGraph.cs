@@ -3,6 +3,7 @@ using Avalonia;
 using CryBits.Content.Definitions.Dialogues;
 using CryBits.Editor.Panels.Graph;
 using CryBits.Editor.Panels.Shell;
+using Nox.Avalonia.Graph;
 
 namespace CryBits.Editor.Panels.Definitions;
 
@@ -376,7 +377,9 @@ public sealed class DialogueGraph : ViewModelBase
             {
                 var below = _nodes
                     .Where(node => places.ContainsKey(node.Id))
-                    .Select(node => places[node.Id].Y + node.Height + 36)
+                    .Select(node =>
+                        places[node.Id].Y + GraphMetrics.Default.HeightOf(node) + GraphMetrics.Default.RowGap
+                    )
                     .DefaultIfEmpty(0)
                     .Max();
                 places[id] = _nextPlace ?? new Point(0, below);

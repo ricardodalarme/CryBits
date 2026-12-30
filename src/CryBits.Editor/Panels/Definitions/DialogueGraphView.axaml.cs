@@ -4,7 +4,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
-using CryBits.Editor.Panels.Graph;
+using Nox.Avalonia.Graph;
 
 namespace CryBits.Editor.Panels.Definitions;
 
@@ -197,7 +197,7 @@ public sealed partial class DialogueGraphView : UserControl
         {
             _graph.Disarm();
             var at = model.Places.TryGetValue(from.Node, out var place)
-                ? place + new Point(GraphNode.Width + 90, 0)
+                ? place + new Point(GraphMetrics.Default.Width + GraphMetrics.Default.ColumnGap, 0)
                 : default;
             Edit(current => current.AddLineFrom(from.Node, from.Port, at));
         }

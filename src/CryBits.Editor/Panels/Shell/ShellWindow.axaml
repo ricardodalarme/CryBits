@@ -21,8 +21,8 @@
       Grid.Row="0"
       Padding="8,5"
       BorderThickness="0,0,0,1"
-      BorderBrush="{DynamicResource PanelBorderBrush}"
-      Background="{DynamicResource PanelBackground1}"
+      BorderBrush="{DynamicResource NoxBorderBrush}"
+      Background="{DynamicResource NoxSurface1Brush}"
     >
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
         <ListBox
@@ -100,8 +100,8 @@
       IsVisible="{Binding IsAssistantBannerVisible}"
       Padding="8,5"
       BorderThickness="0,0,0,1"
-      BorderBrush="{DynamicResource PanelBorderBrush}"
-      Background="{DynamicResource PanelBackground1}"
+      BorderBrush="{DynamicResource NoxBorderBrush}"
+      Background="{DynamicResource NoxSurface1Brush}"
     >
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
         <TextBlock
@@ -109,7 +109,7 @@
           Text="{Binding AssistantActivity}"
           AutomationProperties.Name="Assistant activity"
           VerticalAlignment="Center"
-          Foreground="{DynamicResource ABrush.ColourfulGlyph.Static}"
+          Foreground="{DynamicResource NoxAccentBrush}"
           TextTrimming="CharacterEllipsis"
         />
         <Button
@@ -129,8 +129,8 @@
       IsVisible="{Binding IsBottomPanelOpen}"
       Padding="8,6"
       BorderThickness="0,1,0,0"
-      BorderBrush="{DynamicResource PanelBorderBrush}"
-      Background="{DynamicResource PanelBackground1}"
+      BorderBrush="{DynamicResource NoxBorderBrush}"
+      Background="{DynamicResource NoxSurface1Brush}"
     >
       <Grid Height="190" ColumnDefinitions="3*,2*" ColumnSpacing="12">
         <Grid Grid.Column="0" RowDefinitions="Auto,Auto,*" RowSpacing="4">
@@ -188,7 +188,7 @@
         <Border
           Grid.Column="1"
           BorderThickness="1,0,0,0"
-          BorderBrush="{DynamicResource PanelBorderBrush}"
+          BorderBrush="{DynamicResource NoxBorderBrush}"
           Padding="10,0,0,0"
         >
           <Grid RowDefinitions="Auto,*" RowSpacing="4">
@@ -232,8 +232,8 @@
       Grid.Row="4"
       Padding="8,4"
       BorderThickness="0,1,0,0"
-      BorderBrush="{DynamicResource PanelBorderBrush}"
-      Background="{DynamicResource PanelBackground1}"
+      BorderBrush="{DynamicResource NoxBorderBrush}"
+      Background="{DynamicResource NoxSurface1Brush}"
     >
       <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
         <ToggleButton
@@ -263,7 +263,7 @@
           <TextBlock
             Text="{Binding DirtySummary}"
             FontSize="11"
-            Foreground="{DynamicResource ABrush.ColourfulGlyph.Static}"
+            Foreground="{DynamicResource NoxWarningBrush}"
           />
           <TextBlock Text="{Binding ValidationSummary}" FontSize="11" Opacity="0.75" />
         </StackPanel>

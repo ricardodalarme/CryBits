@@ -17,14 +17,6 @@
       },
       "crybits.core": {
         "type": "Project"
-      },
-      "crybits.gameplay.shared": {
-        "type": "Project",
-        "dependencies": {
-          "CryBits.Content": "[0.8.0, )",
-          "CryBits.Contracts": "[0.8.0, )",
-          "CryBits.Core": "[0.8.0, )"
-        }
       }
     }
   }

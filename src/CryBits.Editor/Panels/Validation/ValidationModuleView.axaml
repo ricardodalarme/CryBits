@@ -20,7 +20,7 @@
         <TextBlock Text="Errors" FontSize="11" Opacity="0.6" />
         <TextBlock
           Text="{Binding Shell.ErrorCount}"
-          Foreground="{DynamicResource TextBox.Error.Border}"
+          Foreground="{DynamicResource NoxErrorBrush}"
           FontWeight="SemiBold"
         />
       </StackPanel>
@@ -28,7 +28,7 @@
         <TextBlock Text="Warnings" FontSize="11" Opacity="0.6" />
         <TextBlock
           Text="{Binding Shell.WarningCount}"
-          Foreground="{DynamicResource ABrush.ColourfulGlyph.Static}"
+          Foreground="{DynamicResource NoxWarningBrush}"
           FontWeight="SemiBold"
         />
       </StackPanel>

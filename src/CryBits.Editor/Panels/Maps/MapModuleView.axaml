@@ -12,8 +12,8 @@
       <Border
         Grid.Column="0"
         BorderThickness="0,0,1,0"
-        BorderBrush="{DynamicResource PanelBorderBrush}"
-        Background="{DynamicResource PanelBackground1}"
+        BorderBrush="{DynamicResource NoxBorderBrush}"
+        Background="{DynamicResource NoxSurface1Brush}"
       >
         <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="5" Margin="8">
           <TextBlock Grid.Row="0" Text="Tileset" FontWeight="SemiBold" />
@@ -33,8 +33,8 @@
           <Border
             Grid.Row="2"
             BorderThickness="1"
-            BorderBrush="{DynamicResource PanelBorderBrush}"
-            Background="{DynamicResource PanelBackground0}"
+            BorderBrush="{DynamicResource NoxBorderBrush}"
+            Background="{DynamicResource NoxSurface0Brush}"
             ClipToBounds="True"
           >
             <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
@@ -74,8 +74,8 @@
           Grid.Row="0"
           Padding="6,4"
           BorderThickness="0,0,0,1"
-          BorderBrush="{DynamicResource PanelBorderBrush}"
-          Background="{DynamicResource PanelBackground1}"
+          BorderBrush="{DynamicResource NoxBorderBrush}"
+          Background="{DynamicResource NoxSurface1Brush}"
         >
           <WrapPanel Orientation="Horizontal">
             <Button
@@ -176,7 +176,7 @@
         <Border
           Grid.Row="1"
           BorderThickness="0"
-          Background="{DynamicResource PanelBackground0}"
+          Background="{DynamicResource NoxSurface0Brush}"
           ClipToBounds="True"
         >
           <rendering:MapCanvasControl
@@ -189,8 +189,8 @@
           Grid.Row="2"
           Padding="6,3"
           BorderThickness="0,1,0,0"
-          BorderBrush="{DynamicResource PanelBorderBrush}"
-          Background="{DynamicResource PanelBackground1}"
+          BorderBrush="{DynamicResource NoxBorderBrush}"
+          Background="{DynamicResource NoxSurface1Brush}"
         >
           <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="12">
             <TextBlock
@@ -229,8 +229,8 @@
       <Border
         Grid.Column="2"
         BorderThickness="1,0,0,0"
-        BorderBrush="{DynamicResource PanelBorderBrush}"
-        Background="{DynamicResource PanelBackground1}"
+        BorderBrush="{DynamicResource NoxBorderBrush}"
+        Background="{DynamicResource NoxSurface1Brush}"
       >
         <Grid RowDefinitions="Auto,Auto,Auto,150,*" RowSpacing="5" Margin="8">
           <TextBlock Grid.Row="0" Text="Map Explorer" FontWeight="SemiBold" />

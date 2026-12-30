@@ -26,7 +26,7 @@
         Grid.Column="0"
         Padding="10"
         CornerRadius="6"
-        Background="{DynamicResource PanelBackground2}"
+        Background="{DynamicResource NoxSurface2Brush}"
       >
         <Grid RowDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
           <TextBlock Text="Tilesets" FontWeight="SemiBold" />
@@ -114,7 +114,7 @@
         </StackPanel>
         <Border
           Grid.Row="1"
-          Background="{DynamicResource PanelBackground0}"
+          Background="{DynamicResource NoxSurface0Brush}"
           CornerRadius="4"
           ClipToBounds="True"
         >

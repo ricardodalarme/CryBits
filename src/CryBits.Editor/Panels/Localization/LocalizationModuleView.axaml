@@ -23,7 +23,7 @@
         Grid.Column="0"
         Padding="10"
         CornerRadius="6"
-        Background="{DynamicResource PanelBackground2}"
+        Background="{DynamicResource NoxSurface2Brush}"
       >
         <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8">
           <StackPanel Spacing="2">
@@ -55,7 +55,7 @@
         Grid.Column="1"
         Padding="10"
         CornerRadius="6"
-        Background="{DynamicResource PanelBackground2}"
+        Background="{DynamicResource NoxSurface2Brush}"
       >
         <Grid RowDefinitions="Auto,*" RowSpacing="8">
           <TextBlock Text="Keys in the selected locale" FontWeight="SemiBold" />
@@ -87,7 +87,7 @@
         Grid.Column="2"
         Padding="10"
         CornerRadius="6"
-        Background="{DynamicResource PanelBackground2}"
+        Background="{DynamicResource NoxSurface2Brush}"
       >
         <ScrollViewer>
           <StackPanel Spacing="6">
@@ -110,7 +110,7 @@
             <TextBlock Text="Preview key" FontSize="11" />
             <TextBox Text="{Binding PreviewKey, Mode=TwoWay}" FontFamily="monospace" />
             <TextBlock Text="Resolved text" FontSize="11" />
-            <Border Padding="8" CornerRadius="4" Background="{DynamicResource PanelBackground0}">
+            <Border Padding="8" CornerRadius="4" Background="{DynamicResource NoxSurface0Brush}">
               <TextBlock Text="{Binding PreviewText}" TextWrapping="Wrap" />
             </Border>
             <TextBlock

@@ -3,7 +3,7 @@
   xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:def="using:CryBits.Editor.Panels.Definitions"
-  xmlns:graph="using:CryBits.Editor.Panels.Graph"
+  xmlns:graph="clr-namespace:Nox.Avalonia.Graph;assembly=Nox.Avalonia.Graph"
   x:DataType="def:DialogueGraph"
 >
   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
@@ -55,7 +55,7 @@
         Padding="8,4"
         CornerRadius="6"
         BorderThickness="1"
-        BorderBrush="{DynamicResource HighlightBrush}"
+        BorderBrush="{DynamicResource NoxAccentBrush}"
       >
         <WrapPanel>
           <TextBlock
@@ -84,10 +84,18 @@
         Grid.Row="2"
         CornerRadius="6"
         BorderThickness="1"
-        BorderBrush="{DynamicResource PanelBorderBrush}"
-        Background="{DynamicResource PanelBackground0}"
+        BorderBrush="{DynamicResource NoxBorderBrush}"
+        Background="{DynamicResource NoxSurface0Brush}"
       >
-        <graph:GraphView x:Name="Graph" AutomationProperties.Name="Dialogue graph" />
+        <graph:GraphView
+          x:Name="Graph"
+          AutomationProperties.Name="Dialogue graph"
+          NodeNameFormat="Line {0}"
+          TextNameFormat="Text of {0}"
+          PortNameFormat="Choice {1} of {0}"
+          AddPortText="+ Add choice"
+          AddPortNameFormat="Add choice to {0}"
+        />
       </Border>
     </Grid>
 

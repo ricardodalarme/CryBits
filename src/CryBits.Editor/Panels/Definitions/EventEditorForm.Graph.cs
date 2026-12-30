@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 using CryBits.Content.Definitions.Events;
-using CryBits.Editor.Panels.Graph;
+using Nox.Avalonia.Graph;
 
 namespace CryBits.Editor.Panels.Definitions;
 

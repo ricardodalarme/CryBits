@@ -78,24 +78,34 @@
       },
       "Nox.Avalonia": {
         "type": "Direct",
-        "requested": "[1.1.1, )",
-        "resolved": "1.1.1",
-        "contentHash": "8Ji5Dw0LwzWyK2wUDJO+CE61IxYofwmcb9+srr4D2T2f/iKActSd0m8AJgpVgKXBd3fUhXpSdtIkG833DqckBg==",
+        "requested": "[2.0.0, )",
+        "resolved": "2.0.0",
+        "contentHash": "46Y0B2CwesxFJCmMdpDo+OzoW/SgULpfxhjWo2AE5SwW8UrqjbKGvn0eItW9cKimR9UjqPmsnpOGNyxR6rrY0Q==",
         "dependencies": {
-          "Avalonia": "12.1.1",
-          "Avalonia.Fonts.Inter": "12.1.1",
-          "Avalonia.Themes.Simple": "12.1.1"
+          "Avalonia": "12.2.2",
+          "Avalonia.Fonts.Inter": "12.2.2",
+          "Avalonia.Themes.Simple": "12.2.2"
+        }
+      },
+      "Nox.Avalonia.Graph": {
+        "type": "Direct",
+        "requested": "[2.0.0, )",
+        "resolved": "2.0.0",
+        "contentHash": "/QpDxzhOAs5iJ6mZjywDM8zuZbTuoeGAIgRb4HLkFMf+dUtwUsTdwNi80pgxePNVL38+PZqG8Gck/yWQbOsx6g==",
+        "dependencies": {
+          "Avalonia": "12.2.2",
+          "Nox.Avalonia": "2.0.0"
         }
       },
       "Nox.Avalonia.PropertyGrid": {
         "type": "Direct",
-        "requested": "[1.1.1, )",
-        "resolved": "1.1.1",
-        "contentHash": "QH7CbGQjZBlyiv3ZFfHems3oz6y1zALM97yeR3tZls+5/eUg+SKCPMhVmMgM2OTokfQ/3Fi5ooJuQTf+zwAD9Q==",
+        "requested": "[2.0.0, )",
+        "resolved": "2.0.0",
+        "contentHash": "fNwaEI0c25zn92WZwGh1JdtHQUoKAAGC9fT3UoXGuEHO3Ge0YDsd6qgbV6twNYtqEEeCJWHYNk06II/W9Xrqqw==",
         "dependencies": {
-          "Avalonia": "12.1.1",
-          "Nox.Avalonia": "1.1.1",
-          "bodong.Avalonia.PropertyGrid": "12.0.4.1",
+          "Avalonia": "12.2.2",
+          "Nox.Avalonia": "2.0.0",
+          "bodong.Avalonia.PropertyGrid": "12.2.1",
           "bodong.PropertyModels": "12.0.0"
         }
       },
@@ -170,10 +180,10 @@
       },
       "Avalonia.Themes.Simple": {
         "type": "Transitive",
-        "resolved": "12.1.1",
-        "contentHash": "G8PXe46MfbGDAOCtNOaeisz3d3J+i8Ea71TNxCj+mZrSuR78U7lc4Rj05NwdpPlF5jb1rcAjmnVom6/443Pk0w==",
+        "resolved": "12.2.2",
+        "contentHash": "04xHpIGoA7sVKNe4Xb0DIHiw+kdb18haLPgSURtygKOHGZsjACP44LIJQ9JCf2X7XL8KNPYkD3ArNyHnN0TpbQ==",
         "dependencies": {
-          "Avalonia": "12.1.1"
+          "Avalonia": "12.2.2"
         }
       },
       "Avalonia.Win32": {
@@ -295,8 +305,7 @@
         "dependencies": {
           "CryBits.Content": "[0.8.0, )",
           "CryBits.Contracts": "[0.8.0, )",
-          "CryBits.Core": "[0.8.0, )",
-          "CryBits.Gameplay.Shared": "[0.8.0, )"
+          "CryBits.Core": "[0.8.0, )"
         }
       },
       "HarfBuzzSharp": {

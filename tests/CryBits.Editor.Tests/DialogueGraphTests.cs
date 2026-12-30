@@ -23,6 +23,7 @@ using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Workspace;
 using CryBits.Gameplay.Shared.Registration;
 using Microsoft.Extensions.DependencyInjection;
+using Nox.Avalonia.Graph;
 
 namespace CryBits.Editor.Tests;
 

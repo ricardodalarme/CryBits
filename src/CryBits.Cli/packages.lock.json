@@ -452,8 +452,7 @@
         "dependencies": {
           "CryBits.Content": "[0.8.0, )",
           "CryBits.Contracts": "[0.8.0, )",
-          "CryBits.Core": "[0.8.0, )",
-          "CryBits.Gameplay.Shared": "[0.8.0, )"
+          "CryBits.Core": "[0.8.0, )"
         }
       },
       "crybits.server": {
