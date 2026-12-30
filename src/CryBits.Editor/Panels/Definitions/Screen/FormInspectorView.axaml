@@ -1,0 +1,12 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Definitions.Screen.FormInspectorView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:screen="using:CryBits.Editor.Panels.Definitions.Screen"
+  x:DataType="screen:FormInspectorViewModel"
+>
+  <Grid RowDefinitions="*,Auto">
+    <ContentControl Content="{Binding Form}" />
+    <ContentControl Grid.Row="1" MaxHeight="180" Content="{Binding Side}" />
+  </Grid>
+</UserControl>

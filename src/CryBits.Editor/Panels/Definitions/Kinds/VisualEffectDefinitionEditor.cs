@@ -1,4 +1,5 @@
 using CryBits.Content.Definitions;
+using CryBits.Editor.Panels.Definitions.Screen;
 using CryBits.Editor.Panels.Effects;
 
 namespace CryBits.Editor.Panels.Definitions.Kinds;
@@ -13,11 +14,16 @@ internal sealed class VisualEffectDefinitionEditor : FormDefinitionEditor
             () => (context.Draft(), Form.Record as VisualEffectDefinition),
             context.Images
         );
+        _inspector = new FormInspectorViewModel(Fields, Side);
     }
+
+    private readonly FormInspectorViewModel _inspector;
 
     public EffectPreviewViewModel Preview { get; }
 
-    public override object Inspector => Preview;
+    public override object Body => Preview;
+
+    public override object Inspector => _inspector;
 
     public override double InspectorWidth => 380;
 }

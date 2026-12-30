@@ -9,6 +9,7 @@ using CryBits.Content.Definitions.Npcs;
 using CryBits.Content.Definitions.Shops;
 using CryBits.Content.Definitions.Stats;
 using CryBits.Content.Definitions.Statuses;
+using CryBits.Editor.Panels.Definitions.Screen;
 
 namespace CryBits.Editor.Panels.Definitions.Kinds;
 
@@ -56,6 +57,10 @@ internal static class BuiltInDefinitionKinds
         QuestKind.Create(Story),
         new(typeof(CutsceneDefinition), Story)
         {
+            Layout = new FormLayout(
+                new SectionLayout("Step", "Steps"),
+                new SectionLayout("Settings", "Name", "Description")
+            ),
             Editor = static (context, kind) => new CutsceneDefinitionEditor(context, kind),
         },
         new(typeof(VariableDefinition), Story),

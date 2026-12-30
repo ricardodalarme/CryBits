@@ -40,6 +40,9 @@
     <DataTemplate DataType="screen:FormBodyViewModel">
       <screen:FormBodyView />
     </DataTemplate>
+    <DataTemplate DataType="screen:FormInspectorViewModel">
+      <screen:FormInspectorView />
+    </DataTemplate>
     <DataTemplate DataType="kinds:DialogueDefinitionEditor">
       <def:DialogueEditorView />
     </DataTemplate>

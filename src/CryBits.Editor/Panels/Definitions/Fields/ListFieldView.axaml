@@ -35,6 +35,10 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
 
+    <Panel IsVisible="{Binding HasOne}">
+      <fields:OneRowView DataContext="{Binding SelectedRow}" />
+    </Panel>
+
     <DockPanel IsVisible="{Binding IsTable}">
       <StackPanel DockPanel.Dock="Right" VerticalAlignment="Top">
         <Panel Height="{Binding HeaderHeight}" />

@@ -12,9 +12,6 @@ namespace CryBits.Editor.Panels.Definitions.Kinds;
 /// <summary>The editor of a kind whose form comes from its record.</summary>
 internal class FormDefinitionEditor : DefinitionEditor
 {
-    private readonly FormBodyViewModel _body;
-    private readonly SideStackViewModel _side;
-
     public FormDefinitionEditor(DefinitionEditorContext context, DefinitionKind kind)
         : base(ContentType.Of(kind.Type))
     {
@@ -26,8 +23,8 @@ internal class FormDefinitionEditor : DefinitionEditor
         );
         Form.EditStaged += OnEditStaged;
         Form.PropertyChanged += OnFormChanged;
-        _body = new FormBodyViewModel(Form, kind.Layout, new FieldContext(context.Dialogs, kind.Layout.Tables));
-        _side = new SideStackViewModel([
+        Fields = new FormBodyViewModel(Form, kind.Layout, new FieldContext(context.Dialogs, kind.Layout.Tables));
+        Side = new SideStackViewModel([
             .. kind.Panels?.Invoke(context, Form) ?? [],
             new UsedByPanelViewModel(context, Kind, () => Form.Id),
         ]);
@@ -35,23 +32,29 @@ internal class FormDefinitionEditor : DefinitionEditor
 
     public DefinitionForm Form { get; }
 
+    /// <summary>The form as laid out fields, for the kinds that show it elsewhere.</summary>
+    protected FormBodyViewModel Fields { get; }
+
+    /// <summary>The read-only panels, the last being who uses the definition.</summary>
+    protected SideStackViewModel Side { get; }
+
     public override Guid Id => Form.Id;
 
     public override bool IsNew => Form.IsNew;
 
     public override bool IsApplying => Form.IsApplying;
 
-    public override object Body => _body;
+    public override object Body => Fields;
 
     public override bool CanFilter => true;
 
     public override string Filter
     {
-        get => _body.Filter;
-        set => _body.Filter = value;
+        get => Fields.Filter;
+        set => Fields.Filter = value;
     }
 
-    public override object? Inspector => _side;
+    public override object? Inspector => Side;
 
     public override ImmutableArray<DefinitionFormIssue> Issues => Form.IsPristine ? [] : Form.Issues;
 
@@ -61,7 +64,7 @@ internal class FormDefinitionEditor : DefinitionEditor
     {
         Form.Sync(draft, definition, sameId: true);
         Form.LoadExisting(definition);
-        _body.Show();
+        Fields.Show();
     }
 
     public override void Sync(ContentSnapshot? draft, object? definition)
@@ -76,12 +79,12 @@ internal class FormDefinitionEditor : DefinitionEditor
     {
         Form.Sync(draft, null, sameId: true);
         Form.StartNew();
-        _body.Show();
+        Fields.Show();
     }
 
-    public override void Flush() => _body.Flush();
+    public override void Flush() => Fields.Flush();
 
-    public override void Refresh(ContentSnapshot draft) => _side.Refresh(Form.Record, draft);
+    public override void Refresh(ContentSnapshot draft) => Side.Refresh(Form.Record, draft);
 
     public override void Clear() => Form.Clear();
 
@@ -89,8 +92,8 @@ internal class FormDefinitionEditor : DefinitionEditor
     {
         Form.EditStaged -= OnEditStaged;
         Form.PropertyChanged -= OnFormChanged;
-        _body.Dispose();
-        _side.Dispose();
+        Fields.Dispose();
+        Side.Dispose();
         Form.DetachSession();
         base.Dispose();
     }

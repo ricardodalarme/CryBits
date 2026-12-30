@@ -43,6 +43,9 @@ internal sealed class FormBodyViewModel : ViewModelBase, IDisposable
         }
     } = string.Empty;
 
+    /// <summary>One field of the shown definition by its property name.</summary>
+    public FieldViewModel? Find(string name) => _fields.GetValueOrDefault(name);
+
     public void Flush()
     {
         foreach (var field in _fields.Values.ToArray())

@@ -14,6 +14,7 @@ using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Skia;
+using CryBits.Editor.Ui.Controls;
 using CryBits.Rendering.Animation;
 using CryBits.Rendering.Cutscenes;
 using CryBits.Rendering.DrawLists;
@@ -107,6 +108,26 @@ public sealed class CutscenePreviewViewModel : ViewModelBase, IMapCanvasSource
 
     /// <summary>Makes the selected step start at the moment shown.</summary>
     public RelayCommand StartHereCommand { get; }
+
+    /// <summary>The step the buttons act on, or -1.</summary>
+    public int SelectedStep
+    {
+        get => _selected;
+        set
+        {
+            if (value != _selected && _scene is { } scene && value >= 0 && value < scene.Steps.Length)
+            {
+                Select(value);
+            }
+        }
+    }
+
+    /// <summary>The menu that adds a step, offered next to the transport.</summary>
+    internal AddMenuViewModel? AddStep
+    {
+        get;
+        set => SetProperty(ref field, value);
+    }
 
     /// <summary>Makes the selected step end at the moment shown.</summary>
     public RelayCommand EndHereCommand { get; }
@@ -532,6 +553,7 @@ public sealed class CutscenePreviewViewModel : ViewModelBase, IMapCanvasSource
         IsPlaying = false;
         Describe();
         Show(_scene!.Steps[index].At);
+        OnPropertyChanged(nameof(SelectedStep));
     }
 
     // The form owns the scene: changing its rows stages the same edit typing them would.

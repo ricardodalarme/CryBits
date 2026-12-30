@@ -1,3 +1,5 @@
+using CryBits.Editor.Panels.Definitions.Forms;
+
 namespace CryBits.Editor.Panels.Definitions.Fields;
 
 /// <summary>Where each built-in effect and condition sits in the add menu; a module's own go last.</summary>
@@ -26,4 +28,17 @@ internal static class RuleGroups
         var found = Array.FindIndex(Groups, group => group.Types.Contains(name));
         return found < 0 ? "Other" : Groups[found].Group;
     }
+
+    public static string OfStep(CutsceneStepKind kind) =>
+        kind switch
+        {
+            CutsceneStepKind.Camera or CutsceneStepKind.Zoom or CutsceneStepKind.Shake => "Camera",
+            CutsceneStepKind.Fade or CutsceneStepKind.Bars or CutsceneStepKind.Title => "Screen",
+            CutsceneStepKind.Appear
+            or CutsceneStepKind.Leave
+            or CutsceneStepKind.Walk
+            or CutsceneStepKind.Turn
+            or CutsceneStepKind.Animate => "Actors",
+            _ => "Other",
+        };
 }

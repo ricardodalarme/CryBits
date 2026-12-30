@@ -3,89 +3,87 @@
   xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:scenes="using:CryBits.Editor.Panels.Cutscenes"
+  xmlns:controls="using:CryBits.Editor.Ui.Controls"
   xmlns:rendering="using:CryBits.Editor.Rendering"
   x:DataType="scenes:CutscenePreviewViewModel"
 >
-  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Spacing="8" Margin="0,0,12,0">
-      <TextBlock Text="Preview" FontWeight="SemiBold" />
+  <Grid Margin="8" RowDefinitions="*,Auto,Auto,Auto,180" RowSpacing="6">
+    <Border ClipToBounds="True">
+      <rendering:MapCanvasControl AutomationProperties.Name="Cutscene preview" Source="{Binding}" />
+    </Border>
+    <!-- What the watcher reads, under the picture where it is legible in any theme. -->
+    <StackPanel Grid.Row="1" MinHeight="48">
+      <TextBlock Classes="title" HorizontalAlignment="Center" Text="{Binding Heading}" />
+      <TextBlock Classes="caption" HorizontalAlignment="Center" Text="{Binding Subtitle}" />
+      <TextBlock
+        HorizontalAlignment="Center"
+        TextAlignment="Center"
+        TextWrapping="Wrap"
+        Text="{Binding Line}"
+      />
+    </StackPanel>
+    <WrapPanel Grid.Row="2" ItemSpacing="8" LineSpacing="6">
+      <Button
+        MinWidth="70"
+        Content="{Binding PlayText}"
+        AutomationProperties.Name="Play or pause scene"
+        Command="{Binding PlayPauseCommand}"
+      />
+      <Button
+        Content="Restart"
+        AutomationProperties.Name="Restart scene"
+        Command="{Binding RestartCommand}"
+      />
+      <Button
+        Content="Start it here"
+        AutomationProperties.Name="Start step here"
+        Command="{Binding StartHereCommand}"
+      />
+      <Button
+        Content="End it here"
+        AutomationProperties.Name="End step here"
+        Command="{Binding EndHereCommand}"
+      />
+      <controls:AddMenuView
+        DataContext="{Binding AddStep}"
+        IsVisible="{Binding $parent[WrapPanel].((scenes:CutscenePreviewViewModel)DataContext).AddStep, Converter={x:Static ObjectConverters.IsNotNull}}"
+      />
       <ComboBox
-        HorizontalAlignment="Stretch"
+        Width="180"
         AutomationProperties.Name="Preview map"
         ItemsSource="{Binding Maps}"
         SelectedIndex="{Binding MapIndex, Mode=TwoWay}"
       />
-      <Border Height="230" CornerRadius="6" ClipToBounds="True">
-        <rendering:MapCanvasControl
-          AutomationProperties.Name="Cutscene preview"
-          Source="{Binding}"
-        />
-      </Border>
-      <!-- What the watcher reads, under the picture where it is legible in any theme. -->
-      <StackPanel MinHeight="56">
-        <TextBlock
-          Text="{Binding Heading}"
-          HorizontalAlignment="Center"
-          FontSize="18"
-          FontWeight="Bold"
-        />
-        <TextBlock Text="{Binding Subtitle}" HorizontalAlignment="Center" Opacity="0.8" />
-        <TextBlock
-          Text="{Binding Line}"
-          HorizontalAlignment="Center"
-          TextWrapping="Wrap"
-          TextAlignment="Center"
-        />
-      </StackPanel>
-      <WrapPanel ItemSpacing="8" LineSpacing="6">
-        <Button
-          Content="{Binding PlayText}"
-          MinWidth="70"
-          AutomationProperties.Name="Play or pause scene"
-          Command="{Binding PlayPauseCommand}"
-        />
-        <Button
-          Content="Restart"
-          AutomationProperties.Name="Restart scene"
-          Command="{Binding RestartCommand}"
-        />
-      </WrapPanel>
+      <TextBlock VerticalAlignment="Center" Classes="caption" Text="{Binding TimeText}" />
+    </WrapPanel>
+    <StackPanel Grid.Row="3">
       <Slider
         Minimum="0"
         Maximum="{Binding Length}"
         Value="{Binding Time, Mode=TwoWay}"
         AutomationProperties.Name="Scene time"
       />
-      <TextBlock Text="{Binding TimeText}" FontSize="11" Opacity="0.8" />
-      <TextBlock Text="{Binding Heard}" FontSize="11" Opacity="0.8" />
-      <TextBlock Text="Time line" FontWeight="SemiBold" />
-      <TextBlock Text="Pick a step, move the time, then:" FontSize="11" Opacity="0.7" />
-      <WrapPanel ItemSpacing="8" LineSpacing="6">
-        <Button
-          Content="Start it here"
-          AutomationProperties.Name="Start step here"
-          Command="{Binding StartHereCommand}"
-        />
-        <Button
-          Content="End it here"
-          AutomationProperties.Name="End step here"
-          Command="{Binding EndHereCommand}"
-        />
-      </WrapPanel>
+      <TextBlock Classes="caption" Text="{Binding Heard}" />
+    </StackPanel>
+    <ScrollViewer Grid.Row="4" HorizontalScrollBarVisibility="Auto">
       <ItemsControl AutomationProperties.Name="Scene steps" ItemsSource="{Binding Steps}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="scenes:CutsceneStepBar">
             <Button
-              Command="{Binding Select}"
-              AutomationProperties.Name="{Binding Name}"
+              Theme="{DynamicResource NoxQuietButtonTheme}"
               Padding="4,1"
-              Margin="0,1"
               HorizontalAlignment="Stretch"
               HorizontalContentAlignment="Left"
               Classes.primary="{Binding IsSelected}"
+              AutomationProperties.Name="{Binding Name}"
+              Command="{Binding Select}"
             >
-              <Grid ColumnDefinitions="110,170,Auto" ColumnSpacing="6">
-                <TextBlock Text="{Binding Name}" FontSize="11" TextTrimming="CharacterEllipsis" />
+              <Grid ColumnDefinitions="130,170,Auto" ColumnSpacing="6">
+                <TextBlock
+                  Classes="caption"
+                  Text="{Binding Name}"
+                  TextTrimming="CharacterEllipsis"
+                />
                 <Border
                   Grid.Column="1"
                   Height="8"
@@ -95,12 +93,12 @@
                   CornerRadius="2"
                   Background="{DynamicResource NoxAccentBrush}"
                 />
-                <TextBlock Grid.Column="2" Text="{Binding Times}" FontSize="10" Opacity="0.7" />
+                <TextBlock Grid.Column="2" Classes="caption" Text="{Binding Times}" />
               </Grid>
             </Button>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
-    </StackPanel>
-  </ScrollViewer>
+    </ScrollViewer>
+  </Grid>
 </UserControl>

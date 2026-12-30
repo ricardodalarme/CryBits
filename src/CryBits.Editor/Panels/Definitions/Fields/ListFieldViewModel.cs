@@ -44,6 +44,21 @@ internal sealed class ListFieldViewModel : FieldViewModel
                     .Select(kind => (RuleGroups.Of(kind.Type!), kind.Name, (Action)(() => Add(kind))))
             );
         }
+        else if (Columns is [{ ValueType: var type }, ..] && type == typeof(CutsceneStepKind))
+        {
+            AddMenu = new AddMenuViewModel(
+                "Add step",
+                AddName,
+                Enum.GetValues<CutsceneStepKind>()
+                    .Select(kind =>
+                        (
+                            RuleGroups.OfStep(kind),
+                            DefinitionFormSchema.Humanize(kind.ToString()),
+                            (Action)(() => Add(kind))
+                        )
+                    )
+            );
+        }
     }
 
     /// <summary>What can be added, for lists whose rows are of many kinds.</summary>
@@ -65,7 +80,18 @@ internal sealed class ListFieldViewModel : FieldViewModel
 
     public bool IsTable => _rowColumns is not null;
 
-    public bool IsCards => !IsTable;
+    public bool IsCards => !IsTable && !OneAtATime;
+
+    /// <summary>Whether only the selected row is shown, as where another part of the screen picks it.</summary>
+    public bool OneAtATime
+    {
+        get;
+        set
+        {
+            SetProperty(ref field, value);
+            OnPropertyChanged(nameof(IsCards));
+        }
+    }
 
     /// <summary>The column headers of a table.</summary>
     public IReadOnlyList<ListCell> Header => IsTable && Rows.Count > 0 && Columns.Count > 1 ? Rows[0].Cells : [];
@@ -95,8 +121,11 @@ internal sealed class ListFieldViewModel : FieldViewModel
             value?.IsSelected = true;
             OnPropertyChanged(nameof(HasDetails));
             OnPropertyChanged(nameof(DetailTitle));
+            OnPropertyChanged(nameof(HasOne));
         }
     }
+
+    public bool HasOne => OneAtATime && SelectedRow is not null;
 
     public bool HasDetails => IsTable && SelectedRow is { Details.Count: > 0 };
 
