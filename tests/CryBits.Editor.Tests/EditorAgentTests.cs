@@ -103,6 +103,10 @@ public sealed class EditorAgentTests
 
                 var opened = await agent.OpenAsync(folder, TestContext.Current.CancellationToken);
                 Assert.Equal(folder, opened.State.Project);
+                // An agent reads names and values, never the type names behind them.
+                Assert.DoesNotContain(opened.Controls, static c =>
+                    $"{c.Text} {c.Value}" is var shown && (shown.Contains("Avalonia.") || shown.Contains(" { "))
+                );
                 var again = await agent.SnapshotAsync(TestContext.Current.CancellationToken);
                 Assert.Equal(
                     opened.Controls.Select(static c => c.Name).Where(name => name is "Save" or "Open" or "Modules"),

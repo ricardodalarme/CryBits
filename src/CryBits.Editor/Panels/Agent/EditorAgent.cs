@@ -12,6 +12,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CryBits.Core.Math;
 using CryBits.Editor.Panels.Definitions;
+using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Panels.Shell;
 
@@ -860,7 +861,10 @@ public sealed class EditorAgent
             null => string.Empty,
             DefinitionListEntry entry => entry.Label,
             EditorModuleViewModel module => module.Title,
+            MapPaletteEntry entry => entry.DisplayText,
             string text => text,
+            ContentControl { Content: string content } => content,
+            Control control => FirstText(control),
             _ => data.ToString() ?? string.Empty,
         };
 
@@ -872,8 +876,11 @@ public sealed class EditorAgent
             ListBoxItem item => string.IsNullOrWhiteSpace(FirstText(item))
                 ? DataLabel(item.DataContext)
                 : FirstText(item),
+            ContentControl { Content: Control } content when content is Button or CheckBox => FirstText(content)
+                is { Length: > 0 } shown
+                ? shown
+                : null,
             CheckBox box => box.Content?.ToString(),
-            RadioButton radio => radio.Content?.ToString(),
             Button button => button.Content?.ToString(),
             _ => null,
         };
