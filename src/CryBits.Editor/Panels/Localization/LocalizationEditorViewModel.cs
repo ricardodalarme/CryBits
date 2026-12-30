@@ -187,6 +187,12 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
             return;
         }
 
+        if (keyText.Any(char.IsWhiteSpace))
+        {
+            Status = "A key has no spaces. Join words with dots or hyphens, such as quest.old-well.name.";
+            return;
+        }
+
         var key = new LocalizationKey(keyText);
         if (_draft.Localization.ContainsInLocale(key, _selectedLocale))
         {
