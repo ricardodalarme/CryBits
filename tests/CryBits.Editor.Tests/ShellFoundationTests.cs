@@ -1,3 +1,5 @@
+using Avalonia.Controls;
+using Avalonia.VisualTree;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions.Items;
 using CryBits.Content.Pipeline.Workspace.Documents;
@@ -6,6 +8,7 @@ using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Panels.Rules;
 using CryBits.Editor.Panels.Shell;
+using CryBits.Editor.Ui.Layout;
 using CryBits.Editor.Workspace;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -115,4 +118,32 @@ public sealed class ShellFoundationTests
             Directory.Delete(folder, recursive: true);
         }
     }
+
+    [Fact]
+    public Task A_module_layout_gives_an_empty_side_no_room() =>
+        AvaloniaTestHost.Run(() =>
+        {
+            var center = new Border();
+            var window = new Window
+            {
+                Width = 800,
+                Height = 400,
+                Content = new ModuleLayout { Left = new Border(), Center = center },
+            };
+            window.Show();
+            AvaloniaTestHost.Pump();
+
+            var grid = window.GetVisualDescendants().OfType<Grid>().First();
+            Assert.Equal(240, grid.ColumnDefinitions[0].ActualWidth);
+            Assert.Equal(0, grid.ColumnDefinitions[4].ActualWidth);
+            Assert.True(center.Bounds.Width > 500);
+
+            var layout = (ModuleLayout)window.Content!;
+            layout.Right = new Border();
+            layout.LeftWidth = 200;
+            AvaloniaTestHost.Pump();
+            Assert.Equal(200, grid.ColumnDefinitions[0].ActualWidth);
+            Assert.Equal(265, grid.ColumnDefinitions[4].ActualWidth);
+            window.Close();
+        });
 }
