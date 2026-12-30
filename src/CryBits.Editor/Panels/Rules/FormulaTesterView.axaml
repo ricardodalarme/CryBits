@@ -1,0 +1,70 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Rules.FormulaTesterView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:properties="using:CryBits.Editor.Panels.Properties"
+  xmlns:rules="using:CryBits.Editor.Panels.Rules"
+  x:DataType="rules:RulesEditorViewModel"
+>
+  <UserControl.Styles>
+    <Style Selector="nox|FormRow">
+      <Setter Property="LabelWidth" Value="120" />
+    </Style>
+  </UserControl.Styles>
+  <nox:Pane Header="Formula tester" Classes="form">
+    <StackPanel Spacing="6">
+      <nox:FormRow Label="Level">
+        <properties:WholeNumberField
+          MinWidth="0"
+          AutomationProperties.Name="Test level"
+          Value="{Binding Tester.Level, Mode=TwoWay}"
+        />
+      </nox:FormRow>
+      <nox:FormRow Label="Strength">
+        <properties:WholeNumberField
+          MinWidth="0"
+          AutomationProperties.Name="Test strength"
+          Value="{Binding Tester.Strength, Mode=TwoWay}"
+        />
+      </nox:FormRow>
+      <nox:FormRow Label="Target level">
+        <properties:WholeNumberField
+          MinWidth="0"
+          AutomationProperties.Name="Test target level"
+          Value="{Binding Tester.TargetLevel, Mode=TwoWay}"
+        />
+      </nox:FormRow>
+      <nox:FormRow Label="Target endurance">
+        <properties:WholeNumberField
+          MinWidth="0"
+          AutomationProperties.Name="Test target endurance"
+          Value="{Binding Tester.TargetEndurance, Mode=TwoWay}"
+        />
+      </nox:FormRow>
+      <nox:FormRow Label="Target agility">
+        <properties:WholeNumberField
+          MinWidth="0"
+          AutomationProperties.Name="Test target agility"
+          Value="{Binding Tester.TargetAgility, Mode=TwoWay}"
+        />
+      </nox:FormRow>
+      <nox:FormRow Label="Party size">
+        <properties:WholeNumberField
+          MinWidth="0"
+          AutomationProperties.Name="Test party size"
+          Value="{Binding Tester.PartySize, Mode=TwoWay}"
+        />
+      </nox:FormRow>
+      <nox:FormRow Label="Result">
+        <TextBlock
+          VerticalAlignment="Center"
+          FontWeight="SemiBold"
+          TextWrapping="Wrap"
+          AutomationProperties.Name="Formula test result"
+          Text="{Binding Tester.ResultText}"
+        />
+      </nox:FormRow>
+    </StackPanel>
+  </nox:Pane>
+</UserControl>

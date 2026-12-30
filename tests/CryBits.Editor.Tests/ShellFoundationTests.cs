@@ -54,8 +54,8 @@ public sealed class ShellFoundationTests
                 var rules = shell.Modules.OfType<RulesEditorViewModel>().Single();
                 var staged = 0;
                 rules.EditStaged += (_, _) => staged++;
-                rules.DamageFormulaInput = "base + 1";
-                rules.CommitDamageFormula();
+                rules.Formula.Input = "base + 1";
+                rules.Formula.Commit();
                 Assert.Equal(1, staged);
 
                 var maps = shell.Modules.OfType<MapEditorViewModel>().Single();

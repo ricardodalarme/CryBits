@@ -15,9 +15,22 @@ public sealed class FormulaCurveControl : Control
     public static readonly StyledProperty<IReadOnlyList<FormulaSamplePoint>?> PointsProperty =
         AvaloniaProperty.Register<FormulaCurveControl, IReadOnlyList<FormulaSamplePoint>?>(nameof(Points));
 
+    /// <summary>Identifies the <see cref="Stroke"/> styled property.</summary>
+    public static readonly StyledProperty<IBrush?> StrokeProperty = AvaloniaProperty.Register<
+        FormulaCurveControl,
+        IBrush?
+    >(nameof(Stroke));
+
     static FormulaCurveControl()
     {
-        AffectsRender<FormulaCurveControl>(PointsProperty);
+        AffectsRender<FormulaCurveControl>(PointsProperty, StrokeProperty);
+    }
+
+    /// <summary>The colour of the curve; the text colour when not set.</summary>
+    public IBrush? Stroke
+    {
+        get => GetValue(StrokeProperty);
+        set => SetValue(StrokeProperty, value);
     }
 
     /// <summary>The sampled level points to plot from lowest to highest level.</summary>
@@ -39,7 +52,8 @@ public sealed class FormulaCurveControl : Control
 
         var foreground = TextElement.GetForeground(this) ?? Brushes.Gray;
         var gridPen = new Pen(foreground, 1.0);
-        var curvePen = new Pen(foreground, 2.0, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+        var stroke = Stroke ?? foreground;
+        var curvePen = new Pen(stroke, 2.0, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
 
         const double PadLeft = 6;
         const double PadRight = 6;
@@ -109,7 +123,7 @@ public sealed class FormulaCurveControl : Control
 
         var startPt = Map(0);
         var endPt = Map(count - 1);
-        context.DrawEllipse(foreground, null, startPt, 3, 3);
-        context.DrawEllipse(foreground, null, endPt, 3, 3);
+        context.DrawEllipse(stroke, null, startPt, 3, 3);
+        context.DrawEllipse(stroke, null, endPt, 3, 3);
     }
 }

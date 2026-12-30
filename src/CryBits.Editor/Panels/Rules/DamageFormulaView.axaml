@@ -1,0 +1,66 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Rules.DamageFormulaView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:behaviors="using:CryBits.Editor.Ui.Behaviors"
+  xmlns:rules="using:CryBits.Editor.Panels.Rules"
+  x:DataType="rules:RulesEditorViewModel"
+>
+  <nox:Pane Header="Formula" Classes="form">
+    <nox:Pane.Actions>
+      <nox:Badge Kind="Success" Value="Valid" IsVisible="{Binding !Formula.HasError}" />
+    </nox:Pane.Actions>
+    <StackPanel Spacing="8">
+      <TextBox
+        AutomationProperties.Name="Damage formula"
+        PlaceholderText="Empty: use the numbers"
+        TextWrapping="Wrap"
+        Text="{Binding Formula.Input}"
+        behaviors:CommitOnEnterOrLeave.Command="{Binding Formula.ApplyCommand}"
+        behaviors:FocusAtEndWhen.Changed="{Binding Formula.Insertions}"
+      />
+      <DockPanel>
+        <Button
+          DockPanel.Dock="Right"
+          VerticalAlignment="Top"
+          Classes="accent"
+          Content="Apply"
+          AutomationProperties.Name="Apply damage formula"
+          Command="{Binding Formula.ApplyCommand}"
+        />
+        <ItemsControl ItemsSource="{Binding Formula.Completions}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="rules:FormulaChip">
+              <Button
+                Margin="0,0,4,4"
+                Padding="6,2"
+                ToolTip.Tip="{Binding Description}"
+                AutomationProperties.Name="{Binding Name}"
+                Command="{Binding InsertCommand}"
+              >
+                <TextBlock Text="{Binding Name}" />
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </DockPanel>
+      <TextBlock
+        Text="{Binding Formula.ErrorMessage}"
+        IsVisible="{Binding Formula.HasError}"
+        Foreground="{DynamicResource NoxErrorBrush}"
+        TextWrapping="Wrap"
+      />
+      <TextBlock
+        Classes="caption"
+        TextWrapping="Wrap"
+        Text="Reads base, level, strength, target.endurance, party.size, var.* and world.*"
+      />
+    </StackPanel>
+  </nox:Pane>
+</UserControl>

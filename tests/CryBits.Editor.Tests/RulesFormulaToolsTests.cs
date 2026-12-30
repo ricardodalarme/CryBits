@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia.Headless;
 using CryBits.Content.Formulas;
+using CryBits.Editor.Panels.Agent;
 using CryBits.Editor.Panels.Rules;
 using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Ui.Dialogs;
@@ -20,15 +21,15 @@ public sealed class RulesFormulaToolsTests : IDisposable
     [Fact]
     public void Completions_filter_and_insert_into_damage_formula()
     {
-        var rules = new RulesEditorViewModel { DamageFormulaInput = "base + str" };
+        var rules = new RulesEditorViewModel { Formula = { Input = "base + str" } };
 
-        Assert.Contains(rules.SuggestedCompletions, c => c.Name == "strength");
+        Assert.Contains(rules.Formula.Completions, c => c.Name == "strength");
 
-        var strength = rules.SuggestedCompletions.First(c => c.Name == "strength");
-        rules.InsertCompletion(strength);
+        var strength = rules.Formula.Completions.First(c => c.Name == "strength");
+        rules.Formula.Insert(strength.Name);
 
-        Assert.Equal("base + strength", rules.DamageFormulaInput);
-        Assert.False(rules.HasFormulaError);
+        Assert.Equal("base + strength", rules.Formula.Input);
+        Assert.False(rules.Formula.HasError);
     }
 
     /// <summary>The test box reads the target's own numbers, and answers every name the check accepts.</summary>
@@ -37,15 +38,18 @@ public sealed class RulesFormulaToolsTests : IDisposable
     {
         var rules = new RulesEditorViewModel
         {
-            TestLevel = 7,
-            TestTargetLevel = 3,
-            TestTargetAgility = 21,
-            DamageFormulaInput = "target.level * 100 + target.agility",
+            Tester =
+            {
+                Level = 7,
+                TargetLevel = 3,
+                TargetAgility = 21,
+            },
+            Formula = { Input = "target.level * 100 + target.agility" },
         };
-        Assert.Equal("321", rules.TestResultText);
+        Assert.Equal("321", rules.Tester.ResultText);
 
-        rules.DamageFormulaInput = "endurance";
-        Assert.Equal("10", rules.TestResultText);
+        rules.Formula.Input = "endurance";
+        Assert.Equal("10", rules.Tester.ResultText);
 
         var names = FormulaCompletions
             .BuiltIn.Where(completion => completion.Kind == FormulaCompletionKind.Variable)
@@ -55,9 +59,9 @@ public sealed class RulesFormulaToolsTests : IDisposable
             );
         foreach (var name in names)
         {
-            rules.DamageFormulaInput = $"1000000 + {name}";
-            Assert.False(rules.HasFormulaError, name);
-            Assert.True(long.Parse(rules.TestResultText, CultureInfo.InvariantCulture) >= 1000000, name);
+            rules.Formula.Input = $"1000000 + {name}";
+            Assert.False(rules.Formula.HasError, name);
+            Assert.True(long.Parse(rules.Tester.ResultText, CultureInfo.InvariantCulture) >= 1000000, name);
         }
     }
 
@@ -89,38 +93,49 @@ public sealed class RulesFormulaToolsTests : IDisposable
             AvaloniaTestHost.Pump();
 
             // Unknown name error reports immediately and does not stage.
-            rules.DamageFormulaInput = "strenght * 2";
-            Assert.True(rules.HasFormulaError);
-            Assert.Contains("strenght", rules.FormulaErrorMessage, StringComparison.Ordinal);
-            rules.CommitDamageFormula();
+            rules.Formula.Input = "strenght * 2";
+            Assert.True(rules.Formula.HasError);
+            Assert.Contains("strenght", rules.Formula.ErrorMessage, StringComparison.Ordinal);
+            rules.Formula.Commit();
             Assert.False(shell.UndoCommand.CanExecute(null));
 
+            // Another edit keeps the text that was never staged.
+            var damage = rules.Fields.Single(static field => field.Label == "Base damage");
+            damage.Value++;
+            Assert.Equal("strenght * 2", rules.Formula.Input);
+            shell.UndoCommand.Execute(null);
+
+            // The assistant types in the box by its name.
+            var agent = new EditorAgent(window, shell, new EditorAgentDialogs());
+            await agent.TypeAsync("base + 1", "Damage formula", commit: false, ct);
+            Assert.Equal("base + 1", rules.Formula.Input);
+
             // Syntax error reports character position and does not stage.
-            rules.DamageFormulaInput = "base + (";
-            Assert.True(rules.HasFormulaError);
-            Assert.Contains("Character", rules.FormulaErrorMessage, StringComparison.Ordinal);
-            rules.CommitDamageFormula();
+            rules.Formula.Input = "base + (";
+            Assert.True(rules.Formula.HasError);
+            Assert.Contains("Character", rules.Formula.ErrorMessage, StringComparison.Ordinal);
+            rules.Formula.Commit();
             Assert.False(shell.UndoCommand.CanExecute(null));
 
             // Valid formula updates test box, level curve, stages, and saves.
             var starter = EditorProjects.Open(_game).Snapshot;
-            var beforeLast = rules.CurvePoints.Count > 0 ? rules.CurvePoints[^1].Value : 0;
+            var beforeLast = rules.Tester.CurvePoints.Count > 0 ? rules.Tester.CurvePoints[^1].Value : 0;
 
-            rules.TestLevel = 5;
-            rules.TestStrength = 20;
-            rules.TestPartySize = 3;
-            rules.DamageFormulaInput = "base + level * 4 + party.size * 2";
+            rules.Tester.Level = 5;
+            rules.Tester.Strength = 20;
+            rules.Tester.PartySize = 3;
+            rules.Formula.Input = "base + level * 4 + party.size * 2";
             AvaloniaTestHost.Pump();
 
-            Assert.False(rules.HasFormulaError);
+            Assert.False(rules.Formula.HasError);
             var expected = starter.Rules.Combat.BaseDamage + 5 * 4 + 3 * 2;
-            Assert.Equal(expected.ToString(), rules.TestResultText);
-            Assert.Equal(starter.Rules.Progression.MaxLevel, rules.CurvePoints.Count);
-            Assert.Equal(1, rules.CurvePoints[0].Level);
-            Assert.Equal(starter.Rules.Progression.MaxLevel, rules.CurvePoints[^1].Level);
-            Assert.NotEqual(beforeLast, rules.CurvePoints[^1].Value);
+            Assert.Equal(expected.ToString(), rules.Tester.ResultText);
+            Assert.Equal(starter.Rules.Progression.MaxLevel, rules.Tester.CurvePoints.Count);
+            Assert.Equal(1, rules.Tester.CurvePoints[0].Level);
+            Assert.Equal(starter.Rules.Progression.MaxLevel, rules.Tester.CurvePoints[^1].Level);
+            Assert.NotEqual(beforeLast, rules.Tester.CurvePoints[^1].Value);
 
-            rules.CommitDamageFormula();
+            rules.Formula.Commit();
             AvaloniaTestHost.Pump();
             Assert.True(shell.UndoCommand.CanExecute(null));
             Assert.NotNull(window.CaptureRenderedFrame());

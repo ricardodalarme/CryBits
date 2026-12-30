@@ -1,0 +1,57 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Rules.LevelCurvesView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:rules="using:CryBits.Editor.Panels.Rules"
+  x:DataType="rules:RulesEditorViewModel"
+>
+  <StackPanel>
+    <nox:Pane Header="Level curve" Classes="form">
+      <Grid ColumnDefinitions="Auto,*" RowDefinitions="200,Auto" ColumnSpacing="6">
+        <TextBlock Classes="caption" VerticalAlignment="Top" Text="{Binding Experience.Highest}" />
+        <TextBlock
+          Classes="caption"
+          VerticalAlignment="Bottom"
+          HorizontalAlignment="Right"
+          Text="0"
+        />
+        <rules:FormulaCurveControl
+          Grid.Column="1"
+          AutomationProperties.Name="Experience graph"
+          Stroke="{DynamicResource NoxAccentBrush}"
+          Points="{Binding Experience.Points}"
+        />
+        <DockPanel Grid.Row="1" Grid.Column="1">
+          <TextBlock Classes="caption" DockPanel.Dock="Left" Text="1" />
+          <TextBlock
+            Classes="caption"
+            DockPanel.Dock="Right"
+            Text="{Binding Experience.LastLevel}"
+          />
+          <TextBlock
+            Classes="caption"
+            HorizontalAlignment="Center"
+            Text="experience needed by level"
+          />
+        </DockPanel>
+      </Grid>
+    </nox:Pane>
+    <nox:Pane Header="Damage by level" Classes="form">
+      <StackPanel Spacing="4">
+        <rules:FormulaCurveControl
+          Height="90"
+          AutomationProperties.Name="Damage formula graph"
+          Stroke="{DynamicResource NoxAccentBrush}"
+          Points="{Binding Tester.CurvePoints}"
+        />
+        <TextBlock
+          Classes="caption"
+          TextWrapping="Wrap"
+          AutomationProperties.Name="Damage formula graph summary"
+          Text="{Binding Tester.CurveSummary}"
+        />
+      </StackPanel>
+    </nox:Pane>
+  </StackPanel>
+</UserControl>

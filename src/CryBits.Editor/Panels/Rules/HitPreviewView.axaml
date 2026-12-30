@@ -1,0 +1,50 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Rules.HitPreviewView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:properties="using:CryBits.Editor.Panels.Properties"
+  xmlns:rules="using:CryBits.Editor.Panels.Rules"
+  x:DataType="rules:RulesEditorViewModel"
+>
+  <UserControl.Styles>
+    <Style Selector="nox|FormRow">
+      <Setter Property="LabelWidth" Value="120" />
+    </Style>
+  </UserControl.Styles>
+  <nox:Pane Header="Try a hit" Classes="form">
+    <StackPanel Spacing="6">
+      <nox:FormRow Label="Resistance (‰)">
+        <properties:WholeNumberField
+          MinWidth="0"
+          AutomationProperties.Name="Test resistance"
+          Value="{Binding Hit.Resistance, Mode=TwoWay}"
+        />
+      </nox:FormRow>
+      <nox:FormRow Label="Shield">
+        <properties:WholeNumberField
+          MinWidth="0"
+          AutomationProperties.Name="Test shield"
+          Value="{Binding Hit.Shield, Mode=TwoWay}"
+        />
+      </nox:FormRow>
+      <CheckBox
+        AutomationProperties.Name="From behind"
+        Content="From behind"
+        IsChecked="{Binding Hit.FromBehind}"
+      />
+      <Button
+        Content="Roll again"
+        AutomationProperties.Name="Roll hit again"
+        Command="{Binding Hit.RollCommand}"
+      />
+      <ItemsControl AutomationProperties.Name="Hit steps" ItemsSource="{Binding Hit.Steps}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <TextBlock Classes="caption" Text="{Binding}" TextWrapping="Wrap" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </nox:Pane>
+</UserControl>

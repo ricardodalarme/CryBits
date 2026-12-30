@@ -1,0 +1,23 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Rules.RuleGroupListView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:rules="using:CryBits.Editor.Panels.Rules"
+  x:DataType="rules:RulesEditorViewModel"
+>
+  <nox:Pane Header="Settings">
+    <ListBox
+      Classes="flush"
+      AutomationProperties.Name="Setting groups"
+      ItemsSource="{Binding Settings.Shown}"
+      SelectedItem="{Binding Settings.Selected}"
+    >
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="rules:RuleGroup">
+          <TextBlock Text="{Binding Name}" />
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </nox:Pane>
+</UserControl>

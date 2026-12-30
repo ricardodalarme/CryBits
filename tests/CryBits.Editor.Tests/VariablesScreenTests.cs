@@ -67,8 +67,8 @@ public sealed class VariablesScreenTests : IDisposable
             Assert.Equal(VariableType.Number, variable.Kind);
 
             var rules = (RulesEditorViewModel)shell.Modules.Single(m => m.Id == "rules");
-            rules.DamageFormulaInput = "world.guild";
-            Assert.Contains(rules.SuggestedCompletions, c => c.Name == "world.guild_banner");
+            rules.Formula.Input = "world.guild";
+            Assert.Contains(rules.Formula.Completions, c => c.Name == "world.guild_banner");
 
             window.Close();
         });

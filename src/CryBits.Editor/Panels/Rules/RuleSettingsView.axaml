@@ -1,0 +1,69 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Rules.RuleSettingsView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:behaviors="using:CryBits.Editor.Ui.Behaviors"
+  xmlns:properties="using:CryBits.Editor.Panels.Properties"
+  xmlns:rules="using:CryBits.Editor.Panels.Rules"
+  x:DataType="rules:RulesEditorViewModel"
+>
+  <UserControl.DataTemplates>
+    <DataTemplate x:DataType="rules:NumberRuleField">
+      <Grid ColumnDefinitions="*,120,64" ColumnSpacing="6" Margin="0,2">
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+          <TextBlock Classes="caption" Text="{Binding Hint}" IsVisible="{Binding HasHint}" />
+        </StackPanel>
+        <properties:WholeNumberField
+          Grid.Column="1"
+          MinWidth="0"
+          VerticalAlignment="Center"
+          AutomationProperties.Name="{Binding Label}"
+          Value="{Binding Value, Mode=TwoWay}"
+        />
+        <TextBlock
+          Grid.Column="2"
+          Classes="caption"
+          VerticalAlignment="Center"
+          Text="{Binding Unit}"
+        />
+      </Grid>
+    </DataTemplate>
+    <DataTemplate x:DataType="rules:FlagRuleField">
+      <CheckBox
+        Margin="0,2"
+        AutomationProperties.Name="{Binding Label}"
+        Content="{Binding Label}"
+        IsChecked="{Binding IsOn, Mode=TwoWay}"
+      />
+    </DataTemplate>
+    <DataTemplate x:DataType="rules:ChoiceRuleField">
+      <Grid ColumnDefinitions="*,120,64" ColumnSpacing="6" Margin="0,2">
+        <TextBlock VerticalAlignment="Center" Text="{Binding Label}" />
+        <ComboBox
+          Grid.Column="1"
+          HorizontalAlignment="Stretch"
+          AutomationProperties.Name="{Binding Label}"
+          ItemsSource="{Binding Choices}"
+          SelectedItem="{Binding Selected, Mode=TwoWay}"
+        />
+      </Grid>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <ItemsControl ItemsSource="{Binding Settings.Shown}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="rules:RuleGroup">
+          <nox:Pane
+            Header="{Binding Name}"
+            Classes="form"
+            behaviors:BringIntoViewWhen.Chosen="{Binding IsSelected}"
+          >
+            <ItemsControl ItemsSource="{Binding Shown}" />
+          </nox:Pane>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </ScrollViewer>
+</UserControl>

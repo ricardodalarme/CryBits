@@ -2,32 +2,44 @@ using CryBits.Content.Rules;
 
 namespace CryBits.Editor.Panels.Rules;
 
+/// <summary>How one number of the rules is read, written and explained.</summary>
+internal sealed record RuleSpec(
+    string Label,
+    Func<GameRules, int> Read,
+    Func<GameRules, int, GameRules> Write,
+    string Unit = "",
+    string Hint = ""
+);
+
+/// <summary>Writes one number into the rules and stages the edit.</summary>
+internal delegate void RuleWriter(RuleField field, Func<GameRules, int, GameRules> write, int value);
+
 /// <summary>One number of the game rules.</summary>
-public sealed class RuleField : ViewModelBase
+public abstract class RuleField : ViewModelBase
 {
-    private readonly Func<GameRules, int> _read;
-    private readonly Action<RuleField, int> _write;
+    private readonly RuleSpec _spec;
+    private RuleWriter _writer = static (_, _, _) => { };
     private int _value;
 
-    internal RuleField(
-        string group,
-        string label,
-        Func<GameRules, int> read,
-        Func<GameRules, int, GameRules> write,
-        Action<RuleField, Func<GameRules, int, GameRules>, int> apply
-    )
+    internal RuleField(RuleSpec spec)
     {
-        Group = group;
-        Label = label;
-        _read = read;
-        _write = (field, value) => apply(field, write, value);
+        _spec = spec;
     }
 
     /// <summary>The part of the game the number belongs to.</summary>
-    public string Group { get; }
+    public string Group { get; private set; } = string.Empty;
 
     /// <summary>What the number means.</summary>
-    public string Label { get; }
+    public string Label => _spec.Label;
+
+    /// <summary>What the number counts, such as ticks.</summary>
+    public string Unit => _spec.Unit;
+
+    /// <summary>What a special value does.</summary>
+    public string Hint => _spec.Hint;
+
+    /// <summary>Whether there is a <see cref="Hint"/>.</summary>
+    public bool HasHint => Hint.Length > 0;
 
     /// <summary>The number in the draft. Setting it stages an edit.</summary>
     public int Value
@@ -37,14 +49,23 @@ public sealed class RuleField : ViewModelBase
         {
             if (value != _value)
             {
-                _write(this, value);
+                _writer(this, _spec.Write, value);
             }
         }
     }
 
-    internal void Load(GameRules rules)
+    /// <inheritdoc />
+    public override string ToString() => Label;
+
+    internal void Attach(string group, RuleWriter writer)
     {
-        _value = _read(rules);
+        Group = group;
+        _writer = writer;
+    }
+
+    internal virtual void Load(GameRules rules)
+    {
+        _value = _spec.Read(rules);
         OnPropertyChanged(nameof(Value));
     }
 }
