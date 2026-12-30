@@ -179,6 +179,10 @@ public sealed class EditorAgent
             NumericUpDown number => number.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(),
             _ => null,
         } ?? throw new InvalidOperationException($"not editable: '{label}' does not accept typed text.");
+        if (editable.IsReadOnly)
+        {
+            throw new InvalidOperationException($"not editable: '{label}' is read only.");
+        }
 
         editable.Focus();
         editable.SelectAll();
@@ -861,6 +865,7 @@ public sealed class EditorAgent
         control
             .GetVisualDescendants()
             .OfType<TextBlock>()
+            .Where(static block => block.IsVisible)
             .Select(static block => block.Text)
             .FirstOrDefault(static value => !string.IsNullOrWhiteSpace(value))
         ?? string.Empty;
