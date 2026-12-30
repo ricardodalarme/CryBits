@@ -18,6 +18,16 @@ internal static class DialogueValidationRules
         var keys = new HashSet<string>(StringComparer.Ordinal);
         foreach (var node in definition.Nodes)
         {
+            if (string.IsNullOrWhiteSpace(node.Key))
+            {
+                Fail(ValidationCodes.InvalidDialogue, "A line has no key. Give every line its own key.");
+            }
+
+            if (node.Text.IsEmpty)
+            {
+                context.Warning(ValidationCodes.InvalidDialogue, $"The line '{node.Key}' has no text.", source);
+            }
+
             if (!keys.Add(node.Key))
             {
                 Fail(ValidationCodes.InvalidDialogue, $"Two nodes are named '{node.Key}'. Give each its own key.");
