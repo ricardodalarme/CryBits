@@ -40,16 +40,39 @@ public static class ContentReferences
     /// <param name="id">The definition looked for.</param>
     /// <returns>One use for each definition that names it.</returns>
     public static IReadOnlyList<ReferenceUsage> UsesOfDefinition<T>(ContentSnapshot snapshot, ContentId<T> id)
-        where T : Definition<T>
+        where T : Definition<T> => UsesOfDefinition(snapshot, typeof(T), id.Value);
+
+    /// <summary>Finds every built-in definition of a snapshot that names one definition.</summary>
+    /// <param name="snapshot">The content to search.</param>
+    /// <param name="definitionType">The record type of the definition looked for.</param>
+    /// <param name="id">The definition looked for.</param>
+    /// <returns>One use for each definition that names it.</returns>
+    public static IReadOnlyList<ReferenceUsage> UsesOfDefinition(ContentSnapshot snapshot, Type definitionType, Guid id)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         var references = new List<ReferenceUsage>();
         foreach (var root in Roots(snapshot))
         {
-            Walk(root, value => MatchesContentId(value, typeof(T), id.Value), references);
+            Walk(root, value => MatchesContentId(value, definitionType, id), references);
         }
 
         return [.. references.DistinctBy(static usage => (usage.Kind, usage.Id))];
+    }
+
+    /// <summary>Finds every place in another definition or map that leads to one map, such as a warp.</summary>
+    /// <param name="snapshot">The content to search.</param>
+    /// <param name="map">The map looked for.</param>
+    /// <returns>One use for each place, so one document can appear more than once.</returns>
+    public static IReadOnlyList<ReferenceUsage> UsesOfMap(ContentSnapshot snapshot, MapId map)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        var references = new List<ReferenceUsage>();
+        foreach (var root in Roots(snapshot).Where(root => root.Id != map.Value))
+        {
+            Walk(root, value => value is MapId candidate && candidate == map, references);
+        }
+
+        return references;
     }
 
     internal static IEnumerable<RootDocument> Roots(ContentSnapshot snapshot)
