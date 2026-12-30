@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.PropertyGrid.Controls;
 using Avalonia.PropertyGrid.Controls.Factories;
+using CryBits.Editor.Ui.Controls;
 using PropertyModels.Extensions;
 
 namespace CryBits.Editor.Panels.Properties;

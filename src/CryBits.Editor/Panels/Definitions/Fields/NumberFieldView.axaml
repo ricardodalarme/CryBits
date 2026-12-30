@@ -1,12 +1,12 @@
 <UserControl
   x:Class="CryBits.Editor.Panels.Definitions.Fields.NumberFieldView"
   xmlns="https://github.com/avaloniaui"
+  xmlns:controls="using:CryBits.Editor.Ui.Controls"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:fields="using:CryBits.Editor.Panels.Definitions.Fields"
-  xmlns:props="using:CryBits.Editor.Panels.Properties"
   x:DataType="fields:NumberFieldViewModel"
 >
-  <props:WholeNumberField
+  <controls:WholeNumberField
     MinWidth="70"
     HorizontalAlignment="Left"
     ShowButtonSpinner="False"

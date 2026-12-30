@@ -1,7 +1,7 @@
 <UserControl
   x:Class="CryBits.Editor.Panels.Animations.StepInspectorView"
   xmlns="https://github.com/avaloniaui"
-  xmlns:properties="using:CryBits.Editor.Panels.Properties"
+  xmlns:controls="using:CryBits.Editor.Ui.Controls"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:nox="using:Nox.Avalonia"
   xmlns:animations="using:CryBits.Editor.Panels.Animations"
@@ -19,7 +19,7 @@
     <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
       <StackPanel Spacing="6">
         <nox:FormRow Label="Step time, ms">
-          <properties:WholeNumberField
+          <controls:WholeNumberField
             Minimum="33"
             Maximum="5000"
             Increment="33"

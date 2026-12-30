@@ -6,9 +6,6 @@ using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
-using CryBits.Content.Definitions;
-using CryBits.Editor.Panels.Definitions.Forms;
-using CryBits.Editor.Panels.Shell;
 using Nox.Avalonia.ColorPicker;
 
 namespace CryBits.Editor.Ui.Controls;
@@ -111,9 +108,8 @@ public sealed class EditorColorField : ColorField
         Dispatcher.UIThread.Post(() =>
         {
             if (
-                !string.Equals(typed, Text, StringComparison.OrdinalIgnoreCase)
-                && (!TryRead(typed, out var wanted) || !TryRead(Text, out var kept) || wanted != kept)
-                && TopLevel.GetTopLevel(this)?.DataContext is ShellViewModel shell
+                !string.Equals(Written(typed), Written(Text), StringComparison.OrdinalIgnoreCase)
+                && TopLevel.GetTopLevel(this)?.DataContext is IStatusLine shell
             )
             {
                 shell.StatusMessage = $"{Label}: Not saved. Use a colour like #FFC85A.";
@@ -121,18 +117,11 @@ public sealed class EditorColorField : ColorField
         });
     }
 
-    private static bool TryRead(string? text, out LookTint? tint)
+    // The same colour can be written with or without the mark and the full opacity.
+    private static string Written(string? text)
     {
-        try
-        {
-            tint = LookFormFields.ParseTint(text);
-            return true;
-        }
-        catch (ArgumentException)
-        {
-            tint = null;
-            return false;
-        }
+        var digits = (text ?? string.Empty).Trim().TrimStart('#');
+        return digits.Length == 8 && digits.EndsWith("FF", StringComparison.OrdinalIgnoreCase) ? digits[..6] : digits;
     }
 
     // The window saves before the box is left, so the typed colour is taken on the way down.

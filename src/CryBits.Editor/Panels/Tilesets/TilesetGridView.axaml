@@ -1,7 +1,7 @@
 <UserControl
   x:Class="CryBits.Editor.Panels.Tilesets.TilesetGridView"
   xmlns="https://github.com/avaloniaui"
-  xmlns:properties="using:CryBits.Editor.Panels.Properties"
+  xmlns:controls="using:CryBits.Editor.Ui.Controls"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:ts="using:CryBits.Editor.Panels.Tilesets"
   xmlns:nox="using:Nox.Avalonia"
@@ -10,7 +10,7 @@
   <nox:Pane Header="Grid" Classes="form">
     <StackPanel Spacing="6">
       <nox:FormRow Label="Tile width">
-        <properties:WholeNumberField
+        <controls:WholeNumberField
           AutomationProperties.Name="Tile width"
           Minimum="1"
           Maximum="4096"
@@ -19,7 +19,7 @@
         />
       </nox:FormRow>
       <nox:FormRow Label="Tile height">
-        <properties:WholeNumberField
+        <controls:WholeNumberField
           AutomationProperties.Name="Tile height"
           Minimum="1"
           Maximum="4096"

@@ -1,7 +1,7 @@
 <UserControl
   x:Class="CryBits.Editor.Panels.Maps.MapBrushView"
   xmlns="https://github.com/avaloniaui"
-  xmlns:properties="using:CryBits.Editor.Panels.Properties"
+  xmlns:controls="using:CryBits.Editor.Ui.Controls"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:maps="using:CryBits.Editor.Panels.Maps"
   xmlns:nox="using:Nox.Avalonia"
@@ -19,7 +19,7 @@
       </Border>
       <TextBlock Text="{Binding Brush.Summary}" TextWrapping="Wrap" />
       <nox:FormRow Label="Size">
-        <properties:WholeNumberField
+        <controls:WholeNumberField
           AutomationProperties.Name="Brush size"
           Minimum="1"
           Maximum="16"

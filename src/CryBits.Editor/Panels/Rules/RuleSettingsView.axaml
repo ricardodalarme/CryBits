@@ -5,7 +5,6 @@
   xmlns:nox="using:Nox.Avalonia"
   xmlns:controls="using:CryBits.Editor.Ui.Controls"
   xmlns:behaviors="using:CryBits.Editor.Ui.Behaviors"
-  xmlns:properties="using:CryBits.Editor.Panels.Properties"
   xmlns:rules="using:CryBits.Editor.Panels.Rules"
   x:DataType="rules:RulesEditorViewModel"
 >
@@ -21,7 +20,7 @@
             IsVisible="{Binding HasHint}"
           />
         </StackPanel>
-        <properties:WholeNumberField
+        <controls:WholeNumberField
           Grid.Column="1"
           MinWidth="0"
           VerticalAlignment="Center"

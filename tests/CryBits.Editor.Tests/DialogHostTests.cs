@@ -5,8 +5,8 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using CryBits.Editor.Panels.Assets;
-using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Panels.Shell;
+using CryBits.Editor.Ui.Controls;
 using CryBits.Editor.Ui.Dialogs;
 using Microsoft.Extensions.DependencyInjection;
 

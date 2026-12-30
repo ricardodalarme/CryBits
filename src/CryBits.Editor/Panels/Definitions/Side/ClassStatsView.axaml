@@ -1,7 +1,7 @@
 <UserControl
   x:Class="CryBits.Editor.Panels.Definitions.Side.ClassStatsView"
   xmlns="https://github.com/avaloniaui"
-  xmlns:properties="using:CryBits.Editor.Panels.Properties"
+  xmlns:controls="using:CryBits.Editor.Ui.Controls"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:side="using:CryBits.Editor.Panels.Definitions.Side"
   xmlns:files="using:CryBits.Editor.Ui.Controls"
@@ -13,7 +13,7 @@
     </Border>
     <Grid Margin="8,6" ColumnDefinitions="70,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
       <TextBlock VerticalAlignment="Center" Text="Level" />
-      <properties:WholeNumberField
+      <controls:WholeNumberField
         Grid.Column="1"
         Minimum="1"
         Maximum="999"

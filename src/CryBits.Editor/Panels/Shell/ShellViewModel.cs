@@ -29,8 +29,13 @@ namespace CryBits.Editor.Panels.Shell;
 /// navigation, playing, and the assistant each live in their own class; the shell forwards their
 /// public surface to the window.
 /// </remarks>
-public sealed partial class ShellViewModel : ViewModelBase, IDisposable
+public sealed partial class ShellViewModel : ViewModelBase, IDisposable, IStatusLine
 {
+    string IStatusLine.StatusMessage
+    {
+        set => StatusMessage = value;
+    }
+
     private readonly EditorAssetImageSource _images = new();
     private readonly RulesEditorViewModel _rulesModule = new();
     private EditorModuleViewModel? _selectedModule;

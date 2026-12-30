@@ -4,9 +4,8 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
-using CryBits.Editor.Panels.Shell;
 
-namespace CryBits.Editor.Panels.Properties;
+namespace CryBits.Editor.Ui.Controls;
 
 /// <summary>
 /// A field for a whole number. It accepts only what fits the number behind it and says so under the
@@ -84,7 +83,7 @@ public sealed class WholeNumberField : NumericUpDown
             }
 
             // The mark beside the text only explains itself when pointed at, so the status bar says it too.
-            if (TopLevel.GetTopLevel(this)?.DataContext is ShellViewModel shell)
+            if (TopLevel.GetTopLevel(this)?.DataContext is IStatusLine shell)
             {
                 shell.StatusMessage = $"{AutomationProperties.GetName(this)}: {message}";
             }

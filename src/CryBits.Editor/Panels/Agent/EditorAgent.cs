@@ -15,6 +15,7 @@ using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Panels.Shell;
+using CryBits.Editor.Ui.Controls;
 using CryBits.Editor.Ui.Dialogs;
 
 namespace CryBits.Editor.Panels.Agent;

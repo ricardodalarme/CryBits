@@ -1,7 +1,7 @@
 <UserControl
   x:Class="CryBits.Editor.Panels.Maps.MapObjectToolView"
   xmlns="https://github.com/avaloniaui"
-  xmlns:properties="using:CryBits.Editor.Panels.Properties"
+  xmlns:controls="using:CryBits.Editor.Ui.Controls"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:maps="using:CryBits.Editor.Panels.Maps"
   xmlns:nox="using:Nox.Avalonia"
@@ -35,7 +35,7 @@
       </StackPanel>
       <StackPanel Spacing="3" IsVisible="{Binding Objects.ShowsAmount}">
         <TextBlock Text="{Binding Objects.AmountLabel}" Classes="caption" />
-        <properties:WholeNumberField
+        <controls:WholeNumberField
           Minimum="1"
           Maximum="1000000"
           AutomationProperties.Name="Object amount"
@@ -44,7 +44,7 @@
       </StackPanel>
       <StackPanel Spacing="3" IsVisible="{Binding Objects.ShowsSeconds}">
         <TextBlock Text="Seconds before it reappears" Classes="caption" />
-        <properties:WholeNumberField
+        <controls:WholeNumberField
           Minimum="1"
           Maximum="86400"
           AutomationProperties.Name="Object seconds"
@@ -94,13 +94,13 @@
           SelectedIndex="{Binding Objects.TargetMapIndex, Mode=TwoWay}"
         />
         <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
-          <properties:WholeNumberField
+          <controls:WholeNumberField
             Minimum="0"
             Maximum="4096"
             AutomationProperties.Name="Object target X"
             Value="{Binding Objects.TargetX, Mode=TwoWay}"
           />
-          <properties:WholeNumberField
+          <controls:WholeNumberField
             Grid.Column="1"
             Minimum="0"
             Maximum="4096"

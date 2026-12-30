@@ -4,6 +4,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
+using CryBits.Editor.Ui.Controls;
 
 namespace CryBits.Editor.Panels.Properties;
 
