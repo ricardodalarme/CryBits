@@ -43,7 +43,7 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
     {
         _read = read;
         _images = images;
-        Timeline = new TimelineViewModel(ms => Time = ms);
+        Timeline = new TimelineViewModel(ms => Time = ms) { Step = 10 };
         PlayPauseCommand = new RelayCommand(PlayPause);
         RestartCommand = new RelayCommand(() =>
         {
@@ -182,6 +182,9 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
 
     /// <summary>Who uses the effect.</summary>
     public IReadOnlyList<string> UsedBy { get; private set; } = [];
+
+    /// <summary>Writes a part's new time, set by the editor that owns the form.</summary>
+    internal Action<EffectTiming>? Write { get; set; }
 
     /// <summary>The options the picture is drawn with.</summary>
     public EffectSceneOptions Options =>
@@ -358,6 +361,8 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
         Timeline.Position = Math.Min(_time, Length);
     }
 
+    private void Retime(EffectTiming timing) => Write?.Invoke(timing);
+
     private void Invalidate() => FrameInvalidated?.Invoke(this, EventArgs.Empty);
 
     private void Describe()
@@ -371,7 +376,7 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
             CostText = Cost(effect);
             Notes = string.Join(" ", NotesOf(effect));
             var whole = EffectScene.LengthMs(effect, EffectPlayAs.Once);
-            Parts = EffectTimeline.Clips(effect, id => _images.NameOf(id) ?? "Missing file", ms => Time = ms);
+            Parts = EffectTimeline.Clips(effect, id => _images.NameOf(id) ?? "Missing file", ms => Time = ms, Retime);
             Timeline.Show(EffectTimeline.Tracks(Parts, whole), whole, EffectTimeline.Seconds);
             UsedBy = UsersOf(_game, effect);
         }

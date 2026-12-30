@@ -19,6 +19,20 @@ public enum TimelineTone
     Error,
 }
 
+/// <summary>What of a clip can be changed on the time line, and between which limits.</summary>
+/// <param name="MinStart">The earliest start.</param>
+/// <param name="MaxStart">The latest start; no later than <paramref name="MinStart"/> when it cannot move.</param>
+/// <param name="MinLength">The shortest length.</param>
+/// <param name="MaxLength">The longest; no longer than <paramref name="MinLength"/> when it cannot be resized.</param>
+/// <param name="Commit">Writes a new start and length as one change.</param>
+public sealed record TimelineEdit(
+    double MinStart,
+    double MaxStart,
+    double MinLength,
+    double MaxLength,
+    Action<double, double> Commit
+);
+
 /// <summary>One thing that happens on a time line.</summary>
 /// <param name="Name">What it is, unique on its time line.</param>
 /// <param name="Label">The words on its bar.</param>
@@ -42,8 +56,20 @@ public sealed record TimelineClip(
     /// <summary>The row inside its track; clips that would cover each other take different rows.</summary>
     public int Lane { get; init; }
 
-    /// <summary>The name and times, shown when the pointer rests on the bar.</summary>
-    public string Tip => $"{Name}: {Label}\n{Times}";
+    /// <summary>What can be changed by dragging, or <see langword="null"/> for nothing.</summary>
+    public TimelineEdit? Edit { get; init; }
+
+    /// <summary>Whether it can start at another time.</summary>
+    public bool CanMove => Edit is { } edit && edit.MaxStart > edit.MinStart;
+
+    /// <summary>Whether it can last another time.</summary>
+    public bool CanResize => Edit is { } edit && edit.MaxLength > edit.MinLength;
+
+    /// <summary>The name, times and how to change them, shown when the pointer rests on the bar.</summary>
+    public string Tip =>
+        $"{Name}: {Label}\n{Times}"
+        + (CanMove ? "\nDrag or press Left and Right to move." : string.Empty)
+        + (CanResize ? "\nDrag the right edge or press Shift with Left and Right to resize." : string.Empty);
 
     /// <summary>Whether it has the plain colour.</summary>
     public bool IsNeutral => Tone == TimelineTone.Neutral;

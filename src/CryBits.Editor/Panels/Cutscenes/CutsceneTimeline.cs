@@ -19,7 +19,8 @@ internal static class CutsceneTimeline
         Func<LocalizationKey, string> words,
         Func<AssetId, string> file,
         Func<CutsceneStep, string> npc,
-        Action<int> select
+        Action<int> select,
+        Action<int, int, int> retime
     ) =>
         [
             .. steps.Select(
@@ -34,6 +35,16 @@ internal static class CutsceneTimeline
                         index == selected,
                         new RelayCommand(() => select(index))
                     )
+                    {
+                        // A step starts and ends within the longest scene.
+                        Edit = new TimelineEdit(
+                            0,
+                            CutsceneDefinition.MaxTicks - step.Duration,
+                            0,
+                            CutsceneDefinition.MaxTicks - step.At,
+                            (start, length) => retime(index, (int)Math.Round(start), (int)Math.Round(length))
+                        ),
+                    }
             ),
         ];
 

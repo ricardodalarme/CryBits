@@ -11,7 +11,6 @@ using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Definitions.Forms;
-using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Skia;
 using CryBits.Editor.Ui.Controls;
@@ -56,7 +55,8 @@ public sealed class CutscenePreviewViewModel : ViewModelBase, IMapCanvasSource
     {
         _read = read;
         _images = images;
-        Timeline = new TimelineViewModel(ticks => Time = ticks);
+        // Dragged steps round to a tenth of a second.
+        Timeline = new TimelineViewModel(ticks => Time = ticks) { Step = CutsceneStage.TicksPerSecond / 10d };
         PlayPauseCommand = new RelayCommand(() =>
         {
             if (!IsPlaying && _time >= Length)
@@ -508,7 +508,8 @@ public sealed class CutscenePreviewViewModel : ViewModelBase, IMapCanvasSource
             Words,
             id => _images.NameOf(id) ?? "Missing file",
             NpcName,
-            Select
+            Select,
+            Retime
         );
         Timeline.Show(CutsceneTimeline.Tracks(steps, Steps, Length), Length, CutsceneTimeline.Seconds);
         Timeline.Position = Time;
@@ -532,34 +533,40 @@ public sealed class CutscenePreviewViewModel : ViewModelBase, IMapCanvasSource
         OnPropertyChanged(nameof(SelectedStep));
     }
 
-    // The form owns the scene: changing its rows stages the same edit typing them would.
     private void Retime(bool starts)
     {
-        if (
-            _form is not { } form
-            || _scene is null
-            || _selected < 0
-            || _selected >= _scene.Steps.Length
-            || form.GetValue("Steps") is not PropertyGridListValue value
-        )
+        if (_scene is null || _selected < 0 || _selected >= _scene.Steps.Length)
         {
             return;
         }
 
-        var columns = (form.Field("Steps").ListColumns ?? []).Select(static column => column.Name).ToList();
-        var rows = value.Rows.Select(static row => new PropertyGridListRow([.. row.Values])).ToList();
         var step = _scene.Steps[_selected];
         var moment = (int)Math.Round(Time);
         if (starts)
         {
-            rows[_selected].Values[columns.IndexOf("At")] = moment;
+            Retime(_selected, moment, step.Duration);
         }
         else
         {
-            rows[_selected].Values[columns.IndexOf("Duration")] = Math.Max(0, moment - step.At);
+            Retime(_selected, step.At, Math.Max(0, moment - step.At));
+        }
+    }
+
+    // The form owns the scene: changing its rows stages the same edit typing them would, as one step to undo.
+    private void Retime(int index, int at, int duration)
+    {
+        if (_form is not { } form || _scene is null || index >= _scene.Steps.Length)
+        {
+            return;
         }
 
-        form.SetValue("Steps", new PropertyGridListValue(rows));
+        if (index != _selected)
+        {
+            _selected = index;
+            OnPropertyChanged(nameof(SelectedStep));
+        }
+
+        FormRows.Set(form, "Steps", index, ("At", at), ("Duration", duration));
     }
 
     private void Invalidate() => FrameInvalidated?.Invoke(this, EventArgs.Empty);

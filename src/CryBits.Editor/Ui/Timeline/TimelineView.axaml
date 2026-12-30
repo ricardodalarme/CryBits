@@ -11,12 +11,15 @@
       <Setter Property="MinHeight" Value="0" />
       <Setter Property="Height" Value="20" />
       <Setter Property="Padding" Value="4,0" />
-      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
       <Setter Property="CornerRadius" Value="2" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="Background" Value="{DynamicResource NoxSurface2Brush}" />
       <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderStrongBrush}" />
+    </Style>
+    <Style Selector="Button.clip.movable">
+      <Setter Property="Cursor" Value="SizeAll" />
     </Style>
     <Style Selector="Button.clip.accent">
       <Setter Property="BorderBrush" Value="{DynamicResource NoxAccentBrush}" />
@@ -87,6 +90,7 @@
                           Classes.warning="{Binding IsWarning}"
                           Classes.error="{Binding IsError}"
                           Classes.selected="{Binding IsSelected}"
+                          Classes.movable="{Binding CanMove}"
                           time:TimelinePanel.Start="{Binding Start}"
                           time:TimelinePanel.Length="{Binding Length}"
                           time:TimelinePanel.Lane="{Binding Lane}"
@@ -95,11 +99,22 @@
                           ToolTip.Tip="{Binding Tip}"
                           Command="{Binding Select}"
                         >
-                          <TextBlock
-                            Classes="caption"
-                            Text="{Binding Label}"
-                            TextTrimming="CharacterEllipsis"
-                          />
+                          <DockPanel>
+                            <Border
+                              DockPanel.Dock="Right"
+                              Width="6"
+                              Margin="0,0,-4,0"
+                              Background="Transparent"
+                              Cursor="SizeWestEast"
+                              IsVisible="{Binding CanResize}"
+                            />
+                            <TextBlock
+                              Classes="caption"
+                              VerticalAlignment="Center"
+                              Text="{Binding Label}"
+                              TextTrimming="CharacterEllipsis"
+                            />
+                          </DockPanel>
                         </Button>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>

@@ -4,16 +4,20 @@ using Avalonia.Markup.Xaml;
 
 namespace CryBits.Editor.Ui.Timeline;
 
-/// <summary>Tracks against time. Clicking the ruler or an empty part of a track looks at that moment.</summary>
+/// <summary>
+/// Tracks against time. Clicking the ruler or an empty part of a track looks at that moment; clips are dragged or
+/// moved with the arrow keys.
+/// </summary>
 public sealed partial class TimelineView : UserControl
 {
-    private const double NameWidth = 72;
+    internal const double NameWidth = 72;
 
     /// <summary>Creates the view.</summary>
     public TimelineView()
     {
         AvaloniaXamlLoader.Load(this);
         PointerPressed += OnPressed;
+        _ = new TimelineEditing(this);
     }
 
     // Clips handle their own presses, so only the ruler and empty room arrive here.
