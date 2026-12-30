@@ -1,0 +1,89 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Animations.SheetLayoutView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:animations="using:CryBits.Editor.Panels.Animations"
+  x:DataType="animations:AnimationSheetCutter"
+>
+  <UserControl.Styles>
+    <Style Selector="nox|FormRow">
+      <Setter Property="LabelWidth" Value="120" />
+    </Style>
+    <Style Selector="nox|FormRow ComboBox, nox|FormRow NumericUpDown">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+  </UserControl.Styles>
+  <nox:Pane Header="Sheet layout" Classes="form">
+    <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+      <StackPanel Spacing="6">
+        <nox:FormRow Label="Layout">
+          <ComboBox
+            AutomationProperties.Name="Cut pattern"
+            ItemsSource="{Binding Patterns}"
+            SelectedItem="{Binding Pattern, Mode=TwoWay}"
+          />
+        </nox:FormRow>
+        <nox:FormRow Label="Character" IsVisible="{Binding NeedsCharacter}">
+          <ComboBox
+            AutomationProperties.Name="Character"
+            ItemsSource="{Binding Characters}"
+            SelectedItem="{Binding Character, Mode=TwoWay}"
+          />
+        </nox:FormRow>
+        <nox:FormRow Label="Pictures per direction" IsVisible="{Binding NeedsPictures}">
+          <NumericUpDown
+            Minimum="1"
+            Maximum="64"
+            FormatString="0"
+            AutomationProperties.Name="Pictures per direction"
+            Value="{Binding Pictures, Mode=TwoWay}"
+          />
+        </nox:FormRow>
+        <nox:FormRow Label="Direction order" IsVisible="{Binding NeedsOrder}">
+          <ComboBox
+            AutomationProperties.Name="Direction order"
+            ItemsSource="{Binding Orders}"
+            SelectedItem="{Binding Order, Mode=TwoWay}"
+          />
+        </nox:FormRow>
+      </StackPanel>
+      <StackPanel Grid.Column="1" Spacing="6">
+        <nox:FormRow Label="Edge">
+          <NumericUpDown
+            Minimum="0"
+            Maximum="512"
+            FormatString="0 px"
+            AutomationProperties.Name="Edge around the sheet"
+            Value="{Binding Edge, Mode=TwoWay}"
+          />
+        </nox:FormRow>
+        <nox:FormRow Label="Gap">
+          <NumericUpDown
+            Minimum="0"
+            Maximum="512"
+            FormatString="0 px"
+            AutomationProperties.Name="Gap between pictures"
+            Value="{Binding Gap, Mode=TwoWay}"
+          />
+        </nox:FormRow>
+        <nox:FormRow Label="Source">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button
+              Classes="primary"
+              AutomationProperties.Name="Cut sheet"
+              Content="Cut sheet"
+              Command="{Binding CutCommand}"
+            />
+            <Button
+              AutomationProperties.Name="Build from pictures"
+              Content="Build from pictures…"
+              ToolTip.Tip="Name them like hero_walk_down_1.png."
+              Click="OnImportPictures"
+            />
+          </StackPanel>
+        </nox:FormRow>
+      </StackPanel>
+    </Grid>
+  </nox:Pane>
+</UserControl>

@@ -63,7 +63,11 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
             kinds: kinds
         );
         TilesetModule = new TilesetEditorViewModel(_images);
-        AnimationsModule = new AnimationsViewModel(_images) { ImportPictures = Assets.ImportPicturesAsync };
+        AnimationsModule = new AnimationsViewModel(_images)
+        {
+            ImportPictures = Assets.ImportPicturesAsync,
+            AddSheet = () => AssetsModule!.ImportAsync([], "Characters"),
+        };
         LocalizationModule = new LocalizationEditorViewModel();
         AssetsModule = new AssetsViewModel(_images, Assets.ImportAssetAsync, Assets.RemoveAssetAsync);
 
@@ -337,6 +341,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         DefinitionModule.Dispose();
         TilesetModule.Dispose();
         AssetsModule.Dispose();
+        AnimationsModule.Dispose();
         AnimationsModule.DetachSession();
         LocalizationModule.Dispose();
         if (Session is not null)

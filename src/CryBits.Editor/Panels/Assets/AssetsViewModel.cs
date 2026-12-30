@@ -100,14 +100,18 @@ public sealed class AssetsViewModel : EditorModuleViewModel, IDisposable
 
     /// <summary>Asks what the files are for, then copies them into the game folder.</summary>
     /// <param name="files">The files already chosen, such as dropped ones.</param>
-    public async Task ImportAsync(IReadOnlyList<string> files)
+    /// <param name="folder">The folder that suggests what they are for; the one shown when left out.</param>
+    public async Task ImportAsync(IReadOnlyList<string> files, string? folder = null)
     {
         if (Dialogs is null)
         {
             return;
         }
 
-        var dialog = new ImportAssetsDialog(Browser.SelectedFolder?.Name, _rows.Select(static row => row.Path))
+        var dialog = new ImportAssetsDialog(
+            folder ?? Browser.SelectedFolder?.Name,
+            _rows.Select(static row => row.Path)
+        )
         {
             Title = "Import assets",
             PrimaryText = "Import",

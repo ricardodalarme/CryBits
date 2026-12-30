@@ -7,33 +7,6 @@ using CryBits.Editor.Rendering;
 
 namespace CryBits.Editor.Panels.Animations;
 
-/// <summary>One character sheet.</summary>
-/// <param name="Id">The asset identity.</param>
-/// <param name="Name">The file name.</param>
-public sealed record SheetEntry(AssetId Id, string Name)
-{
-    /// <inheritdoc />
-    public override string ToString() => Name;
-}
-
-/// <summary>A layout a sheet can be cut with.</summary>
-/// <param name="Kind">The pattern.</param>
-/// <param name="Name">What the maker reads.</param>
-public sealed record PatternChoice(SheetPatternKind Kind, string Name)
-{
-    /// <inheritdoc />
-    public override string ToString() => Name;
-}
-
-/// <summary>The order a sheet lists its directions in.</summary>
-/// <param name="Code">The letters U, R, D and L.</param>
-/// <param name="Name">What the maker reads.</param>
-public sealed record OrderChoice(string Code, string Name)
-{
-    /// <inheritdoc />
-    public override string ToString() => Name;
-}
-
 /// <summary>Choosing a sheet and the pattern that cuts it.</summary>
 public sealed class AnimationSheetCutter : ViewModelBase
 {
@@ -169,6 +142,11 @@ public sealed class AnimationSheetCutter : ViewModelBase
 
     /// <summary>Whether <see cref="Order"/> matters.</summary>
     public bool NeedsOrder => Pattern.Kind is SheetPatternKind.DirectionRows or SheetPatternKind.DirectionColumns;
+
+    /// <summary>Puts single pictures together into one character sheet.</summary>
+    /// <param name="files">The pictures.</param>
+    public Task ImportPicturesAsync(IReadOnlyList<string> files) =>
+        files.Count > 0 && _owner.ImportPictures is { } import ? import(files) : Task.CompletedTask;
 
     internal void Reload(IEnumerable<AssetDescriptor> assets, AssetId? previous)
     {

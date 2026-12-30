@@ -1,0 +1,92 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Animations.PlaybackView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:animations="using:CryBits.Editor.Panels.Animations"
+  x:DataType="animations:AnimationsViewModel"
+>
+  <UserControl.Styles>
+    <Style Selector="nox|FormRow">
+      <Setter Property="LabelWidth" Value="100" />
+    </Style>
+    <Style Selector="nox|FormRow ComboBox">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+  </UserControl.Styles>
+  <Border Padding="8">
+    <StackPanel Spacing="6">
+      <DockPanel>
+        <Button
+          AutomationProperties.Name="{Binding Preview.PlayText}"
+          Content="{Binding Preview.PlayText}"
+          Command="{Binding Preview.PlayPauseCommand}"
+          Margin="0,0,4,0"
+        />
+        <Button
+          AutomationProperties.Name="Step"
+          Content="Step"
+          Command="{Binding Preview.StepCommand}"
+          Margin="0,0,4,0"
+        />
+        <ComboBox
+          HorizontalAlignment="Stretch"
+          AutomationProperties.Name="Facing"
+          ItemsSource="{Binding Timeline.Facings}"
+          SelectedItem="{Binding Timeline.SelectedFacing, Mode=TwoWay}"
+        />
+      </DockPanel>
+      <nox:FormRow Label="Speed">
+        <ListBox
+          Classes="segmented"
+          AutomationProperties.Name="Speed"
+          AutoScrollToSelectedItem="False"
+          ItemsSource="{Binding Preview.Speeds}"
+          SelectedItem="{Binding Preview.Speed, Mode=TwoWay}"
+        />
+      </nox:FormRow>
+      <nox:FormRow Label="Onion skin">
+        <CheckBox
+          AutomationProperties.Name="Show previous frame"
+          Content="Show previous frame"
+          IsChecked="{Binding Preview.ShowPrevious, Mode=TwoWay}"
+        />
+      </nox:FormRow>
+      <nox:FormRow Label="Repeat">
+        <CheckBox
+          AutomationProperties.Name="Loop"
+          Content="Loop"
+          IsChecked="{Binding ClipList.Repeats, Mode=TwoWay}"
+        />
+      </nox:FormRow>
+      <nox:FormRow Label="Next animation" IsVisible="{Binding Marks.CanHaveNext}">
+        <ComboBox
+          AutomationProperties.Name="Next animation"
+          ItemsSource="{Binding Marks.NextChoices}"
+          SelectedItem="{Binding Marks.SelectedNext, Mode=TwoWay}"
+        />
+      </nox:FormRow>
+      <nox:FormRow Label="Directions">
+        <ComboBox
+          AutomationProperties.Name="Directions"
+          ItemsSource="{Binding Timeline.DirectionCounts}"
+          SelectedItem="{Binding Timeline.DirectionCount, Mode=TwoWay}"
+        />
+      </nox:FormRow>
+      <nox:FormRow Label="On a map">
+        <CheckBox
+          Content="Click it to move"
+          AutomationProperties.Name="On a map"
+          IsChecked="{Binding Preview.ShowOnMap, Mode=TwoWay}"
+        />
+      </nox:FormRow>
+      <nox:FormRow Label="Map" IsVisible="{Binding Preview.ShowOnMap}">
+        <ComboBox
+          AutomationProperties.Name="Preview map"
+          ItemsSource="{Binding Preview.MapPicks}"
+          SelectedItem="{Binding Preview.SelectedMap, Mode=TwoWay}"
+        />
+      </nox:FormRow>
+    </StackPanel>
+  </Border>
+</UserControl>

@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.ComponentModel;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
@@ -32,7 +31,6 @@ public sealed class AnimationPreview : ViewModelBase
         MapPreview = new AnimationMapPreview(images);
         PlayPauseCommand = new RelayCommand(() => IsPlaying = !IsPlaying);
         StepCommand = new RelayCommand(Step);
-        _owner.PropertyChanged += OnOwnerChanged;
     }
 
     /// <summary>The sheet as the game plays it, or <see langword="null"/> when it is not cut.</summary>
@@ -68,12 +66,21 @@ public sealed class AnimationPreview : ViewModelBase
     /// <summary>The label of the play button.</summary>
     public string PlayText => IsPlaying ? "Pause" : "Play";
 
-    /// <summary>Whether the preview runs at a quarter of the speed.</summary>
-    public bool IsSlow
+    /// <summary>The speeds the preview offers.</summary>
+    public IReadOnlyList<string> Speeds { get; } = ["1×", "½×", "¼×"];
+
+    /// <summary>How fast the preview runs.</summary>
+    public string Speed
     {
         get;
-        set => SetProperty(ref field, value);
-    }
+        set
+        {
+            if (value is not null)
+            {
+                SetProperty(ref field, value);
+            }
+        }
+    } = "1×";
 
     /// <summary>Whether the preview also shows the step before, lightly.</summary>
     public bool ShowPrevious
@@ -86,7 +93,13 @@ public sealed class AnimationPreview : ViewModelBase
     public long Tick
     {
         get;
-        internal set => SetProperty(ref field, value);
+        internal set
+        {
+            if (SetProperty(ref field, value))
+            {
+                FeedMap();
+            }
+        }
     }
 
     /// <summary>Starts or stops the preview.</summary>
@@ -94,6 +107,15 @@ public sealed class AnimationPreview : ViewModelBase
 
     /// <summary>Shows the next picture while paused.</summary>
     public RelayCommand StepCommand { get; }
+
+    /// <summary>The animation playing.</summary>
+    public string? Animation => _owner.ClipList.SelectedClip;
+
+    /// <summary>The sheet drawn and what it wears.</summary>
+    public IReadOnlyList<PreviewLayer> Layers => _owner.Wardrobe.Layers;
+
+    /// <summary>The direction shown, from 0.</summary>
+    public int Direction => _owner.Timeline.FacingIndex;
 
     /// <summary>The maps to stand on.</summary>
     public IReadOnlyList<MapPick> MapPicks => _mapPicks;
@@ -113,7 +135,7 @@ public sealed class AnimationPreview : ViewModelBase
                 FeedMap();
             }
         }
-    }
+    } = true;
 
     /// <summary>The map the character stands on.</summary>
     public MapPick? SelectedMap
@@ -134,7 +156,13 @@ public sealed class AnimationPreview : ViewModelBase
     /// <summary>Moves the preview by one beat of the game clock, if it is playing.</summary>
     public void Advance()
     {
-        if (IsPlaying && (!IsSlow || ++_beat % 4 == 0))
+        var every = Speed switch
+        {
+            "½×" => 2,
+            "¼×" => 4,
+            _ => 1,
+        };
+        if (IsPlaying && ++_beat % every == 0)
         {
             Tick++;
         }
@@ -142,7 +170,7 @@ public sealed class AnimationPreview : ViewModelBase
 
     internal void Show()
     {
-        var asset = _owner.Cutter.SelectedSheet is { } entry ? _owner.Outfit.AsPlayed(entry.Id) : null;
+        var asset = _owner.Cutter.SelectedSheet is { } entry ? _owner.Wardrobe.AsPlayed(entry.Id) : null;
         var note = string.Empty;
         if (
             _owner.Cutter.SelectedSheet is { } chosen
@@ -155,15 +183,14 @@ public sealed class AnimationPreview : ViewModelBase
                 : "Not cut yet: the game reads it as a 3 × 4 walking sheet.";
         }
 
-        var previous = _owner.ClipEditor.SelectedClip;
         var names = asset?.SpriteSheet?.Animations.Select(static clip => clip.Name).ToArray() ?? [];
-        _owner.ClipEditor.Show(names, previous);
         Shown = asset;
+        _owner.ClipList.Show(names);
         OnPropertyChanged(nameof(ImagePath));
         Summary = asset?.SpriteSheet is { } sheet ? Describe(asset, sheet, note) : note;
-        _owner.ClipEditor.ShowDirections();
-        _owner.ClipEditor.ShowSteps();
-        _owner.Outfit.Dress();
+        _owner.Timeline.ShowDirections();
+        _owner.Timeline.Show();
+        _owner.Wardrobe.Dress();
     }
 
     internal void ShowMaps(ContentSnapshot? game)
@@ -231,8 +258,8 @@ public sealed class AnimationPreview : ViewModelBase
         IsPlaying = false;
         if (
             Shown is not { SpriteSheet: { } sheet } asset
-            || _owner.ClipEditor.SelectedClip is null
-            || !sheet.TryGetAnimation(_owner.ClipEditor.SelectedClip, out var clip)
+            || _owner.ClipList.SelectedClip is null
+            || !sheet.TryGetAnimation(_owner.ClipList.SelectedClip, out var clip)
         )
         {
             return;
@@ -264,32 +291,18 @@ public sealed class AnimationPreview : ViewModelBase
         Tick += elapsed - position;
     }
 
-    // Whatever changes the preview above changes the one on the map.
-    private void OnOwnerChanged(object? sender, PropertyChangedEventArgs e)
+    internal void FeedMap()
     {
-        if (
-            e.PropertyName
-            is nameof(Tick)
-                or nameof(Shown)
-                or nameof(SelectedMap)
-                or nameof(ShowOnMap)
-                or nameof(AnimationsViewModel.SelectedClip)
-                or nameof(AnimationsViewModel.SelectedFacing)
-        )
-        {
-            FeedMap();
-        }
-    }
-
-    private void FeedMap()
-    {
+        OnPropertyChanged(nameof(Direction));
+        OnPropertyChanged(nameof(Animation));
+        OnPropertyChanged(nameof(Layers));
         if (ShowOnMap)
         {
             MapPreview.Show(
                 Shown,
-                _owner.Outfit.Layers,
-                _owner.ClipEditor.SelectedClip,
-                _owner.ClipEditor.FacingIndex,
+                _owner.Wardrobe.Layers,
+                _owner.ClipList.SelectedClip,
+                _owner.Timeline.FacingIndex,
                 Tick
             );
         }

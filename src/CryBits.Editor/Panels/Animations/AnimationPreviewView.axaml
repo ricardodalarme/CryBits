@@ -1,0 +1,36 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Animations.AnimationPreviewView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:animations="using:CryBits.Editor.Panels.Animations"
+  xmlns:rendering="using:CryBits.Editor.Rendering"
+  x:DataType="animations:AnimationPreview"
+>
+  <nox:Pane Header="Preview on a map">
+    <StackPanel>
+      <Border Height="220" IsVisible="{Binding ShowOnMap}">
+        <rendering:MapCanvasControl
+          AutomationProperties.Name="Preview on a map"
+          Source="{Binding MapPreview}"
+        />
+      </Border>
+      <ScrollViewer
+        Height="220"
+        HorizontalScrollBarVisibility="Auto"
+        IsVisible="{Binding !ShowOnMap}"
+      >
+        <rendering:SheetPreviewControl
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center"
+          Asset="{Binding Shown}"
+          Animation="{Binding Animation}"
+          Layers="{Binding Layers}"
+          Tick="{Binding Tick}"
+          Direction="{Binding Direction}"
+          ShowPrevious="{Binding ShowPrevious}"
+        />
+      </ScrollViewer>
+    </StackPanel>
+  </nox:Pane>
+</UserControl>

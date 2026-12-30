@@ -33,12 +33,7 @@
   </UserControl.Styles>
   <DockPanel Classes="tile" ToolTip.Tip="{Binding Path}">
     <Panel Classes="picture" Margin="4">
-      <Image
-        MaxWidth="64"
-        RenderOptions.BitmapInterpolationMode="None"
-        Source="{Binding Thumbnail}"
-        IsVisible="{Binding !IsSound}"
-      />
+      <Image MaxWidth="64" Source="{Binding Thumbnail}" IsVisible="{Binding !IsSound}" />
       <TextBlock
         Text="♪"
         FontSize="20"

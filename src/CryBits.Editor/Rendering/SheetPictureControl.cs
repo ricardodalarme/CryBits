@@ -79,11 +79,11 @@ public sealed class SheetPictureControl : Control
         }
 
         var zoom = Zoom(image);
-        var area = new Rect(image.Size * zoom);
+        var area = new Rect(image.PixelSize.ToSize(1) * zoom);
         context.FillRectangle(Brushes.DimGray, area);
         using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None }))
         {
-            context.DrawImage(image, new Rect(image.Size), area);
+            context.DrawImage(image, new Rect(image.PixelSize.ToSize(1)), area);
         }
 
         if (IsFocused && Asset is { Frames: [var cell, ..] })
@@ -186,7 +186,7 @@ public sealed class SheetPictureControl : Control
 
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize) =>
-        _image.Get(ImagePath) is { } image ? image.Size * Zoom(image) : default;
+        _image.Get(ImagePath) is { } image ? image.PixelSize.ToSize(1) * Zoom(image) : default;
 
     /// <inheritdoc />
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -196,5 +196,5 @@ public sealed class SheetPictureControl : Control
     }
 
     private static int Zoom(Bitmap image) =>
-        Math.Clamp((int)(420 / Math.Max(image.Size.Width, image.Size.Height)), 1, 6);
+        Math.Clamp(420 / Math.Max(image.PixelSize.Width, image.PixelSize.Height), 1, 6);
 }

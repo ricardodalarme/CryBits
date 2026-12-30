@@ -17,7 +17,6 @@
       <Image
         Height="150"
         Margin="8"
-        RenderOptions.BitmapInterpolationMode="None"
         AutomationProperties.Name="File picture"
         Source="{Binding Details.Preview}"
         IsVisible="{Binding Details.Preview, Converter={x:Static ObjectConverters.IsNotNull}}"
@@ -83,7 +82,11 @@
             Text="{Binding Details.Used.Count, StringFormat='Places: {0}'}"
           />
           <usage:AssetUsageListView DataContext="{Binding Details.Used}" />
-          <Button Content="Remove file" Command="{Binding RemoveCommand}" />
+          <Button
+            AutomationProperties.Name="Remove file"
+            Content="Remove file"
+            Command="{Binding RemoveCommand}"
+          />
         </StackPanel>
       </nox:Pane>
     </StackPanel>

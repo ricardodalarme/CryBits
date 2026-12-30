@@ -1,0 +1,24 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Animations.AnimationEditorView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:animations="using:CryBits.Editor.Panels.Animations"
+  x:DataType="animations:AnimationsViewModel"
+>
+  <DockPanel>
+    <nox:PageHeader DockPanel.Dock="Top" Title="{Binding Heading}" Caption="{Binding Caption}" />
+    <Border DockPanel.Dock="Bottom" Classes="bar above" Padding="8,3">
+      <TextBlock Classes="caption" Text="{Binding Status}" TextWrapping="Wrap" />
+    </Border>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <StackPanel>
+        <animations:SheetLayoutView DataContext="{Binding Cutter}" />
+        <animations:StepListView />
+        <animations:SheetPictureView />
+        <animations:StepInspectorView />
+        <animations:PointsView DataContext="{Binding Anchors}" />
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

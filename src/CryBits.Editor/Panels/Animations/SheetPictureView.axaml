@@ -1,0 +1,30 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Animations.SheetPictureView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:animations="using:CryBits.Editor.Panels.Animations"
+  xmlns:rendering="using:CryBits.Editor.Rendering"
+  x:DataType="animations:AnimationsViewModel"
+>
+  <nox:Pane Header="Sheet" Classes="form">
+    <StackPanel Spacing="6">
+      <TextBlock
+        Classes="caption"
+        Text="Click a picture to put it in the chosen step."
+        TextWrapping="Wrap"
+      />
+      <ScrollViewer MaxHeight="230" HorizontalScrollBarVisibility="Auto">
+        <rendering:SheetPictureControl
+          x:Name="Sheet"
+          HorizontalAlignment="Left"
+          VerticalAlignment="Top"
+          AutomationProperties.Name="Sheet picture"
+          Asset="{Binding Preview.Shown}"
+          Animation="{Binding ClipList.SelectedClip}"
+          ImagePath="{Binding Preview.ImagePath}"
+        />
+      </ScrollViewer>
+    </StackPanel>
+  </nox:Pane>
+</UserControl>

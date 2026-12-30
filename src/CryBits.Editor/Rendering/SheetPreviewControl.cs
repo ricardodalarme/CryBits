@@ -47,6 +47,12 @@ public sealed class SheetPreviewControl : Control
         bool
     >(nameof(ShowPrevious));
 
+    /// <summary>The one direction to draw; every direction when <see langword="null"/>.</summary>
+    public static readonly StyledProperty<int?> DirectionProperty = AvaloniaProperty.Register<
+        SheetPreviewControl,
+        int?
+    >(nameof(Direction));
+
     private readonly Dictionary<(string Path, LookTint Tint), Bitmap?> _images = [];
 
     static SheetPreviewControl()
@@ -56,9 +62,10 @@ public sealed class SheetPreviewControl : Control
             AssetProperty,
             AnimationProperty,
             TickProperty,
-            ShowPreviousProperty
+            ShowPreviousProperty,
+            DirectionProperty
         );
-        AffectsMeasure<SheetPreviewControl>(AssetProperty);
+        AffectsMeasure<SheetPreviewControl>(AssetProperty, DirectionProperty);
     }
 
     /// <inheritdoc cref="LayersProperty"/>
@@ -87,6 +94,13 @@ public sealed class SheetPreviewControl : Control
     {
         get => GetValue(TickProperty);
         set => SetValue(TickProperty, value);
+    }
+
+    /// <inheritdoc cref="DirectionProperty"/>
+    public int? Direction
+    {
+        get => GetValue(DirectionProperty);
+        set => SetValue(DirectionProperty, value);
     }
 
     /// <inheritdoc cref="ShowPreviousProperty"/>
@@ -128,9 +142,10 @@ public sealed class SheetPreviewControl : Control
         var size = body.Frames[0];
         var zoom = Math.Max(1, Math.Floor(Box / Math.Max(size.Width, size.Height)));
         var foreground = GetValue(TextElement.ForegroundProperty) ?? Brushes.Gray;
-        for (var direction = 0; direction < (int)sheet.Directions; direction++)
+        var (first, last) = Shown(sheet);
+        for (var direction = first; direction <= last; direction++)
         {
-            var (column, row) = (direction % 4, direction / 4);
+            var (column, row) = ((direction - first) % 4, (direction - first) / 4);
             var cell = new Rect(column * (Box + Gap), row * (Box + LabelHeight + Gap), Box, Box);
             context.FillRectangle(Brushes.DimGray, cell);
             var corner = new Point(cell.Center.X - (size.Width * zoom / 2), cell.Center.Y - (size.Height * zoom / 2));
@@ -178,6 +193,9 @@ public sealed class SheetPreviewControl : Control
         }
     }
 
+    private (int First, int Last) Shown(SpriteSheetDefinition sheet) =>
+        Direction is { } one && one >= 0 && one < (int)sheet.Directions ? (one, one) : (0, (int)sheet.Directions - 1);
+
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -186,8 +204,10 @@ public sealed class SheetPreviewControl : Control
             return default;
         }
 
-        var columns = Math.Min(4, (int)sheet.Directions);
-        var rows = ((int)sheet.Directions + 3) / 4;
+        var (first, last) = Shown(sheet);
+        var count = last - first + 1;
+        var columns = Math.Min(4, count);
+        var rows = (count + 3) / 4;
         return new Size((columns * (Box + Gap)) - Gap, (rows * (Box + LabelHeight + Gap)) - Gap);
     }
 

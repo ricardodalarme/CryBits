@@ -49,7 +49,7 @@ public sealed class AnimationMarkEditor : ViewModelBase
             var next = value == Nothing ? null : value;
             if (!_owner.Reloading && value is not null && Clip() is { } current && current.Next != next)
             {
-                _owner.ClipEditor.ChangeClip(
+                _owner.ClipList.Change(
                     clip => clip with { Next = next },
                     next is null ? "Nothing follows." : $"Goes on with {next}."
                 );
@@ -151,7 +151,7 @@ public sealed class AnimationMarkEditor : ViewModelBase
 
     internal void ShowNextChoices()
     {
-        string[] choices = [Nothing, .. _owner.ClipEditor.Clips.Where(name => name != _owner.ClipEditor.SelectedClip)];
+        string[] choices = [Nothing, .. _owner.ClipList.Clips.Where(name => name != _owner.ClipList.SelectedClip)];
         if (!choices.SequenceEqual(_nextChoices))
         {
             _nextChoices.Clear();
@@ -174,7 +174,7 @@ public sealed class AnimationMarkEditor : ViewModelBase
         OnPropertyChanged(nameof(SoundHere));
         OnPropertyChanged(nameof(SelectedSound));
         OnPropertyChanged(nameof(SelectedEffect));
-        _owner.ClipEditor.RaiseAnchorStatesPublic();
+        _owner.Anchors.Raise();
     }
 
     internal void Clear()
@@ -185,7 +185,7 @@ public sealed class AnimationMarkEditor : ViewModelBase
         _nextChoices.Add(Nothing);
     }
 
-    private SheetClip? Clip() => _owner.ClipEditor.CurrentClip();
+    private SheetClip? Clip() => _owner.ClipList.CurrentClip();
 
     private AnimationMark? MarkAt(AnimationMarkKind kind)
     {
@@ -193,7 +193,7 @@ public sealed class AnimationMarkEditor : ViewModelBase
         {
             foreach (var mark in marks)
             {
-                if (mark.Step == _owner.ClipEditor.StepIndex && mark.Kind == kind)
+                if (mark.Step == _owner.Timeline.StepIndex && mark.Kind == kind)
                 {
                     return mark;
                 }
@@ -211,8 +211,8 @@ public sealed class AnimationMarkEditor : ViewModelBase
             return;
         }
 
-        var step = _owner.ClipEditor.StepIndex;
-        _owner.ClipEditor.ChangeClip(
+        var step = _owner.Timeline.StepIndex;
+        _owner.ClipList.Change(
             clip =>
                 clip with
                 {

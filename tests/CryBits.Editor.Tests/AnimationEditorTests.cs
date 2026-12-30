@@ -59,24 +59,26 @@ public sealed class AnimationEditorTests : IDisposable
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
             var written = File.ReadAllText(manifest);
 
-            module.SelectedSheet = module.Sheets.Single(sheet => sheet.Name == "knight.png");
-            module.Pattern = module.Patterns.Single(pattern => pattern.Kind == SheetPatternKind.RpgMakerSingle);
-            module.SelectedClip = "idle";
-            module.Advance();
-            module.StepCommand.Execute(null);
+            module.Cutter.SelectedSheet = module.Cutter.Sheets.Single(sheet => sheet.Name == "knight.png");
+            module.Cutter.Pattern = module.Cutter.Patterns.Single(pattern =>
+                pattern.Kind == SheetPatternKind.RpgMakerSingle
+            );
+            module.ClipList.SelectedClip = "idle";
+            module.Preview.Advance();
+            module.Preview.StepCommand.Execute(null);
 
             Assert.False(shell.Checking.IsDirty);
-            var before = module.Shown!;
+            var before = module.Preview.Shown!;
 
-            module.CutCommand.Execute(null);
+            module.Cutter.CutCommand.Execute(null);
 
             Assert.True(shell.Checking.IsDirty);
-            Assert.Contains("walk (4)", module.Summary, StringComparison.Ordinal);
+            Assert.Contains("walk (4)", module.Preview.Summary, StringComparison.Ordinal);
             shell.UndoCommand.Execute(null);
             Assert.False(shell.Checking.IsDirty);
-            Assert.Equal(before.Frames, module.Shown!.Frames);
+            Assert.Equal(before.Frames, module.Preview.Shown!.Frames);
             shell.RedoCommand.Execute(null);
-            var cut = module.Shown!;
+            var cut = module.Preview.Shown!;
 
             await shell.Projects.SaveAsync(ct);
 
@@ -102,24 +104,24 @@ public sealed class AnimationEditorTests : IDisposable
             using var provider = Build(out var shell);
             await shell.Projects.OpenProjectAsync(game, ct);
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
-            module.SelectedSheet = module.Sheets.Single(sheet => sheet.Name == "knight.png");
-            var others = SheetPatterns.Read(module.Shown!).ToDictionary(clip => clip.Name);
+            module.Cutter.SelectedSheet = module.Cutter.Sheets.Single(sheet => sheet.Name == "knight.png");
+            var others = SheetPatterns.Read(module.Preview.Shown!).ToDictionary(clip => clip.Name);
 
-            module.NewName = "Sit";
-            module.AddClipCommand.Execute(null);
-            module.AddStepCommand.Execute(null);
+            module.ClipList.NewName = "Sit";
+            module.ClipList.AddClipCommand.Execute(null);
+            module.Timeline.AddStepCommand.Execute(null);
             // The knight faces down on the third row: its third picture moves every direction to column three.
-            module.PickPicture(33, 33);
-            module.Milliseconds = 500;
-            module.EarlierCommand.Execute(null);
-            module.Repeats = false;
+            module.Timeline.PickPicture(33, 33);
+            module.Timeline.Milliseconds = 500;
+            module.Timeline.EarlierCommand.Execute(null);
+            module.ClipList.Repeats = false;
 
-            Assert.Equal("sit", module.SelectedClip);
-            Assert.Equal([500, 333], module.Steps.Select(step => step.Milliseconds));
+            Assert.Equal("sit", module.ClipList.SelectedClip);
+            Assert.Equal([500, 333], module.Timeline.Steps.Select(step => step.Milliseconds));
             await shell.Projects.SaveAsync(ct);
             Assert.Equal("Saved.", shell.StatusMessage);
 
-            var saved = EditorProjects.Open(game).Snapshot.Assets.Get(module.Shown!.Id);
+            var saved = EditorProjects.Open(game).Snapshot.Assets.Get(module.Preview.Shown!.Id);
             var clips = SheetPatterns.Read(saved).ToDictionary(clip => clip.Name);
             var sit = clips["sit"];
             Assert.False(sit.Loop);
@@ -138,24 +140,24 @@ public sealed class AnimationEditorTests : IDisposable
                 );
             }
 
-            module.DirectionCount = 8;
-            Assert.Equal(8, module.Facings.Count);
-            module.DirectionCount = 4;
+            module.Timeline.DirectionCount = 8;
+            Assert.Equal(8, module.Timeline.Facings.Count);
+            module.Timeline.DirectionCount = 4;
             Assert.Equal(
                 sit.Directions.SelectMany(direction => direction),
                 SheetPatterns
-                    .Read(module.Shown!)
+                    .Read(module.Preview.Shown!)
                     .Single(clip => clip.Name == "sit")
                     .Directions.SelectMany(direction => direction)
             );
 
-            module.NewName = "rest";
-            module.RenameClipCommand.Execute(null);
-            Assert.Contains("rest", module.Clips);
-            module.DeleteClipCommand.Execute(null);
-            Assert.DoesNotContain("rest", module.Clips);
-            module.SelectedClip = "idle";
-            Assert.False(module.DeleteClipCommand.CanExecute(null));
+            module.ClipList.NewName = "rest";
+            module.ClipList.RenameClipCommand.Execute(null);
+            Assert.Contains("rest", module.ClipList.Clips);
+            module.ClipList.DeleteClipCommand.Execute(null);
+            Assert.DoesNotContain("rest", module.ClipList.Clips);
+            module.ClipList.SelectedClip = "idle";
+            Assert.False(module.ClipList.DeleteClipCommand.CanExecute(null));
             Directory.Delete(game, recursive: true);
         });
 
@@ -168,24 +170,24 @@ public sealed class AnimationEditorTests : IDisposable
             using var provider = Build(out var shell);
             await shell.Projects.OpenProjectAsync(game, ct);
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
-            module.SelectedSheet = module.Sheets.Single(sheet => sheet.Name == "knight.png");
+            module.Cutter.SelectedSheet = module.Cutter.Sheets.Single(sheet => sheet.Name == "knight.png");
 
-            Assert.Single(module.Layers);
-            module.SelectedLook = module.Looks.First(look =>
-                look.Look?.Layers.Any(layer => layer.Sheet == module.SelectedSheet.Id) == true
+            Assert.Single(module.Wardrobe.Layers);
+            module.Wardrobe.SelectedLook = module.Wardrobe.Looks.First(look =>
+                look.Look?.Layers.Any(layer => layer.Sheet == module.Cutter.SelectedSheet.Id) == true
             );
-            var dressed = module.Layers.Count;
-            module.Wearables.First().IsWorn = true;
+            var dressed = module.Wardrobe.Layers.Count;
+            module.Wardrobe.Wearables.First().IsWorn = true;
 
-            Assert.True(module.Layers.Count > dressed);
+            Assert.True(module.Wardrobe.Layers.Count > dressed);
             Assert.False(shell.Checking.IsDirty);
 
-            module.NewName = "sit";
-            module.AddClipCommand.Execute(null);
+            module.ClipList.NewName = "sit";
+            module.ClipList.AddClipCommand.Execute(null);
 
-            Assert.Contains(module.Report, line => line.Contains("has no sit", StringComparison.Ordinal));
+            Assert.Contains(module.Wardrobe.Report, line => line.Contains("has no sit", StringComparison.Ordinal));
             // What was worn stays worn after an edit.
-            Assert.True(module.Wearables.First().IsWorn);
+            Assert.True(module.Wardrobe.Wearables.First().IsWorn);
             Directory.Delete(game, recursive: true);
         });
 
@@ -198,16 +200,16 @@ public sealed class AnimationEditorTests : IDisposable
             using var provider = Build(out var shell);
             await shell.Projects.OpenProjectAsync(game, ct);
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
-            module.SelectedSheet = module.Sheets.Single(sheet => sheet.Name == "knight.png");
-            Assert.False(module.MirrorCommand.CanExecute(null));
-            module.SelectedFacing = module.Facings.Single(facing => facing.Name == "Left");
+            module.Cutter.SelectedSheet = module.Cutter.Sheets.Single(sheet => sheet.Name == "knight.png");
+            Assert.False(module.Timeline.MirrorCommand.CanExecute(null));
+            module.Timeline.SelectedFacing = module.Timeline.Facings.Single(facing => facing.Name == "Left");
 
-            module.MirrorCommand.Execute(null);
+            module.Timeline.MirrorCommand.Execute(null);
 
-            Assert.All(module.Steps, step => Assert.True(step.Mirrored));
+            Assert.All(module.Timeline.Steps, step => Assert.True(step.Mirrored));
             await shell.Projects.SaveAsync(ct);
             Assert.Equal("Saved.", shell.StatusMessage);
-            var saved = EditorProjects.Open(game).Snapshot.Assets.Get(module.Shown!.Id);
+            var saved = EditorProjects.Open(game).Snapshot.Assets.Get(module.Preview.Shown!.Id);
             Assert.All(SheetPatterns.Read(saved), clip =>
                 Assert.Equal(clip.Directions[1].Select(frame => frame with { Mirrored = true }), clip.Directions[3])
             );
@@ -224,20 +226,20 @@ public sealed class AnimationEditorTests : IDisposable
             await shell.Projects.NewProjectAsync(game, ct);
             await shell.Assets.ImportAssetAsync(Picture("gaps.png", 54, 72), AssetUse.Character);
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
-            module.Pattern = module.Patterns.Single(pattern => pattern.Kind == SheetPatternKind.Walk3x4);
-            module.Edge = 1;
-            module.Gap = 2;
+            module.Cutter.Pattern = module.Cutter.Patterns.Single(pattern => pattern.Kind == SheetPatternKind.Walk3x4);
+            module.Cutter.Edge = 1;
+            module.Cutter.Gap = 2;
 
-            module.CutCommand.Execute(null);
+            module.Cutter.CutCommand.Execute(null);
 
-            Assert.Contains("16×16", module.Summary, StringComparison.Ordinal);
-            module.SelectedClip = "idle";
+            Assert.Contains("16×16", module.Preview.Summary, StringComparison.Ordinal);
+            module.ClipList.SelectedClip = "idle";
             // A click in the gap does nothing; one on the second picture of the third row takes it.
-            var before = module.Shown!.Frames;
-            module.PickPicture(18, 40);
-            Assert.Equal(before, module.Shown.Frames);
-            module.PickPicture(20, 40);
-            Assert.Contains(module.Shown.Frames, frame => (frame.X, frame.Y) == (19, 37));
+            var before = module.Preview.Shown!.Frames;
+            module.Timeline.PickPicture(18, 40);
+            Assert.Equal(before, module.Preview.Shown.Frames);
+            module.Timeline.PickPicture(20, 40);
+            Assert.Contains(module.Preview.Shown.Frames, frame => (frame.X, frame.Y) == (19, 37));
             await shell.Projects.SaveAsync(ct);
             Assert.Equal("Saved.", shell.StatusMessage);
         });
@@ -264,18 +266,19 @@ public sealed class AnimationEditorTests : IDisposable
             // The spider has other animations than the knight, so the list is refilled.
             foreach (var sheet in new[] { "knight.png", "spider.png", "look-armor.png", "knight.png" })
             {
-                module.SelectedSheet = module.Sheets.Single(entry => entry.Name == sheet);
+                module.Cutter.SelectedSheet = module.Cutter.Sheets.Single(entry => entry.Name == sheet);
                 AvaloniaTestHost.Pump();
-                foreach (var name in new[] { "Animation", "Facing", "Class look", "Directions" })
+                Assert.NotNull(Animations(window).SelectedItem);
+                foreach (var name in new[] { "Facing", "Class look", "Directions" })
                 {
                     Assert.True(Box(window, name).SelectedItem is not null, $"{name} is blank for {sheet}");
                 }
             }
 
-            module.NewName = "sit";
-            module.AddClipCommand.Execute(null);
+            module.ClipList.NewName = "sit";
+            module.ClipList.AddClipCommand.Execute(null);
             AvaloniaTestHost.Pump();
-            Assert.Equal("sit", Box(window, "Animation").SelectedItem);
+            Assert.Equal("sit", Animations(window).SelectedItem);
             window.Close();
             Directory.Delete(game, recursive: true);
         });
@@ -289,17 +292,23 @@ public sealed class AnimationEditorTests : IDisposable
             using var provider = Build(out var shell);
             await shell.Projects.OpenProjectAsync(game, ct);
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
-            module.SelectedSheet = module.Sheets.Single(sheet => sheet.Name == "knight.png");
-            module.SelectedClip = "attack";
+            module.Cutter.SelectedSheet = module.Cutter.Sheets.Single(sheet => sheet.Name == "knight.png");
+            module.ClipList.SelectedClip = "attack";
 
-            module.Milliseconds = 500;
+            module.Timeline.Milliseconds = 500;
 
-            Assert.Contains(module.Report, line =>
+            Assert.Contains(module.Wardrobe.Report, line =>
                 line.Contains("look-weapon-sword.png): attack runs at a different speed.", StringComparison.Ordinal)
             );
-            Assert.Contains("own animations", module.Report[0], StringComparison.Ordinal);
+            Assert.Contains("own animations", module.Wardrobe.Report[0], StringComparison.Ordinal);
             Directory.Delete(game, recursive: true);
         });
+
+    private static ListBox Animations(Window window) =>
+        window
+            .GetVisualDescendants()
+            .OfType<ListBox>()
+            .Single(list => AutomationProperties.GetName(list) == "Animation list");
 
     private static ComboBox Box(Window window, string name) =>
         window.GetVisualDescendants().OfType<ComboBox>().Single(box => AutomationProperties.GetName(box) == name);
@@ -342,27 +351,27 @@ public sealed class AnimationEditorTests : IDisposable
             using var provider = Build(out var shell);
             await shell.Projects.OpenProjectAsync(game, ct);
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
-            module.SelectedSheet = module.Sheets.Single(sheet => sheet.Name == "knight.png");
-            module.SelectedClip = "attack";
-            module.Repeats = false;
-            var effect = module.Effects[1];
-            var sound = module.Sounds[1];
+            module.Cutter.SelectedSheet = module.Cutter.Sheets.Single(sheet => sheet.Name == "knight.png");
+            module.ClipList.SelectedClip = "attack";
+            module.ClipList.Repeats = false;
+            var effect = module.Marks.Effects[1];
+            var sound = module.Marks.Sounds[1];
 
-            module.SelectedNext = "walk";
-            module.SelectedStep = 1;
-            module.HitHere = true;
-            module.SoundHere = true;
-            module.SelectedSound = sound;
-            module.SelectedEffect = effect;
+            module.Marks.SelectedNext = "walk";
+            module.Timeline.SelectedStep = 1;
+            module.Marks.HitHere = true;
+            module.Marks.SoundHere = true;
+            module.Marks.SelectedSound = sound;
+            module.Marks.SelectedEffect = effect;
 
-            Assert.Equal("hit, sound, effect", module.Steps[1].Marks);
-            module.EarlierCommand.Execute(null);
-            Assert.Equal("hit, sound, effect", module.Steps[0].Marks);
-            Assert.True(module.HitHere);
+            Assert.Equal("hit, sound, effect", module.Timeline.Steps[1].Marks);
+            module.Timeline.EarlierCommand.Execute(null);
+            Assert.Equal("hit, sound, effect", module.Timeline.Steps[0].Marks);
+            Assert.True(module.Marks.HitHere);
             await shell.Projects.SaveAsync(ct);
             Assert.Equal("Saved.", shell.StatusMessage);
 
-            var saved = EditorProjects.Open(game).Snapshot.Assets.Get(module.Shown!.Id);
+            var saved = EditorProjects.Open(game).Snapshot.Assets.Get(module.Preview.Shown!.Id);
             Assert.True(saved.SpriteSheet!.TryGetAnimation("attack", out var attack));
             Assert.Equal("walk", attack!.Next);
             Assert.Equal(
@@ -374,15 +383,15 @@ public sealed class AnimationEditorTests : IDisposable
                 attack.Marks.OrderBy(mark => mark.Kind)
             );
 
-            module.SelectedClip = "walk";
-            module.NewName = "stroll";
-            module.RenameClipCommand.Execute(null);
-            module.SelectedClip = "attack";
-            Assert.Equal("stroll", module.SelectedNext);
-            module.SelectedClip = "stroll";
-            module.DeleteClipCommand.Execute(null);
-            module.SelectedClip = "attack";
-            Assert.Equal("Nothing", module.SelectedNext);
+            module.ClipList.SelectedClip = "walk";
+            module.ClipList.NewName = "stroll";
+            module.ClipList.RenameClipCommand.Execute(null);
+            module.ClipList.SelectedClip = "attack";
+            Assert.Equal("stroll", module.Marks.SelectedNext);
+            module.ClipList.SelectedClip = "stroll";
+            module.ClipList.DeleteClipCommand.Execute(null);
+            module.ClipList.SelectedClip = "attack";
+            Assert.Equal("Nothing", module.Marks.SelectedNext);
             DeleteWhenFree(game);
         });
 
@@ -395,32 +404,32 @@ public sealed class AnimationEditorTests : IDisposable
             using var provider = Build(out var shell);
             await shell.Projects.OpenProjectAsync(game, ct);
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
-            module.SelectedSheet = module.Sheets.Single(sheet => sheet.Name == "knight.png");
-            module.SelectedClip = "attack";
-            module.SelectedStep = 1;
-            var picture = module.StepPicture!.Value;
-            Assert.False(module.HasOwnAnchor);
+            module.Cutter.SelectedSheet = module.Cutter.Sheets.Single(sheet => sheet.Name == "knight.png");
+            module.ClipList.SelectedClip = "attack";
+            module.Timeline.SelectedStep = 1;
+            var picture = module.Anchors.StepPicture!.Value;
+            Assert.False(module.Anchors.HasOwnAnchor);
 
-            module.PlacePoint(3, 5);
-            Assert.Equal((3, 5), module.StepAnchor);
-            module.Milliseconds = 500;
-            Assert.Equal((3, 5), module.StepAnchor);
-            module.SelectedPoint = "Head";
-            module.PlacePoint(7, 1);
-            module.CopyPointCommand.Execute(null);
-            module.SelectedStep = 0;
-            Assert.Equal((7, 1), module.StepAnchor);
+            module.Anchors.PlacePoint(3, 5);
+            Assert.Equal((3, 5), module.Anchors.StepAnchor);
+            module.Timeline.Milliseconds = 500;
+            Assert.Equal((3, 5), module.Anchors.StepAnchor);
+            module.Anchors.SelectedPoint = "Head";
+            module.Anchors.PlacePoint(7, 1);
+            module.Anchors.CopyPointCommand.Execute(null);
+            module.Timeline.SelectedStep = 0;
+            Assert.Equal((7, 1), module.Anchors.StepAnchor);
             await shell.Projects.SaveAsync(ct);
             Assert.Equal("Saved.", shell.StatusMessage);
 
-            var saved = EditorProjects.Open(game).Snapshot.Assets.Get(module.Shown!.Id).SpriteSheet!;
+            var saved = EditorProjects.Open(game).Snapshot.Assets.Get(module.Preview.Shown!.Id).SpriteSheet!;
             Assert.Equal((3, 5), saved.AnchorOn(picture, AnchorPoint.Hand));
             Assert.Equal((7, 1), saved.AnchorOn(picture, AnchorPoint.Head));
 
-            module.SelectedStep = 1;
-            module.SelectedPoint = "Hand";
-            module.RemovePointCommand.Execute(null);
-            Assert.False(module.HasOwnAnchor);
+            module.Timeline.SelectedStep = 1;
+            module.Anchors.SelectedPoint = "Hand";
+            module.Anchors.RemovePointCommand.Execute(null);
+            Assert.False(module.Anchors.HasOwnAnchor);
             Directory.Delete(game, recursive: true);
         });
 
@@ -433,20 +442,20 @@ public sealed class AnimationEditorTests : IDisposable
             using var provider = Build(out var shell);
             await shell.Projects.OpenProjectAsync(game, ct);
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
-            module.SelectedSheet = module.Sheets.Single(sheet => sheet.Name == "knight.png");
-            module.SelectedClip = "walk";
-            module.SelectedLook = module.Looks[1];
-            module.IsPlaying = false;
-            module.ShowOnMap = true;
-            module.SelectedMap = module.MapPicks[1];
-            var map = module.MapPreview;
+            module.Cutter.SelectedSheet = module.Cutter.Sheets.Single(sheet => sheet.Name == "knight.png");
+            module.ClipList.SelectedClip = "walk";
+            module.Wardrobe.SelectedLook = module.Wardrobe.Looks[1];
+            module.Preview.IsPlaying = false;
+            module.Preview.ShowOnMap = true;
+            module.Preview.SelectedMap = module.Preview.MapPicks[1];
+            var map = module.Preview.MapPreview;
 
             Assert.NotNull(map.BuildFrame(640, 360));
             var first = map.Character().OfType<DrawSprite>().ToArray();
-            module.IsPlaying = true;
+            module.Preview.IsPlaying = true;
             for (var tick = 0; tick < 8; tick++)
             {
-                module.Advance();
+                module.Preview.Advance();
             }
 
             var later = map.Character().OfType<DrawSprite>().ToArray();
@@ -485,9 +494,9 @@ public sealed class AnimationEditorTests : IDisposable
 
             await module.ImportPictures!(files);
 
-            Assert.Equal("hero.png", module.SelectedSheet!.Name);
+            Assert.Equal("hero.png", module.Cutter.SelectedSheet!.Name);
             Assert.Contains("walk left is right, mirrored.", module.Status, StringComparison.Ordinal);
-            var saved = EditorProjects.Open(game).Snapshot.Assets.Get(module.SelectedSheet.Id);
+            var saved = EditorProjects.Open(game).Snapshot.Assets.Get(module.Cutter.SelectedSheet.Id);
             var sheet = saved.SpriteSheet!;
             Assert.Equal(
                 ["idle", "walk", "attack", "wave"],
@@ -520,10 +529,10 @@ public sealed class AnimationEditorTests : IDisposable
             await shell.Projects.OpenProjectAsync(game, ct);
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
             shell.SelectedModule = module;
-            module.SelectedSheet = module.Sheets.Single(sheet => sheet.Name == "knight.png");
-            module.SelectedLook = module.Looks[1];
-            module.Wearables.First().IsWorn = true;
-            module.ShowOnMap = true;
+            module.Cutter.SelectedSheet = module.Cutter.Sheets.Single(sheet => sheet.Name == "knight.png");
+            module.Wardrobe.SelectedLook = module.Wardrobe.Looks[1];
+            module.Wardrobe.Wearables.First().IsWorn = true;
+            module.Preview.ShowOnMap = true;
 
             var window = new ShellWindow
             {

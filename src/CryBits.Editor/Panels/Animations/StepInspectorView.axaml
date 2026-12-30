@@ -1,0 +1,80 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Animations.StepInspectorView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:animations="using:CryBits.Editor.Panels.Animations"
+  x:DataType="animations:AnimationsViewModel"
+>
+  <UserControl.Styles>
+    <Style Selector="nox|FormRow">
+      <Setter Property="LabelWidth" Value="80" />
+    </Style>
+    <Style Selector="nox|FormRow ComboBox">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+  </UserControl.Styles>
+  <nox:Pane Header="{Binding Timeline.StepTitle}" Classes="form">
+    <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+      <StackPanel Spacing="6">
+        <nox:FormRow Label="Step time">
+          <NumericUpDown
+            Minimum="33"
+            Maximum="5000"
+            Increment="33"
+            FormatString="0 ms"
+            AutomationProperties.Name="Step time"
+            Value="{Binding Timeline.Milliseconds, Mode=TwoWay}"
+          />
+        </nox:FormRow>
+        <nox:FormRow Label="Mirror">
+          <CheckBox
+            AutomationProperties.Name="Flip horizontally"
+            Content="Flip horizontally"
+            IsChecked="{Binding Timeline.Flipped, Mode=TwoWay}"
+          />
+        </nox:FormRow>
+        <nox:FormRow Label="Hit">
+          <CheckBox
+            AutomationProperties.Name="The blow lands"
+            Content="The blow lands"
+            IsChecked="{Binding Marks.HitHere, Mode=TwoWay}"
+          />
+        </nox:FormRow>
+      </StackPanel>
+      <StackPanel Grid.Column="1" Spacing="6">
+        <nox:FormRow Label="Sound">
+          <StackPanel Spacing="4">
+            <CheckBox
+              AutomationProperties.Name="A sound plays"
+              Content="A sound plays"
+              IsChecked="{Binding Marks.SoundHere, Mode=TwoWay}"
+            />
+            <ComboBox
+              AutomationProperties.Name="Step sound"
+              IsVisible="{Binding Marks.SoundHere}"
+              ItemsSource="{Binding Marks.Sounds}"
+              SelectedItem="{Binding Marks.SelectedSound, Mode=TwoWay}"
+            />
+          </StackPanel>
+        </nox:FormRow>
+        <nox:FormRow Label="Effect">
+          <ComboBox
+            AutomationProperties.Name="Step effect"
+            ItemsSource="{Binding Marks.Effects}"
+            SelectedItem="{Binding Marks.SelectedEffect, Mode=TwoWay}"
+          />
+        </nox:FormRow>
+        <nox:FormRow Label="Holds">
+          <ListBox
+            Classes="segmented"
+            AutomationProperties.Name="Hand or head"
+            AutoScrollToSelectedItem="False"
+            ItemsSource="{Binding Anchors.PointChoices}"
+            SelectedItem="{Binding Anchors.SelectedPoint, Mode=TwoWay}"
+          />
+        </nox:FormRow>
+      </StackPanel>
+    </Grid>
+  </nox:Pane>
+</UserControl>

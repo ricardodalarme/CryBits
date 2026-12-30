@@ -1,7 +1,11 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using CryBits.Content.Pipeline.Folders;
+using CryBits.Editor.Panels.Agent;
+using CryBits.Editor.Panels.Animations;
 using CryBits.Editor.Panels.Assets;
 using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Ui.Dialogs;
@@ -54,6 +58,8 @@ public sealed class AssetScreenTests : IDisposable
             });
             AvaloniaTestHost.Pump();
             AvaloniaTestHost.Screenshot(window, "assets");
+            // Set once on the window, so every picture below it stays sharp pixel art.
+            Assert.Equal(BitmapInterpolationMode.None, RenderOptions.GetBitmapInterpolationMode(window));
             Assert.NotNull(assets.Details.Preview);
             Assert.Equal(used.Name, assets.Details.Name);
             var lists = window.GetVisualDescendants().OfType<ListBox>().Select(AutomationProperties.GetName).ToArray();
@@ -63,6 +69,39 @@ public sealed class AssetScreenTests : IDisposable
             assets.Browser.Layout = "List";
             AvaloniaTestHost.Pump();
             AvaloniaTestHost.Screenshot(window, "assets-list");
+
+            // The assistant picks from every list of the screen by name.
+            var agent = new EditorAgent(window, shell, new EditorAgentDialogs());
+            var ct = TestContext.Current.CancellationToken;
+            await agent.ChooseAsync("Layout", "Grid", ct);
+            await agent.ChooseAsync("Shown kind", "Sounds", ct);
+            await agent.ChooseAsync("Sound files", "1", ct);
+            await agent.ChooseAsync("Shown kind", "All", ct);
+            await agent.ChooseAsync("Folder list", "Icons", ct);
+            await agent.ChooseAsync("Files", used.Name, ct);
+            Assert.Equal(used.Name, assets.Details.Name);
+
+            var animations = shell.Modules.OfType<AnimationsViewModel>().Single();
+            shell.SelectedModule = animations;
+            AvaloniaTestHost.Pump();
+            await agent.ChooseAsync("Sheet list", "knight.png", ct);
+            await agent.ChooseAsync("Cut pattern", "1", ct);
+            Assert.Equal(animations.Cutter.Patterns[0], animations.Cutter.Pattern);
+            Assert.Contains("4 directions", animations.Caption, StringComparison.Ordinal);
+            await agent.ClickAsync("Step", ct);
+            await agent.ClickAsync("Cut sheet", ct);
+            await agent.ChooseAsync("Animation list", "attack", ct);
+            await agent.ChooseAsync("Steps", "2", ct);
+            await agent.ChooseAsync("Points", "Head", ct);
+            await agent.ChooseAsync("Hand or head", "Hand", ct);
+            await agent.ChooseAsync("Speed", "¼×", ct);
+            await agent.ChooseAsync("Facing", "Left", ct);
+            Assert.Equal("knight.png", animations.Cutter.SelectedSheet!.Name);
+            Assert.Equal("attack", animations.ClipList.SelectedClip);
+            Assert.Equal(1, animations.Timeline.SelectedStep);
+            Assert.Equal("¼×", animations.Preview.Speed);
+            shell.SelectedModule = assets;
+            AvaloniaTestHost.Pump();
 
             assets.Details.Used.Rows[0].Open.Execute(null);
             Assert.NotSame(assets, shell.SelectedModule);

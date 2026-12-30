@@ -1,0 +1,73 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Animations.PointsView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:animations="using:CryBits.Editor.Panels.Animations"
+  xmlns:rendering="using:CryBits.Editor.Rendering"
+  x:DataType="animations:AnimationAnchorEditor"
+>
+  <nox:Pane Header="Points on the picture" Classes="form">
+    <StackPanel Spacing="8">
+      <ListBox
+        Classes="flush"
+        AutomationProperties.Name="Points"
+        AutoScrollToSelectedItem="False"
+        ItemsSource="{Binding Rows}"
+        SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
+      >
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="animations:AnchorRow">
+            <Grid ColumnDefinitions="*,110,110,32" ColumnSpacing="8">
+              <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+              <NumericUpDown
+                Grid.Column="1"
+                Minimum="0"
+                FormatString="0"
+                AutomationProperties.Name="{Binding Name, StringFormat='{}{0} X'}"
+                Value="{Binding X, Mode=TwoWay}"
+              />
+              <NumericUpDown
+                Grid.Column="2"
+                Minimum="0"
+                FormatString="0"
+                AutomationProperties.Name="{Binding Name, StringFormat='{}{0} Y'}"
+                Value="{Binding Y, Mode=TwoWay}"
+              />
+              <Button
+                Grid.Column="3"
+                Classes="icon"
+                AutomationProperties.Name="{Binding Name, StringFormat='{}Remove {0} point'}"
+                Command="{Binding RemoveCommand}"
+              >
+                <nox:Icon Size="10" Data="{DynamicResource NoxIconRemove}" />
+              </Button>
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <WrapPanel ItemSpacing="8">
+        <Button
+          AutomationProperties.Name="Use point for all steps"
+          Content="Use for all steps facing this way"
+          Command="{Binding CopyPointCommand}"
+        />
+        <Button
+          AutomationProperties.Name="Remove point"
+          Content="Remove point"
+          Command="{Binding RemovePointCommand}"
+        />
+      </WrapPanel>
+      <TextBlock Classes="caption" Text="{Binding Hint}" TextWrapping="Wrap" />
+      <rendering:AnchorControl
+        x:Name="Anchor"
+        HorizontalAlignment="Left"
+        AutomationProperties.Name="Point on the picture"
+        ImagePath="{Binding ImagePath}"
+        Picture="{Binding StepPicture}"
+        Point="{Binding StepAnchor}"
+        OwnPoint="{Binding HasOwnAnchor}"
+      />
+    </StackPanel>
+  </nox:Pane>
+</UserControl>
