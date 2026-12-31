@@ -42,9 +42,6 @@ public sealed record FormColumn
     /// <summary>The value a new row starts with, in editor form.</summary>
     public object? DefaultValue { get; init; }
 
-    /// <summary>The minimum length a text cell accepts.</summary>
-    public int? MinimumTextLength { get; init; }
-
     /// <summary>Whether the column shows for a row, judged by the value of the row's first column.</summary>
     public Func<object?, bool>? VisibleFor { get; init; }
 

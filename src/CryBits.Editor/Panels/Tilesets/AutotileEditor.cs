@@ -71,9 +71,6 @@ public sealed class AutotileEditor : ViewModelBase
     /// <summary>A sample shape drawn with the selected autotile, row by row.</summary>
     public IReadOnlyList<IImage?> Preview { get; private set; } = [];
 
-    /// <summary>How many sample cells make a row.</summary>
-    public static int PreviewColumns => AutotileSample.Width;
-
     /// <summary>The slot the next atlas click fills.</summary>
     public int SelectedSlot
     {

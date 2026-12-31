@@ -86,12 +86,4 @@ public sealed class DefinitionFormRegistry
         _schemas[typeof(T)] = DefinitionFormSchema.Create(typeof(T), fields);
         return this;
     }
-
-    /// <summary>Adds a field that the definition does not have in its reflected form.</summary>
-    public DefinitionFormRegistry AddField<T>(DefinitionFieldSpec field)
-        where T : Definition<T>
-    {
-        _schemas[typeof(T)] = SchemaFor<T>().WithField(field);
-        return this;
-    }
 }

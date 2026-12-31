@@ -224,17 +224,6 @@ public sealed class DefinitionForm : ViewModelBase
     /// <summary>Returns the choices offered by a reference field.</summary>
     public IReadOnlyList<ReferenceChoice> ChoicesOf(string fieldName) => RequireField(fieldName).Choices ?? [];
 
-    /// <summary>Stages a remove edit for the selected definition.</summary>
-    public WorkspaceEdit? CreateRemoveEdit()
-    {
-        if (Record is null || Id == Guid.Empty)
-        {
-            return null;
-        }
-
-        return DefinitionEdit.Remove(ContentType.Of(DefinitionType), Id);
-    }
-
     private void OnSessionStateChanged(object? sender, EventArgs e)
     {
         // The module's reload path calls Sync; keep the draft cache fresh even during our own apply.
