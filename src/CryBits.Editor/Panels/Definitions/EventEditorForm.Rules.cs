@@ -8,7 +8,6 @@ using CryBits.Content.Definitions.Npcs;
 using CryBits.Content.Definitions.Shops;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Core.Ids;
-using CryBits.Editor.Panels.Definitions.Fields;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
 

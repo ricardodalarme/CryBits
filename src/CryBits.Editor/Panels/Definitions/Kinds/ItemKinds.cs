@@ -1,5 +1,4 @@
 using CryBits.Content.Definitions.Items;
-using CryBits.Editor.Panels.Definitions.Fields;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Definitions.Screen;
 using CryBits.Editor.Panels.Definitions.Side;

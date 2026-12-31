@@ -9,7 +9,7 @@ using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Diagnostics;
 using CryBits.Editor.Panels.Definitions;
-using CryBits.Editor.Panels.Definitions.Fields;
+using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Ui.Dialogs;
 using CryBits.Editor.Ui.Problems;

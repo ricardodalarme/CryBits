@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using System.ComponentModel;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline.Session;
-using CryBits.Editor.Panels.Definitions.Fields;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Definitions.Screen;
 using CryBits.Editor.Panels.Definitions.Side;

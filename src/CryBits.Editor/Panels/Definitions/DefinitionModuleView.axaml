@@ -5,7 +5,7 @@
   xmlns:def="using:CryBits.Editor.Panels.Definitions"
   xmlns:kinds="using:CryBits.Editor.Panels.Definitions.Kinds"
   xmlns:screen="using:CryBits.Editor.Panels.Definitions.Screen"
-  xmlns:fields="using:CryBits.Editor.Panels.Definitions.Fields"
+  xmlns:fields="using:CryBits.Editor.Panels.Definitions.Forms"
   xmlns:side="using:CryBits.Editor.Panels.Definitions.Side"
   xmlns:previews="using:CryBits.Editor.Panels.Previews"
   xmlns:effects="using:CryBits.Editor.Panels.Effects"

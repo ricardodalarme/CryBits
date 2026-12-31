@@ -1,0 +1,25 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Definitions.Forms.CellsView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:fields="using:CryBits.Editor.Panels.Definitions.Forms"
+  xmlns:files="using:CryBits.Editor.Ui.Controls"
+  x:DataType="fields:ListRowViewModel"
+>
+  <UserControl.Styles>
+    <Style Selector="StackPanel.cell">
+      <Setter Property="Margin" Value="0,0,8,6" />
+    </Style>
+  </UserControl.Styles>
+  <ItemsControl ItemsSource="{Binding Details}">
+    <ItemsControl.ItemTemplate>
+      <DataTemplate x:DataType="fields:ListCell">
+        <StackPanel Spacing="2" Classes="cell" IsVisible="{Binding Field.IsVisible}">
+          <TextBlock Classes="caption" Text="{Binding Column.DisplayName}" />
+          <ContentControl Content="{Binding Field}" />
+          <TextBlock Classes="errortext" Text="{Binding Field.Error}" />
+        </StackPanel>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</UserControl>

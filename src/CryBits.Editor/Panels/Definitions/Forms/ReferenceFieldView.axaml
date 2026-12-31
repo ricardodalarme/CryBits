@@ -1,0 +1,33 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Definitions.Forms.ReferenceFieldView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:fields="using:CryBits.Editor.Panels.Definitions.Forms"
+  xmlns:files="using:CryBits.Editor.Ui.Controls"
+  x:DataType="fields:ReferenceFieldViewModel"
+>
+  <DockPanel AutomationProperties.Name="{Binding Name}" HorizontalAlignment="Left">
+    <Image
+      Width="24"
+      Height="24"
+      Margin="0,0,6,0"
+      IsVisible="{Binding Value.ThumbnailPath, Converter={x:Static ObjectConverters.IsNotNull}}"
+      Source="{Binding Value.ThumbnailPath, Converter={x:Static files:FileImageConverter.Instance}}"
+    />
+    <Button
+      DockPanel.Dock="Right"
+      Margin="4,0,0,0"
+      Content="x"
+      AutomationProperties.Name="{Binding ClearName}"
+      Command="{Binding ClearCommand}"
+      IsVisible="{Binding CanClear}"
+    />
+    <Button
+      MinWidth="140"
+      HorizontalContentAlignment="Left"
+      AutomationProperties.Name="{Binding ChooseName}"
+      Command="{Binding ChooseCommand}"
+      Content="{Binding Value.Label}"
+    />
+  </DockPanel>
+</UserControl>

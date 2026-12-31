@@ -1,0 +1,20 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Definitions.Forms.NumberFieldView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:controls="using:CryBits.Editor.Ui.Controls"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:fields="using:CryBits.Editor.Panels.Definitions.Forms"
+  x:DataType="fields:NumberFieldViewModel"
+>
+  <controls:WholeNumberField
+    MinWidth="70"
+    HorizontalAlignment="Left"
+    ShowButtonSpinner="False"
+    fields:CommitOnLeave.Command="{Binding CommitCommand}"
+    AutomationProperties.Name="{Binding Name}"
+    Minimum="{Binding Minimum}"
+    Maximum="{Binding Maximum}"
+    Counts="{Binding Unit}"
+    Value="{Binding Value}"
+  />
+</UserControl>

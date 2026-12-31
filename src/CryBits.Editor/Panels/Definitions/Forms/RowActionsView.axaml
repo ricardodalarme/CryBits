@@ -1,0 +1,36 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Definitions.Forms.RowActionsView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:fields="using:CryBits.Editor.Panels.Definitions.Forms"
+  xmlns:files="using:CryBits.Editor.Ui.Controls"
+  x:DataType="fields:ListRowViewModel"
+>
+  <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Top">
+    <Button
+      Classes="flat"
+      Content="Pick on map"
+      AutomationProperties.Name="{Binding PickName}"
+      Command="{Binding PickTileCommand}"
+      IsVisible="{Binding TileCell?.Field.IsVisible, FallbackValue=False, TargetNullValue=False}"
+    />
+    <Button
+      Classes="flat"
+      Content="↑"
+      AutomationProperties.Name="{Binding UpName}"
+      Command="{Binding MoveUpCommand}"
+    />
+    <Button
+      Classes="flat"
+      Content="↓"
+      AutomationProperties.Name="{Binding DownName}"
+      Command="{Binding MoveDownCommand}"
+    />
+    <Button
+      Classes="flat"
+      Content="✕"
+      AutomationProperties.Name="{Binding RemoveName}"
+      Command="{Binding RemoveCommand}"
+    />
+  </StackPanel>
+</UserControl>

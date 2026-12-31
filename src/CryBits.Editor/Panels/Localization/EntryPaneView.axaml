@@ -5,7 +5,7 @@
   xmlns:nox="using:Nox.Avalonia"
   xmlns:loc="using:CryBits.Editor.Panels.Localization"
   xmlns:usage="using:CryBits.Editor.Panels.Usage"
-  xmlns:fields="using:CryBits.Editor.Panels.Definitions.Fields"
+  xmlns:fields="using:CryBits.Editor.Panels.Definitions.Forms"
   x:DataType="loc:LocalizationEditorViewModel"
 >
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding Entry.HasEntry}">

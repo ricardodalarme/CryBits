@@ -3,7 +3,7 @@
   xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:def="using:CryBits.Editor.Panels.Definitions"
-  xmlns:fields="using:CryBits.Editor.Panels.Definitions.Fields"
+  xmlns:fields="using:CryBits.Editor.Panels.Definitions.Forms"
   x:DataType="def:EventEditorForm"
 >
   <StackPanel Spacing="6" Margin="8" IsVisible="{Binding HasDefinition}">

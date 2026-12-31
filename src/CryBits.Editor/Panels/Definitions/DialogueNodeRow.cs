@@ -1,7 +1,7 @@
 using System.Collections.ObjectModel;
 using CryBits.Content.Definitions.Dialogues;
 using CryBits.Content.Localization;
-using CryBits.Editor.Panels.Definitions.Fields;
+using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
 
 namespace CryBits.Editor.Panels.Definitions;

@@ -1,5 +1,5 @@
 using CryBits.Content.Definitions.Quests;
-using CryBits.Editor.Panels.Definitions.Fields;
+using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Definitions.Screen;
 
 namespace CryBits.Editor.Panels.Definitions.Kinds;

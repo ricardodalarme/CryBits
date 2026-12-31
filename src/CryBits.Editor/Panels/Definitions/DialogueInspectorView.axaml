@@ -4,7 +4,7 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:def="using:CryBits.Editor.Panels.Definitions"
   xmlns:kinds="using:CryBits.Editor.Panels.Definitions.Kinds"
-  xmlns:fields="using:CryBits.Editor.Panels.Definitions.Fields"
+  xmlns:fields="using:CryBits.Editor.Panels.Definitions.Forms"
   x:DataType="def:DialogueInspectorViewModel"
   def:CommitDialogue.Editor="{Binding Editor}"
 >

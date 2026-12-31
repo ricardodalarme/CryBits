@@ -1,6 +1,6 @@
 using CryBits.Content.Catalogs;
 using CryBits.Editor.Panels.Cutscenes;
-using CryBits.Editor.Panels.Definitions.Fields;
+using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Definitions.Screen;
 
 namespace CryBits.Editor.Panels.Definitions.Kinds;
