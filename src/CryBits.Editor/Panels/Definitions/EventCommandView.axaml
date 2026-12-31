@@ -14,14 +14,14 @@
         <fields:ListAddView DockPanel.Dock="Right" DataContext="{Binding EffectsField}" />
         <TextBlock Classes="heading" VerticalAlignment="Center" Text="Effects" />
       </DockPanel>
-      <ContentControl Content="{Binding EffectsField}" />
+      <ContentControl fields:FieldReveal.Field="effects" Content="{Binding EffectsField}" />
     </StackPanel>
     <StackPanel Spacing="4" IsVisible="{Binding HasConditions}">
       <DockPanel>
         <fields:ListAddView DockPanel.Dock="Right" DataContext="{Binding ConditionsField}" />
         <TextBlock Classes="heading" VerticalAlignment="Center" Text="Conditions" />
       </DockPanel>
-      <ContentControl Content="{Binding ConditionsField}" />
+      <ContentControl fields:FieldReveal.Field="conditions" Content="{Binding ConditionsField}" />
     </StackPanel>
     <ItemsControl IsVisible="{Binding HasCustomFields}" ItemsSource="{Binding CustomFields}">
       <ItemsControl.ItemTemplate>

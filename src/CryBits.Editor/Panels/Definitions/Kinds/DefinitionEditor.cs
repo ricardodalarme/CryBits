@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline.Session;
+using CryBits.Editor.Ui.Reveal;
 
 namespace CryBits.Editor.Panels.Definitions.Kinds;
 
@@ -31,6 +32,9 @@ internal abstract class DefinitionEditor(ContentType kind) : ViewModelBase, IDis
     public virtual double InspectorWidth => 280;
 
     public virtual ImmutableArray<DefinitionFormIssue> Issues => [];
+
+    /// <summary>Opens whatever hides a field, such as an event page or a dialogue line.</summary>
+    public virtual void Reveal(ValidationPath path) { }
 
     public virtual bool CanFilter => false;
 

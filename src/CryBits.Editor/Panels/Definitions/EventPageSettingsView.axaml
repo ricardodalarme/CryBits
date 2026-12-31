@@ -12,6 +12,7 @@
       <TextBlock Classes="caption" Text="Trigger" />
       <ComboBox
         HorizontalAlignment="Stretch"
+        fields:FieldReveal.Field="pages.trigger"
         AutomationProperties.Name="Page trigger"
         ItemsSource="{Binding Triggers}"
         SelectedIndex="{Binding TriggerIndex, Mode=TwoWay}"
@@ -19,6 +20,7 @@
       <TextBlock Classes="caption" Text="Drawn" />
       <ComboBox
         HorizontalAlignment="Stretch"
+        fields:FieldReveal.Field="pages.layer"
         AutomationProperties.Name="Page layer"
         ItemsSource="{Binding Layers}"
         SelectedIndex="{Binding LayerIndex, Mode=TwoWay}"
@@ -26,6 +28,7 @@
       <TextBlock Classes="caption" Text="Picture" />
       <ComboBox
         HorizontalAlignment="Stretch"
+        fields:FieldReveal.Field="pages.picture"
         AutomationProperties.Name="Page picture"
         ItemsSource="{Binding PictureChoices}"
         SelectedIndex="{Binding PictureIndex, Mode=TwoWay}"
@@ -33,6 +36,7 @@
     </StackPanel>
     <ComboBox
       HorizontalAlignment="Stretch"
+      fields:FieldReveal.Field="pages.about"
       AutomationProperties.Name="Trigger about"
       IsVisible="{Binding HasAbout}"
       ItemsSource="{Binding AboutChoices}"
@@ -40,16 +44,19 @@
     />
     <StackPanel Spacing="6" IsVisible="{Binding IsCommand}">
       <TextBox
+        fields:FieldReveal.Field="pages.name"
         AutomationProperties.Name="Command name"
         PlaceholderText="Typed after /, such as home"
         Text="{Binding CommandName, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
       />
       <TextBox
+        fields:FieldReveal.Field="pages.help"
         AutomationProperties.Name="Command help"
         PlaceholderText="What /help says about it, empty to leave it out"
         Text="{Binding CommandHelp, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
       />
       <TextBox
+        fields:FieldReveal.Field="pages.values"
         AutomationProperties.Name="Command values"
         PlaceholderText="Names of what is typed after it, such as: amount"
         Text="{Binding CommandValues, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
@@ -58,6 +65,7 @@
       <controls:WholeNumberField
         Minimum="0"
         Maximum="86400"
+        fields:FieldReveal.Field="pages.cooldownSeconds"
         AutomationProperties.Name="Command cooldown"
         Counts="Seconds"
         Value="{Binding Cooldown, Mode=TwoWay}"

@@ -15,6 +15,7 @@ using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Definitions.Kinds;
 using CryBits.Editor.Panels.Effects;
 using CryBits.Editor.Rendering;
+using CryBits.Editor.Ui.Reveal;
 
 namespace CryBits.Editor.Panels.Definitions;
 
@@ -333,6 +334,17 @@ public sealed partial class DefinitionEditorViewModel : EditorModuleViewModel, I
 
     /// <inheritdoc />
     public override void Reveal(DocumentPath path) => Select(path);
+
+    /// <inheritdoc />
+    public override void RevealField(ValidationPath path)
+    {
+        if (Current.CanFilter)
+        {
+            Current.Filter = string.Empty;
+        }
+
+        Current.Reveal(path);
+    }
 
     /// <inheritdoc />
     public override string? NameOf(DocumentPath path) =>

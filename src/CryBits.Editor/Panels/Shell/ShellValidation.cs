@@ -2,15 +2,18 @@ using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Avalonia;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Validation;
 using CryBits.Core.Diagnostics;
 using CryBits.Editor.Panels.Definitions;
+using CryBits.Editor.Panels.Definitions.Fields;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Ui.Dialogs;
 using CryBits.Editor.Ui.Problems;
+using CryBits.Editor.Ui.Reveal;
 using CryBits.Editor.Workspace;
 
 namespace CryBits.Editor.Panels.Shell;
@@ -20,6 +23,7 @@ public sealed partial class ShellValidation : ViewModelBase, IDisposable
 {
     private readonly ShellViewModel _shell;
     private readonly EditorShellOptions _options;
+    private readonly Func<Visual?> _window;
     private readonly EditorValidationCoordinator _validation = new();
     private readonly Dictionary<string, string> _names = [];
     private ImmutableArray<Diagnostic> _workspaceDiagnostics = [];
@@ -27,10 +31,11 @@ public sealed partial class ShellValidation : ViewModelBase, IDisposable
     private int _validationGeneration;
     private bool _disposed;
 
-    internal ShellValidation(ShellViewModel shell, EditorShellOptions options)
+    internal ShellValidation(ShellViewModel shell, EditorShellOptions options, Func<Visual?> window)
     {
         _shell = shell;
         _options = options;
+        _window = window;
         foreach (var module in shell.Modules)
         {
             module.DiagnosticsChanged += OnModuleDiagnosticsChanged;
@@ -365,13 +370,18 @@ public sealed partial class ShellValidation : ViewModelBase, IDisposable
     /// <summary>Opens the source of a problem, or says that it has none.</summary>
     public void Navigate(DiagnosticItemViewModel item)
     {
-        if (item.Target is not { } path || !_shell.Navigator.Reveal(path))
+        var field = ValidationPath.In(item.Diagnostic.Message);
+        if (item.Target is not { } path || !_shell.Navigator.Reveal(path, field))
         {
             _shell.StatusMessage = "This diagnostic has no editable source.";
             return;
         }
 
         _shell.StatusMessage = FormattableString.Invariant($"Opened {item.Location}.");
+        if (field is not null && _window() is { } window)
+        {
+            _ = FieldReveal.ShowAsync(window, field);
+        }
     }
 
     /// <summary>A changed document as a dialog lists it.</summary>

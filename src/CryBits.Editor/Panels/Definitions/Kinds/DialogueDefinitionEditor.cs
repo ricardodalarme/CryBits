@@ -3,6 +3,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions.Dialogues;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Editor.Panels.Definitions.Side;
+using CryBits.Editor.Ui.Reveal;
 
 namespace CryBits.Editor.Panels.Definitions.Kinds;
 
@@ -33,6 +34,21 @@ internal sealed class DialogueDefinitionEditor : DefinitionEditor
     public override bool IsApplying => Form.IsApplying;
 
     public override object Body => this;
+
+    public override void Reveal(ValidationPath path)
+    {
+        if (path.Steps is not [{ Name: "nodes", Index: { } node }, ..] || node >= Form.Nodes.Count)
+        {
+            return;
+        }
+
+        var row = Form.Nodes[node];
+        Graph.Select(row.Key);
+        if (path.Steps is [_, { Name: "choices", Index: { } choice }, ..] && choice < row.Choices.Count)
+        {
+            row.SelectedChoice = row.Choices[choice];
+        }
+    }
 
     public override object Inspector => _inspector;
 

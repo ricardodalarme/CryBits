@@ -6,6 +6,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Editor.Panels.Maps.Thumbnails;
 using CryBits.Editor.Rendering;
+using CryBits.Editor.Ui.Reveal;
 using CryBits.Rendering.Assets;
 
 namespace CryBits.Editor.Panels.Maps;
@@ -153,6 +154,16 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IDisposa
         Explorer.SelectedEntry = Explorer.FilteredMaps.FirstOrDefault(entry => entry.Id.Value == path.Id)
             ?? Explorer.SelectedEntry;
     }
+
+    /// <summary>The open tab beside the map: the inspector, then the map's properties.</summary>
+    public int SideTab
+    {
+        get;
+        set => SetProperty(ref field, value);
+    }
+
+    /// <inheritdoc />
+    public override void RevealField(ValidationPath path) => SideTab = path.Steps[0].Name == "warps" ? 0 : 1;
 
     /// <inheritdoc />
     public override string? NameOf(DocumentPath path) =>

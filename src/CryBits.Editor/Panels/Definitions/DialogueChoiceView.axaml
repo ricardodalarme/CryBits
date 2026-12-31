@@ -74,11 +74,14 @@
       <fields:ListAddView DockPanel.Dock="Right" DataContext="{Binding EffectsField}" />
       <TextBlock Classes="heading" VerticalAlignment="Center" Text="Effects" />
     </DockPanel>
-    <ContentControl Content="{Binding EffectsField}" />
+    <ContentControl fields:FieldReveal.Field="choices.effects" Content="{Binding EffectsField}" />
     <DockPanel>
       <fields:ListAddView DockPanel.Dock="Right" DataContext="{Binding ConditionsField}" />
       <TextBlock Classes="heading" VerticalAlignment="Center" Text="Choice conditions" />
     </DockPanel>
-    <ContentControl Content="{Binding ConditionsField}" />
+    <ContentControl
+      fields:FieldReveal.Field="choices.conditions"
+      Content="{Binding ConditionsField}"
+    />
   </StackPanel>
 </UserControl>

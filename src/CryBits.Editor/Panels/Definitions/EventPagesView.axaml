@@ -3,6 +3,7 @@
   xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:def="using:CryBits.Editor.Panels.Definitions"
+  xmlns:fields="using:CryBits.Editor.Panels.Definitions.Fields"
   x:DataType="def:EventEditorForm"
 >
   <StackPanel Margin="8,6" Spacing="4">
@@ -13,6 +14,7 @@
         Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
       />
       <ListBox
+        fields:FieldReveal.Field="pages"
         AutomationProperties.Name="Event page"
         ItemsSource="{Binding Pages}"
         SelectedIndex="{Binding PageIndex, Mode=TwoWay}"

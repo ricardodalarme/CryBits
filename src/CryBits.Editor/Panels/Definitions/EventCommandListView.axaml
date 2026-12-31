@@ -3,9 +3,11 @@
   xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:def="using:CryBits.Editor.Panels.Definitions"
+  xmlns:fields="using:CryBits.Editor.Panels.Definitions.Fields"
   x:DataType="def:EventEditorForm"
 >
   <ListBox
+    fields:FieldReveal.Field="commands"
     AutomationProperties.Name="Event commands"
     ItemsSource="{Binding Lines}"
     SelectedIndex="{Binding LineIndex, Mode=TwoWay}"

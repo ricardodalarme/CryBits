@@ -14,7 +14,11 @@
       </DockPanel>
     </Border>
     <ScrollViewer MaxHeight="300" HorizontalScrollBarVisibility="Disabled">
-      <ContentControl Margin="8,4" Content="{Binding PageConditionsField}" />
+      <ContentControl
+        fields:FieldReveal.Field="pages.conditions"
+        Margin="8,4"
+        Content="{Binding PageConditionsField}"
+      />
     </ScrollViewer>
   </StackPanel>
 </UserControl>

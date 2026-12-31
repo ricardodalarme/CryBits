@@ -1,4 +1,5 @@
 using CryBits.Content.Pipeline.Workspace.Documents;
+using CryBits.Editor.Ui.Reveal;
 
 namespace CryBits.Editor.Ui.Navigation;
 
@@ -19,6 +20,24 @@ public sealed class DocumentNavigator(IReadOnlyList<EditorModuleViewModel> modul
 
         show(module);
         module.Reveal(path);
+        return true;
+    }
+
+    /// <summary>Opens a document, and whatever hides one of its fields.</summary>
+    /// <param name="path">The document.</param>
+    /// <param name="field">The field inside it, when known.</param>
+    internal bool Reveal(DocumentPath path, ValidationPath? field)
+    {
+        if (!Reveal(path))
+        {
+            return false;
+        }
+
+        if (field is not null)
+        {
+            ModuleFor(path)!.RevealField(field);
+        }
+
         return true;
     }
 

@@ -46,7 +46,10 @@
         Text="{Binding ConditionMinLevel, Mode=TwoWay}"
       />
     </Grid>
-    <ContentControl Content="{Binding ConditionsField}" />
+    <ContentControl
+      fields:FieldReveal.Field="nodes.conditions"
+      Content="{Binding ConditionsField}"
+    />
 
     <DockPanel>
       <Button

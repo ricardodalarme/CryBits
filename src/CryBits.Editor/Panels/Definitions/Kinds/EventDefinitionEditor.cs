@@ -2,6 +2,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions.Events;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Editor.Panels.Definitions.Side;
+using CryBits.Editor.Ui.Reveal;
 
 namespace CryBits.Editor.Panels.Definitions.Kinds;
 
@@ -25,6 +26,8 @@ internal sealed class EventDefinitionEditor : DefinitionEditor
     public override bool IsNew => Form.IsNew;
 
     public override object Body => Form;
+
+    public override void Reveal(ValidationPath path) => Form.Reveal(path);
 
     public override object Inspector => _inspector;
 

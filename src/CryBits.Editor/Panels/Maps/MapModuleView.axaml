@@ -23,7 +23,11 @@
       <Grid RowDefinitions="220,Auto,*">
         <maps:MapListView />
         <GridSplitter Grid.Row="1" Height="4" ResizeDirection="Rows" />
-        <TabControl Grid.Row="2" AutomationProperties.Name="Map properties and inspector">
+        <TabControl
+          Grid.Row="2"
+          AutomationProperties.Name="Map properties and inspector"
+          SelectedIndex="{Binding SideTab, Mode=TwoWay}"
+        >
           <TabItem Header="Inspector">
             <maps:MapInspectorView />
           </TabItem>

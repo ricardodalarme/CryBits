@@ -93,7 +93,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         DefinitionModule.Navigator = path => Navigator.Reveal(path);
         TilesetModule.Usage.Used.OpenDocument = path => Navigator.Reveal(path);
         AssetsModule.Details.Used.OpenDocument = path => Navigator.Reveal(path);
-        Checking = new ShellValidation(this, editor.Options);
+        Checking = new ShellValidation(this, editor.Options, () => editor.Window);
         Modules.OfType<ValidationModuleViewModel>().Single().Follow(Checking);
         Playing = new ShellPlay(this, editor.Play);
         Assistant = new ShellAssistant(this, editor);

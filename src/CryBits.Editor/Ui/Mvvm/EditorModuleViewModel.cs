@@ -2,6 +2,7 @@ using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Diagnostics;
 using CryBits.Editor.Ui.Dialogs;
+using CryBits.Editor.Ui.Reveal;
 
 namespace CryBits.Editor.Ui.Mvvm;
 
@@ -78,6 +79,10 @@ public abstract class EditorModuleViewModel : ViewModelBase
     /// <summary>Selects a document this module <see cref="Handles"/>.</summary>
     /// <param name="path">The document.</param>
     public virtual void Reveal(DocumentPath path) { }
+
+    /// <summary>Opens whatever hides a field of the revealed document, such as an event page.</summary>
+    /// <param name="path">The field.</param>
+    public virtual void RevealField(ValidationPath path) { }
 
     /// <summary>The name an author knows a document by, or <see langword="null"/>.</summary>
     /// <param name="path">The document.</param>
