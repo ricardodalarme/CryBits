@@ -1,52 +1,9 @@
 using System.ComponentModel;
 using System.Globalization;
-using CryBits.Core.Ids;
 using CryBits.Editor.Workspace;
 using CryBits.Processes;
 
 namespace CryBits.Editor.Play;
-
-/// <summary>One request to play the open project.</summary>
-/// <param name="ProjectFolder">The folder of the open project.</param>
-/// <param name="SaveAsync">Saves the open project and returns <see langword="true"/> when it is safe to build.</param>
-/// <param name="StartMap">The map the author is editing, or <see langword="null"/>.</param>
-/// <param name="StartMapName">A readable name for the start map in the log, or <see langword="null"/>.</param>
-public sealed record EditorPlayRequest(
-    string ProjectFolder,
-    Func<CancellationToken, Task<bool>> SaveAsync,
-    MapId? StartMap = null,
-    string? StartMapName = null
-);
-
-/// <summary>The outcome of pressing Play.</summary>
-/// <param name="Success">Whether the game started.</param>
-/// <param name="Message">A human-readable summary.</param>
-public sealed record EditorPlayOutcome(bool Success, string Message);
-
-/// <summary>Starts, logs and stops the server and client the Play button owns.</summary>
-public interface IEditorPlayService : IDisposable
-{
-    /// <summary>Whether a game session is running or starting.</summary>
-    bool IsActive { get; }
-
-    /// <summary>The current session status line.</summary>
-    string Status { get; }
-
-    /// <summary>The captured output and problems, oldest first.</summary>
-    IReadOnlyList<string> OutputLines { get; }
-
-    /// <summary>Raised when the status or output changed.</summary>
-    event EventHandler? Changed;
-
-    /// <summary>Saves, builds and starts the game, replacing any running session.</summary>
-    /// <param name="request">What to play.</param>
-    /// <param name="ct">Cancels the start.</param>
-    /// <returns>The outcome.</returns>
-    Task<EditorPlayOutcome> StartAsync(EditorPlayRequest request, CancellationToken ct = default);
-
-    /// <summary>Stops every process the current session started.</summary>
-    void Stop();
-}
 
 /// <summary>
 /// The Play orchestration: save the project, compile a temporary game folder, start the real server, create

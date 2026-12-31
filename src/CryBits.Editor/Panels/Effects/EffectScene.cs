@@ -11,52 +11,6 @@ using CryBits.Rendering.Map;
 
 namespace CryBits.Editor.Panels.Effects;
 
-/// <summary>How the game is made to play the effect.</summary>
-public enum EffectPlayAs
-{
-    /// <summary>One time, as a hit or a cast.</summary>
-    Once = 0,
-
-    /// <summary>Over and over while something lasts, as a status or a spell being prepared.</summary>
-    Lasting = 1,
-
-    /// <summary>Around a shot that flies to the other character.</summary>
-    Shot = 2,
-}
-
-/// <summary>What is behind the characters.</summary>
-public enum EffectBackground
-{
-    /// <summary>Grass by day.</summary>
-    Day = 0,
-
-    /// <summary>A pale floor.</summary>
-    Light = 1,
-
-    /// <summary>A dark floor, without night.</summary>
-    Dark = 2,
-
-    /// <summary>Night, where the lights of effects show.</summary>
-    Night = 3,
-
-    /// <summary>Where a new character starts in the game.</summary>
-    Map = 4,
-}
-
-/// <summary>Everything about a preview apart from the effect and the moment.</summary>
-/// <param name="PlayAs">How it plays.</param>
-/// <param name="OnSelf">Whether it happens to the character that does it, with no one else involved.</param>
-/// <param name="Facing">Which way that character faces; the other one stands that way.</param>
-/// <param name="Background">What is behind.</param>
-/// <param name="ReduceFlashing">Whether the player asked for less flashing.</param>
-public sealed record EffectSceneOptions(
-    EffectPlayAs PlayAs = EffectPlayAs.Once,
-    bool OnSelf = false,
-    Direction Facing = Direction.Right,
-    EffectBackground Background = EffectBackground.Day,
-    bool ReduceFlashing = false
-);
-
 /// <summary>
 /// Two characters and an effect at one moment, drawn by the code the game draws it with. The same
 /// effect, options and moment always give the same picture.
