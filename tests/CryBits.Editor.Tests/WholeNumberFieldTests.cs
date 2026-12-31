@@ -4,27 +4,28 @@ using CryBits.Editor.Ui.Controls;
 
 namespace CryBits.Editor.Tests;
 
-/// <summary>A number shown in another unit than the one it is stored in.</summary>
+/// <summary>A whole-number field refuses what it cannot hold, in every unit.</summary>
 public sealed class WholeNumberFieldTests
 {
     [Theory]
-    [InlineData(FormUnit.None, "45", 45)]
-    [InlineData(FormUnit.Ticks, "1.5", 45)]
-    [InlineData(FormUnit.Ticks, "1.5 s", 45)]
-    [InlineData(FormUnit.Milliseconds, "0.25", 250)]
-    [InlineData(FormUnit.PerMille, "12.5", 125)]
-    public Task Typed_text_is_stored_in_the_stored_unit(FormUnit counts, string typed, int stored) =>
-        AvaloniaTestHost.Run(() =>
+    [InlineData(FormUnit.None)]
+    [InlineData(FormUnit.Ticks)]
+    [InlineData(FormUnit.PerMille)]
+    [InlineData(FormUnit.Speed)]
+    public Task A_number_too_long_to_hold_is_refused(FormUnit unit) =>
+        AvaloniaTestHost.RunAsync(() =>
         {
-            var field = new WholeNumberField { Counts = counts };
+            var field = new WholeNumberField { Counts = unit, Value = 5 };
             var window = new Window { Content = field };
             window.Show();
-
-            field.Text = typed;
             AvaloniaTestHost.Pump();
 
-            Assert.False(field.IsRejected);
-            Assert.Equal(stored, field.Value);
+            field.Text = "99999999999999999999999999999999";
+            AvaloniaTestHost.Pump();
+
+            Assert.True(field.IsRejected);
+            Assert.Equal(5, field.Value);
             window.Close();
+            return Task.CompletedTask;
         });
 }
