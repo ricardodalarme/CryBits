@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -37,8 +39,16 @@ internal static class DefinitionScreen
     public static void Press(Visual root, string name)
     {
         var button = Named<Button>(root, name);
-        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        button.Command?.Execute(button.CommandParameter);
+        if (button is Nox.Avalonia.RuleActionButton)
+        {
+            // Acts in OnClick, which raising the event does not reach.
+            ((IInvokeProvider)ControlAutomationPeer.CreatePeerForElement(button)).Invoke();
+        }
+        else
+        {
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            button.Command?.Execute(button.CommandParameter);
+        }
         AvaloniaTestHost.Pump();
     }
 

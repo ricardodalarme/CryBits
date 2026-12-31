@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -18,6 +20,7 @@ using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Panels.Start;
 using CryBits.Editor.Ui.Controls;
 using CryBits.Editor.Ui.Dialogs;
+using Nox.Avalonia;
 using Nox.Avalonia.Timeline;
 
 namespace CryBits.Editor.Panels.Agent;
@@ -125,6 +128,11 @@ public sealed class EditorAgent
         else if (control is TimelineClipView clip)
         {
             clip.Focus();
+        }
+        else if (control is RuleActionButton action)
+        {
+            // Nox moves and removes rows in OnClick, which only a real click reaches.
+            ((IInvokeProvider)ControlAutomationPeer.CreatePeerForElement(action)).Invoke();
         }
         else if (control is Button button)
         {

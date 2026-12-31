@@ -2,6 +2,7 @@ using CryBits.Content.Localization;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Ui.Controls;
+using Nox.Avalonia;
 
 namespace CryBits.Editor.Panels.Definitions.Fields;
 
@@ -33,6 +34,8 @@ internal sealed partial class ListFieldViewModel : FieldViewModel
         }
 
         AddCommand = new RelayCommand(() => Add(null));
+        RemoveRowCommand = new RelayCommand<ListRowViewModel>(row => Remove(row.Index));
+        MoveRowCommand = new RelayCommand<RuleMove>(move => Move(((ListRowViewModel)move.Rule).Index, move.Offset));
     }
 
     /// <summary>What can be added, for lists whose rows are of many kinds.</summary>
@@ -67,9 +70,22 @@ internal sealed partial class ListFieldViewModel : FieldViewModel
 
     public int Count => _value.Rows.Count;
 
-    public bool IsTable => _rowColumns is not null;
+    /// <summary>Whether the rows are rules that can hold groups of rules.</summary>
+    public bool IsRules => Columns.Any(static column => column.IsGroup);
 
-    public bool IsCards => !IsTable && !OneAtATime;
+    public IReadOnlyList<ListRowViewModel> RuleRows => IsRules ? Rows : [];
+
+    public IReadOnlyList<ListRowViewModel> CardRows => IsCards ? Rows : [];
+
+    public IReadOnlyList<ListRowViewModel> TableRows => IsTable ? Rows : [];
+
+    public RelayCommand<ListRowViewModel> RemoveRowCommand { get; }
+
+    public RelayCommand<RuleMove> MoveRowCommand { get; }
+
+    public bool IsTable => _rowColumns is not null && !IsRules;
+
+    public bool IsCards => !IsTable && !OneAtATime && !IsRules;
 
     /// <summary>Whether only the selected row is shown, as where another part of the screen picks it.</summary>
     public bool OneAtATime
@@ -163,7 +179,9 @@ internal sealed partial class ListFieldViewModel : FieldViewModel
         }
 
         var rows = Copy();
-        (rows[index], rows[target]) = (rows[target], rows[index]);
+        var moved = rows[index];
+        rows.RemoveAt(index);
+        rows.Insert(target, moved);
         Commit(rows);
         SelectAt(target);
     }
@@ -299,13 +317,13 @@ internal sealed partial class ListFieldViewModel : FieldViewModel
                 }
 
                 var cell = Cell(index, column);
-                var inRow = _rowColumns is null || _rowColumns.Contains(Columns[column].Name);
+                var inRow = IsRules || _rowColumns is null || _rowColumns.Contains(Columns[column].Name);
                 if (inRow)
                 {
                     cells.Add(cell);
                 }
 
-                if (_rowColumns is not null && !inRow)
+                if (!inRow)
                 {
                     details.Add(cell);
                 }
@@ -317,6 +335,11 @@ internal sealed partial class ListFieldViewModel : FieldViewModel
         }
 
         Rows = rows;
+        OnPropertyChanged(nameof(IsRules));
+        OnPropertyChanged(nameof(IsCards));
+        OnPropertyChanged(nameof(RuleRows));
+        OnPropertyChanged(nameof(CardRows));
+        OnPropertyChanged(nameof(TableRows));
         SelectAt(Math.Min(selected, rows.Count - 1));
         OnPropertyChanged(nameof(Header));
         OnPropertyChanged(nameof(HasHeader));

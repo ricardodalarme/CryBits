@@ -10,19 +10,11 @@
     <Style Selector="StackPanel.cell">
       <Setter Property="Margin" Value="0,0,8,6" />
     </Style>
-    <Style Selector="StackPanel.group">
-      <Setter Property="Margin" Value="16,0,8,6" />
-    </Style>
   </UserControl.Styles>
-  <ItemsControl ItemsSource="{Binding LaidOutDetails}">
+  <ItemsControl ItemsSource="{Binding Details}">
     <ItemsControl.ItemTemplate>
       <DataTemplate x:DataType="fields:ListCell">
-        <StackPanel
-          Spacing="2"
-          Classes="cell"
-          Classes.group="{Binding Column.IsGroup}"
-          IsVisible="{Binding Field.IsVisible}"
-        >
+        <StackPanel Spacing="2" Classes="cell" IsVisible="{Binding Field.IsVisible}">
           <TextBlock Classes="caption" Text="{Binding Column.DisplayName}" />
           <ContentControl Content="{Binding Field}" />
           <TextBlock Classes="errortext" Text="{Binding Field.Error}" />

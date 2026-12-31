@@ -4,8 +4,14 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:fields="using:CryBits.Editor.Panels.Definitions.Fields"
   xmlns:files="using:CryBits.Editor.Ui.Controls"
+  xmlns:nox="using:Nox.Avalonia"
   x:DataType="fields:ListFieldViewModel"
 >
+  <UserControl.Styles>
+    <Style Selector="nox|RuleRow">
+      <Setter Property="Kind" Value="Condition" />
+    </Style>
+  </UserControl.Styles>
   <UserControl.DataTemplates>
     <DataTemplate x:DataType="fields:ListCell">
       <StackPanel Spacing="2" Margin="0,0,8,6" IsVisible="{Binding Field.IsVisible}">
@@ -16,27 +22,60 @@
     </DataTemplate>
   </UserControl.DataTemplates>
   <StackPanel Spacing="4" AutomationProperties.Name="{Binding Name}">
-    <ItemsControl IsVisible="{Binding IsCards}" ItemsSource="{Binding Rows}">
+    <ItemsControl IsVisible="{Binding IsCards}" ItemsSource="{Binding CardRows}">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="fields:ListRowViewModel">
           <Border Classes="row">
             <DockPanel>
               <fields:RowActionsView DockPanel.Dock="Right" />
-              <StackPanel>
-                <ItemsControl ItemsSource="{Binding Inline}">
-                  <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                      <WrapPanel />
-                    </ItemsPanelTemplate>
-                  </ItemsControl.ItemsPanel>
-                </ItemsControl>
-                <ItemsControl Margin="16,0,0,0" ItemsSource="{Binding Groups}" />
-              </StackPanel>
+              <ItemsControl ItemsSource="{Binding Cells}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+              </ItemsControl>
             </DockPanel>
           </Border>
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>
+
+    <!-- Conditions can hold groups of conditions, each a builder inside a row of this one. -->
+    <nox:RuleBuilder
+      IsVisible="{Binding IsRules}"
+      ItemsSource="{Binding RuleRows}"
+      RemoveCommand="{Binding RemoveRowCommand}"
+      MoveCommand="{Binding MoveRowCommand}"
+      IfText="If"
+      RemoveText="Remove"
+      MoveUpText="Move up"
+      MoveDownText="Move down"
+    >
+      <nox:RuleBuilder.ItemTemplate>
+        <DataTemplate x:DataType="fields:ListRowViewModel">
+          <StackPanel Loaded="OnRuleLoaded" DataContextChanged="OnRuleChanged">
+            <WrapPanel>
+              <ItemsControl ItemsSource="{Binding Inline}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+              </ItemsControl>
+              <Button
+                Classes="flat"
+                Content="Pick on map"
+                AutomationProperties.Name="{Binding PickName}"
+                Command="{Binding PickTileCommand}"
+                IsVisible="{Binding TileCell?.Field.IsVisible, FallbackValue=False, TargetNullValue=False}"
+              />
+            </WrapPanel>
+            <ItemsControl ItemsSource="{Binding Groups}" />
+          </StackPanel>
+        </DataTemplate>
+      </nox:RuleBuilder.ItemTemplate>
+    </nox:RuleBuilder>
 
     <Panel IsVisible="{Binding HasOne}">
       <fields:OneRowView DataContext="{Binding SelectedRow}" />
@@ -45,7 +84,7 @@
     <DockPanel IsVisible="{Binding IsTable}">
       <StackPanel DockPanel.Dock="Right" VerticalAlignment="Top">
         <Panel Height="{Binding HeaderHeight}" />
-        <ItemsControl ItemsSource="{Binding Rows}">
+        <ItemsControl ItemsSource="{Binding TableRows}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="fields:ListRowViewModel">
               <Border
@@ -83,7 +122,7 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <ItemsControl ItemsSource="{Binding Rows}">
+          <ItemsControl ItemsSource="{Binding TableRows}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="fields:ListRowViewModel">
                 <Border
