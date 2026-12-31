@@ -49,6 +49,17 @@ public sealed class AssetUsageTests
     }
 
     [Fact]
+    public void Removal_NamesWhatUsesTheAssetWhenToldHow()
+    {
+        var index = AssetUsageIndex.Build(WithEnvironment());
+
+        var decision = AssetRemovalPolicy.Evaluate(EditorTestData.TextureId, index, static usage => "Meadow");
+
+        Assert.Contains("Meadow", decision.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("map/", decision.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Removal_AllowsAnUnreferencedAsset()
     {
         var index = AssetUsageIndex.Build(EditorTestData.DefinitionBase());

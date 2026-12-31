@@ -136,9 +136,14 @@ public static class AssetRemovalPolicy
     /// <summary>Evaluates whether an asset may be removed from the manifest.</summary>
     /// <param name="asset">The asset identity.</param>
     /// <param name="index">The draft usage index.</param>
+    /// <param name="describe">How to name one reference to an author; the document path when not given.</param>
     /// <returns>The policy decision.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="index"/> is <see langword="null"/>.</exception>
-    public static AssetRemovalDecision Evaluate(AssetId asset, AssetUsageIndex index)
+    public static AssetRemovalDecision Evaluate(
+        AssetId asset,
+        AssetUsageIndex index,
+        Func<AssetUsage, string>? describe = null
+    )
     {
         if (asset.IsEmpty)
         {
@@ -152,7 +157,7 @@ public static class AssetRemovalPolicy
         }
 
         var names = usages
-            .Select(static usage => FormattableString.Invariant($"{usage.Path} ({usage.Description})"))
+            .Select(describe ?? (static usage => FormattableString.Invariant($"{usage.Path} ({usage.Description})")))
             .Take(MaximumNamedReferences)
             .ToArray();
         var remainder = usages.Length - names.Length;
@@ -165,7 +170,7 @@ public static class AssetRemovalPolicy
             false,
             true,
             FormattableString.Invariant(
-                $"The asset is referenced by {usages.Length} document(s): {detail}. Removing a referenced asset is blocked; update those references first."
+                $"The asset is referenced by {usages.Length} place(s): {detail}. Removing a referenced asset is blocked; update those references first."
             )
         );
     }

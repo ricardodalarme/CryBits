@@ -1,5 +1,7 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Core.Ids;
+using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Usage;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Ui.Dialogs;
@@ -42,6 +44,16 @@ public sealed class ShellAssets
         }
     }
 
+    // The author knows things by name, not by the file each is saved in.
+    private static string NameOf(ContentSnapshot content, AssetUsage usage)
+    {
+        var id = usage.Path.Id;
+        var name = ContentType.Find(usage.Kind) is { } type
+            ? DefinitionNames.Find(content, type, id)
+            : DefinitionNames.FindMap(content, id);
+        return FormattableString.Invariant($"{name ?? usage.Path.ToString()} ({usage.Description})");
+    }
+
     /// <summary>Removes an image or sound nothing uses, after asking.</summary>
     public async Task RemoveAssetAsync(AssetId id)
     {
@@ -55,7 +67,9 @@ public sealed class ShellAssets
         // Removing is immediate, so what the saved files say counts as much as the draft.
         foreach (var content in new[] { draft, store.Folder.Snapshot })
         {
-            var decision = AssetRemovalPolicy.Evaluate(id, AssetUsageIndex.Build(content));
+            var decision = AssetRemovalPolicy.Evaluate(id, AssetUsageIndex.Build(content), usage =>
+                NameOf(content, usage)
+            );
             if (!decision.CanRemove)
             {
                 _shell.StatusMessage = decision.Message;
