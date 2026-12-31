@@ -18,14 +18,32 @@
           Text="{Binding Filter}"
           IsVisible="{Binding CanFilter}"
         />
-        <Image
+        <Grid
           DockPanel.Dock="Left"
           Width="40"
           Height="40"
           Margin="0,0,8,0"
-          IsVisible="{Binding Header.ImagePath, Converter={x:Static ObjectConverters.IsNotNull}}"
-          Source="{Binding Header.ImagePath, Converter={x:Static files:FileImageConverter.Instance}}"
-        />
+          IsVisible="{Binding Header.HasImageOrSwatch}"
+        >
+          <Image
+            IsVisible="{Binding Header.ImagePath, Converter={x:Static ObjectConverters.IsNotNull}}"
+            Source="{Binding Header.ImagePath, Converter={x:Static files:FileImageConverter.Instance}}"
+          />
+          <Border
+            Background="{Binding Header.Swatch}"
+            IsVisible="{Binding Header.Swatch, Converter={x:Static ObjectConverters.IsNotNull}}"
+            AutomationProperties.Name="Definition colour"
+          >
+            <Image
+              Width="32"
+              Height="32"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              IsVisible="{Binding Header.ImagePath, Converter={x:Static ObjectConverters.IsNotNull}}"
+              Source="{Binding Header.ImagePath, Converter={x:Static files:FileImageConverter.Instance}}"
+            />
+          </Border>
+        </Grid>
         <StackPanel VerticalAlignment="Center">
           <TextBlock
             Classes="title"
