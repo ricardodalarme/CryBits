@@ -181,6 +181,12 @@ public sealed partial class ShellWindow : Window
             return;
         }
 
+        // A field keeps typed text until it loses focus, and it counts as a change to ask about.
+        if (FocusManager?.GetFocusedElement() is TextBox)
+        {
+            FocusManager.Focus(null);
+        }
+
         if (_closeConfirmed || !shell.Checking.IsDirty)
         {
             shell.Assistant.StopAssistant();
