@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
@@ -13,13 +12,8 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CryBits.Core.Math;
-using CryBits.Editor.Panels.Definitions;
-using CryBits.Editor.Panels.Maps;
-using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Panels.Shell;
-using CryBits.Editor.Panels.Start;
 using CryBits.Editor.Ui.Controls;
-using CryBits.Editor.Ui.Dialogs;
 using Nox.Avalonia;
 using Nox.Avalonia.Timeline;
 
@@ -40,8 +34,8 @@ public sealed class EditorAgent
     private readonly EditorViewModel _editor;
     private readonly EditorAgentDialogs _dialogs;
     private readonly bool _headless;
-    private readonly Dictionary<Control, string> _names = [];
-    private readonly Dictionary<string, Control> _byName = [with(StringComparer.Ordinal)];
+    private readonly EditorAgentControls _controls;
+    private readonly EditorAgentCapture _capture;
 
     /// <summary>Creates the agent over a shown shell window.</summary>
     /// <param name="window">The editor shell window.</param>
@@ -54,6 +48,8 @@ public sealed class EditorAgent
         _editor = editor;
         _dialogs = dialogs;
         _headless = headless;
+        _controls = new EditorAgentControls(window);
+        _capture = new EditorAgentCapture(window, editor, _controls);
     }
 
     /// <summary>Opens a project folder in the editor and returns the snapshot after it settles.</summary>
@@ -106,12 +102,12 @@ public sealed class EditorAgent
     /// <returns>The snapshot after the click.</returns>
     public async Task<EditorSnapshot> ClickAsync(string name, CancellationToken ct = default)
     {
-        var control = Resolve(name);
+        var control = _controls.Resolve(name);
         // The click may rebuild the list, and its rows are then reused for other entries.
         var clicked = (control as ListBoxItem)?.DataContext;
         if (_headless)
         {
-            var point = Center(control, name);
+            var point = _controls.Center(control, name);
             _window.MouseMove(point, RawInputModifiers.None);
             _window.MouseDown(point, MouseButton.Left, RawInputModifiers.None);
             _window.MouseUp(point, MouseButton.Left, RawInputModifiers.None);
@@ -178,8 +174,8 @@ public sealed class EditorAgent
                 ?? throw new InvalidOperationException(
                     "not focused: no field is focused and no control name was given."
                 )
-            : Resolve(name);
-        var label = string.IsNullOrWhiteSpace(name) ? KindOf(control) : name;
+            : _controls.Resolve(name);
+        var label = string.IsNullOrWhiteSpace(name) ? EditorAgentControls.KindOf(control) : name;
 
         var editable = control switch
         {
@@ -250,43 +246,8 @@ public sealed class EditorAgent
     /// <returns>The snapshot after choosing.</returns>
     public async Task<EditorSnapshot> ChooseAsync(string name, string value, CancellationToken ct = default)
     {
-        var control = Resolve(name);
-        switch (control)
-        {
-            case ComboBox combo:
-            {
-                var item = FindOption(Options(combo.ItemsSource, combo.Items), value, name);
-                combo.SelectedItem = item;
-                combo.IsDropDownOpen = false;
-                break;
-            }
-            case ListBox list:
-            {
-                var item = FindOption(Options(list.ItemsSource, list.Items), value, name);
-                list.SelectedItem = item;
-                break;
-            }
-            case TabControl tabs:
-            {
-                var tab = tabs
-                    .Items.OfType<TabItem>()
-                    .FirstOrDefault(candidate =>
-                        string.Equals(Header(candidate), value, StringComparison.OrdinalIgnoreCase)
-                    );
-                if (tab is null)
-                {
-                    var headers = string.Join(", ", tabs.Items.OfType<TabItem>().Select(Header));
-                    throw new InvalidOperationException(
-                        $"not found: '{value}' is not a tab of '{name}'. Tabs: {headers}."
-                    );
-                }
-
-                tabs.SelectedItem = tab;
-                break;
-            }
-            default:
-                throw new InvalidOperationException($"not a chooser: '{name}' is a {KindOf(control)}.");
-        }
+        var control = _controls.Resolve(name);
+        EditorAgentChooser.Choose(control, value, name);
 
         await WaitIdleAsync(ct).ConfigureAwait(true);
         return Capture();
@@ -304,7 +265,7 @@ public sealed class EditorAgent
             throw new InvalidOperationException("press_key: a key is required.");
         }
 
-        ParseKey(key, modifiers ?? string.Empty, out var parsed, out var raw);
+        EditorAgentKeys.ParseKey(key, modifiers ?? string.Empty, out var parsed, out var raw);
         if (_headless)
         {
             _window.KeyPress(parsed, raw, PhysicalKey.None, null);
@@ -312,7 +273,7 @@ public sealed class EditorAgent
         }
         else
         {
-            var keyModifiers = ToKeyModifiers(raw);
+            var keyModifiers = EditorAgentKeys.ToKeyModifiers(raw);
             var target = _window.FocusManager?.GetFocusedElement() as InputElement ?? _window;
             target.RaiseEvent(
                 new KeyEventArgs
@@ -349,7 +310,7 @@ public sealed class EditorAgent
         CancellationToken ct = default
     )
     {
-        var control = Resolve(name);
+        var control = _controls.Resolve(name);
         var viewer =
             control as ScrollViewer
             ?? control.GetVisualAncestors().OfType<ScrollViewer>().FirstOrDefault()
@@ -357,7 +318,7 @@ public sealed class EditorAgent
             ?? throw new InvalidOperationException($"not scrollable: '{name}' has no scroll area.");
         if (_headless)
         {
-            var point = Center(viewer, name);
+            var point = _controls.Center(viewer, name);
             var wheel = horizontal ? new Vector(-delta * 40, 0) : new Vector(0, -delta * 40);
             _window.MouseMove(point, RawInputModifiers.None);
             _window.MouseWheel(point, wheel, RawInputModifiers.None);
@@ -513,6 +474,10 @@ public sealed class EditorAgent
         return Capture();
     }
 
+    /// <summary>Captures the current snapshot without waiting.</summary>
+    /// <returns>The snapshot.</returns>
+    public EditorSnapshot Capture() => _capture.Capture();
+
     /// <summary>Captures the rendered editor window as a PNG.</summary>
     /// <returns>The PNG bytes.</returns>
     public byte[] Picture()
@@ -534,103 +499,6 @@ public sealed class EditorAgent
         using var output = new MemoryStream();
         target.Save(output, new PngBitmapEncoderOptions());
         return output.ToArray();
-    }
-
-    /// <summary>Captures the current snapshot without waiting.</summary>
-    /// <returns>The snapshot.</returns>
-    public EditorSnapshot Capture()
-    {
-        RefreshNames();
-        var controls = new List<EditorControl>();
-        foreach (var control in _window.GetVisualDescendants().OfType<Control>())
-        {
-            if (!_names.TryGetValue(control, out var name) || !IsCandidate(control))
-            {
-                continue;
-            }
-
-            if (!control.IsEffectivelyVisible || control.Bounds.Width <= 0 || control.Bounds.Height <= 0)
-            {
-                continue;
-            }
-
-            if (control is TextBlock text && string.IsNullOrWhiteSpace(text.Text))
-            {
-                continue;
-            }
-
-            var origin = control.TranslatePoint(default, _window) ?? default;
-            var shownText = ShownText(control);
-            var value = ShownValue(control);
-            if (
-                shownText is null
-                && value is null
-                && control
-                    is not (
-                        Button
-                        or CheckBox
-                        or RadioButton
-                        or ToggleButton
-                        or TextBox
-                        or NumericUpDown
-                        or ComboBox
-                        or ListBox
-                        or ListBoxItem
-                        or TabItem
-                        or TabControl
-                        or TimelineClipView
-                    )
-            )
-            {
-                continue;
-            }
-
-            controls.Add(
-                new EditorControl(
-                    name,
-                    KindOf(control),
-                    shownText,
-                    value,
-                    control.IsEffectivelyEnabled,
-                    (int)Math.Round(origin.X),
-                    (int)Math.Round(origin.Y),
-                    (int)Math.Round(control.Bounds.Width),
-                    (int)Math.Round(control.Bounds.Height),
-                    control is ToggleButton toggle ? toggle.IsChecked : null
-                )
-            );
-        }
-
-        var state = _editor.Workspace is { } shell
-            ? new EditorState(
-                shell.Projects.ProjectPath,
-                shell.SelectedModule?.Id,
-                shell.Checking.WorkspaceTitle,
-                shell.StatusMessage,
-                shell.Checking.IsDirty,
-                shell.Checking.DirtySummary,
-                shell.Checking.ValidationSummary,
-                shell.Checking.ErrorCount,
-                shell.Checking.WarningCount,
-                shell.IsBusy,
-                shell.Checking.IsValidating,
-                [.. shell.Checking.Diagnostics.Take(30).Select(static d => $"{d.Severity} {d.Code}: {d.Message}")]
-            )
-            : new EditorState(
-                null,
-                null,
-                "Start screen",
-                _editor.Start.Error ?? "No project is open.",
-                false,
-                string.Empty,
-                string.Empty,
-                0,
-                0,
-                _editor.IsBusy,
-                false,
-                []
-            );
-        return new EditorSnapshot(state, controls);
     }
 
     private async Task WaitIdleAsync(CancellationToken ct)
@@ -674,419 +542,6 @@ public sealed class EditorAgent
         }
 
         Dispatcher.UIThread.RunJobs();
-    }
-
-    private void RefreshNames()
-    {
-        var present = new HashSet<Control>();
-        var ordered = new List<Control>();
-        foreach (var control in _window.GetVisualDescendants().OfType<Control>())
-        {
-            if (!IsCandidate(control))
-            {
-                continue;
-            }
-
-            present.Add(control);
-            ordered.Add(control);
-        }
-
-        foreach (var gone in _names.Keys.Where(control => !present.Contains(control)).ToArray())
-        {
-            if (_names.Remove(gone, out var name) && name is not null)
-            {
-                _byName.Remove(name);
-            }
-        }
-
-        // Recycled list containers follow the item they now show; other controls keep their name.
-        foreach (var control in ordered)
-        {
-            // A dialog's footer buttons are reused by the next dialog, under other words.
-            if (
-                !_names.TryGetValue(control, out var current)
-                || (
-                    control is not (ListBoxItem or TabItem)
-                    && control.Name?.StartsWith("PART_", StringComparison.Ordinal) != true
-                    // A button reused for another row says so in its automation name.
-                    && string.IsNullOrWhiteSpace(AutomationProperties.GetName(control))
-                )
-            )
-            {
-                continue;
-            }
-
-            var next = BaseName(control);
-            if (
-                string.IsNullOrWhiteSpace(next)
-                || string.Equals(next, current, StringComparison.Ordinal)
-                || current.StartsWith(next + "#", StringComparison.Ordinal)
-            )
-            {
-                continue;
-            }
-
-            _byName.Remove(current);
-            _names.Remove(control);
-        }
-
-        var used = new HashSet<string>(_names.Values, StringComparer.Ordinal);
-        foreach (var control in ordered)
-        {
-            if (_names.ContainsKey(control))
-            {
-                continue;
-            }
-
-            var baseName = BaseName(control);
-            if (string.IsNullOrWhiteSpace(baseName))
-            {
-                baseName = KindOf(control);
-            }
-
-            var name = baseName;
-            for (var suffix = 2; used.Contains(name); suffix++)
-            {
-                name = FormattableString.Invariant($"{baseName}#{suffix}");
-            }
-
-            used.Add(name);
-            _names[control] = name;
-            _byName[name] = control;
-        }
-    }
-
-    private static bool IsCandidate(Control control)
-    {
-        if (control is RepeatButton or ScrollBar or Thumb or GridSplitter)
-        {
-            return false;
-        }
-
-        if (
-            control
-            is not (
-                Button
-                or CheckBox
-                or RadioButton
-                or ToggleButton
-                or TextBox
-                or NumericUpDown
-                or ComboBox
-                or ListBox
-                or ListBoxItem
-                or TabControl
-                or TabItem
-                or TextBlock
-                or ReferencePickerControl
-                or TimelineClipView
-            )
-        )
-        {
-            return false;
-        }
-
-        if ((control is TextBox || control is TextBlock) && HasAncestor<NumericUpDown>(control))
-        {
-            return false;
-        }
-
-        if ((control is TextBox || control is Button || control is TextBlock) && HasAncestor<ComboBox>(control))
-        {
-            return false;
-        }
-
-        if (control is Button && HasAncestor<ScrollBar>(control))
-        {
-            return false;
-        }
-
-        if (
-            control is TextBlock
-            && (
-                HasControlAncestor<Button>(control)
-                || HasControlAncestor<TabItem>(control)
-                || HasControlAncestor<ListBoxItem>(control)
-                || HasControlAncestor<CheckBox>(control)
-                || HasControlAncestor<RadioButton>(control)
-            )
-        )
-        {
-            return false;
-        }
-
-        return true;
-    }
-
-    private static bool HasAncestor<T>(Control control)
-        where T : Control => control.GetVisualAncestors().OfType<T>().Any();
-
-    private static bool HasControlAncestor<T>(Control control)
-        where T : Control
-    {
-        foreach (var ancestor in control.GetVisualAncestors())
-        {
-            if (ancestor is T)
-            {
-                return true;
-            }
-
-            if (ancestor is UserControl or Window)
-            {
-                break;
-            }
-        }
-
-        return false;
-    }
-
-    private static string BaseName(Control control)
-    {
-        var automation = AutomationProperties.GetName(control);
-        if (!string.IsNullOrWhiteSpace(automation))
-        {
-            return automation.Trim();
-        }
-
-        if (!string.IsNullOrWhiteSpace(control.Name) && !control.Name.StartsWith("PART_", StringComparison.Ordinal))
-        {
-            return control.Name;
-        }
-
-        return control switch
-        {
-            // A dialog's footer buttons are template parts, known by what they say.
-            Button { Name: { } part, Content: string text } when part.StartsWith("PART_", StringComparison.Ordinal) =>
-                text,
-            Button { Content: string text } => text,
-            TabItem tab => Header(tab),
-            ListBoxItem { DataContext: RecentProjectRow row } => row.AutomationName,
-            ListBoxItem item => string.IsNullOrWhiteSpace(FirstText(item))
-                ? DataLabel(item.DataContext)
-                : FirstText(item),
-            _ => DataLabel(control.DataContext) is { Length: > 0 } label
-            && control is not TextBlock
-            && control is not TabControl
-                ? label
-                : string.Empty,
-        };
-    }
-
-    private static string KindOf(Control control) =>
-        control switch
-        {
-            CheckBox => "CheckBox",
-            RadioButton => "RadioButton",
-            ToggleButton => "ToggleButton",
-            Button => "Button",
-            NumericUpDown => "NumericUpDown",
-            TextBox => "TextBox",
-            ComboBox => "ComboBox",
-            ListBoxItem => "ListBoxItem",
-            ListBox => "ListBox",
-            TabItem => "TabItem",
-            TabControl => "TabControl",
-            TextBlock => "TextBlock",
-            ReferencePickerControl => "ReferencePicker",
-            TimelineClipView => "Clip",
-            _ => control.GetType().Name,
-        };
-
-    private static string Header(TabItem tab) => tab.Header?.ToString() ?? string.Empty;
-
-    private static string FirstText(Control control) =>
-        control
-            .GetVisualDescendants()
-            .OfType<TextBlock>()
-            .Where(static block => block.IsVisible)
-            .Select(static block => block.Text)
-            .FirstOrDefault(static value => !string.IsNullOrWhiteSpace(value))
-        ?? string.Empty;
-
-    private static string DataLabel(object? data) =>
-        data switch
-        {
-            null => string.Empty,
-            DefinitionListEntry entry => entry.Label,
-            EditorModuleViewModel module => module.Title,
-            MapPaletteEntry entry => entry.DisplayText,
-            PickerItem item => item.Name,
-            RecentProjectRow row => row.AutomationName,
-            string text => text,
-            ContentControl { Content: string content } => content,
-            Control control => FirstText(control),
-            _ => data.ToString() ?? string.Empty,
-        };
-
-    private static string? ShownText(Control control) =>
-        control switch
-        {
-            TextBlock block => block.Text,
-            TabItem tab => Header(tab),
-            ListBoxItem item => string.IsNullOrWhiteSpace(FirstText(item))
-                ? DataLabel(item.DataContext)
-                : FirstText(item),
-            ContentControl { Content: Control } content when content is Button or CheckBox => FirstText(content)
-                is { Length: > 0 } shown
-                ? shown
-                : null,
-            CheckBox box => box.Content?.ToString(),
-            Button button => button.Content?.ToString(),
-            _ => null,
-        };
-
-    private static string? ShownValue(Control control) =>
-        control switch
-        {
-            TextBox box => box.Text,
-            // What is shown, which for a number with a unit is not what is stored.
-            WholeNumberField { Unit: { } unit } number => number.Text + " " + unit,
-            NumericUpDown number => number.Value?.ToString(CultureInfo.InvariantCulture) ?? number.Text,
-            ComboBox combo => DataLabel(combo.SelectedItem) is { Length: > 0 } chosen ? chosen : combo.Text,
-            ListBox list => DataLabel(list.SelectedItem),
-            _ => null,
-        };
-
-    private Control Resolve(string name)
-    {
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            throw new InvalidOperationException("not found: a control name is required.");
-        }
-
-        if (RefreshNames_Contains(name) is { } found)
-        {
-            if (!found.IsEffectivelyVisible)
-            {
-                throw new InvalidOperationException($"hidden: '{name}' is not visible.");
-            }
-
-            if (!found.IsEffectivelyEnabled)
-            {
-                throw new InvalidOperationException($"disabled: '{name}' cannot be used.");
-            }
-
-            return found;
-        }
-
-        throw new InvalidOperationException($"not found: no control named '{name}'.");
-    }
-
-    private Control? RefreshNames_Contains(string name)
-    {
-        RefreshNames();
-        return _byName.TryGetValue(name, out var control) ? control : null;
-    }
-
-    private Point Center(Control control, string name)
-    {
-        // The middle is translated, not added to the corner: a control in a zoomed canvas is drawn smaller.
-        var middle = new Point(control.Bounds.Width / 2, control.Bounds.Height / 2);
-        if (control.TranslatePoint(middle, _window) is not { } point)
-        {
-            throw new InvalidOperationException($"hidden: '{name}' is not in the window.");
-        }
-
-        if (point.X < 0 || point.Y < 0 || point.X > _window.Bounds.Width || point.Y > _window.Bounds.Height)
-        {
-            throw new InvalidOperationException($"hidden: '{name}' is off screen; scroll it into view first.");
-        }
-
-        return point;
-    }
-
-    private static IEnumerable<object> Options(System.Collections.IEnumerable? source, ItemCollection items) =>
-        (source ?? items).Cast<object>();
-
-    private static object FindOption(IEnumerable<object> options, string value, string name)
-    {
-        List<object> all = [.. options];
-        var match = all.FirstOrDefault(item =>
-            string.Equals(DataLabel(item), value, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(item.ToString(), value, StringComparison.OrdinalIgnoreCase)
-        );
-        if (match is not null)
-        {
-            return match;
-        }
-
-        if (
-            int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var ordinal)
-            && ordinal >= 1
-            && ordinal <= all.Count
-        )
-        {
-            return all[ordinal - 1];
-        }
-
-        var labels = string.Join(", ", all.Select(DataLabel));
-        throw new InvalidOperationException($"not found: '{value}' is not an option of '{name}'. Options: {labels}.");
-    }
-
-    private static void ParseKey(string text, string modifiers, out Key key, out RawInputModifiers raw)
-    {
-        raw = ParseModifiers(modifiers);
-        var name = text.Trim();
-        var plus = name.LastIndexOf('+', StringComparison.Ordinal);
-        if (plus > 0)
-        {
-            raw |= ParseModifiers(name[..plus]);
-            name = name[(plus + 1)..].Trim();
-        }
-
-        if (!Enum.TryParse(name, ignoreCase: true, out key) || !Enum.IsDefined(key))
-        {
-            throw new InvalidOperationException($"not found: unknown key '{text}'.");
-        }
-    }
-
-    private static RawInputModifiers ParseModifiers(string text)
-    {
-        var modifiers = RawInputModifiers.None;
-        foreach (
-            var part in text.Split(
-                [' ', ',', '+'],
-                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
-            )
-        )
-        {
-            modifiers |= part.ToLowerInvariant() switch
-            {
-                "ctrl" or "control" => RawInputModifiers.Control,
-                "shift" => RawInputModifiers.Shift,
-                "alt" or "option" => RawInputModifiers.Alt,
-                "meta" or "cmd" or "command" or "win" => RawInputModifiers.Meta,
-                _ => throw new InvalidOperationException($"not found: unknown modifier '{part}'."),
-            };
-        }
-
-        return modifiers;
-    }
-
-    private static KeyModifiers ToKeyModifiers(RawInputModifiers raw)
-    {
-        var result = KeyModifiers.None;
-        if (raw.HasFlag(RawInputModifiers.Control))
-        {
-            result |= KeyModifiers.Control;
-        }
-
-        if (raw.HasFlag(RawInputModifiers.Shift))
-        {
-            result |= KeyModifiers.Shift;
-        }
-
-        if (raw.HasFlag(RawInputModifiers.Alt))
-        {
-            result |= KeyModifiers.Alt;
-        }
-
-        if (raw.HasFlag(RawInputModifiers.Meta))
-        {
-            result |= KeyModifiers.Meta;
-        }
-
-        return result;
     }
 
     private static bool Holds(EditorSnapshot snapshot, string? name, string? text)
