@@ -203,7 +203,7 @@ internal sealed class FormBodyViewModel : ViewModelBase, IDisposable
         Show();
     }
 
-    private FieldViewModel Create(PropertyGridField field)
+    private FieldViewModel Create(FormField field)
     {
         var name = field.Name;
         var range = field.Attributes.OfType<RangeAttribute>().FirstOrDefault();

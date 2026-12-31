@@ -26,12 +26,12 @@ internal sealed class DefinitionFormFields
         _references = references;
     }
 
-    internal PropertyGridField BuildField(DefinitionFieldSpec spec)
+    internal FormField BuildField(DefinitionFieldSpec spec)
     {
         switch (spec.Kind)
         {
             case DefinitionFieldKind.LocalizationText:
-                return new PropertyGridField
+                return new FormField
                 {
                     Name = spec.Name,
                     DisplayName = spec.DisplayName,
@@ -116,7 +116,7 @@ internal sealed class DefinitionFormFields
             case DefinitionFieldKind.Choice:
             {
                 var choices = FormReferenceChoices.NullableEnumChoices(spec.ValueType).ToArray();
-                return new PropertyGridField
+                return new FormField
                 {
                     Name = spec.Name,
                     DisplayName = spec.DisplayName,
@@ -135,7 +135,7 @@ internal sealed class DefinitionFormFields
             case DefinitionFieldKind.Reference:
             {
                 var choices = _references.Choices(spec);
-                return new PropertyGridField
+                return new FormField
                 {
                     Name = spec.Name,
                     DisplayName = spec.DisplayName,
@@ -155,7 +155,7 @@ internal sealed class DefinitionFormFields
             case DefinitionFieldKind.List:
             {
                 var columns = spec.ListColumns.Select(GridColumn).ToArray();
-                return new PropertyGridField
+                return new FormField
                 {
                     Name = spec.Name,
                     DisplayName = spec.DisplayName,
@@ -177,11 +177,7 @@ internal sealed class DefinitionFormFields
         }
     }
 
-    private PropertyGridField ScalarField(
-        DefinitionFieldSpec spec,
-        Type valueType,
-        Func<object, object?, object> apply
-    ) =>
+    private FormField ScalarField(DefinitionFieldSpec spec, Type valueType, Func<object, object?, object> apply) =>
         new()
         {
             Name = spec.Name,
@@ -327,10 +323,10 @@ internal sealed class DefinitionFormFields
         ulong known = 0;
         foreach (var flag in Enum.GetValues(type))
         {
-            known |= FlagsFieldControl.ToBits(flag);
+            known |= FlagBits.ToBits(flag);
         }
 
-        var bits = FlagsFieldControl.ToBits(value);
+        var bits = FlagBits.ToBits(value);
         return (bits & ~known) == 0;
     }
 
@@ -391,7 +387,7 @@ internal sealed class DefinitionFormFields
         }
     }
 
-    private PropertyGridListValue ReadList(DefinitionFieldSpec spec, object current, PropertyGridListColumn[] columns)
+    private PropertyGridListValue ReadList(DefinitionFieldSpec spec, object current, FormColumn[] columns)
     {
         var rows = RecordAccess.ReadList(spec.Getter(current));
         var result = new List<PropertyGridListRow>(rows.Count);
@@ -411,11 +407,11 @@ internal sealed class DefinitionFormFields
     }
 
     /// <summary>Describes a list column for a view that hosts one outside a generated form.</summary>
-    internal PropertyGridListColumn GridColumn(DefinitionListColumn column) => GridColumn(column, []);
+    internal FormColumn GridColumn(DefinitionListColumn column) => GridColumn(column, []);
 
-    private PropertyGridListColumn GridColumn(
+    private FormColumn GridColumn(
         DefinitionListColumn column,
-        Dictionary<IReadOnlyList<DefinitionListColumn>, PropertyGridListColumn[]> converted
+        Dictionary<IReadOnlyList<DefinitionListColumn>, FormColumn[]> converted
     ) =>
         (column.Kind == DefinitionFieldKind.List ? GridListColumn(column, converted) : BuildListColumn(column)) with
         {
@@ -429,7 +425,7 @@ internal sealed class DefinitionFormFields
     internal object? ModelValue(DefinitionListColumn column, object row, object? value) =>
         FromEditorValue(column, row, value, []);
 
-    private PropertyGridListColumn BuildListColumn(DefinitionListColumn column)
+    private FormColumn BuildListColumn(DefinitionListColumn column)
     {
         switch (column.Kind)
         {
@@ -439,7 +435,7 @@ internal sealed class DefinitionFormFields
                 var defaultValue = column.Optional
                     ? ReferenceChoice.None
                     : choices.FirstOrDefault(static choice => !choice.IsNone) ?? ReferenceChoice.None;
-                return new PropertyGridListColumn
+                return new FormColumn
                 {
                     Name = column.Name,
                     DisplayName = column.DisplayName,
@@ -454,7 +450,7 @@ internal sealed class DefinitionFormFields
             case DefinitionFieldKind.Choice:
             {
                 var choices = FormReferenceChoices.NullableEnumChoices(column.ValueType).ToArray();
-                return new PropertyGridListColumn
+                return new FormColumn
                 {
                     Name = column.Name,
                     DisplayName = column.DisplayName,
@@ -468,7 +464,7 @@ internal sealed class DefinitionFormFields
             case DefinitionFieldKind.Enum:
             {
                 var options = column.Options ?? Enum.GetValues(column.ValueType).Cast<object>().ToArray();
-                return new PropertyGridListColumn
+                return new FormColumn
                 {
                     Name = column.Name,
                     DisplayName = column.DisplayName,
@@ -479,7 +475,7 @@ internal sealed class DefinitionFormFields
             }
 
             case DefinitionFieldKind.Boolean:
-                return new PropertyGridListColumn
+                return new FormColumn
                 {
                     Name = column.Name,
                     DisplayName = column.DisplayName,
@@ -488,7 +484,7 @@ internal sealed class DefinitionFormFields
                 };
 
             case DefinitionFieldKind.Carried:
-                return new PropertyGridListColumn
+                return new FormColumn
                 {
                     Name = column.Name,
                     DisplayName = column.DisplayName,
@@ -496,7 +492,7 @@ internal sealed class DefinitionFormFields
                 };
 
             case DefinitionFieldKind.LongInteger:
-                return new PropertyGridListColumn
+                return new FormColumn
                 {
                     Name = column.Name,
                     DisplayName = column.DisplayName,
@@ -510,7 +506,7 @@ internal sealed class DefinitionFormFields
                 };
 
             case DefinitionFieldKind.Integer:
-                return new PropertyGridListColumn
+                return new FormColumn
                 {
                     Name = column.Name,
                     DisplayName = column.DisplayName,
@@ -524,7 +520,7 @@ internal sealed class DefinitionFormFields
                 };
 
             default:
-                return new PropertyGridListColumn
+                return new FormColumn
                 {
                     Name = column.Name,
                     DisplayName = column.DisplayName,
@@ -536,14 +532,14 @@ internal sealed class DefinitionFormFields
     }
 
     // A condition group lists its own columns, so each list of columns is converted once and then shared.
-    private PropertyGridListColumn GridListColumn(
+    private FormColumn GridListColumn(
         DefinitionListColumn column,
-        Dictionary<IReadOnlyList<DefinitionListColumn>, PropertyGridListColumn[]> converted
+        Dictionary<IReadOnlyList<DefinitionListColumn>, FormColumn[]> converted
     )
     {
         if (!converted.TryGetValue(column.NestedColumns, out var nested))
         {
-            nested = new PropertyGridListColumn[column.NestedColumns.Count];
+            nested = new FormColumn[column.NestedColumns.Count];
             converted.Add(column.NestedColumns, nested);
             for (var index = 0; index < nested.Length; index++)
             {
@@ -552,7 +548,7 @@ internal sealed class DefinitionFormFields
             }
         }
 
-        return new PropertyGridListColumn
+        return new FormColumn
         {
             Name = column.Name,
             DisplayName = column.DisplayName,

@@ -125,10 +125,10 @@ public sealed class DialogueChoiceRow : ViewModelBase
     } = new([]);
 
     /// <summary>The columns of the conditions list.</summary>
-    public IReadOnlyList<PropertyGridListColumn> ConditionColumns => _form.ConditionColumns;
+    public IReadOnlyList<FormColumn> ConditionColumns => _form.ConditionColumns;
 
     /// <summary>The columns of the effects list.</summary>
-    public IReadOnlyList<PropertyGridListColumn> EffectColumns => _form.EffectColumns;
+    public IReadOnlyList<FormColumn> EffectColumns => _form.EffectColumns;
 
     /// <summary>Removes the choice.</summary>
     public RelayCommand RemoveCommand { get; }

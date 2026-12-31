@@ -1,4 +1,3 @@
-using System.Globalization;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -101,7 +100,7 @@ public sealed class FlagsFieldControl : StackPanel
 
         foreach (var flag in Enum.GetValues(enumType).Cast<object>())
         {
-            var bits = ToBits(flag);
+            var bits = FlagBits.ToBits(flag);
             if (bits == 0 || (bits & (bits - 1)) != 0)
             {
                 continue;
@@ -129,7 +128,7 @@ public sealed class FlagsFieldControl : StackPanel
     /// <param name="value">The new value, or <see langword="null"/> for zero.</param>
     public void SetValue(object? value)
     {
-        var bits = value is null ? 0UL : ToBits(value);
+        var bits = value is null ? 0UL : FlagBits.ToBits(value);
         _updating = true;
         try
         {
@@ -138,56 +137,12 @@ public sealed class FlagsFieldControl : StackPanel
                 box.IsChecked = (bits & flagBits) == flagBits;
             }
 
-            Value = FromBits(_enumType, bits);
+            Value = FlagBits.FromBits(_enumType, bits);
         }
         finally
         {
             _updating = false;
         }
-    }
-
-    /// <summary>Reads the raw bits of a flags enum value without overflowing on high unsigned bits.</summary>
-    /// <param name="value">The enum value.</param>
-    /// <returns>The raw bits.</returns>
-    internal static ulong ToBits(object value)
-    {
-        var underlying = Enum.GetUnderlyingType(value.GetType());
-        return Type.GetTypeCode(underlying) switch
-        {
-            TypeCode.SByte => unchecked((ulong)Convert.ToSByte(value, CultureInfo.InvariantCulture)),
-            TypeCode.Int16 => unchecked((ulong)Convert.ToInt16(value, CultureInfo.InvariantCulture)),
-            TypeCode.Int32 => unchecked((ulong)Convert.ToInt32(value, CultureInfo.InvariantCulture)),
-            TypeCode.Int64 => unchecked((ulong)Convert.ToInt64(value, CultureInfo.InvariantCulture)),
-            TypeCode.Byte => Convert.ToByte(value, CultureInfo.InvariantCulture),
-            TypeCode.UInt16 => Convert.ToUInt16(value, CultureInfo.InvariantCulture),
-            TypeCode.UInt32 => Convert.ToUInt32(value, CultureInfo.InvariantCulture),
-            TypeCode.UInt64 => Convert.ToUInt64(value, CultureInfo.InvariantCulture),
-            _ => 0UL,
-        };
-    }
-
-    /// <summary>Creates the enum value from raw bits of the right underlying width.</summary>
-    /// <param name="enumType">The flags enum type.</param>
-    /// <param name="bits">The raw bits.</param>
-    /// <returns>The enum value.</returns>
-    internal static object FromBits(Type enumType, ulong bits)
-    {
-        var underlying = Enum.GetUnderlyingType(enumType);
-        return Enum.ToObject(
-            enumType,
-            Type.GetTypeCode(underlying) switch
-            {
-                TypeCode.SByte => unchecked((sbyte)bits),
-                TypeCode.Int16 => unchecked((short)bits),
-                TypeCode.Int32 => unchecked((int)bits),
-                TypeCode.Int64 => unchecked((long)bits),
-                TypeCode.Byte => (byte)bits,
-                TypeCode.UInt16 => (ushort)bits,
-                TypeCode.UInt32 => (uint)bits,
-                TypeCode.UInt64 => bits,
-                _ => unchecked((int)bits),
-            }
-        );
     }
 
     private void Commit()
@@ -206,7 +161,7 @@ public sealed class FlagsFieldControl : StackPanel
             }
         }
 
-        Value = FromBits(_enumType, bits);
+        Value = FlagBits.FromBits(_enumType, bits);
         ValueChanged?.Invoke(this, EventArgs.Empty);
     }
 }

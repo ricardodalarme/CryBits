@@ -8,7 +8,7 @@ internal static class RuleListField
 {
     public static ListFieldViewModel Create(
         string label,
-        Func<IReadOnlyList<PropertyGridListColumn>> columns,
+        Func<IReadOnlyList<FormColumn>> columns,
         Func<PropertyGridListValue> read,
         Action<PropertyGridListValue> write,
         Func<IEditorDialogs?> dialogs

@@ -87,9 +87,6 @@ public sealed class DefinitionForm : ViewModelBase
     /// <summary>The current immutable record, or <see langword="null"/> when no form is loaded.</summary>
     public object? Record { get; private set; }
 
-    /// <summary>The property-grid adapter over the current record.</summary>
-    public ImmutableRecordAdapter? Adapter { get; private set; }
-
     /// <summary>The form-completeness issues of the current record.</summary>
     public ImmutableArray<DefinitionFormIssue> Issues { get; private set; } = [];
 
@@ -100,7 +97,7 @@ public sealed class DefinitionForm : ViewModelBase
     public bool IsApplying { get; private set; }
 
     /// <summary>The fields of the generated form.</summary>
-    public IReadOnlyList<PropertyGridField> Fields { get; private set; } = [];
+    public IReadOnlyList<FormField> Fields { get; private set; } = [];
 
     /// <summary>Loads an existing definition into the form.</summary>
     public void LoadExisting(object definition)
@@ -120,7 +117,7 @@ public sealed class DefinitionForm : ViewModelBase
         IsNew = false;
         _existsInDraft = true;
         IsPristine = false;
-        RebuildAdapter();
+        RebuildFields();
         RefreshIssues();
     }
 
@@ -132,7 +129,7 @@ public sealed class DefinitionForm : ViewModelBase
         IsNew = true;
         _existsInDraft = false;
         IsPristine = true;
-        RebuildAdapter();
+        RebuildFields();
         RefreshIssues();
     }
 
@@ -154,7 +151,7 @@ public sealed class DefinitionForm : ViewModelBase
             IsNew = false;
             _existsInDraft = true;
             IsPristine = false;
-            RebuildAdapter();
+            RebuildFields();
             RefreshIssues();
             return;
         }
@@ -165,7 +162,7 @@ public sealed class DefinitionForm : ViewModelBase
             Record = null;
             _existsInDraft = false;
             IsNew = true;
-            RebuildAdapter();
+            RebuildFields();
             RefreshIssues();
         }
     }
@@ -178,7 +175,7 @@ public sealed class DefinitionForm : ViewModelBase
         IsNew = true;
         _existsInDraft = false;
         IsPristine = false;
-        RebuildAdapter();
+        RebuildFields();
         RefreshIssues();
     }
 
@@ -189,14 +186,20 @@ public sealed class DefinitionForm : ViewModelBase
         return field.Getter(Record ?? throw new InvalidOperationException("No definition is loaded."));
     }
 
-    /// <summary>Writes a field through its property-grid descriptor.</summary>
+    /// <summary>Writes a field through its descriptor.</summary>
     public void SetValue(string fieldName, object? value)
     {
         IsPristine = false;
-        var adapter = Adapter ?? throw new InvalidOperationException("No definition is loaded.");
-        var descriptor = adapter.GetProperties()[fieldName]
-            ?? throw new KeyNotFoundException(FormattableString.Invariant($"The form has no field '{fieldName}'."));
-        descriptor.SetValue(adapter, value);
+        var record = Record ?? throw new InvalidOperationException("No definition is loaded.");
+        var field = RequireField(fieldName);
+        var setter = field.Setter
+            ?? throw new NotSupportedException(
+                FormattableString.Invariant($"The property '{field.DisplayName}' is read-only.")
+            );
+        _ = setter(record, value)
+            ?? throw new InvalidOperationException(
+                FormattableString.Invariant($"The setter for '{field.DisplayName}' returned no record.")
+            );
     }
 
     /// <summary>Makes the edits until it is disposed one step to undo.</summary>
@@ -216,7 +219,7 @@ public sealed class DefinitionForm : ViewModelBase
     }
 
     /// <summary>Returns the field description with the supplied name.</summary>
-    public PropertyGridField Field(string fieldName) => RequireField(fieldName);
+    public FormField Field(string fieldName) => RequireField(fieldName);
 
     /// <summary>Returns the choices offered by a reference field.</summary>
     public IReadOnlyList<ReferenceChoice> ChoicesOf(string fieldName) => RequireField(fieldName).Choices ?? [];
@@ -250,32 +253,28 @@ public sealed class DefinitionForm : ViewModelBase
         }
     }
 
-    private PropertyGridField RequireField(string name) =>
+    private FormField RequireField(string name) =>
         Fields.FirstOrDefault(field => string.Equals(field.Name, name, StringComparison.Ordinal))
         ?? throw new KeyNotFoundException(FormattableString.Invariant($"The form has no field '{name}'."));
 
-    private void RebuildAdapter()
+    private void RebuildFields()
     {
         if (Record is null)
         {
             Fields = [];
-            Adapter = null;
             OnPropertyChanged(nameof(Fields));
-            OnPropertyChanged(nameof(Adapter));
             OnPropertyChanged(nameof(HasDefinition));
             return;
         }
 
-        var fields = new List<PropertyGridField>(Schema.Fields.Count);
+        var fields = new List<FormField>(Schema.Fields.Count);
         foreach (var spec in Schema.Fields)
         {
             fields.Add(_fields.BuildField(spec));
         }
 
         Fields = fields;
-        Adapter = new ImmutableRecordAdapter(Record, fields);
         OnPropertyChanged(nameof(Fields));
-        OnPropertyChanged(nameof(Adapter));
         OnPropertyChanged(nameof(HasDefinition));
     }
 
@@ -338,7 +337,7 @@ public sealed class DefinitionForm : ViewModelBase
     internal object StageField(DefinitionFieldSpec spec, object current, object next, List<WorkspaceEdit> extra) =>
         Stage(spec, current, next, extra);
 
-    internal PropertyGridListColumn GridColumn(DefinitionListColumn column) => _fields.GridColumn(column);
+    internal FormColumn GridColumn(DefinitionListColumn column) => _fields.GridColumn(column);
 
     internal object? GridValue(DefinitionListColumn column, object row) => _fields.GridValue(column, row);
 

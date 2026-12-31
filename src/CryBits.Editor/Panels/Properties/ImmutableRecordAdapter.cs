@@ -8,7 +8,7 @@ namespace CryBits.Editor.Panels.Properties;
 /// </summary>
 /// <remarks>
 /// The adapter contains no knowledge of maps, definitions or any other content type. A module supplies
-/// <see cref="PropertyGridField"/> values whose setters create typed workspace edits and return the
+/// <see cref="FormField"/> values whose setters create typed workspace edits and return the
 /// replacement record. Reading always returns the current record; writing replaces
 /// <see cref="Value"/> only after the setter accepts the change, so the previous record is never
 /// mutated.
@@ -22,7 +22,7 @@ public sealed class ImmutableRecordAdapter : ICustomTypeDescriptor
     /// <param name="fields">The editable fields, in display order.</param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">A field name is blank or repeated.</exception>
-    public ImmutableRecordAdapter(object value, IEnumerable<PropertyGridField> fields)
+    public ImmutableRecordAdapter(object value, IEnumerable<FormField> fields)
     {
         Value = value;
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -93,13 +93,13 @@ public sealed class ImmutableRecordAdapter : ICustomTypeDescriptor
 
     private sealed class FieldDescriptor : PropertyDescriptor, IImmutablePropertyDescriptor
     {
-        public FieldDescriptor(PropertyGridField field)
+        public FieldDescriptor(FormField field)
             : base(field.Name, BuildAttributes(field))
         {
             Field = field;
         }
 
-        public PropertyGridField Field { get; }
+        public FormField Field { get; }
 
         public override Type ComponentType => typeof(ImmutableRecordAdapter);
 
@@ -150,7 +150,7 @@ public sealed class ImmutableRecordAdapter : ICustomTypeDescriptor
                 nameof(component)
             );
 
-        private static Attribute[] BuildAttributes(PropertyGridField field)
+        private static Attribute[] BuildAttributes(FormField field)
         {
             var attributes = new List<Attribute>();
             if (!string.IsNullOrEmpty(field.Category))
@@ -181,5 +181,5 @@ public sealed class ImmutableRecordAdapter : ICustomTypeDescriptor
 internal interface IImmutablePropertyDescriptor
 {
     /// <summary>The field description.</summary>
-    PropertyGridField Field { get; }
+    FormField Field { get; }
 }

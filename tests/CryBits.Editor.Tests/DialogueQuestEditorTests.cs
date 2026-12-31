@@ -214,7 +214,7 @@ public sealed class DialogueQuestEditorTests : IDisposable
     }
 
     private static PropertyGridListValue Row(
-        IReadOnlyList<PropertyGridListColumn> columns,
+        IReadOnlyList<FormColumn> columns,
         params (string Column, object Value)[] values
     )
     {

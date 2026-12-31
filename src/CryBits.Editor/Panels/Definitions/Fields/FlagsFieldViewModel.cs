@@ -12,7 +12,7 @@ internal sealed class FlagsFieldViewModel : FieldViewModel
         var items = new List<FlagItemViewModel>();
         foreach (var flag in Enum.GetValues(binding.ValueType).Cast<object>())
         {
-            var bits = FlagsFieldControl.ToBits(flag);
+            var bits = FlagBits.ToBits(flag);
             if (bits == 0 || (bits & (bits - 1)) != 0)
             {
                 continue;
@@ -29,7 +29,7 @@ internal sealed class FlagsFieldViewModel : FieldViewModel
 
     protected override void Show(object? value)
     {
-        var bits = value is null ? 0UL : FlagsFieldControl.ToBits(value);
+        var bits = value is null ? 0UL : FlagBits.ToBits(value);
         foreach (var item in Items)
         {
             item.Show(bits);
@@ -39,6 +39,6 @@ internal sealed class FlagsFieldViewModel : FieldViewModel
     private void Commit()
     {
         var bits = Items.Where(static item => item.IsChecked).Aggregate(0UL, static (all, item) => all | item.Bits);
-        Write(FlagsFieldControl.FromBits(Binding.ValueType, bits));
+        Write(FlagBits.FromBits(Binding.ValueType, bits));
     }
 }

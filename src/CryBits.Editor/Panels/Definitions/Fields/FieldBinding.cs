@@ -26,7 +26,7 @@ internal sealed record FieldBinding
     public IReadOnlyList<object>? Options { get; init; }
 
     /// <summary>The columns of a list, read each time because their choices follow the project.</summary>
-    public Func<IReadOnlyList<PropertyGridListColumn>>? Columns { get; init; }
+    public Func<IReadOnlyList<FormColumn>>? Columns { get; init; }
 
     public decimal? Minimum { get; init; }
 

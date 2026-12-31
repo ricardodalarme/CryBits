@@ -178,7 +178,7 @@ public sealed class MapPropertiesPanel : ViewModelBase
         return new ReferenceChoice(choice.Id?.Value.ToString("D"), choice.Label, thumbnail);
     }
 
-    private static PropertyGridField ConstrainMapSide(PropertyGridField field, string side)
+    private static FormField ConstrainMapSide(FormField field, string side)
     {
         var setter = field.Setter;
         if (setter is null)

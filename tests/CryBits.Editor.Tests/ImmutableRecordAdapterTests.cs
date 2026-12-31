@@ -76,7 +76,7 @@ public sealed class ImmutableRecordAdapterTests
         var original = new SampleRecord("Anvil", 3, SampleMood.Calm);
         var fields = new[]
         {
-            new PropertyGridField
+            new FormField
             {
                 Name = "Name",
                 DisplayName = "Name",
@@ -128,7 +128,7 @@ public sealed class ImmutableRecordAdapterTests
     [Fact]
     public void DuplicateFieldNames_AreRejected()
     {
-        var field = new PropertyGridField
+        var field = new FormField
         {
             Name = "Name",
             DisplayName = "Name",
@@ -143,7 +143,7 @@ public sealed class ImmutableRecordAdapterTests
 
     private static ImmutableRecordAdapter CreateAdapter(SampleRecord record, Func<object, object?, object?> set)
     {
-        PropertyGridField[] fields =
+        FormField[] fields =
         [
             new()
             {

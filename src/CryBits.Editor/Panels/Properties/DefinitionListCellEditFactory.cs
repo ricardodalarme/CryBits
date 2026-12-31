@@ -5,7 +5,7 @@ using Avalonia.PropertyGrid.Controls.Factories;
 namespace CryBits.Editor.Panels.Properties;
 
 /// <summary>
-/// Builds the row-list editor for fields that expose <see cref="PropertyGridField.ListColumns"/>.
+/// Builds the row-list editor for fields that expose <see cref="FormField.ListColumns"/>.
 /// </summary>
 public sealed class DefinitionListCellEditFactory : AbstractCellEditFactory
 {

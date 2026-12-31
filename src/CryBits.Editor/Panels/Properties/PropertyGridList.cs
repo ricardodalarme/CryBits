@@ -4,7 +4,7 @@ using CryBits.Content.Definitions;
 namespace CryBits.Editor.Panels.Properties;
 
 /// <summary>One column of an editable property-grid list.</summary>
-public sealed record PropertyGridListColumn
+public sealed record FormColumn
 {
     /// <summary>The stable column name.</summary>
     public required string Name { get; init; }
@@ -49,7 +49,7 @@ public sealed record PropertyGridListColumn
     public Func<object?, bool>? VisibleFor { get; init; }
 
     /// <summary>The columns of a nested list cell, or <see langword="null"/> when the cell is not a list.</summary>
-    public IReadOnlyList<PropertyGridListColumn>? NestedColumns { get; init; }
+    public IReadOnlyList<FormColumn>? NestedColumns { get; init; }
 
     /// <summary>Whether the nested list holds rows of the same kind as this one, shown under its row.</summary>
     public bool IsGroup { get; init; }

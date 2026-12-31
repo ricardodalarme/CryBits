@@ -14,7 +14,7 @@ namespace CryBits.Editor.Panels.Properties;
 /// </summary>
 public sealed class DefinitionListControl : UserControl
 {
-    private readonly IReadOnlyList<PropertyGridListColumn> _columns;
+    private readonly IReadOnlyList<FormColumn> _columns;
     private readonly string _displayName;
     private readonly StackPanel _rows = new() { Spacing = 4 };
     private readonly StackPanel _root;
@@ -22,11 +22,7 @@ public sealed class DefinitionListControl : UserControl
     private bool _updating;
 
     /// <summary>Creates the list editor.</summary>
-    public DefinitionListControl(
-        string displayName,
-        IReadOnlyList<PropertyGridListColumn> columns,
-        PropertyGridListValue? value
-    )
+    public DefinitionListControl(string displayName, IReadOnlyList<FormColumn> columns, PropertyGridListValue? value)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
 
@@ -169,7 +165,7 @@ public sealed class DefinitionListControl : UserControl
         return actions;
     }
 
-    private Control BuildCell(int rowIndex, int columnIndex, PropertyGridListColumn column, object? value)
+    private Control BuildCell(int rowIndex, int columnIndex, FormColumn column, object? value)
     {
         var automationName = FormattableString.Invariant($"{_displayName} row {rowIndex + 1} {column.DisplayName}");
 

@@ -10,7 +10,7 @@ namespace CryBits.Editor.Panels.Properties;
 /// the grid produced, validates it, stages a workspace edit, and returns the replacement record. It
 /// never changes the record it receives. A <see langword="null"/> setter makes the row read-only.
 /// </remarks>
-public sealed record PropertyGridField
+public sealed record FormField
 {
     /// <summary>The stable property name, used for lookup and automation names.</summary>
     public required string Name { get; init; }
@@ -58,5 +58,5 @@ public sealed record PropertyGridField
     public bool IsAsset { get; init; }
 
     /// <summary>The columns of a list row, or <see langword="null"/> for scalar rows.</summary>
-    public IReadOnlyList<PropertyGridListColumn>? ListColumns { get; init; }
+    public IReadOnlyList<FormColumn>? ListColumns { get; init; }
 }

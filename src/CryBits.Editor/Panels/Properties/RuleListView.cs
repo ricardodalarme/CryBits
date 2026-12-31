@@ -14,8 +14,10 @@ public sealed class RuleListView : UserControl
     );
 
     /// <summary>The columns of the list.</summary>
-    public static readonly StyledProperty<IReadOnlyList<PropertyGridListColumn>?> ColumnsProperty =
-        AvaloniaProperty.Register<RuleListView, IReadOnlyList<PropertyGridListColumn>?>(nameof(Columns));
+    public static readonly StyledProperty<IReadOnlyList<FormColumn>?> ColumnsProperty = AvaloniaProperty.Register<
+        RuleListView,
+        IReadOnlyList<FormColumn>?
+    >(nameof(Columns));
 
     /// <summary>The rows being edited.</summary>
     public static readonly StyledProperty<PropertyGridListValue?> ValueProperty = AvaloniaProperty.Register<
@@ -33,7 +35,7 @@ public sealed class RuleListView : UserControl
     }
 
     /// <summary>The columns of the list.</summary>
-    public IReadOnlyList<PropertyGridListColumn>? Columns
+    public IReadOnlyList<FormColumn>? Columns
     {
         get => GetValue(ColumnsProperty);
         set => SetValue(ColumnsProperty, value);

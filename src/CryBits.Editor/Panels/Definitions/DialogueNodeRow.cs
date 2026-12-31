@@ -114,7 +114,7 @@ public sealed class DialogueNodeRow : ViewModelBase
     } = new([]);
 
     /// <summary>The columns of the conditions list.</summary>
-    public IReadOnlyList<PropertyGridListColumn> ConditionColumns => _form.ConditionColumns;
+    public IReadOnlyList<FormColumn> ConditionColumns => _form.ConditionColumns;
 
     /// <summary>Removes the node.</summary>
     public RelayCommand RemoveCommand { get; }

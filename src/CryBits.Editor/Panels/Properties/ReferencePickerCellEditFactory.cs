@@ -5,7 +5,7 @@ using Avalonia.PropertyGrid.Controls.Factories;
 namespace CryBits.Editor.Panels.Properties;
 
 /// <summary>
-/// Builds the searchable reference picker for fields that expose <see cref="PropertyGridField.Choices"/>.
+/// Builds the searchable reference picker for fields that expose <see cref="FormField.Choices"/>.
 /// </summary>
 public sealed class ReferencePickerCellEditFactory : AbstractCellEditFactory
 {

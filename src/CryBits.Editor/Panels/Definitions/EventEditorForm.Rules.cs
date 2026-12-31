@@ -36,10 +36,10 @@ public sealed partial class EventEditorForm
     private ImmutableArray<ContentId<VisualEffectDefinition>> _visuals = [];
 
     /// <summary>The columns of a condition list.</summary>
-    public IReadOnlyList<PropertyGridListColumn> ConditionColumns { get; private set; } = [];
+    public IReadOnlyList<FormColumn> ConditionColumns { get; private set; } = [];
 
     /// <summary>The columns of an effect list.</summary>
-    public IReadOnlyList<PropertyGridListColumn> EffectColumns { get; private set; } = [];
+    public IReadOnlyList<FormColumn> EffectColumns { get; private set; } = [];
 
     private PropertyGridListValue ConditionValue(ImmutableArray<Condition> conditions) =>
         (PropertyGridListValue)

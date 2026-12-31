@@ -63,7 +63,7 @@ internal static class DialogueTags
         string state,
         int minLevel,
         PropertyGridListValue conditions,
-        IReadOnlyList<PropertyGridListColumn> columns
+        IReadOnlyList<FormColumn> columns
     )
     {
         var all = new List<string>();

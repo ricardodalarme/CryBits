@@ -60,7 +60,7 @@ internal sealed partial class ListFieldViewModel : FieldViewModel
 
     public bool HasAddButton => AddMenu is null && !AddElsewhere;
 
-    private IReadOnlyList<PropertyGridListColumn> Columns => Binding.Columns!();
+    private IReadOnlyList<FormColumn> Columns => Binding.Columns!();
 
     public IReadOnlyList<ListRowViewModel> Rows
     {
@@ -139,7 +139,7 @@ internal sealed partial class ListFieldViewModel : FieldViewModel
 
     public string DetailTitle => SelectedRow is { } row ? $"{Label}, row {row.Number}" : string.Empty;
 
-    private IEnumerable<PropertyGridListColumn> Shown =>
+    private IEnumerable<FormColumn> Shown =>
         Columns.Where(static column => column.ValueType != typeof(LocalizationKey));
 
     // Rule lists read their columns from the draft, which can arrive after the list was made.
@@ -385,7 +385,7 @@ internal sealed partial class ListFieldViewModel : FieldViewModel
         return new ListCell(column, description, field);
     }
 
-    private static double WidthOf(PropertyGridListColumn column) =>
+    private static double WidthOf(FormColumn column) =>
         column.NestedColumns is not null ? double.NaN
         : column.Choices is not null ? 190
         : column.ValueType == typeof(int) || column.ValueType == typeof(long) ? 70
