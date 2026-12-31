@@ -35,6 +35,8 @@ public sealed class WholeNumberField : UnitField
     /// <summary>Creates a field for the range of a 32-bit number.</summary>
     public WholeNumberField()
     {
+        // The style key is the number box's, so a style can only find this field by a class.
+        Classes.Add("whole");
         IsWholeValue = true;
         FormatString = "0";
         ParsingNumberStyle = NumberStyles.Integer;

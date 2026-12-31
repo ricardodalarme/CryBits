@@ -324,14 +324,22 @@ public sealed class EditorAgentTests
                 await agent.ChooseAsync("Modules", "Definitions", ct);
                 await agent.ClickAsync(kind, ct);
                 await agent.ClickAsync(name, ct);
+                NumericUpDown Number() =>
+                    window
+                        .GetVisualDescendants()
+                        .OfType<NumericUpDown>()
+                        .Single(control => AutomationProperties.GetName(control) == field);
+                var height = Number().Bounds.Height;
 
                 var after = await agent.TypeAsync(typed, field, commit: true, ct);
 
                 Assert.False(after.State.Dirty);
-                var number = window
-                    .GetVisualDescendants()
-                    .OfType<NumericUpDown>()
-                    .Single(control => AutomationProperties.GetName(control) == field);
+                var number = Number();
+                // The message must not stretch the cell it was typed in; it sits behind a mark.
+                Assert.Equal(height, number.Bounds.Height);
+                Assert.Contains(number.GetVisualDescendants().OfType<Control>(), static mark =>
+                    mark.Name == "PART_ErrorMark" && mark.IsEffectivelyVisible
+                );
                 Assert.Equal(typed, number.Text);
                 Assert.StartsWith(
                     "Not saved. Enter a whole number",

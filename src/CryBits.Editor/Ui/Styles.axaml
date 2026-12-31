@@ -6,7 +6,66 @@
 >
   <Styles.Resources>
     <SolidColorBrush x:Key="CryBitsLogoBrush" Color="#FF6B5E" />
+
+    <!-- a number cell is too narrow for a sentence, so its errors never take space -->
+    <ControlTheme x:Key="CryBitsNoValidationText" TargetType="DataValidationErrors">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <ContentPresenter
+            Content="{TemplateBinding Content}"
+            ContentTemplate="{TemplateBinding ContentTemplate}"
+          />
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+    <ControlTheme x:Key="CryBitsValidationMark" TargetType="DataValidationErrors">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel>
+            <ContentPresenter
+              Content="{TemplateBinding Content}"
+              ContentTemplate="{TemplateBinding ContentTemplate}"
+            />
+            <Border
+              Name="PART_ErrorMark"
+              HorizontalAlignment="Right"
+              VerticalAlignment="Center"
+              Margin="0,0,4,0"
+              Background="Transparent"
+              x:DataType="Control"
+              DataContext="{TemplateBinding Owner}"
+              IsVisible="{Binding (DataValidationErrors.HasErrors)}"
+            >
+              <ToolTip.Tip>
+                <ItemsControl ItemsSource="{Binding (DataValidationErrors.Errors)}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:Object">
+                      <TextBlock
+                        Text="{Binding Converter={x:Static nox:Converters.ErrorMessage}}"
+                        TextWrapping="Wrap"
+                      />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ToolTip.Tip>
+              <nox:Icon
+                Size="12"
+                Foreground="{DynamicResource NoxErrorBrush}"
+                Data="{DynamicResource NoxIconError}"
+              />
+            </Border>
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
   </Styles.Resources>
+
+  <Style Selector="NumericUpDown.whole /template/ DataValidationErrors">
+    <Setter Property="Theme" Value="{StaticResource CryBitsNoValidationText}" />
+  </Style>
+  <Style Selector="NumericUpDown.whole /template/ TextBox#PART_TextBox /template/ DataValidationErrors">
+    <Setter Property="Theme" Value="{StaticResource CryBitsValidationMark}" />
+  </Style>
 
   <!-- bars that frame the window -->
   <Style Selector="Border.bar">
