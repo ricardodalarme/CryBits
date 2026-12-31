@@ -1,0 +1,21 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Definitions.EventEditing.EventInspectorView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:def="using:CryBits.Editor.Panels.Definitions.EventEditing"
+  x:DataType="def:EventInspectorViewModel"
+>
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel>
+      <Border Classes="sectionHeader">
+        <TextBlock Classes="heading" Text="Command" />
+      </Border>
+      <def:EventCommandView DataContext="{Binding Form.Command}" />
+      <Border Classes="sectionHeader">
+        <TextBlock Classes="heading" Text="Page" />
+      </Border>
+      <def:EventPageSettingsView DataContext="{Binding Form.PageSettings}" />
+      <ContentControl Content="{Binding UsedBy}" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

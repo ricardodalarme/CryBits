@@ -3,6 +3,7 @@
   xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:def="using:CryBits.Editor.Panels.Definitions"
+  xmlns:events="using:CryBits.Editor.Panels.Definitions.EventEditing"
   xmlns:kinds="using:CryBits.Editor.Panels.Definitions.Kinds"
   xmlns:screen="using:CryBits.Editor.Panels.Definitions.Screen"
   xmlns:fields="using:CryBits.Editor.Panels.Definitions.Forms"
@@ -56,11 +57,11 @@
     <DataTemplate DataType="def:DialogueInspectorViewModel">
       <def:DialogueInspectorView />
     </DataTemplate>
-    <DataTemplate DataType="def:EventEditorForm">
-      <def:EventEditorView />
+    <DataTemplate DataType="events:EventEditorForm">
+      <events:EventEditorView />
     </DataTemplate>
-    <DataTemplate DataType="def:EventInspectorViewModel">
-      <def:EventInspectorView />
+    <DataTemplate DataType="events:EventInspectorViewModel">
+      <events:EventInspectorView />
     </DataTemplate>
     <DataTemplate DataType="side:SideStackViewModel">
       <side:SideStackView />

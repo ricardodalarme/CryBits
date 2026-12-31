@@ -6,6 +6,7 @@ using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Validation;
 using CryBits.Core.Math;
 using CryBits.Editor.Panels.Definitions;
+using CryBits.Editor.Panels.Definitions.EventEditing;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Workspace;
 
@@ -28,17 +29,17 @@ public sealed class EventEditorTests : IDisposable
         {
             module.StartNew();
             var form = module.EventForm;
-            form.Name = "Old well";
+            form.PageBar.Name = "Old well";
             Add(form, "Say");
-            form.Text = "Something glitters down there.";
+            form.Command.References.Text = "Something glitters down there.";
             Add(form, "Choices");
-            form.LineIndex = form.Lines.Count - 2;
-            form.Text = "Climb down";
+            form.CommandList.LineIndex = form.CommandList.Lines.Count - 2;
+            form.Command.References.Text = "Climb down";
             Add(form, "Wait");
-            form.Ticks = 15;
-            form.AddPageCommand.Execute(null);
-            form.TriggerIndex = (int)EventTrigger.Enter;
-            form.Blocks = false;
+            form.Command.References.Ticks = 15;
+            form.PageBar.AddPageCommand.Execute(null);
+            form.PageSettings.TriggerIndex = (int)EventTrigger.Enter;
+            form.PageSettings.Blocks = false;
             id = form.Id;
         });
 
@@ -58,12 +59,12 @@ public sealed class EventEditorTests : IDisposable
         {
             Select(module, id);
             var form = module.EventForm;
-            form.LineIndex = 0;
-            form.MoveLineDownCommand.Execute(null);
-            form.LineIndex = 0;
-            form.RemoveLineCommand.Execute(null);
-            form.PageIndex = 1;
-            form.RemovePageCommand.Execute(null);
+            form.CommandList.LineIndex = 0;
+            form.CommandList.MoveLineDownCommand.Execute(null);
+            form.CommandList.LineIndex = 0;
+            form.CommandList.RemoveLineCommand.Execute(null);
+            form.PageBar.PageIndex = 1;
+            form.PageBar.RemovePageCommand.Execute(null);
         });
 
         var changed = Assert.Single(Events(), e => e.Id.Value == id);
@@ -87,22 +88,22 @@ public sealed class EventEditorTests : IDisposable
         {
             module.StartNew();
             var form = module.EventForm;
-            form.HoldsPlayer = true;
+            form.PageSettings.HoldsPlayer = true;
             Add(form, "Open shop");
-            form.ShopIndex = 0;
+            form.Command.References.ShopIndex = 0;
             Add(form, "Walk");
-            form.WhoIndex = 1;
-            form.WayIndex = 2;
-            form.Tiles = 4;
+            form.Command.Actors.WhoIndex = 1;
+            form.Command.Actors.WayIndex = 2;
+            form.Command.Actors.Tiles = 4;
             Add(form, "Face");
             Add(form, "Music");
-            form.MusicIndex = 1;
+            form.Command.Actors.MusicIndex = 1;
             Add(form, "Show effect");
-            form.VisualIndex = 0;
-            form.PlaceIndex = 2;
+            form.Command.Actors.VisualIndex = 0;
+            form.Command.Actors.PlaceIndex = 2;
             Add(form, "Spawn NPC");
-            form.NpcIndex = 0;
-            form.Count = 3;
+            form.Command.Actors.NpcIndex = 0;
+            form.Command.Actors.Count = 3;
             Add(form, "Remove NPC");
             Add(form, "Hide NPC");
             Add(form, "Show NPC");
@@ -138,9 +139,9 @@ public sealed class EventEditorTests : IDisposable
             var form = module.EventForm;
             Add(form, "Change look");
             Add(form, "Set title");
-            form.Text = "Bell ringer";
+            form.Command.References.Text = "Bell ringer";
             Add(form, "Name colour");
-            form.NameColor = "#3366CC";
+            form.Command.Actors.NameColor = "#3366CC";
             Add(form, "Give quest");
             Add(form, "Finish quest");
             id = form.Id;
@@ -157,10 +158,10 @@ public sealed class EventEditorTests : IDisposable
         {
             Select(module, id);
             var form = module.EventForm;
-            form.LineIndex = 1;
-            form.Text = string.Empty;
-            form.LineIndex = 2;
-            form.NameColor = string.Empty;
+            form.CommandList.LineIndex = 1;
+            form.Command.References.Text = string.Empty;
+            form.CommandList.LineIndex = 2;
+            form.Command.Actors.NameColor = string.Empty;
         });
 
         commands = Assert.Single(Assert.Single(Events(), e => e.Id.Value == id).Pages).Commands;
@@ -177,10 +178,10 @@ public sealed class EventEditorTests : IDisposable
         {
             module.StartNew();
             var form = module.EventForm;
-            form.TriggerIndex = (int)EventTrigger.ItemGained;
-            form.AboutIndex = 1;
+            form.PageSettings.TriggerIndex = (int)EventTrigger.ItemGained;
+            form.PageSettings.AboutIndex = 1;
             Add(form, "Notice");
-            form.Text = "Found it";
+            form.Command.References.Text = "Found it";
             id = form.Id;
         });
 
@@ -191,7 +192,7 @@ public sealed class EventEditorTests : IDisposable
         await Edit(module =>
         {
             Select(module, id);
-            module.EventForm.TriggerIndex = (int)EventTrigger.LevelUp;
+            module.EventForm.PageSettings.TriggerIndex = (int)EventTrigger.LevelUp;
         });
 
         page = Assert.Single(Assert.Single(Events(), e => e.Id.Value == id).Pages);
@@ -207,13 +208,13 @@ public sealed class EventEditorTests : IDisposable
         {
             module.StartNew();
             var form = module.EventForm;
-            form.TriggerIndex = (int)EventTrigger.ChatCommand;
-            form.CommandName = "/House";
-            form.CommandHelp = "Go back to the village";
-            form.CommandValues = "amount, who";
-            form.Cooldown = 60;
+            form.PageSettings.TriggerIndex = (int)EventTrigger.ChatCommand;
+            form.PageSettings.CommandName = "/House";
+            form.PageSettings.CommandHelp = "Go back to the village";
+            form.PageSettings.CommandValues = "amount, who";
+            form.PageSettings.Cooldown = 60;
             Add(form, "Notice");
-            form.Text = "Off you go";
+            form.Command.References.Text = "Off you go";
             id = form.Id;
         });
 
@@ -247,21 +248,21 @@ public sealed class EventEditorTests : IDisposable
         module.StartNew();
         var form = module.EventForm;
         Add(form, "Repeat");
-        var header = form.Lines[1];
+        var header = form.CommandList.Lines[1];
 
-        form.LineIndex = 2;
-        form.RemoveLineCommand.Execute(null);
+        form.CommandList.LineIndex = 2;
+        form.CommandList.RemoveLineCommand.Execute(null);
         Assert.Contains(Problems(session), message => message.Contains("repeats nothing", StringComparison.Ordinal));
 
-        form.LineIndex = 1;
+        form.CommandList.LineIndex = 1;
         Add(form, "Break");
 
-        Assert.Equal(3, form.Lines.Count);
+        Assert.Equal(3, form.CommandList.Lines.Count);
         Assert.IsType<BreakCommand>(
             Assert.Single(Assert.IsType<RepeatCommand>(Assert.Single(form.Definition!.Pages[0].Commands)).Commands)
         );
         // The rows stay the same objects, so a click that commits a text box still lands on its line.
-        Assert.Same(header, form.Lines[1]);
+        Assert.Same(header, form.CommandList.Lines[1]);
     }
 
     private static IEnumerable<string> Problems(ProjectSession session) =>
@@ -280,29 +281,29 @@ public sealed class EventEditorTests : IDisposable
         {
             module.SelectedDefinition = entry;
             var form = module.EventForm;
-            for (var page = 0; page < form.Pages.Count; page++)
+            for (var page = 0; page < form.PageBar.Pages.Count; page++)
             {
-                form.PageIndex = page;
-                for (var line = 0; line < form.Lines.Count; line++)
+                form.PageBar.PageIndex = page;
+                for (var line = 0; line < form.CommandList.Lines.Count; line++)
                 {
-                    form.LineIndex = line;
+                    form.CommandList.LineIndex = line;
                     // The controls write back what they show.
-                    form.Text = form.Text;
-                    form.Conditions = form.Conditions;
-                    form.Effects = form.Effects;
-                    form.ShopIndex = form.ShopIndex;
-                    form.WhoIndex = form.WhoIndex;
-                    form.WayIndex = form.WayIndex;
-                    form.Tiles = form.Tiles;
-                    form.MusicIndex = form.MusicIndex;
-                    form.VisualIndex = form.VisualIndex;
-                    form.PlaceIndex = form.PlaceIndex;
+                    form.Command.References.Text = form.Command.References.Text;
+                    form.Command.Conditions = form.Command.Conditions;
+                    form.Command.Effects = form.Command.Effects;
+                    form.Command.References.ShopIndex = form.Command.References.ShopIndex;
+                    form.Command.Actors.WhoIndex = form.Command.Actors.WhoIndex;
+                    form.Command.Actors.WayIndex = form.Command.Actors.WayIndex;
+                    form.Command.Actors.Tiles = form.Command.Actors.Tiles;
+                    form.Command.Actors.MusicIndex = form.Command.Actors.MusicIndex;
+                    form.Command.Actors.VisualIndex = form.Command.Actors.VisualIndex;
+                    form.Command.Actors.PlaceIndex = form.Command.Actors.PlaceIndex;
                 }
 
-                form.PageConditions = form.PageConditions;
-                form.HoldsPlayer = form.HoldsPlayer;
-                form.PictureIndex = form.PictureIndex;
-                form.Name = form.Name;
+                form.PageConditions.PageConditions = form.PageConditions.PageConditions;
+                form.PageSettings.HoldsPlayer = form.PageSettings.HoldsPlayer;
+                form.PageSettings.PictureIndex = form.PageSettings.PictureIndex;
+                form.PageBar.Name = form.PageBar.Name;
             }
         }
 
@@ -312,8 +313,8 @@ public sealed class EventEditorTests : IDisposable
 
     private static void Add(EventEditorForm form, string kind)
     {
-        form.NewKindIndex = form.CommandKinds.ToList().IndexOf(kind);
-        form.AddLineCommand.Execute(null);
+        form.CommandList.NewKindIndex = form.CommandList.CommandKinds.ToList().IndexOf(kind);
+        form.CommandList.AddLineCommand.Execute(null);
     }
 
     private static DefinitionEditorViewModel Module(ProjectSession session)
@@ -359,20 +360,20 @@ public sealed class EventEditorTests : IDisposable
         module.StartNew();
         var form = module.EventForm;
 
-        Assert.Contains("test.custom", form.CommandKinds);
+        Assert.Contains("test.custom", form.CommandList.CommandKinds);
         Add(form, "test.custom");
 
-        Assert.True(form.HasCustomFields);
-        Assert.Contains("test.custom", form.Lines[0].Text, StringComparison.Ordinal);
-        Assert.DoesNotContain("End", form.Lines[0].Text, StringComparison.Ordinal);
+        Assert.True(form.Command.HasCustomFields);
+        Assert.Contains("test.custom", form.CommandList.Lines[0].Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("End", form.CommandList.Lines[0].Text, StringComparison.Ordinal);
 
-        form.CustomFields.Single(static f => f.Path == "Note").Value = "hello";
-        form.CustomFields.Single(static f => f.Path == "Count").Value = "4";
+        form.Command.CustomFields.Single(static f => f.Path == "Note").Value = "hello";
+        form.Command.CustomFields.Single(static f => f.Path == "Count").Value = "4";
 
         var saved = Assert.IsType<TestCustomCommand>(Assert.Single(form.Definition!.Pages[0].Commands));
         Assert.Equal(("hello", 4), (saved.Note, saved.Count));
-        Assert.Contains("Note=hello", form.Lines[0].Text, StringComparison.Ordinal);
-        Assert.Contains("Count=4", form.Lines[0].Text, StringComparison.Ordinal);
+        Assert.Contains("Note=hello", form.CommandList.Lines[0].Text, StringComparison.Ordinal);
+        Assert.Contains("Count=4", form.CommandList.Lines[0].Text, StringComparison.Ordinal);
     }
 
     private sealed record TestCustomCommand(string Note = "", int Count = 1) : EventCommand;

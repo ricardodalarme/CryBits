@@ -10,6 +10,7 @@ using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Cutscenes;
+using CryBits.Editor.Panels.Definitions.EventEditing;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Definitions.Kinds;
 using CryBits.Editor.Panels.Effects;

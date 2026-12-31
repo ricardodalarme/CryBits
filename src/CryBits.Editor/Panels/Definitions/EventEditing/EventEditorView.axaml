@@ -1,0 +1,21 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Definitions.EventEditing.EventEditorView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:def="using:CryBits.Editor.Panels.Definitions.EventEditing"
+  x:DataType="def:EventEditorForm"
+>
+  <DockPanel IsVisible="{Binding HasDefinition}">
+    <def:EventPagesView DockPanel.Dock="Top" DataContext="{Binding PageBar}" />
+    <def:EventPageConditionsView DockPanel.Dock="Top" DataContext="{Binding PageConditions}" />
+    <def:EventCommandBarView DockPanel.Dock="Top" DataContext="{Binding CommandList}" />
+    <Panel>
+      <Panel IsVisible="{Binding CommandList.IsListShown}">
+        <def:EventCommandListView DataContext="{Binding CommandList}" />
+      </Panel>
+      <Panel IsVisible="{Binding CommandList.IsGraphShown}">
+        <def:EventGraphView DataContext="{Binding CommandList}" />
+      </Panel>
+    </Panel>
+  </DockPanel>
+</UserControl>

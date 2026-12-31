@@ -108,16 +108,16 @@ public sealed class CutsceneEditorTests : IDisposable
             module.SelectedKind = ContentType.Of<EventDefinition>();
             module.SelectedDefinition = module.Definitions.First();
             var form = module.EventForm;
-            var before = form.Lines.Count;
+            var before = form.CommandList.Lines.Count;
 
-            form.NewKindIndex = form.CommandKinds.ToList().IndexOf("Cutscene");
-            form.AddLineCommand.Execute(null);
-            form.SceneEveryTime = true;
+            form.CommandList.NewKindIndex = form.CommandList.CommandKinds.ToList().IndexOf("Cutscene");
+            form.CommandList.AddLineCommand.Execute(null);
+            form.Command.References.SceneEveryTime = true;
 
-            Assert.Equal(before + 1, form.Lines.Count);
-            Assert.Equal(0, form.SceneIndex);
-            Assert.True(form.SceneEveryTime);
-            Assert.Contains(form.Lines, line =>
+            Assert.Equal(before + 1, form.CommandList.Lines.Count);
+            Assert.Equal(0, form.Command.References.SceneIndex);
+            Assert.True(form.Command.References.SceneEveryTime);
+            Assert.Contains(form.CommandList.Lines, line =>
                 line.Text.Contains("Cutscene The Eye Below wakes", StringComparison.Ordinal)
             );
         });
@@ -170,10 +170,10 @@ public sealed class CutsceneEditorTests : IDisposable
             module.SelectedKind = ContentType.Of<EventDefinition>();
             module.NewCommand.Execute(null);
 
-            module.EventForm.Name = "Cave scene";
-            module.EventForm.TriggerIndex = (int)EventTrigger.Enter;
+            module.EventForm.PageBar.Name = "Cave scene";
+            module.EventForm.PageSettings.TriggerIndex = (int)EventTrigger.Enter;
 
-            Assert.Equal("Cave scene", module.EventForm.Name);
+            Assert.Equal("Cave scene", module.EventForm.PageBar.Name);
             Assert.Equal("Cave scene", module.SelectedDefinition?.Label);
         });
 

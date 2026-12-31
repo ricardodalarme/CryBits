@@ -76,8 +76,8 @@ public sealed class ConditionGroupTests : IDisposable
         AvaloniaTestHost.RunAsync(() => Edit(null, (_, module, window) =>
             {
                 var form = module.EventForm;
-                form.NewKindIndex = form.CommandKinds.ToList().IndexOf("If");
-                form.AddLineCommand.Execute(null);
+                form.CommandList.NewKindIndex = form.CommandList.CommandKinds.ToList().IndexOf("If");
+                form.CommandList.AddLineCommand.Execute(null);
                 AvaloniaTestHost.Pump();
                 DefinitionScreen.Press(window, "Remove Condition row 1");
                 Add(window, "Condition", "None");
@@ -137,7 +137,7 @@ public sealed class ConditionGroupTests : IDisposable
         else
         {
             module.StartNew();
-            module.EventForm.Name = "Guarded door";
+            module.EventForm.PageBar.Name = "Guarded door";
         }
 
         var window = new Window

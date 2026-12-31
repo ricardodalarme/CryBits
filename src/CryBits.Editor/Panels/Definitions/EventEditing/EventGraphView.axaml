@@ -1,0 +1,35 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Definitions.EventEditing.EventGraphView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:def="using:CryBits.Editor.Panels.Definitions.EventEditing"
+  xmlns:graph="clr-namespace:Nox.Avalonia.Graph;assembly=Nox.Avalonia.Graph"
+  x:DataType="def:EventCommandListViewModel"
+>
+  <DockPanel Margin="8">
+    <WrapPanel DockPanel.Dock="Top" ItemSpacing="4" Margin="0,0,0,6">
+      <Button Content="-" AutomationProperties.Name="Zoom out commands" Click="OnZoomOut" />
+      <Button Content="+" AutomationProperties.Name="Zoom in commands" Click="OnZoomIn" />
+      <Button Content="Fit" AutomationProperties.Name="Fit commands" Click="OnFit" />
+      <TextBlock
+        Classes="caption"
+        VerticalAlignment="Center"
+        Text="Click a command to change it on the right."
+      />
+    </WrapPanel>
+    <Border
+      BorderThickness="1"
+      BorderBrush="{DynamicResource NoxBorderBrush}"
+      Background="{DynamicResource NoxSurface0Brush}"
+    >
+      <graph:GraphView
+        x:Name="CommandGraph"
+        AutomationProperties.Name="Command graph"
+        CanLink="False"
+        NodeNameFormat="Line {0}"
+        TextNameFormat="Text of {0}"
+        PortNameFormat="Choice {1} of {0}"
+      />
+    </Border>
+  </DockPanel>
+</UserControl>

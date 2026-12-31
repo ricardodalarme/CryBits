@@ -1,0 +1,74 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Definitions.EventEditing.EventCommandReferencesView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:controls="using:CryBits.Editor.Ui.Controls"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:def="using:CryBits.Editor.Panels.Definitions.EventEditing"
+  xmlns:fields="using:CryBits.Editor.Panels.Definitions.Forms"
+  x:DataType="def:EventReferenceViewModel"
+>
+  <StackPanel Spacing="6">
+    <TextBox
+      AutomationProperties.Name="Command text"
+      IsVisible="{Binding HasText}"
+      TextWrapping="Wrap"
+      Text="{Binding Text, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+    />
+    <controls:WholeNumberField
+      Minimum="1"
+      Maximum="18000"
+      AutomationProperties.Name="Wait time"
+      Counts="Ticks"
+      IsVisible="{Binding HasTicks}"
+      Value="{Binding Ticks, Mode=TwoWay}"
+    />
+    <ComboBox
+      HorizontalAlignment="Stretch"
+      AutomationProperties.Name="Command sound"
+      IsVisible="{Binding HasSound}"
+      ItemsSource="{Binding SoundChoices}"
+      SelectedIndex="{Binding SoundIndex, Mode=TwoWay}"
+    />
+    <ComboBox
+      HorizontalAlignment="Stretch"
+      AutomationProperties.Name="Called event"
+      IsVisible="{Binding HasCall}"
+      ItemsSource="{Binding SharedChoices}"
+      SelectedIndex="{Binding CallIndex, Mode=TwoWay}"
+    />
+    <ComboBox
+      HorizontalAlignment="Stretch"
+      AutomationProperties.Name="Command shop"
+      IsVisible="{Binding HasShop}"
+      ItemsSource="{Binding ShopChoices}"
+      SelectedIndex="{Binding ShopIndex, Mode=TwoWay}"
+    />
+    <ComboBox
+      HorizontalAlignment="Stretch"
+      AutomationProperties.Name="Command bank"
+      IsVisible="{Binding HasBank}"
+      ItemsSource="{Binding BankChoices}"
+      SelectedIndex="{Binding BankIndex, Mode=TwoWay}"
+    />
+    <ComboBox
+      HorizontalAlignment="Stretch"
+      AutomationProperties.Name="Command crafting place"
+      IsVisible="{Binding HasStation}"
+      ItemsSource="{Binding StationChoices}"
+      SelectedIndex="{Binding StationIndex, Mode=TwoWay}"
+    />
+    <ComboBox
+      HorizontalAlignment="Stretch"
+      AutomationProperties.Name="Command cutscene"
+      IsVisible="{Binding HasScene}"
+      ItemsSource="{Binding SceneChoices}"
+      SelectedIndex="{Binding SceneIndex, Mode=TwoWay}"
+    />
+    <CheckBox
+      Content="Every time, not once for each character"
+      AutomationProperties.Name="Cutscene every time"
+      IsVisible="{Binding HasScene}"
+      IsChecked="{Binding SceneEveryTime, Mode=TwoWay}"
+    />
+  </StackPanel>
+</UserControl>

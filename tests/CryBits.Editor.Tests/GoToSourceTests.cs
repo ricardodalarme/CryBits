@@ -51,22 +51,22 @@ public sealed class GoToSourceTests : IDisposable
                 Add(window, "Page condition", "Any");
                 Add(window, "Page condition row 1 Of these", "Level");
                 Add(window, "Page condition row 1 Of these", "Level");
-                form.NewKindIndex = form.CommandKinds.ToList().IndexOf("If");
-                form.AddLineCommand.Execute(null);
-                form.AddPageCommand.Execute(null);
+                form.CommandList.NewKindIndex = form.CommandList.CommandKinds.ToList().IndexOf("If");
+                form.CommandList.AddLineCommand.Execute(null);
+                form.PageBar.AddPageCommand.Execute(null);
                 AvaloniaTestHost.Pump();
 
                 var group = await Reveal(module, window, "The condition at 'pages[0].conditions[0].conditions[1]' x");
-                Assert.Equal(0, form.PageIndex);
+                Assert.Equal(0, form.PageBar.PageIndex);
                 Assert.Contains("row 2", group, StringComparison.Ordinal);
 
                 var branch = await Reveal(module, window, "The condition at 'pages[0].commands[0].conditions[0]' x");
-                Assert.Equal(0, form.LineIndex);
+                Assert.Equal(0, form.CommandList.LineIndex);
                 Assert.Contains("Condition row 1", branch, StringComparison.Ordinal);
                 Assert.DoesNotContain("Page condition", branch, StringComparison.Ordinal);
 
                 var picture = await Reveal(module, window, "The field 'pages[1].picture' must name a texture.");
-                Assert.Equal(1, form.PageIndex);
+                Assert.Equal(1, form.PageBar.PageIndex);
                 Assert.Equal("Page picture", picture);
             }
         );

@@ -205,7 +205,7 @@ public sealed class DialogueGraphTests : IDisposable
             await agent.PressAsync("S", "Meta", ct);
             AvaloniaTestHost.Pump();
 
-            Assert.Equal("Kept by the save keys", module.EventForm.Name);
+            Assert.Equal("Kept by the save keys", module.EventForm.PageBar.Name);
             Assert.False(shell.Checking.IsDirty);
             window.Close();
             AvaloniaTestHost.Pump();
@@ -419,7 +419,7 @@ public sealed class DialogueGraphTests : IDisposable
 
             // Each command is one box, named by its line in the list; branches lead to their own commands
             // and meet again at what follows.
-            var nodes = module.EventForm.Graph();
+            var nodes = module.EventForm.CommandList.Graph();
             var test = nodes.Single(node => node.Title == "If");
             var after = nodes.Single(node => node.Text.Contains("Farewell", StringComparison.Ordinal));
             Assert.Equal(["then", "else"], test.Ports.Select(port => port.Text));
@@ -429,18 +429,21 @@ public sealed class DialogueGraphTests : IDisposable
             var ask = nodes.Single(node => node.Id == test.Ports[1].Target);
             Assert.Equal("Ask", ask.Title);
             Assert.Equal(after.Id, ask.Ports[1].Target);
-            Assert.Equal(1, module.EventForm.Lines.Count(line => line.Text.Contains("Then", StringComparison.Ordinal)));
+            Assert.Equal(
+                1,
+                module.EventForm.CommandList.Lines.Count(line => line.Text.Contains("Then", StringComparison.Ordinal))
+            );
 
             // A click on a box selects the command, whose fields are beside the graph.
             await agent.ClickAsync("Fit commands", ct);
             await agent.ClickAsync($"Line {after.Id}", ct);
             Assert.Equal(
                 int.Parse(after.Id, System.Globalization.CultureInfo.InvariantCulture),
-                module.EventForm.LineIndex
+                module.EventForm.CommandList.LineIndex
             );
             Assert.Contains(
                 "Farewell",
-                module.EventForm.Lines[module.EventForm.LineIndex].Text,
+                module.EventForm.CommandList.Lines[module.EventForm.CommandList.LineIndex].Text,
                 StringComparison.Ordinal
             );
             var graph = window.GetVisualDescendants().OfType<GraphView>().Single(view => view.IsEffectivelyVisible);

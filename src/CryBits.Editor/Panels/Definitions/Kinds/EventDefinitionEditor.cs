@@ -1,6 +1,7 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions.Events;
 using CryBits.Content.Pipeline.Session;
+using CryBits.Editor.Panels.Definitions.EventEditing;
 using CryBits.Editor.Panels.Definitions.Side;
 using CryBits.Editor.Ui.Reveal;
 
