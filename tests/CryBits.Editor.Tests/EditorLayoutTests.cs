@@ -64,11 +64,28 @@ public sealed class EditorLayoutTests
             Assert.True(shell.IsBottomPanelOpen);
             Assert.True(Assert.IsType<TextBox>(dock.FindControl<TextBox>("PlayOutput")).IsReadOnly);
 
+            foreach (var module in shell.Modules)
+            {
+                shell.SelectedModule = module;
+                AvaloniaTestHost.Pump();
+                AvaloniaTestHost.Pump();
+                var layout = window.GetVisualDescendants().OfType<Nox.Avalonia.ModuleLayout>().Single();
+                Assert.Same(dock, layout.Bottom);
+                // Only under the center: narrower than the module by the side panels.
+                Assert.True(dock.Bounds.Width < layout.Bounds.Width - 100, module.Id);
+                Assert.True(issues.Bounds.Height > 100, $"{module.Id}: {issues.Bounds.Height}");
+            }
+
             var toggle = Named<ToggleButton>(window, "Validation and Play output");
             toggle.IsChecked = false;
             AvaloniaTestHost.Pump();
             Assert.False(shell.IsBottomPanelOpen);
             Assert.False(issues.IsVisible);
+            var tabs = Named<ListBox>(window, "Bottom panel");
+            Assert.True(
+                dock.Bounds.Height >= tabs.Bounds.Height && dock.Bounds.Height < tabs.Bounds.Height + 8,
+                $"closed {dock.Bounds.Height}, tabs {tabs.Bounds.Height}"
+            );
 
             // Choosing a tab opens the panel again.
             shell.BottomTab = 1;

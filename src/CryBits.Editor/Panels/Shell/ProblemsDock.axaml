@@ -45,7 +45,7 @@
           </ListBoxItem>
         </ListBox>
       </DockPanel>
-      <Border Name="IssuesPanel" Height="160" IsVisible="{Binding IsBottomPanelOpen}">
+      <Border Name="IssuesPanel" IsVisible="{Binding IsBottomPanelOpen}">
         <Panel>
           <problems:ProblemsTable
             IsVisible="{Binding IsProblemsTab}"

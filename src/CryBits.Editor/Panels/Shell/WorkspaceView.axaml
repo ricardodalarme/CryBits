@@ -5,12 +5,11 @@
   xmlns:vm="using:CryBits.Editor.Panels.Shell"
   x:DataType="vm:ShellViewModel"
 >
-  <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto">
+  <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
     <vm:ShellHeader />
     <vm:ShellToolbar Grid.Row="1" />
     <vm:AssistantBanner Grid.Row="2" />
     <ContentControl Grid.Row="3" Name="ModuleHost" Content="{Binding SelectedModule}" />
-    <vm:ProblemsDock Grid.Row="4" />
-    <vm:ShellStatusBar Grid.Row="5" />
+    <vm:ShellStatusBar Grid.Row="4" />
   </Grid>
 </UserControl>
