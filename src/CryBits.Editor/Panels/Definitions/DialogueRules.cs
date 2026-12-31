@@ -1,20 +1,24 @@
 using System.Collections.Immutable;
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Definitions.Dialogues;
+using CryBits.Content.Definitions.Items;
 using CryBits.Content.Definitions.Quests;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
 
 namespace CryBits.Editor.Panels.Definitions;
 
-public sealed partial class DialogueEditorForm : ViewModelBase
+/// <summary>Turns dialogue conditions and effects into grid values and back.</summary>
+internal sealed class DialogueRules(IProjectSession session)
 {
     // Converts rule rows to grid values the same way the generated forms do.
-    private readonly DefinitionForm _rules;
+    private readonly DefinitionForm _rules = new(typeof(ItemDefinition), session);
     private DefinitionListColumn ConditionList => RuleLists.Conditions("Conditions", "Only when", _vocabulary);
     private DefinitionListColumn EffectList => RuleLists.Effects("Effects", "Then", _vocabulary);
-    private ContentVocabulary _vocabulary = ContentVocabulary.BuiltIn;
+    private ContentVocabulary _vocabulary = session.Vocabulary;
 
     /// <summary>The columns of a condition list.</summary>
     public IReadOnlyList<FormColumn> ConditionColumns { get; private set; } = [];
@@ -22,7 +26,7 @@ public sealed partial class DialogueEditorForm : ViewModelBase
     /// <summary>The columns of an effect list.</summary>
     public IReadOnlyList<FormColumn> EffectColumns { get; private set; } = [];
 
-    private PropertyGridListValue ConditionValue(ImmutableArray<Condition> conditions) =>
+    public PropertyGridListValue ConditionValue(ImmutableArray<Condition> conditions) =>
         (PropertyGridListValue)
             _rules.GridValue(
                 ConditionList with
@@ -32,11 +36,11 @@ public sealed partial class DialogueEditorForm : ViewModelBase
                 conditions
             )!;
 
-    private PropertyGridListValue EffectValue(ImmutableArray<Effect> effects) =>
+    public PropertyGridListValue EffectValue(ImmutableArray<Effect> effects) =>
         (PropertyGridListValue)
             _rules.GridValue(EffectList with { Getter = _ => EffectRow.From(effects, _vocabulary) }, effects)!;
 
-    private ImmutableArray<Condition> ConditionsOf(PropertyGridListValue value) =>
+    public ImmutableArray<Condition> ConditionsOf(PropertyGridListValue value) =>
         ConditionRow.Build(
             (ImmutableArray<ConditionRow>)
                 _rules.ModelValue(
@@ -49,7 +53,7 @@ public sealed partial class DialogueEditorForm : ViewModelBase
                 )!
         );
 
-    private ImmutableArray<Effect> EffectsOf(PropertyGridListValue value) =>
+    public ImmutableArray<Effect> EffectsOf(PropertyGridListValue value) =>
         EffectRow.Build(
             (ImmutableArray<EffectRow>)
                 _rules.ModelValue(
@@ -62,10 +66,10 @@ public sealed partial class DialogueEditorForm : ViewModelBase
                 )!
         );
 
-    private static DialogueCondition ConditionOf(ReferenceChoice quest, QuestState state, int minLevel) =>
+    public static DialogueCondition ConditionOf(ReferenceChoice quest, QuestState state, int minLevel) =>
         new(QuestOf(quest), state, minLevel);
 
-    private static ContentId<QuestDefinition>? QuestOf(ReferenceChoice? choice)
+    public static ContentId<QuestDefinition>? QuestOf(ReferenceChoice? choice)
     {
         if (choice is null || choice.IsNone || !Guid.TryParse(choice.Id, out var id))
         {
@@ -73,5 +77,20 @@ public sealed partial class DialogueEditorForm : ViewModelBase
         }
 
         return new ContentId<QuestDefinition>(id);
+    }
+
+    public void AttachSession(IProjectSession next)
+    {
+        _rules.AttachSession(next);
+        _vocabulary = next.Vocabulary;
+    }
+
+    public void DetachSession() => _rules.DetachSession();
+
+    public void Sync(ContentSnapshot? draft)
+    {
+        _rules.Sync(draft, null, sameId: true);
+        ConditionColumns = ConditionList.NestedColumns.Select(_rules.GridColumn).ToArray();
+        EffectColumns = EffectList.NestedColumns.Select(_rules.GridColumn).ToArray();
     }
 }

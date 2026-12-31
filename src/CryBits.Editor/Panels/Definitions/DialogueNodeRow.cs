@@ -1,6 +1,8 @@
+using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using CryBits.Content.Definitions.Dialogues;
 using CryBits.Content.Localization;
+using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
 
@@ -141,5 +143,44 @@ public sealed class DialogueNodeRow : ViewModelBase
     {
         OnPropertyChanged(nameof(QuestChoices));
         OnPropertyChanged(nameof(ConditionColumns));
+    }
+
+    /// <summary>The line as the row has it, staging its words into <paramref name="write"/>.</summary>
+    internal DialogueNode Build(DialogueRules rules, Func<LocalizationKey?, string, string, LocalizationKey> write)
+    {
+        var text = write(TextKey, Text, "text");
+        var choices = Choices.Select(choice => choice.Build(rules, write)).ToImmutableArray();
+        return new DialogueNode
+        {
+            Key = Key ?? string.Empty,
+            Text = text,
+            When = DialogueRules.ConditionOf(ConditionQuest, ConditionState, ConditionMinLevel),
+            Conditions = rules.ConditionsOf(Conditions),
+            Choices = choices,
+        };
+    }
+
+    /// <summary>Keeps the text keys a commit generated, so a second edit reuses them.</summary>
+    internal void KeepKeys(DialogueNode node)
+    {
+        TextKey = node.Text;
+        for (var index = 0; index < Choices.Count; index++)
+        {
+            Choices[index].KeepKeys(node.Choices[index]);
+        }
+    }
+
+    /// <summary>Takes over words that changed in the localization, unless the row holds its own.</summary>
+    internal void RefreshTexts(LocalizationSet before, LocalizationSet after)
+    {
+        if (TextKey is { IsEmpty: false } key && Text == GameText.Read(before, key))
+        {
+            Text = GameText.Read(after, key);
+        }
+
+        foreach (var choice in Choices)
+        {
+            choice.RefreshTexts(before, after);
+        }
     }
 }

@@ -1,5 +1,6 @@
 using CryBits.Content.Definitions.Dialogues;
 using CryBits.Content.Localization;
+using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
 
@@ -168,5 +169,40 @@ public sealed class DialogueChoiceRow : ViewModelBase
         OnPropertyChanged(nameof(QuestChoices));
         OnPropertyChanged(nameof(ConditionColumns));
         OnPropertyChanged(nameof(EffectColumns));
+    }
+
+    /// <summary>The choice as the row has it, staging its words into <paramref name="write"/>.</summary>
+    internal DialogueChoice Build(DialogueRules rules, Func<LocalizationKey?, string, string, LocalizationKey> write)
+    {
+        var text = write(TextKey, Text, "choice");
+        var locked = write(LockedKey, LockedText, "locked");
+        return new DialogueChoice
+        {
+            Text = text,
+            LockedText = locked,
+            When = DialogueRules.ConditionOf(ConditionQuest, ConditionState, ConditionMinLevel),
+            Next = Next.IsNone ? null : Next.Id,
+            OpensShop = OpensShop,
+            StartsQuest = DialogueRules.QuestOf(StartsQuest),
+            FinishesQuest = DialogueRules.QuestOf(FinishesQuest),
+            Conditions = rules.ConditionsOf(Conditions),
+            Effects = rules.EffectsOf(Effects),
+        };
+    }
+
+    /// <summary>Keeps the text keys a commit generated.</summary>
+    internal void KeepKeys(DialogueChoice choice)
+    {
+        TextKey = choice.Text;
+        LockedKey = choice.LockedText;
+    }
+
+    /// <summary>Takes over the words of the choice when they changed in the localization.</summary>
+    internal void RefreshTexts(LocalizationSet before, LocalizationSet after)
+    {
+        if (TextKey is { IsEmpty: false } key && Text == GameText.Read(before, key))
+        {
+            Text = GameText.Read(after, key);
+        }
     }
 }

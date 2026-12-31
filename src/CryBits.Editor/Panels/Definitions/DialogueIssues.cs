@@ -1,29 +1,25 @@
 using System.Collections.Immutable;
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions.Quests;
 using CryBits.Editor.Panels.Properties;
 
 namespace CryBits.Editor.Panels.Definitions;
 
-public sealed partial class DialogueEditorForm : ViewModelBase
+/// <summary>Finds what is wrong with the lines of a dialogue.</summary>
+internal static class DialogueIssues
 {
-    /// <summary>Raised when the form's diagnostics changed.</summary>
-    public event EventHandler? DiagnosticsChanged;
-
-    /// <summary>The form warnings and errors.</summary>
-    public ImmutableArray<DefinitionFormIssue> Issues { get; private set; } = [];
-
-    private void RefreshIssues()
+    public static ImmutableArray<DefinitionFormIssue> Find(IReadOnlyList<DialogueNodeRow> nodes, ContentSnapshot? draft)
     {
         var builder = ImmutableArray.CreateBuilder<DefinitionFormIssue>();
-        var keys = _nodes
+        var keys = nodes
             .Select(static node => node.Key?.Trim() ?? string.Empty)
             .Where(static key => key.Length > 0)
             .ToHashSet(StringComparer.Ordinal);
-        HashSet<Guid> questIds = _draft is null
+        HashSet<Guid> questIds = draft is null
             ? []
-            : [.. _draft.Definitions.Get<QuestDefinition>().Items.Select(static quest => quest.Id.Value)];
-        var hasEnd = _nodes.Count == 0 || _nodes.Any(static node => node.Choices.Count == 0);
-        foreach (var node in _nodes)
+            : [.. draft.Definitions.Get<QuestDefinition>().Items.Select(static quest => quest.Id.Value)];
+        var hasEnd = nodes.Count == 0 || nodes.Any(static node => node.Choices.Count == 0);
+        foreach (var node in nodes)
         {
             CheckQuest(node.ConditionQuest);
             foreach (var choice in node.Choices)
@@ -58,7 +54,10 @@ public sealed partial class DialogueEditorForm : ViewModelBase
                     hasEnd = true;
                 }
 
-                if (QuestOf(choice.StartsQuest) is not null && QuestOf(choice.FinishesQuest) is not null)
+                if (
+                    DialogueRules.QuestOf(choice.StartsQuest) is not null
+                    && DialogueRules.QuestOf(choice.FinishesQuest) is not null
+                )
                 {
                     builder.Add(
                         new DefinitionFormIssue(
@@ -72,7 +71,7 @@ public sealed partial class DialogueEditorForm : ViewModelBase
             }
         }
 
-        if (_nodes.Count > 0 && !hasEnd)
+        if (nodes.Count > 0 && !hasEnd)
         {
             builder.Add(
                 new DefinitionFormIssue(
@@ -82,7 +81,7 @@ public sealed partial class DialogueEditorForm : ViewModelBase
             );
         }
 
-        foreach (var node in DialogueReach.Unreachable(_nodes))
+        foreach (var node in DialogueReach.Unreachable(nodes))
         {
             builder.Add(
                 new DefinitionFormIssue(
@@ -94,9 +93,7 @@ public sealed partial class DialogueEditorForm : ViewModelBase
             );
         }
 
-        Issues = builder.ToImmutable();
-        OnPropertyChanged(nameof(Issues));
-        DiagnosticsChanged?.Invoke(this, EventArgs.Empty);
+        return builder.ToImmutable();
 
         void CheckQuest(ReferenceChoice choice)
         {
