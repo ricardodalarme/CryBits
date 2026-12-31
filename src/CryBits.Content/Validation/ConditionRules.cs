@@ -20,14 +20,15 @@ internal static class ConditionRules
         ImmutableArray<Condition> conditions,
         string source,
         string field
-    ) => Validate(context, conditions, source, field, depth: 0);
+    ) => Validate(context, conditions, source, field, depth: 0, groups: "");
 
     private static void Validate(
         ValidationContext context,
         ImmutableArray<Condition> conditions,
         string source,
         string field,
-        int depth
+        int depth,
+        string groups
     )
     {
         if (conditions.IsDefaultOrEmpty)
@@ -48,16 +49,27 @@ internal static class ConditionRules
 
         for (var index = 0; index < conditions.Length; index++)
         {
-            Validate(context, conditions[index], source, FormattableString.Invariant($"{field}[{index}]"), depth);
+            var at = FormattableString.Invariant($"{field}[{index}]");
+            Validate(context, conditions[index], source, at, depth, groups);
         }
     }
 
-    private static void Validate(ValidationContext context, Condition condition, string source, string field, int depth)
+    // The path says where a condition is; the groups say what an author sees around it.
+    private static void Validate(
+        ValidationContext context,
+        Condition condition,
+        string source,
+        string field,
+        int depth,
+        string groups
+    )
     {
         void Error(string problem) =>
             context.Error(
                 ValidationCodes.InvalidCondition,
-                FormattableString.Invariant($"The condition at '{field}' {problem}"),
+                FormattableString.Invariant(
+                    $"The condition at '{field}'{(groups.Length == 0 ? "" : $" (in {groups})")} {problem}"
+                ),
                 source
             );
 
@@ -122,15 +134,17 @@ internal static class ConditionRules
 
                 break;
             case AllCondition value:
-                Validate(context, value.Conditions, source, field + ".conditions", depth + 1);
+                Validate(context, value.Conditions, source, field + ".conditions", depth + 1, Inside("All"));
                 break;
             case AnyCondition value:
-                Validate(context, value.Conditions, source, field + ".conditions", depth + 1);
+                Validate(context, value.Conditions, source, field + ".conditions", depth + 1, Inside("Any"));
                 break;
             case NoneCondition value:
-                Validate(context, value.Conditions, source, field + ".conditions", depth + 1);
+                Validate(context, value.Conditions, source, field + ".conditions", depth + 1, Inside("None"));
                 break;
         }
+
+        string Inside(string group) => groups.Length == 0 ? group : $"{groups} > {group}";
 
         void Formula(string text)
         {

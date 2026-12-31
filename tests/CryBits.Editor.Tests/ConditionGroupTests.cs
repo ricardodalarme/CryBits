@@ -65,7 +65,7 @@ public sealed class ConditionGroupTests : IDisposable
                 Add(window, Outer, "Has item");
                 Assert.True(session.TryGetDraftSnapshot(out var draft));
                 Assert.Contains(ContentValidator.Validate(draft).Diagnostics, static problem =>
-                    problem.Message.Contains("pages[0].conditions[0].conditions[1]", StringComparison.Ordinal)
+                    problem.Message.Contains("pages[0].conditions[0].conditions[1]' (in Any)", StringComparison.Ordinal)
                 );
                 session.Undo();
                 AvaloniaTestHost.Pump();
