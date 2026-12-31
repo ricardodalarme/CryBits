@@ -18,10 +18,10 @@ public sealed class DialogueNodeRow : ViewModelBase
         _form = form;
         AddChoiceCommand = new RelayCommand(() =>
         {
-            form.AddChoice(this);
+            form.Edits.AddChoice(this);
             SelectedChoice = Choices.Count > 0 ? Choices[^1] : null;
         });
-        RemoveCommand = new RelayCommand(() => form.RemoveNode(this));
+        RemoveCommand = new RelayCommand(() => form.Edits.RemoveNode(this));
         Choices.CollectionChanged += (_, _) =>
         {
             if (SelectedChoice is null || !Choices.Contains(SelectedChoice))

@@ -14,7 +14,7 @@ public sealed class DialogueChoiceRow : ViewModelBase
     internal DialogueChoiceRow(DialogueEditorForm form, DialogueNodeRow node)
     {
         _form = form;
-        RemoveCommand = new RelayCommand(() => form.RemoveChoice(node, this));
+        RemoveCommand = new RelayCommand(() => form.Edits.RemoveChoice(node, this));
     }
 
     /// <summary>The words of the answer.</summary>

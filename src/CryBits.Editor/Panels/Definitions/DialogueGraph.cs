@@ -247,7 +247,7 @@ public sealed class DialogueGraph : ViewModelBase
             key = line.Key;
         }
 
-        row.Next = DialogueEditorForm.NextChoiceFor(key);
+        row.Next = DialogueNextChoices.For(key);
         _form.Commit();
     }
 
@@ -257,7 +257,7 @@ public sealed class DialogueGraph : ViewModelBase
         if (ChoiceAt(node, choice) is { } row)
         {
             _nextPlace = at;
-            _form.AddNode(row);
+            _form.Edits.AddNode(row);
         }
     }
 
@@ -265,7 +265,7 @@ public sealed class DialogueGraph : ViewModelBase
     public void AddLine(Point? at = null)
     {
         _nextPlace = at;
-        _form.AddNode(null);
+        _form.Edits.AddNode(null);
         if (_form.Nodes.Count > 0)
         {
             SelectedId = _form.Nodes[^1].Key;
@@ -282,7 +282,7 @@ public sealed class DialogueGraph : ViewModelBase
     {
         if (_rows.TryGetValue(node, out var row))
         {
-            _form.AddChoice(row);
+            _form.Edits.AddChoice(row);
             Build();
             Select(_ids.GetValueOrDefault(row));
         }
