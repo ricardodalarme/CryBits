@@ -93,6 +93,37 @@ public sealed class DialogueGraphTests : IDisposable
     }
 
     [Fact]
+    public void Words_are_edited_on_the_box_and_badges_say_what_an_answer_does()
+    {
+        var folder = EditorProjects.Open(_game);
+        var store = new ProjectFolderStore(folder);
+        using var session = new ProjectSession(folder.Snapshot, store, folder.Effects);
+        using var module = Module(session);
+        var graph = module.DialogueGraph;
+        var form = module.DialogueForm;
+        form.Nodes.Single().Text = "Hello.";
+        form.Commit();
+        graph.Build();
+        graph.AddChoice("start");
+
+        graph.SetText("start", 0, "Show me your wares.");
+        graph.SetText("start", null, "Welcome.");
+        graph.Select("start");
+        graph.Selected!.Choices[0].OpensShop = true;
+        form.Commit();
+
+        var line = graph.Build()[0];
+        Assert.Equal("Welcome.", line.EditText);
+        Assert.Equal("Show me your wares.", line.Ports[0].EditText);
+        Assert.Equal("Shop", Assert.Single(line.Ports[0].Tags).Text);
+
+        session.Undo();
+        Assert.Empty(graph.Build()[0].Ports[0].Tags);
+        session.Undo();
+        Assert.Equal("Hello.", graph.Build()[0].EditText);
+    }
+
+    [Fact]
     public void Lines_that_nobody_can_reach_are_marked_and_reported()
     {
         var folder = EditorProjects.Open(_game);
@@ -237,6 +268,21 @@ public sealed class DialogueGraphTests : IDisposable
             Assert.Contains(snapshot.Controls, c => c.Name == "Text of start" && c.Text == "Good day.");
 
             var graph = window.GetVisualDescendants().OfType<GraphView>().Single();
+
+            // Words typed on the box, and a badge, which leaves the control's name alone.
+            var model = (DialogueGraph)graph.DataContext!;
+            model.Selected!.Choices[0].OpensShop = true;
+            Assert.True(graph.BeginEdit("start", 0));
+            AvaloniaTestHost.Pump();
+            var box = Assert.IsType<TextBox>(window.FocusManager!.GetFocusedElement());
+            Assert.Equal("Choice 1 of start", AutomationProperties.GetName(box));
+            window.KeyTextInput("Goodbye.");
+            Assert.Equal("Goodbye.", box.Text);
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            snapshot = await agent.SnapshotAsync(ct);
+            Assert.Contains(snapshot.Controls, c => c.Name == "Choice 1 of start");
+            Assert.Equal("Goodbye.", model.Selected!.Choices[0].Text);
+            Shot(window, "graph-tags");
 
             // Drag from the choice onto the other line.
             var port = Center(window, "Choice 1 of start");

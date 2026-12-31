@@ -75,6 +75,33 @@ public sealed class DialogueGraph : ViewModelBase
     /// <summary>Where each node stands.</summary>
     public IReadOnlyDictionary<string, Point> Places => _places.TryGetValue(Dialogue, out var places) ? places : [];
 
+    /// <summary>The sizes of the boxes as the view draws them, so that placed boxes do not overlap.</summary>
+    internal GraphMetrics Metrics { get; set; } = GraphMetrics.Default;
+
+    /// <summary>Changes the words of a line, or of one of its choices, as one edit.</summary>
+    public void SetText(string node, int? choice, string text)
+    {
+        if (choice is { } index)
+        {
+            if (ChoiceAt(node, index) is not { } answer)
+            {
+                return;
+            }
+
+            answer.Text = text;
+        }
+        else if (_rows.TryGetValue(node, out var line))
+        {
+            line.Text = text;
+        }
+        else
+        {
+            return;
+        }
+
+        _form.Commit();
+    }
+
     /// <summary>Drops what was read from the open game, when it is closed or read again.</summary>
     public void Forget()
     {
@@ -143,7 +170,11 @@ public sealed class DialogueGraph : ViewModelBase
                             next is null ? " [ends]"
                             : target is null ? FormattableString.Invariant($" [missing: {next}]")
                             : string.Empty;
-                        return new GraphPort(FormattableString.Invariant($"{index + 1}.{end} {text}"), target);
+                        return new GraphPort(FormattableString.Invariant($"{index + 1}.{end} {text}"), target)
+                        {
+                            EditText = choice.Text,
+                            Tags = DialogueTags.Of(choice),
+                        };
                     }
                 )
                 .ToImmutableArray();
@@ -157,6 +188,10 @@ public sealed class DialogueGraph : ViewModelBase
                     Marked: unreachable.Contains(row),
                     CanAddPort: row.Choices.Count < DialogueDefinition.MaxChoices
                 )
+                {
+                    EditText = row.Text,
+                    Tags = DialogueTags.Of(row),
+                }
             );
         }
 
@@ -267,7 +302,7 @@ public sealed class DialogueGraph : ViewModelBase
     public void Tidy()
     {
         var starts = DialogueReach.Starts(_form.Nodes).Select(row => _ids.GetValueOrDefault(row)).OfType<string>();
-        _places[Dialogue] = GraphLayout.Arrange(_nodes, starts);
+        _places[Dialogue] = GraphLayout.Arrange(_nodes, starts, Metrics);
         Persist();
         Changed?.Invoke(this, EventArgs.Empty);
     }
@@ -305,7 +340,7 @@ public sealed class DialogueGraph : ViewModelBase
         }
 
         var starts = DialogueReach.Starts(rows).Select(row => _ids[row]);
-        var arranged = GraphLayout.Arrange(_nodes, starts);
+        var arranged = GraphLayout.Arrange(_nodes, starts, Metrics);
         if (unplaced.Length == ids.Count)
         {
             foreach (var (id, at) in arranged)
@@ -320,9 +355,7 @@ public sealed class DialogueGraph : ViewModelBase
             {
                 var below = _nodes
                     .Where(node => places.ContainsKey(node.Id))
-                    .Select(node =>
-                        places[node.Id].Y + GraphMetrics.Default.HeightOf(node) + GraphMetrics.Default.RowGap
-                    )
+                    .Select(node => places[node.Id].Y + Metrics.HeightOf(node) + Metrics.RowGap)
                     .DefaultIfEmpty(0)
                     .Max();
                 places[id] = _nextPlace ?? new Point(0, below);

@@ -90,6 +90,8 @@
         <graph:GraphView
           x:Name="Graph"
           AutomationProperties.Name="Dialogue graph"
+          CanEditText="True"
+          IsTextHeightAuto="True"
           NodeNameFormat="Line {0}"
           TextNameFormat="Text of {0}"
           PortNameFormat="Choice {1} of {0}"

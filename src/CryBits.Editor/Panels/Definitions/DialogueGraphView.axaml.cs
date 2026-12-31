@@ -1,8 +1,11 @@
+using System.Collections.Immutable;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Nox.Avalonia.Graph;
 
 namespace CryBits.Editor.Panels.Definitions;
@@ -42,6 +45,7 @@ public sealed partial class DialogueGraphView : UserControl
                     model.Connect(request.From.Node, request.From.Port, request.Target);
                 }
             });
+        _graph.TextEdited += edit => Edit(model => model.SetText(edit.Node, edit.Port, edit.Text));
         _graph.PortRequested += id => Edit(model => model.AddChoice(id));
         _graph.NodeMoved += (id, at) =>
         {
@@ -94,14 +98,59 @@ public sealed partial class DialogueGraphView : UserControl
             return;
         }
 
+        // Drawing a box again drops what is being typed on it, so the drawing waits for the typing to end.
+        if (
+            TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox typing
+            && _graph.IsVisualAncestorOf(typing)
+        )
+        {
+            typing.LostFocus += (_, _) => Queue();
+            return;
+        }
+
+        model.Metrics = _graph.Metrics;
         var nodes = model.Build();
         _graph.Show(nodes, model.Places);
+        KeepPlainNames(nodes);
         _graph.Selected = model.SelectedId;
         if (_shown != model.Dialogue)
         {
             _shown = model.Dialogue;
             _graph.Disarm();
             _graph.Home();
+        }
+    }
+
+    // The view adds the badges to a control's name. Tools and tests find a box by its plain name,
+    // so the badges are said as help instead.
+    private void KeepPlainNames(IReadOnlyList<GraphNode> nodes)
+    {
+        var plain = new Dictionary<string, (string Name, string Badges)>(StringComparer.Ordinal);
+        foreach (var node in nodes)
+        {
+            Add($"Line {node.Id}", node.Tags);
+            for (var port = 0; port < node.Ports.Length; port++)
+            {
+                Add(FormattableString.Invariant($"Choice {port + 1} of {node.Id}"), node.Ports[port].Tags);
+            }
+        }
+
+        foreach (var button in _graph.GetVisualDescendants().OfType<Button>())
+        {
+            if (plain.TryGetValue(AutomationProperties.GetName(button) ?? string.Empty, out var found))
+            {
+                AutomationProperties.SetName(button, found.Name);
+                AutomationProperties.SetHelpText(button, found.Badges);
+            }
+        }
+
+        void Add(string name, ImmutableArray<GraphTag> tags)
+        {
+            if (!tags.IsEmpty)
+            {
+                var badges = string.Join(", ", tags.Select(tag => tag.Text));
+                plain[$"{name}, {badges}"] = (name, badges);
+            }
         }
     }
 
