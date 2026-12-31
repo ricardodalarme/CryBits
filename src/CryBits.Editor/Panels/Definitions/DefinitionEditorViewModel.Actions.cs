@@ -1,5 +1,4 @@
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions.Items;
 using CryBits.Content.Pipeline;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
@@ -57,7 +56,8 @@ public sealed partial class DefinitionEditorViewModel
         _kinds.AddRange(BuiltInKinds);
         if (!_kind.IsBuiltIn)
         {
-            _kind = ContentType.Of<ItemDefinition>();
+            Tree.Show(_catalog, _kinds, _kinds[0]);
+            _kind = Tree.Groups[0].Kinds[0].Kind;
             OnPropertyChanged(nameof(SelectedKind));
             RaiseKindChanged();
         }

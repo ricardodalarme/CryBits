@@ -4,7 +4,6 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Definitions.Dialogues;
 using CryBits.Content.Definitions.Events;
-using CryBits.Content.Definitions.Items;
 using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
@@ -47,7 +46,7 @@ public sealed partial class DefinitionEditorViewModel : EditorModuleViewModel, I
 
     private IProjectSession _session;
     private ContentSnapshot? _draft;
-    private ContentType _kind = ContentType.Of<ItemDefinition>();
+    private ContentType _kind;
     private DefinitionListEntry? _selected;
     private object? _loadedDefinition;
     private ImmutableArray<Diagnostic> _diagnostics = [];
@@ -91,7 +90,10 @@ public sealed partial class DefinitionEditorViewModel : EditorModuleViewModel, I
             Navigate = Navigate,
         };
         Tree.Chosen += kind => SelectedKind = kind;
+        _kind = _kinds[0];
         Tree.Show(_catalog, _kinds, _kind);
+        _kind = Tree.Groups[0].Kinds[0].Kind;
+        Tree.Select(_kind);
         NewCommand = new RelayCommand(StartNew);
         SaveCommand = new RelayCommand(Save);
         DeleteCommand = new AsyncRelayCommand(

@@ -193,6 +193,7 @@ public sealed class EditorToolTests
             Assert.True(registry.IsRunning(second));
 
             await Task.WhenAll(tools.Click("Definitions", ct, first), tools.Click("Definitions", ct, second));
+            await Task.WhenAll(tools.Click("Items", ct, first), tools.Click("Items", ct, second));
             await Task.WhenAll(tools.Click("Health potion", ct, first), tools.Click("Health potion", ct, second));
             await Task.WhenAll(
                 tools.Type("42", "Price", commit: true, cancellationToken: ct, project: first),
