@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Content.Definitions.Combat;
 using CryBits.Content.Rules;
 using static CryBits.Editor.Panels.Rules.Catalog.RuleInputs;
@@ -6,7 +7,7 @@ namespace CryBits.Editor.Panels.Rules.Catalog;
 
 internal static class CombatFields
 {
-    private const string PerMille = "‰";
+    private const FormUnit PerMille = FormUnit.PerMille;
 
     public static IReadOnlyList<RuleField> All() =>
         [
@@ -24,7 +25,7 @@ internal static class CombatFields
                 c => c.RandomSpreadPerMille,
                 (c, v) => c with { RandomSpreadPerMille = v },
                 PerMille,
-                "100 is 10% up or down"
+                "Up or down from the damage"
             ),
             Number(
                 "Critical chance",
@@ -75,16 +76,21 @@ internal static class CombatFields
                 (c, v) => c with { BlockReductionPerMille = v },
                 PerMille
             ),
-            Number("Attack wind-up", c => c.AttackWindUpTicks, (c, v) => c with { AttackWindUpTicks = v }, "ticks"),
-            Number("Attack hit", c => c.AttackHitTicks, (c, v) => c with { AttackHitTicks = v }, "ticks"),
+            Number(
+                "Attack wind-up",
+                c => c.AttackWindUpTicks,
+                (c, v) => c with { AttackWindUpTicks = v },
+                FormUnit.Ticks
+            ),
+            Number("Attack hit", c => c.AttackHitTicks, (c, v) => c with { AttackHitTicks = v }, FormUnit.Ticks),
             Number(
                 "Attack recovery",
                 c => c.AttackRecoveryTicks,
                 (c, v) => c with { AttackRecoveryTicks = v },
-                "ticks"
+                FormUnit.Ticks
             ),
             Shape(),
-            Number("Attack range", c => c.AttackRangeTiles, (c, v) => c with { AttackRangeTiles = v }, "tiles"),
+            Number("Attack range", c => c.AttackRangeTiles, (c, v) => c with { AttackRangeTiles = v }, FormUnit.Tiles),
         ];
 
     private static ChoiceRuleField Shape() =>
@@ -93,7 +99,7 @@ internal static class CombatFields
                 "Attack shape",
                 c => (int)c.AttackShape,
                 (c, v) => c with { AttackShape = (WeaponShape)v },
-                string.Empty,
+                FormUnit.None,
                 string.Empty
             ),
             [
@@ -108,7 +114,7 @@ internal static class CombatFields
         string label,
         Func<CombatRules, int> read,
         Func<CombatRules, int, CombatRules> write,
-        string unit = "",
+        FormUnit unit = FormUnit.None,
         string hint = ""
     ) => new(Spec(label, read, write, unit, hint));
 
@@ -116,13 +122,13 @@ internal static class CombatFields
         string label,
         Func<CombatRules, bool> read,
         Func<CombatRules, bool, CombatRules> write
-    ) => new(Spec(label, c => read(c) ? 1 : 0, (c, v) => write(c, Flag(v)), string.Empty, string.Empty));
+    ) => new(Spec(label, c => read(c) ? 1 : 0, (c, v) => write(c, Flag(v)), FormUnit.None, string.Empty));
 
     private static RuleSpec Spec(
         string label,
         Func<CombatRules, int> read,
         Func<CombatRules, int, CombatRules> write,
-        string unit,
+        FormUnit unit,
         string hint
     ) => new(label, r => read(r.Combat), (r, v) => r with { Combat = write(r.Combat, v) }, unit, hint);
 }

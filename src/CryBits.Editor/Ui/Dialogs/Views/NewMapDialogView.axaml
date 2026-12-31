@@ -13,18 +13,20 @@
     <nox:FormRow Label="Name">
       <TextBox AutomationProperties.Name="New map name" Text="{Binding Name}" />
     </nox:FormRow>
-    <nox:FormRow Label="Width, tiles">
+    <nox:FormRow Label="Width">
       <controls:WholeNumberField
         AutomationProperties.Name="New map width"
+        Counts="Tiles"
         Minimum="1"
         Maximum="{Binding LargestSide}"
         Value="{Binding Width}"
         IsRejected="{Binding WidthRejected, Mode=OneWayToSource}"
       />
     </nox:FormRow>
-    <nox:FormRow Label="Height, tiles">
+    <nox:FormRow Label="Height">
       <controls:WholeNumberField
         AutomationProperties.Name="New map height"
+        Counts="Tiles"
         Minimum="1"
         Maximum="{Binding LargestSide}"
         Value="{Binding Height}"

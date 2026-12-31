@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
 using static CryBits.Editor.Panels.Rules.Catalog.RuleInputs;
 
@@ -20,14 +21,14 @@ internal static class FairPlayFields
                     "Protection after respawn or map change",
                     f => f.ProtectionSeconds,
                     (f, v) => f with { ProtectionSeconds = v },
-                    "s"
+                    FormUnit.Seconds
                 )
                 .Range(0, 3600),
             Number(
                     "In combat with monsters for",
                     f => f.CombatSeconds,
                     (f, v) => f with { CombatSeconds = v },
-                    "s",
+                    FormUnit.Seconds,
                     "0 is off"
                 )
                 .Range(0, 3600),
@@ -35,7 +36,7 @@ internal static class FairPlayFields
                     "Monster loot belongs to the killer",
                     f => f.LootOwnerSeconds,
                     (f, v) => f with { LootOwnerSeconds = v },
-                    "s",
+                    FormUnit.Seconds,
                     "0 is free"
                 )
                 .Range(0, 86400),
@@ -43,7 +44,7 @@ internal static class FairPlayFields
                     "Dropped items stay yours",
                     f => f.DropOwnerSeconds,
                     (f, v) => f with { DropOwnerSeconds = v },
-                    "s",
+                    FormUnit.Seconds,
                     "0 is free"
                 )
                 .Range(0, 86400),
@@ -51,7 +52,7 @@ internal static class FairPlayFields
                     "Items disappear from the ground after",
                     f => f.GroundSeconds,
                     (f, v) => f with { GroundSeconds = v },
-                    "s"
+                    FormUnit.Seconds
                 )
                 .Range(10, 86400),
             Number(
@@ -64,7 +65,7 @@ internal static class FairPlayFields
                     "In combat with players for",
                     f => f.PlayerCombatSeconds,
                     (f, v) => f with { PlayerCombatSeconds = v },
-                    "s",
+                    FormUnit.Seconds,
                     "0 is off"
                 )
                 .Range(0, 3600),
@@ -93,7 +94,7 @@ internal static class FairPlayFields
                     "Damage between players",
                     f => f.PlayerDamagePercent,
                     (f, v) => f with { PlayerDamagePercent = v },
-                    "%"
+                    FormUnit.Percent
                 )
                 .Range(0, 1000),
             Toggle(
@@ -107,7 +108,7 @@ internal static class FairPlayFields
         string label,
         Func<FairPlayRules, int> read,
         Func<FairPlayRules, int, FairPlayRules> write,
-        string unit = "",
+        FormUnit unit = FormUnit.None,
         string hint = ""
     ) => new(Spec(label, read, write, unit, hint));
 
@@ -115,13 +116,13 @@ internal static class FairPlayFields
         string label,
         Func<FairPlayRules, bool> read,
         Func<FairPlayRules, bool, FairPlayRules> write
-    ) => new(Spec(label, f => read(f) ? 1 : 0, (f, v) => write(f, Flag(v)), string.Empty, string.Empty));
+    ) => new(Spec(label, f => read(f) ? 1 : 0, (f, v) => write(f, Flag(v)), FormUnit.None, string.Empty));
 
     private static RuleSpec Spec(
         string label,
         Func<FairPlayRules, int> read,
         Func<FairPlayRules, int, FairPlayRules> write,
-        string unit,
+        FormUnit unit,
         string hint
     ) => new(label, r => read(r.FairPlay), (r, v) => r with { FairPlay = write(r.FairPlay, v) }, unit, hint);
 }

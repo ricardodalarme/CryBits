@@ -15,7 +15,7 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
 
     /// <summary>Creates the module.</summary>
     public RulesEditorViewModel(IProjectSession session)
-        : base("rules", "Rules", "Settings and the damage formula. A thousand ‰ is 100%.")
+        : base("rules", "Rules", "Settings and the damage formula.")
     {
         _session = session;
         Settings = new RuleSettingsViewModel(Write);

@@ -80,21 +80,23 @@ public sealed partial record SpellDefinition : Definition<SpellDefinition>
 
     /// <summary>How far the target may be, or how far a directed spell reaches.</summary>
     [Form(
-        "Range (tiles)",
+        "Range",
         "How far the target may be. Zero centres the area on the caster.",
         Group = "Targeting",
         Min = 0,
-        Max = 32
+        Max = 32,
+        Unit = FormUnit.Tiles
     )]
     public int RangeTiles { get; init; } = 1;
 
     /// <summary>The area around the point of impact; zero hits one target.</summary>
     [Form(
-        "Area radius (tiles)",
+        "Area radius",
         "Zero affects one target; more affects everyone around the point of impact.",
         Group = "Targeting",
         Min = 0,
-        Max = 32
+        Max = 32,
+        Unit = FormUnit.Tiles
     )]
     public int RadiusTiles { get; init; }
 
@@ -120,20 +122,16 @@ public sealed partial record SpellDefinition : Definition<SpellDefinition>
 
     /// <summary>How long the caster prepares, in ticks; zero casts at once.</summary>
     [Form(
-        "Cast time (ticks)",
-        "Preparation before the spell goes off (30 ticks = 1 second). Zero casts at once.",
+        "Cast time",
+        "Preparation before the spell goes off. Zero casts at once.",
         Group = "Timing",
-        Min = 0
+        Min = 0,
+        Unit = FormUnit.Ticks
     )]
     public int CastTicks { get; init; }
 
     /// <summary>How long before the spell can be cast again, in ticks.</summary>
-    [Form(
-        "Cooldown (ticks)",
-        "Wait before the spell can be cast again (30 ticks = 1 second).",
-        Group = "Timing",
-        Min = 0
-    )]
+    [Form("Cooldown", "Wait before the spell can be cast again.", Group = "Timing", Min = 0, Unit = FormUnit.Ticks)]
     public int CooldownTicks { get; init; }
 
     /// <summary>Casting one spell of a group starts the cooldown of all of them; empty for none.</summary>
@@ -208,9 +206,10 @@ public sealed partial record SpellDefinition : Definition<SpellDefinition>
     /// <summary>How far a projectile travels each tick, in world units; zero hits at once.</summary>
     [Form(
         "Projectile speed",
-        "World units travelled each tick (1024 is one tile). Zero hits at once.",
+        "How fast it travels. Zero hits at once.",
         Group = "Projectile",
-        Min = 0
+        Min = 0,
+        Unit = FormUnit.Speed
     )]
     public int ProjectileSpeed { get; init; }
 

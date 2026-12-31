@@ -96,10 +96,11 @@ public sealed record RecipeDefinition : Definition<RecipeDefinition>
 
     /// <summary>How long making one takes, in ticks; zero makes it at once.</summary>
     [Form(
-        "Time (ticks)",
-        "How long making one takes (30 ticks = 1 second). Zero makes it at once.",
+        "Time",
+        "How long making one takes. Zero makes it at once.",
         Group = "Making",
-        Min = 0
+        Min = 0,
+        Unit = FormUnit.Ticks
     )]
     public int CraftTicks { get; init; }
 

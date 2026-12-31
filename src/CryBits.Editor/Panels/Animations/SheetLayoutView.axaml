@@ -49,19 +49,21 @@
         </nox:FormRow>
       </StackPanel>
       <StackPanel Grid.Column="1" Spacing="6">
-        <nox:FormRow Label="Edge, px">
+        <nox:FormRow Label="Edge">
           <controls:WholeNumberField
             Minimum="0"
             Maximum="512"
             AutomationProperties.Name="Edge around the sheet"
+            Counts="Pixels"
             Value="{Binding Edge, Mode=TwoWay}"
           />
         </nox:FormRow>
-        <nox:FormRow Label="Gap, px">
+        <nox:FormRow Label="Gap">
           <controls:WholeNumberField
             Minimum="0"
             Maximum="512"
             AutomationProperties.Name="Gap between pictures"
+            Counts="Pixels"
             Value="{Binding Gap, Mode=TwoWay}"
           />
         </nox:FormRow>

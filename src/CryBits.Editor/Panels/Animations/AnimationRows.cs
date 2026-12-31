@@ -16,7 +16,10 @@ public sealed record StepRow(int Number, IImage? Picture, int Milliseconds, bool
     public double Flip => Mirrored ? -1 : 1;
 
     /// <inheritdoc />
-    public override string ToString() => FormattableString.Invariant($"Step {Number}, {Milliseconds} ms");
+    public override string ToString() => FormattableString.Invariant($"Step {Number}, {Time}");
+
+    /// <summary>How long the step shows, in seconds.</summary>
+    public string Time => FormattableString.Invariant($"{Milliseconds / 1000d:0.###} s");
 }
 
 /// <summary>A direction of the chosen sheet.</summary>

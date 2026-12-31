@@ -117,6 +117,9 @@ public sealed record DefinitionListColumn
     /// <summary>The highest accepted number, or <see langword="null"/>.</summary>
     public int? Maximum { get; init; }
 
+    /// <summary>What a number counts.</summary>
+    public FormUnit Unit { get; init; }
+
     /// <summary>The value a new row starts with.</summary>
     public object? DefaultValue { get; init; }
 
@@ -175,6 +178,9 @@ public sealed record DefinitionFieldSpec
 
     /// <summary>Replaces the field on a definition and returns the replacement.</summary>
     public required Func<object, object?, object> Setter { get; init; }
+
+    /// <summary>What a number counts.</summary>
+    public FormUnit Unit { get; init; }
 
     /// <summary>Validation and editor metadata attributes.</summary>
     public IReadOnlyList<Attribute> Attributes { get; init; } = [];

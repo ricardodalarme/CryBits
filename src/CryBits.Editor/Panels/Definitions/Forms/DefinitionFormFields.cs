@@ -39,6 +39,7 @@ internal sealed class DefinitionFormFields
                     Description = spec.Description,
                     ValueType = typeof(string),
                     Attributes = spec.Attributes,
+                    Unit = spec.Unit,
                     Getter = current =>
                         GameText.Read(
                             _localization(),
@@ -123,6 +124,7 @@ internal sealed class DefinitionFormFields
                     Description = spec.Description,
                     ValueType = typeof(ReferenceChoice),
                     Attributes = spec.Attributes,
+                    Unit = spec.Unit,
                     Choices = choices,
                     CanClear = true,
                     Getter = current => FormReferenceChoices.ChoiceForEnum(spec.Getter(current)),
@@ -141,6 +143,7 @@ internal sealed class DefinitionFormFields
                     Description = spec.Description,
                     ValueType = typeof(ReferenceChoice),
                     Attributes = spec.Attributes,
+                    Unit = spec.Unit,
                     Choices = choices,
                     CanClear = spec.OptionalReference,
                     IsAsset = spec.ReferenceKind == DefinitionReferenceKind.Asset,
@@ -160,6 +163,7 @@ internal sealed class DefinitionFormFields
                     Description = spec.Description,
                     ValueType = typeof(PropertyGridListValue),
                     Attributes = spec.Attributes,
+                    Unit = spec.Unit,
                     ListColumns = columns,
                     Getter = current => ReadList(spec, current, columns),
                     Setter = (current, value) => ApplyList(spec, current, value as PropertyGridListValue),
@@ -186,6 +190,7 @@ internal sealed class DefinitionFormFields
             Description = spec.Description,
             ValueType = valueType,
             Attributes = spec.Attributes,
+            Unit = spec.Unit,
             Getter = current => spec.Getter(current),
             Setter = (current, value) => _stage(spec, current, apply(current, value), []),
         };
@@ -496,6 +501,7 @@ internal sealed class DefinitionFormFields
                     Name = column.Name,
                     DisplayName = column.DisplayName,
                     ValueType = typeof(long),
+                    Unit = column.Unit,
                     Minimum = column.Minimum,
                     Maximum = column.Maximum,
                     DefaultValue = column.DefaultValue is null
@@ -509,6 +515,7 @@ internal sealed class DefinitionFormFields
                     Name = column.Name,
                     DisplayName = column.DisplayName,
                     ValueType = typeof(int),
+                    Unit = column.Unit,
                     Minimum = column.Minimum,
                     Maximum = column.Maximum,
                     DefaultValue = column.DefaultValue is null

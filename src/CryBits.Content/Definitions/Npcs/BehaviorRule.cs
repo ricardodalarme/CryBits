@@ -123,7 +123,7 @@ public sealed record BehaviorRule
     public const int MaxSummons = 8;
 
     /// <summary>How long the rule is skipped after it was used.</summary>
-    [Form("Wait (seconds)", Min = 0, Start = 0)]
+    [Form("Wait", Min = 0, Start = 0, Unit = FormUnit.Seconds)]
     public int CooldownSeconds { get; init; }
 }
 

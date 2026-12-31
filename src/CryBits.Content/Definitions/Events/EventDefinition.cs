@@ -151,6 +151,7 @@ public sealed record EventPage
     } = [];
 
     /// <summary>How long a player waits before using the chat command again.</summary>
+    [Form(Unit = FormUnit.Seconds)]
     public int CooldownSeconds { get; init; }
 
     /// <summary>The texture drawn on each tile of the placement, or empty for nothing.</summary>

@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
 
 namespace CryBits.Editor.Panels.Rules.Catalog;
@@ -12,29 +13,34 @@ internal static class LevelFields
                 (p, v) => Curve(p, baseExperience: v),
                 hint: "Level 2 needs it plus one growth"
             ),
-            Number("Experience growth", p => p.ExperienceGrowthPerMille, (p, v) => Curve(p, growth: v), "‰"),
+            Number(
+                "Experience growth",
+                p => p.ExperienceGrowthPerMille,
+                (p, v) => Curve(p, growth: v),
+                FormUnit.PerMille
+            ),
             Number("Highest level", p => p.MaxLevel, (p, v) => Curve(p, maxLevel: v)),
             Number("Stat points per level", p => p.StatPointsPerLevel, (p, v) => Curve(p, statPoints: v)),
-            Number("Party share", p => p.PartySharePercent, (p, v) => Curve(p, partyShare: v), "%"),
+            Number("Party share", p => p.PartySharePercent, (p, v) => Curve(p, partyShare: v), FormUnit.Percent),
             Number(
                 "Experience per level of difference",
                 p => p.LevelDifferenceScalePercent,
                 (p, v) => p with { LevelDifferenceScalePercent = v },
-                "%",
+                FormUnit.Percent,
                 "0 is off"
             ),
             Number(
                 "Experience bonus",
                 p => p.ExperienceBonusPerMille,
                 (p, v) => p with { ExperienceBonusPerMille = v },
-                "‰",
-                "1000 is double"
+                FormUnit.PerMille,
+                "100% is double"
             ),
             Number(
                 "Party bonus per extra member",
                 p => p.PartyBonusPerMemberPerMille,
                 (p, v) => p with { PartyBonusPerMemberPerMille = v },
-                "‰"
+                FormUnit.PerMille
             ),
         ];
 
@@ -64,7 +70,7 @@ internal static class LevelFields
         string label,
         Func<ProgressionRules, int> read,
         Func<ProgressionRules, int, ProgressionRules> write,
-        string unit = "",
+        FormUnit unit = FormUnit.None,
         string hint = ""
     ) =>
         new(

@@ -18,12 +18,13 @@
   <nox:Pane Header="{Binding Timeline.StepTitle}" Classes="form">
     <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
       <StackPanel Spacing="6">
-        <nox:FormRow Label="Step time, ms">
+        <nox:FormRow Label="Step time">
           <controls:WholeNumberField
             Minimum="33"
             Maximum="5000"
             Increment="33"
             AutomationProperties.Name="Step time"
+            Counts="Milliseconds"
             Value="{Binding Timeline.Milliseconds, Mode=TwoWay}"
           />
         </nox:FormRow>

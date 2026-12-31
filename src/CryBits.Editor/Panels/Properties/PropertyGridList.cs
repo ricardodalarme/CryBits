@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using CryBits.Content.Definitions;
 
 namespace CryBits.Editor.Panels.Properties;
 
@@ -10,6 +11,9 @@ public sealed record PropertyGridListColumn
 
     /// <summary>The header a game maker reads.</summary>
     public required string DisplayName { get; init; }
+
+    /// <summary>What a number counts.</summary>
+    public FormUnit Unit { get; init; }
 
     /// <summary>The CLR type the editor produces.</summary>
     public required Type ValueType { get; init; }

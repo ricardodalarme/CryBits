@@ -287,7 +287,10 @@ internal static class RecordFields
                 effective == typeof(int) ? DefinitionFieldKind.Integer : DefinitionFieldKind.LongInteger,
                 effective,
                 help
-            );
+            ) with
+            {
+                Unit = form?.Unit ?? FormUnit.None,
+            };
             if (form is not null && (form.Min != long.MinValue || form.Max != long.MaxValue))
             {
                 spec = spec with
@@ -581,6 +584,7 @@ internal static class RecordFields
             Optional = nullable,
             Minimum = form is null || form.Min == long.MinValue ? null : (int)form.Min,
             Maximum = form is null || form.Max == long.MaxValue ? null : (int)form.Max,
+            Unit = form?.Unit ?? FormUnit.None,
         };
 
         if (effective == typeof(LocalizationKey))

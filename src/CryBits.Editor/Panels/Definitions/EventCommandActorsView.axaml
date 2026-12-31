@@ -27,6 +27,7 @@
       Minimum="1"
       Maximum="32"
       AutomationProperties.Name="Walk tiles"
+      Counts="Tiles"
       IsVisible="{Binding HasTiles}"
       Value="{Binding Tiles, Mode=TwoWay}"
     />

@@ -12,6 +12,7 @@
       <nox:FormRow Label="Tile width">
         <controls:WholeNumberField
           AutomationProperties.Name="Tile width"
+          Counts="Pixels"
           Minimum="1"
           Maximum="4096"
           ShowButtonSpinner="False"
@@ -21,6 +22,7 @@
       <nox:FormRow Label="Tile height">
         <controls:WholeNumberField
           AutomationProperties.Name="Tile height"
+          Counts="Pixels"
           Minimum="1"
           Maximum="4096"
           ShowButtonSpinner="False"

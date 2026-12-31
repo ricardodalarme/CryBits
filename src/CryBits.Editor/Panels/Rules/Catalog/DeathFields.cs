@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
 
 namespace CryBits.Editor.Panels.Rules.Catalog;
@@ -10,11 +11,11 @@ internal static class DeathFields
                     "Experience lost",
                     d => d.ExperiencePercent,
                     (d, v) => d with { ExperiencePercent = v },
-                    "%",
+                    FormUnit.Percent,
                     "Of the level"
                 )
                 .Range(0, 100),
-            Number("Respawn after", d => d.RespawnSeconds, (d, v) => d with { RespawnSeconds = v }, "s")
+            Number("Respawn after", d => d.RespawnSeconds, (d, v) => d with { RespawnSeconds = v }, FormUnit.Seconds)
                 .Range(0, DeathRules.MaxRespawnSeconds),
             Number(
                     "Nothing lost below level",
@@ -29,7 +30,7 @@ internal static class DeathFields
         string label,
         Func<DeathRules, int> read,
         Func<DeathRules, int, DeathRules> write,
-        string unit = "",
+        FormUnit unit = FormUnit.None,
         string hint = ""
     ) => new(new(label, r => read(r.Death), (r, v) => r with { Death = write(r.Death, v) }, unit, hint));
 }

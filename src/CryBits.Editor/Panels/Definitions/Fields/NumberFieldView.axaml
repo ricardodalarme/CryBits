@@ -14,6 +14,7 @@
     AutomationProperties.Name="{Binding Name}"
     Minimum="{Binding Minimum}"
     Maximum="{Binding Maximum}"
+    Counts="{Binding Unit}"
     Value="{Binding Value}"
   />
 </UserControl>

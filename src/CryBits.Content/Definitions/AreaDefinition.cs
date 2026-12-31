@@ -62,43 +62,62 @@ public sealed record AreaDefinition : Definition<AreaDefinition>
     public AreaShape Shape { get; init; } = AreaShape.Circle;
 
     /// <summary>Circle radius in tiles.</summary>
-    [Form("Radius (tiles)", "Radius of a circle area, in tiles.", Group = "Shape", Min = 1, Max = MaxTiles, Start = 1)]
+    [Form(
+        "Radius",
+        "Radius of a circle area, in tiles.",
+        Group = "Shape",
+        Min = 1,
+        Max = MaxTiles,
+        Start = 1,
+        Unit = FormUnit.Tiles
+    )]
     public int RadiusTiles { get; init; } = 1;
 
     /// <summary>Line and cone length in tiles.</summary>
     [Form(
-        "Length (tiles)",
+        "Length",
         "How far a line or cone reaches ahead of its anchor, in tiles.",
         Group = "Shape",
         Min = 1,
         Max = MaxTiles,
-        Start = 1
+        Start = 1,
+        Unit = FormUnit.Tiles
     )]
     public int LengthTiles { get; init; } = 1;
 
     /// <summary>Line and rectangle width in tiles.</summary>
     [Form(
-        "Width (tiles)",
+        "Width",
         "Width of a line or rectangle, in tiles.",
         Group = "Shape",
         Min = 1,
         Max = MaxTiles,
-        Start = 1
+        Start = 1,
+        Unit = FormUnit.Tiles
     )]
     public int WidthTiles { get; init; } = 1;
 
     /// <summary>Rectangle height in tiles.</summary>
-    [Form("Height (tiles)", "Height of a rectangle, in tiles.", Group = "Shape", Min = 1, Max = MaxTiles, Start = 1)]
+    [Form(
+        "Height",
+        "Height of a rectangle, in tiles.",
+        Group = "Shape",
+        Min = 1,
+        Max = MaxTiles,
+        Start = 1,
+        Unit = FormUnit.Tiles
+    )]
     public int HeightTiles { get; init; } = 1;
 
     /// <summary>Ticks of warning before the first pulse.</summary>
     [Form(
-        "Warning (ticks)",
-        "Ticks before the first pulse; the ground shows a warning meanwhile. (30 ticks = 1 second).",
+        "Warning",
+        "Time before the first pulse; the ground shows a warning meanwhile.",
         Group = "Timing",
         Min = 0,
         Max = MaxTicks,
-        Start = 30
+        Start = 30,
+        Unit = FormUnit.Ticks
     )]
     public int WarningTicks { get; init; } = 30;
 
@@ -115,34 +134,37 @@ public sealed record AreaDefinition : Definition<AreaDefinition>
 
     /// <summary>Ticks between pulses.</summary>
     [Form(
-        "Pulse interval (ticks)",
-        "Ticks between pulses (30 ticks = 1 second). Needed when there is more than one pulse.",
+        "Pulse interval",
+        "Time between pulses. Needed when there is more than one pulse.",
         Group = "Timing",
         Min = 0,
         Max = MaxTicks,
-        Start = 30
+        Start = 30,
+        Unit = FormUnit.Ticks
     )]
     public int PulseIntervalTicks { get; init; } = 30;
 
     /// <summary>Tiles added to every size after each pulse.</summary>
     [Form(
-        "Grow per pulse (tiles)",
+        "Grow per pulse",
         "Tiles added to the size after each pulse. Zero keeps the size.",
         Group = "Movement",
         Min = 0,
         Max = MaxTiles,
-        Start = 0
+        Start = 0,
+        Unit = FormUnit.Tiles
     )]
     public int GrowPerPulseTiles { get; init; }
 
     /// <summary>Tiles the area moves along its facing after each pulse.</summary>
     [Form(
-        "Move per pulse (tiles)",
+        "Move per pulse",
         "Tiles the area moves along its facing after each pulse. Zero stays put.",
         Group = "Movement",
         Min = 0,
         Max = MaxTiles,
-        Start = 0
+        Start = 0,
+        Unit = FormUnit.Tiles
     )]
     public int MovePerPulseTiles { get; init; }
 

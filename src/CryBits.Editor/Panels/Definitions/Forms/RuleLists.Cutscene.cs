@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using CryBits.Content.Assets;
+using CryBits.Content.Definitions;
 using CryBits.Content.Definitions.Cutscenes;
 using CryBits.Content.Definitions.Npcs;
 using CryBits.Content.Localization;
@@ -17,7 +18,7 @@ internal static partial class RuleLists
             Name = "Steps",
             DisplayName = "Steps",
             Category = "Time line",
-            Description = "What happens and when. Times are in ticks: 30 are one second.",
+            Description = "What happens and when.",
             ValueType = typeof(ImmutableArray<CutsceneStepRow>),
             Kind = DefinitionFieldKind.List,
             ListRowType = typeof(CutsceneStepRow),
@@ -54,13 +55,15 @@ internal static partial class RuleLists
             Enum<CutsceneStepKind>("Kind", "Step", null),
             // Before the texts: taking up the authored step brings its text keys.
             Carried("Original", typeof(CutsceneStep)),
-            Number("At", "Starts at (30 = 1 s)", typeof(int), static _ => true) with
+            Number("At", "Starts at", typeof(int), static _ => true) with
             {
+                Unit = FormUnit.Ticks,
                 Minimum = 0,
                 Maximum = CutsceneDefinition.MaxTicks,
             },
             Number("Duration", "Lasts", typeof(int), static _ => true) with
             {
+                Unit = FormUnit.Ticks,
                 Minimum = 0,
                 Maximum = CutsceneDefinition.MaxTicks,
                 DefaultValue = 30,
@@ -102,8 +105,9 @@ internal static partial class RuleLists
             {
                 DefaultValue = 100,
             },
-            Number("Pixels", "Shake (pixels)", typeof(int), When(CutsceneStepKind.Shake)) with
+            Number("Pixels", "Shake", typeof(int), When(CutsceneStepKind.Shake)) with
             {
+                Unit = FormUnit.Pixels,
                 DefaultValue = 3,
             },
             Words("Heading", "Title", CutsceneStepKind.Title),
@@ -130,6 +134,7 @@ internal static partial class RuleLists
             },
             Number("Fade", "Fades for", typeof(int), When(CutsceneStepKind.Picture)) with
             {
+                Unit = FormUnit.Ticks,
                 Minimum = 0,
             },
             File("Music", "Music", AssetKind.Music, CutsceneStepKind.Music),

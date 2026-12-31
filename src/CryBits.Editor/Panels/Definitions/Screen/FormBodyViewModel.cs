@@ -218,6 +218,7 @@ internal sealed class FormBodyViewModel : ViewModelBase, IDisposable
             CanClear = field.CanClear,
             Minimum = Limit(range?.Minimum),
             Maximum = Limit(range?.Maximum),
+            Unit = field.Unit,
             IsAsset = field.IsAsset,
             ColorAlpha = field.ColorAlpha,
             Read = () => _form.Record is null ? null : _form.Field(name).Getter(_form.Record),

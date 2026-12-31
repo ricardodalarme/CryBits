@@ -131,14 +131,15 @@ public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
     public AssetId? Sound { get; init; }
 
     /// <summary>How long after the start the sound plays.</summary>
-    [DisplayName("Sound delay (ms)")]
-    [Description("How long after the effect starts the sound plays, in thousandths of a second.")]
+    [DisplayName("Sound delay")]
+    [Description("How long after the effect starts the sound plays.")]
     [Form(
-        "Sound delay (ms)",
+        "Sound delay",
         "How long after the effect starts the sound plays.",
         Group = "Sound",
         Min = 0,
-        Max = 10000
+        Max = 10000,
+        Unit = FormUnit.Milliseconds
     )]
     public int SoundDelayMs { get; init; }
 
@@ -176,8 +177,9 @@ public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
     /// picture stops, never the game.
     /// </summary>
     [Form(
-        "Hit stop (ms)",
+        "Hit stop",
         "The two characters freeze this long when it hits. Only the picture stops.",
+        Unit = FormUnit.Milliseconds,
         Group = "Hit",
         Min = 0,
         Max = 100
@@ -186,8 +188,9 @@ public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
 
     /// <summary>How far the character it happens to is knocked in the picture, in art pixels.</summary>
     [Form(
-        "Push (pixels)",
+        "Push",
         "How far the character hit is knocked back in the picture.",
+        Unit = FormUnit.Pixels,
         Group = "Hit",
         Min = 0,
         Max = 8
@@ -196,8 +199,9 @@ public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
 
     /// <summary>How long the character it happens to flashes white, in milliseconds.</summary>
     [Form(
-        "Character flashes (ms)",
+        "Character flashes",
         "The character it happens to flashes white this long.",
+        Unit = FormUnit.Milliseconds,
         Group = "Hit",
         Min = 0,
         Max = 500
@@ -217,8 +221,9 @@ public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
 
     /// <summary>How far the light of the effect reaches, in tiles; zero for none. It shows in the dark.</summary>
     [Form(
-        "Light radius (tiles, 0 none)",
+        "Light radius (0 none)",
         "A light around the character. It can only be seen in the dark.",
+        Unit = FormUnit.Tiles,
         Group = "Light",
         Min = 0,
         Max = 16
@@ -231,8 +236,9 @@ public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
 
     /// <summary>How long after the start the light comes on, in milliseconds.</summary>
     [Form(
-        "Light starts (ms)",
+        "Light starts",
         "How long after the effect starts the light comes on.",
+        Unit = FormUnit.Milliseconds,
         Group = "Light",
         Min = 0,
         Max = 10000
@@ -241,8 +247,9 @@ public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
 
     /// <summary>How long the light stays, in milliseconds.</summary>
     [Form(
-        "Light lasts (ms)",
+        "Light lasts",
         "How long the light stays before it starts to fade. It always fades in and out, so it cannot blink.",
+        Unit = FormUnit.Milliseconds,
         Group = "Light",
         Min = 0,
         Max = 10000
@@ -255,8 +262,9 @@ public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
 
     /// <summary>How far the screen of the player it happens to shakes, in art pixels; zero for none.</summary>
     [Form(
-        "Screen shake (pixels, 0 none)",
+        "Screen shake (0 none)",
         "Shakes the screen of the player the effect happens to. Players can switch it off.",
+        Unit = FormUnit.Pixels,
         Group = "Screen",
         Min = 0,
         Max = 8
@@ -264,7 +272,14 @@ public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
     public int ShakePixels { get; init; }
 
     /// <summary>How long the shake takes to die down, in milliseconds.</summary>
-    [Form("Shake lasts (ms)", "How long the shake takes to die down.", Group = "Screen", Min = 50, Max = 1000)]
+    [Form(
+        "Shake lasts",
+        "How long the shake takes to die down.",
+        Unit = FormUnit.Milliseconds,
+        Group = "Screen",
+        Min = 50,
+        Max = 1000
+    )]
     public int ShakeMs { get; init; } = 200;
 
     /// <summary>How strongly the screen of the player it happens to flashes, in percent; zero for none.</summary>
@@ -282,7 +297,14 @@ public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
     public LookTint FlashColor { get; init; } = LookTint.White;
 
     /// <summary>How long the flash takes to fade, in milliseconds.</summary>
-    [Form("Flash lasts (ms)", "How long the flash takes to fade.", Group = "Screen", Min = 80, Max = 1000)]
+    [Form(
+        "Flash lasts",
+        "How long the flash takes to fade.",
+        Unit = FormUnit.Milliseconds,
+        Group = "Screen",
+        Min = 80,
+        Max = 1000
+    )]
     public int FlashMs { get; init; } = 200;
 
     /// <summary>How long the whole effect is on screen, in milliseconds.</summary>
@@ -362,11 +384,11 @@ public sealed record VisualEffectParticles
     public int OffsetY { get; init; }
 
     /// <summary>How long after the effect starts, in milliseconds.</summary>
-    [Form("Start (ms)", Min = 0, Max = 10000, Start = 0)]
+    [Form("Start", Unit = FormUnit.Milliseconds, Min = 0, Max = 10000, Start = 0)]
     public int StartMs { get; init; }
 
     /// <summary>How long new pieces keep appearing; zero makes them all at once.</summary>
-    [Form("Keeps coming (ms)", Min = 0, Max = 5000, Start = 0)]
+    [Form("Keeps coming", Unit = FormUnit.Milliseconds, Min = 0, Max = 5000, Start = 0)]
     public int EmitMs { get; init; }
 
     /// <summary>How many pieces there are.</summary>
@@ -374,7 +396,7 @@ public sealed record VisualEffectParticles
     public int Count { get; init; } = 20;
 
     /// <summary>How long each piece lives, in milliseconds.</summary>
-    [Form("Each lives (ms)", Min = 50, Max = 5000, Start = 600)]
+    [Form("Each lives", Unit = FormUnit.Milliseconds, Min = 50, Max = 5000, Start = 600)]
     public int LifeMs { get; init; } = 600;
 
     /// <summary>How far from the start point a piece may appear, in art pixels.</summary>
@@ -467,15 +489,15 @@ public sealed record VisualEffectPicture
     public int Rows { get; init; } = 1;
 
     /// <summary>How long each frame shows, in milliseconds.</summary>
-    [Form("Each frame (ms)", Min = 16, Max = 1000, Start = 80)]
+    [Form("Each frame", Unit = FormUnit.Milliseconds, Min = 16, Max = 1000, Start = 80)]
     public int FrameMs { get; init; } = 80;
 
     /// <summary>How long after the effect starts, in milliseconds.</summary>
-    [Form("Start (ms)", Min = 0, Max = 10000, Start = 0)]
+    [Form("Start", Unit = FormUnit.Milliseconds, Min = 0, Max = 10000, Start = 0)]
     public int StartMs { get; init; }
 
     /// <summary>How long it stays, repeating the frames; zero plays the frames once.</summary>
-    [Form("Stays (ms, 0 plays once)", Min = 0, Max = 10000, Start = 0)]
+    [Form("Stays (0 plays once)", Unit = FormUnit.Milliseconds, Min = 0, Max = 10000, Start = 0)]
     public int DurationMs { get; init; }
 
     /// <summary>

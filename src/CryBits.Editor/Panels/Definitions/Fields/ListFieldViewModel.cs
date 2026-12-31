@@ -347,6 +347,7 @@ internal sealed partial class ListFieldViewModel : FieldViewModel
             CanClear = description.CanClear,
             Minimum = description.Minimum is { } minimum ? (decimal)Math.Clamp(minimum, -1e28, 1e28) : null,
             Maximum = description.Maximum is { } maximum ? (decimal)Math.Clamp(maximum, -1e28, 1e28) : null,
+            Unit = description.Unit,
             IsAsset = description.IsAsset,
             ColorAlpha = description.ColorAlpha,
             Read = () =>

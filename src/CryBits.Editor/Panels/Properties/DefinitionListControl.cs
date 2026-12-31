@@ -228,7 +228,11 @@ public sealed class DefinitionListControl : UserControl
 
         if (column.ValueType == typeof(int) || column.ValueType == typeof(long))
         {
-            var numeric = new WholeNumberField { HorizontalAlignment = HorizontalAlignment.Stretch };
+            var numeric = new WholeNumberField
+            {
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                Counts = column.Unit,
+            };
             if (column.ValueType == typeof(long))
             {
                 numeric.Minimum = long.MinValue;

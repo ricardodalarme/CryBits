@@ -4,6 +4,7 @@ using CryBits.Content.Definitions.Events;
 using CryBits.Content.Definitions.Npcs;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Core.Time;
 using CryBits.Editor.Panels.Definitions.Forms;
 
 namespace CryBits.Editor.Panels.Definitions;
@@ -41,7 +42,9 @@ public sealed partial class EventEditorForm
                             : "a missing event"
                     ),
                 BreakCommand => "Stop repeating",
-                WaitCommand wait => FormattableString.Invariant($"Wait {wait.Ticks} ticks"),
+                WaitCommand wait => FormattableString.Invariant(
+                    $"Wait {wait.Ticks / (double)TickRate.DefaultHertz:0.###} s"
+                ),
                 NoticeCommand notice => $"Notice \"{Read(notice.Text)}\"",
                 SoundCommand played => "Play "
                     + (_sounds.IndexOf(played.Sound) is var at && at >= 0 ? SoundChoices[at] : "a missing sound"),

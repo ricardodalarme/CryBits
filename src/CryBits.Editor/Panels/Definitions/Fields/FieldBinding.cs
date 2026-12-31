@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Editor.Panels.Properties;
 
 namespace CryBits.Editor.Panels.Definitions.Fields;
@@ -30,6 +31,9 @@ internal sealed record FieldBinding
     public decimal? Minimum { get; init; }
 
     public decimal? Maximum { get; init; }
+
+    /// <summary>What a number counts.</summary>
+    public FormUnit Unit { get; init; }
 
     public bool CanClear { get; init; } = true;
 

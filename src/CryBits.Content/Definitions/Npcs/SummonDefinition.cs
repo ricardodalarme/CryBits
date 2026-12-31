@@ -45,12 +45,13 @@ public sealed record SummonDefinition : Definition<SummonDefinition>
 
     /// <summary>How long the summon stays before it disappears, in ticks.</summary>
     [Form(
-        "Duration (ticks)",
-        "How long the summon stays before it disappears (30 ticks = 1 second).",
+        "Duration",
+        "How long the summon stays before it disappears.",
         Group = "Limits",
         Min = 1,
         Max = MaxDurationTicks,
-        Start = 600
+        Start = 600,
+        Unit = FormUnit.Ticks
     )]
     public int DurationTicks { get; init; } = 600;
 

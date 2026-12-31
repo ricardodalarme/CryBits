@@ -14,10 +14,11 @@
   </UserControl.Styles>
   <nox:Pane Header="Try a hit" Classes="form">
     <StackPanel Spacing="6">
-      <nox:FormRow Label="Resistance (‰)">
+      <nox:FormRow Label="Resistance">
         <controls:WholeNumberField
           MinWidth="0"
           AutomationProperties.Name="Test resistance"
+          Counts="PerMille"
           Value="{Binding Hit.Resistance, Mode=TwoWay}"
         />
       </nox:FormRow>

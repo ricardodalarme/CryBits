@@ -41,11 +41,7 @@
                   <ScaleTransform ScaleX="{Binding Flip}" />
                 </Image.RenderTransform>
               </Image>
-              <TextBlock
-                Classes="caption"
-                HorizontalAlignment="Center"
-                Text="{Binding Milliseconds, StringFormat='{}{0} ms'}"
-              />
+              <TextBlock Classes="caption" HorizontalAlignment="Center" Text="{Binding Time}" />
               <TextBlock
                 Classes="caption"
                 HorizontalAlignment="Center"

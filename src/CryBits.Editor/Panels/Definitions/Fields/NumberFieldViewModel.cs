@@ -1,4 +1,5 @@
 using System.Globalization;
+using CryBits.Content.Definitions;
 
 namespace CryBits.Editor.Panels.Definitions.Fields;
 
@@ -21,6 +22,8 @@ internal sealed class NumberFieldViewModel : FieldViewModel
         );
         CommitCommand = new RelayCommand(Flush);
     }
+
+    public FormUnit Unit => Binding.Unit;
 
     public decimal Minimum { get; }
 

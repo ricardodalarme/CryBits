@@ -38,19 +38,29 @@ public sealed record WeaponProfile
     public WeaponShape Shape { get; init; }
 
     /// <summary>How far the swing or the shot reaches, in tiles.</summary>
-    [Form("Reach (tiles)", "How far the swing or the shot reaches.", Min = 1)]
+    [Form("Reach", "How far the swing or the shot reaches.", Min = 1, Unit = FormUnit.Tiles)]
     public int RangeTiles { get; init; } = 1;
 
     /// <summary>Ticks from the swing starting until the blow lands; zero uses the game's rule.</summary>
-    [Form("Wind-up (ticks)", "Ticks before the blow lands. 30 ticks are one second. Zero uses the game rule.", Min = 0)]
+    [Form("Wind-up", "Time before the blow lands. Zero uses the game rule.", Min = 0, Unit = FormUnit.Ticks)]
     public int WindUpTicks { get; init; }
 
     /// <summary>Ticks the hit phase lasts, with the blow landing on its first tick; zero uses the game's rule.</summary>
-    [Form("Hit (ticks)", "Ticks the hit lasts; the blow lands on the first. Zero uses the game rule.", Min = 0)]
+    [Form(
+        "Hit",
+        "How long the hit lasts; the blow lands at its start. Zero uses the game rule.",
+        Min = 0,
+        Unit = FormUnit.Ticks
+    )]
     public int HitTicks { get; init; }
 
     /// <summary>Ticks after the hit before another attack may start; zero uses the game's rule.</summary>
-    [Form("Recovery (ticks)", "Ticks after the hit before another attack. Zero uses the game rule.", Min = 0)]
+    [Form(
+        "Recovery",
+        "Time after the hit before another attack. Zero uses the game rule.",
+        Min = 0,
+        Unit = FormUnit.Ticks
+    )]
     public int RecoveryTicks { get; init; }
 
     /// <summary>The most characters one swing may hit; zero means no limit.</summary>
@@ -62,7 +72,7 @@ public sealed record WeaponProfile
     public int DamagePercent { get; init; } = 100;
 
     /// <summary>How far a shot travels each tick, in world units; only for a projectile.</summary>
-    [Form("Shot speed", "World units a shot travels each tick (1024 is one tile). Only for Projectile.", Min = 0)]
+    [Form("Shot speed", "How fast a shot travels. Only for Projectile.", Min = 0, Unit = FormUnit.Speed)]
     public int ProjectileSpeed { get; init; }
 
     /// <summary>The picture of the shot.</summary>

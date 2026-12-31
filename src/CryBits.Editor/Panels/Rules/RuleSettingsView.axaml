@@ -10,7 +10,7 @@
 >
   <UserControl.DataTemplates>
     <DataTemplate x:DataType="rules:NumberRuleField">
-      <Grid ColumnDefinitions="*,120,64" ColumnSpacing="6" Margin="0,2">
+      <Grid ColumnDefinitions="*,188" ColumnSpacing="6" Margin="0,2">
         <StackPanel VerticalAlignment="Center">
           <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
           <TextBlock
@@ -27,13 +27,8 @@
           AutomationProperties.Name="{Binding Label}"
           Minimum="{Binding Minimum}"
           Maximum="{Binding Maximum}"
+          Counts="{Binding Unit}"
           Value="{Binding Value, Mode=TwoWay}"
-        />
-        <TextBlock
-          Grid.Column="2"
-          Classes="caption"
-          VerticalAlignment="Center"
-          Text="{Binding Unit}"
         />
       </Grid>
     </DataTemplate>
@@ -46,7 +41,7 @@
       />
     </DataTemplate>
     <DataTemplate x:DataType="rules:ChoiceRuleField">
-      <Grid ColumnDefinitions="*,120,64" ColumnSpacing="6" Margin="0,2">
+      <Grid ColumnDefinitions="*,188" ColumnSpacing="6" Margin="0,2">
         <TextBlock VerticalAlignment="Center" Text="{Binding Label}" />
         <ComboBox
           Grid.Column="1"

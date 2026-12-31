@@ -31,17 +31,20 @@ public sealed record WeatherDefinition : Definition<WeatherDefinition>
     /// <summary>The width of a flat particle in art pixels.</summary>
     [Description("How wide one drop is, in art pixels.")]
     [Range(1, 16)]
+    [Form(Unit = FormUnit.Pixels)]
     public int Width { get; init; } = 1;
 
     /// <summary>The height of a flat particle in art pixels.</summary>
     [Description("How long one drop is, in art pixels.")]
     [Range(1, 32)]
+    [Form(Unit = FormUnit.Pixels)]
     public int Length { get; init; } = 1;
 
     /// <summary>The fall speed in art pixels per second; negative rises.</summary>
     [DisplayName("Fall speed")]
     [Description("Art pixels per second downwards. Negative values rise.")]
     [Range(-1000, 1000)]
+    [Form(Unit = FormUnit.PixelsPerSecond)]
     public int FallSpeed { get; init; }
 
     /// <summary>The sideways speed in art pixels per second.</summary>

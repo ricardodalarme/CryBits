@@ -43,11 +43,12 @@
         />
       </StackPanel>
       <StackPanel Spacing="3" IsVisible="{Binding Objects.ShowsSeconds}">
-        <TextBlock Text="Seconds before it reappears" Classes="caption" />
+        <TextBlock Text="Time before it reappears" Classes="caption" />
         <controls:WholeNumberField
           Minimum="1"
           Maximum="86400"
           AutomationProperties.Name="Object seconds"
+          Counts="Seconds"
           Value="{Binding Objects.Seconds, Mode=TwoWay}"
         />
       </StackPanel>

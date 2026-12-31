@@ -82,6 +82,7 @@ public sealed record VitalDefinition : Definition<VitalDefinition>
     public int DecayAmount { get; init; }
 
     /// <summary>The number of ticks between decay passes, or zero for no decay.</summary>
+    [Form(Unit = FormUnit.Ticks)]
     public int DecayIntervalTicks { get; init; }
 
     /// <summary>The order the vital appears in lists and bars.</summary>

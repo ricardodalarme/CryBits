@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
 using static CryBits.Editor.Panels.Rules.Catalog.RuleInputs;
 
@@ -23,7 +24,7 @@ internal static class ChatFields
             string label,
             Func<ChatChannelRules, int> get,
             Func<ChatChannelRules, int, ChatChannelRules> set,
-            string unit = "",
+            FormUnit unit = FormUnit.None,
             string hint = ""
         ) =>
             new(
@@ -38,7 +39,13 @@ internal static class ChatFields
             Spec("color", c => ColorRuleField.Pack(c.Color), (c, v) => c with { Color = ColorRuleField.Unpack(v) })
         );
         yield return new NumberRuleField(
-            Spec("seconds between lines", c => c.WaitSeconds, (c, v) => c with { WaitSeconds = v }, "s", "0 is off")
+            Spec(
+                "seconds between lines",
+                c => c.WaitSeconds,
+                (c, v) => c with { WaitSeconds = v },
+                FormUnit.Seconds,
+                "0 is off"
+            )
         ).Range(0, ChatChannelRules.MaxWaitSeconds);
         yield return new FlagRuleField(
             Spec(

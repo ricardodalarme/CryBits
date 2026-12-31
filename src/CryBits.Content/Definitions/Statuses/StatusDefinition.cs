@@ -282,10 +282,11 @@ public sealed partial record StatusDefinition : Definition<StatusDefinition>
 
     /// <summary>Default duration in simulation ticks; zero means until explicitly removed.</summary>
     [Form(
-        "Duration (ticks)",
-        "Default duration in ticks (20 ticks = 1 second). Zero means permanent until removed.",
+        "Duration",
+        "How long it lasts by default. Zero means permanent until removed.",
         Group = "Timing & Stacking",
-        Min = 0
+        Min = 0,
+        Unit = FormUnit.Ticks
     )]
     public int DurationTicks { get; init; } = 100;
 
@@ -321,10 +322,11 @@ public sealed partial record StatusDefinition : Definition<StatusDefinition>
 
     /// <summary>Maximum duration in ticks when <see cref="Stacking"/> is <see cref="StatusStackRule.Extend"/>; 0 = unlimited.</summary>
     [Form(
-        "Max duration (ticks)",
-        "Cap in ticks when stacking is set to Extend (0 = unlimited).",
+        "Max duration",
+        "Cap when stacking is set to Extend (0 = unlimited).",
         Group = "Timing & Stacking",
-        Min = 0
+        Min = 0,
+        Unit = FormUnit.Ticks
     )]
     public int MaxDurationTicks { get; init; }
 
@@ -348,10 +350,11 @@ public sealed partial record StatusDefinition : Definition<StatusDefinition>
 
     /// <summary>Interval in ticks between periodic damage/heal pulses; 0 disables pulses.</summary>
     [Form(
-        "Pulse interval (ticks)",
-        "How often periodic damage or healing triggers (20 ticks = 1 second). 0 disables.",
+        "Pulse interval",
+        "How often periodic damage or healing triggers. 0 disables.",
         Group = "Periodic",
-        Min = 0
+        Min = 0,
+        Unit = FormUnit.Ticks
     )]
     public int PeriodicIntervalTicks { get; init; }
 

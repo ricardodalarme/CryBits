@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
 
 namespace CryBits.Editor.Panels.Rules.Catalog;
@@ -22,5 +23,5 @@ internal static class MovementFields
         string label,
         Func<MovementRules, int> read,
         Func<MovementRules, int, MovementRules> write
-    ) => new(new(label, r => read(r.Movement), (r, v) => r with { Movement = write(r.Movement, v) }, "units/tick"));
+    ) => new(new(label, r => read(r.Movement), (r, v) => r with { Movement = write(r.Movement, v) }, FormUnit.Speed));
 }

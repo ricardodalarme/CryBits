@@ -135,10 +135,11 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
 
     /// <summary>How far from where it appeared the NPC gives up a fight; zero never does.</summary>
     [Form(
-        "Gives up after (tiles)",
+        "Gives up after",
         "Led this far from where it appeared, it walks back and heals. Zero never does.",
         Group = "Behavior",
-        Min = 0
+        Min = 0,
+        Unit = FormUnit.Tiles
     )]
     public int LeashTiles { get; init; }
 
@@ -159,11 +160,17 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
     public required Vitals Vitals { get; init; }
 
     /// <summary>The distance in tiles at which the NPC notices a character.</summary>
-    [Form("Aggro range (tiles)", "The distance at which the NPC notices a character.", Group = "Behavior", Min = 0)]
+    [Form(
+        "Aggro range",
+        "The distance at which the NPC notices a character.",
+        Group = "Behavior",
+        Min = 0,
+        Unit = FormUnit.Tiles
+    )]
     public required int AggroRangeTiles { get; init; }
 
     /// <summary>The movement speed in world units per tick.</summary>
-    [Form("Movement speed", "The movement speed in world units per tick.", Group = "Behavior", Min = 1)]
+    [Form("Movement speed", "How fast it walks.", Group = "Behavior", Min = 1, Unit = FormUnit.Speed)]
     public required int MovementSpeed { get; init; }
 
     /// <summary>The experience granted to a character that defeats the NPC. Zero grants none.</summary>
@@ -255,7 +262,13 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
     public int Level { get; init; } = 1;
 
     /// <summary>The delay in seconds before a defeated NPC respawns.</summary>
-    [Form("Respawn seconds", "The delay before a defeated NPC appears again.", Group = "Behavior", Min = 0)]
+    [Form(
+        "Respawn after",
+        "The delay before a defeated NPC appears again.",
+        Group = "Behavior",
+        Min = 0,
+        Unit = FormUnit.Seconds
+    )]
     public required int RespawnSeconds { get; init; }
 
     /// <summary>When the NPC is in the world. It needs a clock in the rules.</summary>

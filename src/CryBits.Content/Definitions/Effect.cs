@@ -48,6 +48,7 @@ public abstract record Effect
     public EffectTarget Target { get; init; } = EffectTarget.Target;
 
     /// <summary>Radius in tiles when <see cref="Target"/> is an area target.</summary>
+    [Form("Area radius", Unit = FormUnit.Tiles)]
     public int AreaRadiusTiles { get; init; }
 
     /// <summary>Deterministic seeded percentage chance (0..100) that this effect triggers. Defaults to 100.</summary>
@@ -66,12 +67,14 @@ public abstract record Effect
     } = [];
 
     /// <summary>Optional delay in simulation ticks before this effect first triggers (0 = immediate).</summary>
+    [Form("Delay", Unit = FormUnit.Ticks)]
     public int DelayTicks { get; init; }
 
     /// <summary>Optional number of additional times this effect repeats after the first pulse (0 = once).</summary>
     public int RepeatCount { get; init; }
 
     /// <summary>Simulation ticks between repeats when <see cref="RepeatCount"/> is positive.</summary>
+    [Form("Repeat every", Unit = FormUnit.Ticks)]
     public int RepeatIntervalTicks { get; init; }
 
     /// <summary>Whether an event credits its player as the source of this effect.</summary>

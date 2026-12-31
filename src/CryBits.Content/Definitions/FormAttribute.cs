@@ -24,6 +24,9 @@ public sealed class FormAttribute(string label = "", string help = "") : Attribu
     /// <summary>The highest number accepted.</summary>
     public long Max { get; set; } = long.MaxValue;
 
+    /// <summary>What a number counts, so the editor can show it in the unit a person thinks in.</summary>
+    public FormUnit Unit { get; set; }
+
     /// <summary>The value a new list row starts with, when the record has no default of its own.</summary>
     public object? Start { get; set; }
 

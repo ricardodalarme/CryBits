@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
 
 namespace CryBits.Editor.Panels.Rules;
@@ -7,7 +8,7 @@ internal sealed record RuleSpec(
     string Label,
     Func<GameRules, int> Read,
     Func<GameRules, int, GameRules> Write,
-    string Unit = "",
+    FormUnit Unit = FormUnit.None,
     string Hint = ""
 );
 
@@ -38,8 +39,8 @@ public abstract class RuleField : ViewModelBase
     /// <summary>What the number means.</summary>
     public string Label => _spec.Label;
 
-    /// <summary>What the number counts, such as ticks.</summary>
-    public string Unit => _spec.Unit;
+    /// <summary>What the number counts.</summary>
+    public FormUnit Unit => _spec.Unit;
 
     /// <summary>What a special value does.</summary>
     public string Hint => _spec.Hint;

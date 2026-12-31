@@ -931,6 +931,8 @@ public sealed class EditorAgent
         control switch
         {
             TextBox box => box.Text,
+            // What is shown, which for a number with a unit is not what is stored.
+            WholeNumberField { Unit: { } unit } number => number.Text + " " + unit,
             NumericUpDown number => number.Value?.ToString(CultureInfo.InvariantCulture) ?? number.Text,
             ComboBox combo => DataLabel(combo.SelectedItem) is { Length: > 0 } chosen ? chosen : combo.Text,
             ListBox list => DataLabel(list.SelectedItem),

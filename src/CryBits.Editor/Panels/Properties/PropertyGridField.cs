@@ -1,3 +1,5 @@
+using CryBits.Content.Definitions;
+
 namespace CryBits.Editor.Panels.Properties;
 
 /// <summary>
@@ -21,6 +23,9 @@ public sealed record PropertyGridField
 
     /// <summary>The tooltip that explains the row.</summary>
     public string Description { get; init; } = string.Empty;
+
+    /// <summary>What a number counts.</summary>
+    public FormUnit Unit { get; init; }
 
     /// <summary>The value type the grid edits.</summary>
     public required Type ValueType { get; init; }
