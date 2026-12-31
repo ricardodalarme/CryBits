@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using CryBits.Editor.Panels.Definitions;
 
@@ -36,7 +37,8 @@ internal static class DefinitionScreen
     public static void Press(Visual root, string name)
     {
         var button = Named<Button>(root, name);
-        button.Command!.Execute(button.CommandParameter);
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        button.Command?.Execute(button.CommandParameter);
         AvaloniaTestHost.Pump();
     }
 
