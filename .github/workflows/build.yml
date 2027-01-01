@@ -33,7 +33,7 @@ jobs:
   build-test:
     name: build-test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -67,8 +67,9 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: dotnet format style CryBits.slnx --verify-no-changes --no-restore
 
+      # The tests run real servers and clients. One assembly per core starves them until their deadlines pass.
       - name: Test
-        run: dotnet test CryBits.slnx -c Debug --no-build --nologo
+        run: dotnet test CryBits.slnx -c Debug --no-build --nologo --max-parallel-test-modules 2
 
       - name: Keep the determinism hashes
         if: github.event_name != 'pull_request'
