@@ -18,6 +18,9 @@ public sealed class SheetPreviewControl : Control
     private const double Gap = 12;
     private const double LabelHeight = 20;
 
+    // The map preview showed two screen pixels per art pixel.
+    private const double PreviewZoom = 2;
+
     /// <summary>The sheets to draw, the body and what it wears.</summary>
     public static readonly StyledProperty<IReadOnlyList<PreviewLayer>?> LayersProperty = AvaloniaProperty.Register<
         SheetPreviewControl,
@@ -141,14 +144,13 @@ public sealed class SheetPreviewControl : Control
 
         var elapsed = (ulong)Elapsed(body, clip!, Tick);
         var size = body.Frames[0];
-        var zoom = Math.Max(1, Math.Floor(Box / Math.Max(size.Width, size.Height)));
+        var zoom = PreviewZoom;
         var foreground = GetValue(TextElement.ForegroundProperty) ?? Brushes.Gray;
         var (first, last) = Shown(sheet);
         for (var direction = first; direction <= last; direction++)
         {
             var (column, row) = ((direction - first) % 4, (direction - first) / 4);
             var cell = new Rect(column * (Box + Gap), row * (Box + LabelHeight + Gap), Box, Box);
-            context.FillRectangle(Brushes.DimGray, cell);
             var corner = new Point(cell.Center.X - (size.Width * zoom / 2), cell.Center.Y - (size.Height * zoom / 2));
             using (context.PushClip(cell))
             using (

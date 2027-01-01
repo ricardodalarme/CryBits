@@ -320,7 +320,7 @@ public sealed class AnimationTimeline : ViewModelBase
         SameTimeCommand.RaiseCanExecuteChanged();
         MirrorCommand.RaiseCanExecuteChanged();
         _owner.Marks.RaiseMarkStates();
-        _owner.Preview.FeedMap();
+        _owner.Preview.Refresh();
         _owner.RaiseHeading();
     }
 

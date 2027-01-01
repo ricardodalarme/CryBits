@@ -176,7 +176,7 @@ public sealed class AnimationWardrobe : ViewModelBase
                 .OfType<PreviewLayer>(),
         ];
         Report = BuildReport(entry, body, layers);
-        _owner.Preview.FeedMap();
+        _owner.Preview.Refresh();
     }
 
     internal void Clear()

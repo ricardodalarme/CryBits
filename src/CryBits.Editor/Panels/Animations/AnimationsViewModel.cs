@@ -26,7 +26,7 @@ public sealed class AnimationsViewModel : EditorModuleViewModel, IDisposable
         Marks = new AnimationMarkEditor(this);
         Anchors = new AnimationAnchorEditor(this);
         Wardrobe = new AnimationWardrobe(this);
-        Preview = new AnimationPreview(this, images);
+        Preview = new AnimationPreview(this);
         AddSheetCommand = new AsyncRelayCommand(
             () => AddSheet?.Invoke() ?? Task.CompletedTask,
             onFault: exception => Status = exception.Message
@@ -110,7 +110,6 @@ public sealed class AnimationsViewModel : EditorModuleViewModel, IDisposable
     {
         Assets = AssetCatalog.Empty;
         TileSize = 32;
-        Preview.ShowMaps(null);
         Wardrobe.Clear();
         Marks.Clear();
         ClipList.Clear();
@@ -161,7 +160,6 @@ public sealed class AnimationsViewModel : EditorModuleViewModel, IDisposable
         var previousSheet = Cutter.SelectedSheet?.Id;
         Wardrobe.ShowWearables(draft.Definitions, draft.Localization);
         Marks.ShowMarkChoices(draft);
-        Preview.ShowMaps(draft);
         Cutter.Reload(Assets.Items, previousSheet);
         Preview.Show();
         Cutter.RefreshCanCut();

@@ -4,33 +4,31 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:nox="using:Nox.Avalonia"
   xmlns:animations="using:CryBits.Editor.Panels.Animations"
+  xmlns:previews="using:CryBits.Editor.Panels.Previews"
   xmlns:rendering="using:CryBits.Editor.Rendering"
   x:DataType="animations:AnimationPreview"
 >
-  <nox:Pane Header="Preview on a map">
-    <StackPanel>
-      <Border Height="220" IsVisible="{Binding ShowOnMap}">
-        <rendering:MapCanvasControl
-          AutomationProperties.Name="Preview on a map"
-          Source="{Binding MapPreview}"
+  <nox:Pane Header="Animation preview">
+    <Border Height="220" ClipToBounds="True">
+      <Grid>
+        <previews:PreviewGroundControl
+          IsHitTestVisible="False"
+          TileSize="{Binding GroundTileSize}"
         />
-      </Border>
-      <ScrollViewer
-        Height="220"
-        HorizontalScrollBarVisibility="Auto"
-        IsVisible="{Binding !ShowOnMap}"
-      >
-        <rendering:SheetPreviewControl
-          HorizontalAlignment="Center"
-          VerticalAlignment="Center"
-          Asset="{Binding Shown}"
-          Animation="{Binding Animation}"
-          Layers="{Binding Layers}"
-          Tick="{Binding Tick}"
-          Direction="{Binding Direction}"
-          ShowPrevious="{Binding ShowPrevious}"
-        />
-      </ScrollViewer>
-    </StackPanel>
+        <ScrollViewer Height="220" HorizontalScrollBarVisibility="Auto">
+          <rendering:SheetPreviewControl
+            MinHeight="220"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Asset="{Binding Shown}"
+            Animation="{Binding Animation}"
+            Layers="{Binding Layers}"
+            Tick="{Binding Tick}"
+            Direction="{Binding Direction}"
+            ShowPrevious="{Binding ShowPrevious}"
+          />
+        </ScrollViewer>
+      </Grid>
+    </Border>
   </nox:Pane>
 </UserControl>

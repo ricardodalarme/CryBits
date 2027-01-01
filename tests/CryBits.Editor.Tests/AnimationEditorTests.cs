@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -7,11 +8,11 @@ using CryBits.Content.Pipeline.Folders;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Animations;
+using CryBits.Editor.Panels.Previews;
 using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Ui.Dialogs;
 using CryBits.Editor.Workspace;
-using CryBits.Rendering.DrawLists;
 using Microsoft.Extensions.DependencyInjection;
 using SkiaSharp;
 
@@ -439,7 +440,7 @@ public sealed class AnimationEditorTests : IDisposable
         });
 
     [Fact]
-    public Task The_character_walks_on_a_chosen_map() =>
+    public Task The_standalone_preview_advances_while_playing() =>
         AvaloniaTestHost.RunAsync(async () =>
         {
             var ct = TestContext.Current.CancellationToken;
@@ -450,32 +451,16 @@ public sealed class AnimationEditorTests : IDisposable
             var module = shell.Modules.OfType<AnimationsViewModel>().Single();
             module.Cutter.SelectedSheet = module.Cutter.Sheets.Single(sheet => sheet.Name == "knight.png");
             module.ClipList.SelectedClip = "walk";
-            module.Wardrobe.SelectedLook = module.Wardrobe.Looks[1];
             module.Preview.IsPlaying = false;
-            module.Preview.ShowOnMap = true;
-            module.Preview.SelectedMap = module.Preview.MapPicks[1];
-            var map = module.Preview.MapPreview;
-
-            Assert.NotNull(map.BuildFrame(640, 360));
-            var first = map.Character().OfType<DrawSprite>().ToArray();
+            module.Preview.Advance();
+            Assert.Equal(0, module.Preview.Tick);
             module.Preview.IsPlaying = true;
             for (var tick = 0; tick < 8; tick++)
             {
                 module.Preview.Advance();
             }
 
-            var later = map.Character().OfType<DrawSprite>().ToArray();
-
-            // Body and hair, moving down together.
-            Assert.Equal(2, first.Length);
-            Assert.True(later[0].Destination.Y > first[0].Destination.Y);
-            Assert.Equal(
-                later[0].Destination.Y - first[0].Destination.Y,
-                later[1].Destination.Y - first[1].Destination.Y
-            );
-
-            map.SelectTile(40, 40);
-            Assert.NotEqual(later[0].Destination.X, map.Character().OfType<DrawSprite>().First().Destination.X);
+            Assert.Equal(8, module.Preview.Tick);
             Directory.Delete(game, recursive: true);
         });
 
@@ -540,7 +525,11 @@ public sealed class AnimationEditorTests : IDisposable
             module.Cutter.SelectedSheet = module.Cutter.Sheets.Single(sheet => sheet.Name == "knight.png");
             module.Wardrobe.SelectedLook = module.Wardrobe.Looks[1];
             module.Wardrobe.Wearables.First().IsWorn = true;
-            module.Preview.ShowOnMap = true;
+            module.ClipList.SelectedClip = "walk";
+            module.Preview.IsPlaying = false;
+            module.Preview.Advance();
+            module.Preview.IsPlaying = true;
+            module.Preview.Advance();
 
             var window = new ShellWindow
             {
@@ -550,16 +539,51 @@ public sealed class AnimationEditorTests : IDisposable
             };
             window.Show();
             AvaloniaTestHost.Pump();
+            var preview = window.GetVisualDescendants().OfType<SheetPreviewControl>().Single();
+            var ground = window.GetVisualDescendants().OfType<PreviewGroundControl>().Single();
+            var names = window.GetVisualDescendants().OfType<Control>().Select(AutomationProperties.GetName).ToArray();
+            Assert.Equal(module.Preview.Animation, preview.Animation);
+            Assert.Equal(module.Preview.Tick, preview.Tick);
+            Assert.Equal(EditorProjects.Open(game).Snapshot.Rules.TileSize * 2, module.Preview.GroundTileSize);
+            Assert.Equal(module.Preview.GroundTileSize, ground.TileSize);
+            Assert.DoesNotContain("On a map", names);
+            Assert.DoesNotContain("Preview map", names);
             using var frame = window.CaptureRenderedFrame();
+            Assert.NotNull(frame);
+            var previewPath = Path.Combine(_root, "animation-preview.png");
+            frame.Save(previewPath, new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+            using var rendered = SKBitmap.Decode(File.ReadAllBytes(previewPath));
+            Assert.NotNull(rendered);
+            var previewOrigin = preview.TranslatePoint(new Point(), window);
+            Assert.NotNull(previewOrigin);
+            var left = Math.Max(0, (int)Math.Floor(previewOrigin.Value.X));
+            var top = Math.Max(0, (int)Math.Floor(previewOrigin.Value.Y));
+            var right = Math.Min(rendered.Width, left + (int)Math.Ceiling(preview.Bounds.Width));
+            var bottom = Math.Min(rendered.Height, top + (int)Math.Ceiling(preview.Bounds.Height));
+            var inkLeft = right;
+            var inkRight = left;
+            for (var y = top; y < bottom; y++)
+            {
+                for (var x = left; x < right; x++)
+                {
+                    var colour = rendered.GetPixel(x, y);
+                    if (colour.Red < 48 && colour.Green < 48 && colour.Blue < 48)
+                    {
+                        inkLeft = Math.Min(inkLeft, x);
+                        inkRight = Math.Max(inkRight, x);
+                    }
+                }
+            }
+
+            Assert.InRange(inkRight - inkLeft + 1, 20, 40);
             if (Environment.GetEnvironmentVariable("CRYBITS_SCREENSHOTS") is { } folder)
             {
-                frame!.Save(
+                frame.Save(
                     Path.Combine(folder, "animations.png"),
                     new Avalonia.Media.Imaging.PngBitmapEncoderOptions()
                 );
             }
 
-            Assert.NotNull(frame);
             window.Close();
             Directory.Delete(game, recursive: true);
         });

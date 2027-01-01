@@ -73,20 +73,6 @@
           SelectedItem="{Binding Timeline.DirectionCount, Mode=TwoWay}"
         />
       </nox:FormRow>
-      <nox:FormRow Label="On a map">
-        <CheckBox
-          Content="Click it to move"
-          AutomationProperties.Name="On a map"
-          IsChecked="{Binding Preview.ShowOnMap, Mode=TwoWay}"
-        />
-      </nox:FormRow>
-      <nox:FormRow Label="Map" IsVisible="{Binding Preview.ShowOnMap}">
-        <ComboBox
-          AutomationProperties.Name="Preview map"
-          ItemsSource="{Binding Preview.MapPicks}"
-          SelectedItem="{Binding Preview.SelectedMap, Mode=TwoWay}"
-        />
-      </nox:FormRow>
     </StackPanel>
   </Border>
 </UserControl>

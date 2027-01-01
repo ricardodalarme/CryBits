@@ -59,12 +59,7 @@ internal static class PreviewStage
 
     internal static void AddGround(DrawListBuilder into, WorldBounds view, EffectBackground background)
     {
-        var (one, two) = background switch
-        {
-            EffectBackground.Light => (new Rgba(214, 214, 208, 255), new Rgba(202, 202, 196, 255)),
-            EffectBackground.Dark => (new Rgba(38, 40, 48, 255), new Rgba(46, 48, 58, 255)),
-            _ => (new Rgba(92, 140, 72, 255), new Rgba(100, 150, 78, 255)),
-        };
+        var (one, two) = PreviewGround.Colors(background);
         var tile = WorldUnits.PerTile;
         static int Floor(int value, int size) => (int)Math.Floor(value / (double)size);
         for (var y = Floor(view.Y, tile); y * tile < view.Bottom; y++)

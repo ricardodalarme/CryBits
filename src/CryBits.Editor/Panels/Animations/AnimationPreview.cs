@@ -1,34 +1,17 @@
-using System.Collections.ObjectModel;
 using CryBits.Content.Assets;
-using CryBits.Content.Catalogs;
-using CryBits.Core.Ids;
-using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Rendering;
 
 namespace CryBits.Editor.Panels.Animations;
 
-/// <summary>A map the preview can stand on.</summary>
-/// <param name="Id">The map.</param>
-/// <param name="Name">What the maker reads.</param>
-public sealed record MapPick(MapId Id, string Name)
-{
-    /// <inheritdoc />
-    public override string ToString() => Name;
-}
-
-/// <summary>Watching the chosen animation, alone or on one of the game's maps.</summary>
+/// <summary>Watching the chosen animation on the casting preview ground.</summary>
 public sealed class AnimationPreview : ViewModelBase
 {
     private readonly AnimationsViewModel _owner;
-    private readonly ObservableCollection<MapPick> _mapPicks = [];
-    private ContentSnapshot? _mapGame;
-    private MapId _mapId;
     private int _beat;
 
-    internal AnimationPreview(AnimationsViewModel owner, EditorAssetImageSource images)
+    internal AnimationPreview(AnimationsViewModel owner)
     {
         _owner = owner;
-        MapPreview = new AnimationMapPreview(images);
         PlayPauseCommand = new RelayCommand(() => IsPlaying = !IsPlaying);
         StepCommand = new RelayCommand(Step);
     }
@@ -89,6 +72,9 @@ public sealed class AnimationPreview : ViewModelBase
         set => SetProperty(ref field, value);
     }
 
+    /// <summary>The casting preview's ground tile size, at its two-times zoom.</summary>
+    public int GroundTileSize => _owner.TileSize * 2;
+
     /// <summary>The preview clock, in game ticks.</summary>
     public long Tick
     {
@@ -97,7 +83,7 @@ public sealed class AnimationPreview : ViewModelBase
         {
             if (SetProperty(ref field, value))
             {
-                FeedMap();
+                Refresh();
             }
         }
     }
@@ -116,42 +102,6 @@ public sealed class AnimationPreview : ViewModelBase
 
     /// <summary>The direction shown, from 0.</summary>
     public int Direction => _owner.Timeline.FacingIndex;
-
-    /// <summary>The maps to stand on.</summary>
-    public IReadOnlyList<MapPick> MapPicks => _mapPicks;
-
-    /// <summary>The character on the chosen map.</summary>
-    public AnimationMapPreview MapPreview { get; }
-
-    /// <summary>Whether the map shows.</summary>
-    public bool ShowOnMap
-    {
-        get;
-        set
-        {
-            if (SetProperty(ref field, value) && value)
-            {
-                MapPreview.Open(_mapGame, _mapId);
-                FeedMap();
-            }
-        }
-    } = true;
-
-    /// <summary>The map the character stands on.</summary>
-    public MapPick? SelectedMap
-    {
-        get => _mapPicks.FirstOrDefault(pick => pick.Id == _mapId);
-        set
-        {
-            if (!_owner.Reloading && value is not null && value.Id != _mapId)
-            {
-                _mapId = value.Id;
-                MapPreview.Open(_mapGame, _mapId);
-                FeedMap();
-                OnPropertyChanged();
-            }
-        }
-    }
 
     /// <summary>Moves the preview by one beat of the game clock, if it is playing.</summary>
     public void Advance()
@@ -187,55 +137,24 @@ public sealed class AnimationPreview : ViewModelBase
         Shown = asset;
         _owner.ClipList.Show(names);
         OnPropertyChanged(nameof(ImagePath));
+        OnPropertyChanged(nameof(GroundTileSize));
         Summary = asset?.SpriteSheet is { } sheet ? Describe(asset, sheet, note) : note;
         _owner.Timeline.ShowDirections();
         _owner.Timeline.Show();
         _owner.Wardrobe.Dress();
     }
 
-    internal void ShowMaps(ContentSnapshot? game)
-    {
-        _mapGame = game;
-        var picks = game?.Maps.Items.Select(map => new MapPick(
-                map.Definition.Id,
-                DefinitionLabel.For(map.Definition.Id.Value, map.Definition.Name, game.Localization)
-            ))
-            .OrderBy(static pick => pick.Name, StringComparer.OrdinalIgnoreCase)
-            .ToArray()
-            ?? [];
-        if (!picks.SequenceEqual(_mapPicks))
-        {
-            var was = _owner.Reloading;
-            _owner.Reloading = true;
-            _mapPicks.Clear();
-            foreach (var pick in picks)
-            {
-                _mapPicks.Add(pick);
-            }
-
-            _owner.Reloading = was;
-        }
-
-        if (!picks.Any(pick => pick.Id == _mapId))
-        {
-            _mapId = picks.Length > 0 ? picks[0].Id : MapId.Empty;
-        }
-
-        if (ShowOnMap)
-        {
-            MapPreview.Open(game, _mapId);
-        }
-
-        OnPropertyChanged(nameof(SelectedMap));
-    }
-
     internal void Clear()
     {
-        _mapGame = null;
-        _mapId = MapId.Empty;
-        _mapPicks.Clear();
         Shown = null;
         Summary = string.Empty;
+    }
+
+    internal void Refresh()
+    {
+        OnPropertyChanged(nameof(Animation));
+        OnPropertyChanged(nameof(Layers));
+        OnPropertyChanged(nameof(Direction));
     }
 
     private static string Describe(AssetDescriptor asset, SpriteSheetDefinition sheet, string note)
@@ -289,22 +208,5 @@ public sealed class AnimationPreview : ViewModelBase
         }
 
         Tick += elapsed - position;
-    }
-
-    internal void FeedMap()
-    {
-        OnPropertyChanged(nameof(Direction));
-        OnPropertyChanged(nameof(Animation));
-        OnPropertyChanged(nameof(Layers));
-        if (ShowOnMap)
-        {
-            MapPreview.Show(
-                Shown,
-                _owner.Wardrobe.Layers,
-                _owner.ClipList.SelectedClip,
-                _owner.Timeline.FacingIndex,
-                Tick
-            );
-        }
     }
 }
