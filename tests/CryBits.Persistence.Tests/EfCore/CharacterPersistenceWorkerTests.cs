@@ -183,7 +183,8 @@ public sealed class CharacterPersistenceWorkerTests
         var worker = CreateWorker(gateway);
 
         Assert.True(worker.TryEnqueue(character, CharacterSnapshotPriority.Disconnect));
-        var outage = await worker.FlushAsync(TimeSpan.FromMilliseconds(300));
+        // Long enough for a second attempt on a busy machine.
+        var outage = await worker.FlushAsync(TimeSpan.FromSeconds(2));
 
         Assert.False(outage.IsComplete);
         Assert.True(outage.Failed > 1);

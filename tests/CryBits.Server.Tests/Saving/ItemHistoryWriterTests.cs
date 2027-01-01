@@ -727,7 +727,7 @@ public sealed class ItemHistoryWriterTests
                 Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
                 if (Directory.Exists(Root))
                 {
-                    Directory.Delete(Root, recursive: true);
+                    TestFolders.Delete(Root);
                 }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

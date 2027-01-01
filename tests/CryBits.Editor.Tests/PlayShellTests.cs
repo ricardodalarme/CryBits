@@ -47,7 +47,7 @@ public sealed class PlayShellTests
             {
                 try
                 {
-                    Directory.Delete(project, recursive: true);
+                    TestFolders.Delete(project);
                 }
                 catch (IOException)
                 {

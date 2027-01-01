@@ -56,7 +56,7 @@ public sealed class WeaponFormTests
         }
         finally
         {
-            Directory.Delete(game, recursive: true);
+            TestFolders.Delete(game);
         }
     }
 

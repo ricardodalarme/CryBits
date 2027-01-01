@@ -26,8 +26,8 @@ public sealed class EmptyFolderTests : IDisposable
 
     public void Dispose()
     {
-        Directory.Delete(_starter, recursive: true);
-        Directory.Delete(_game, recursive: true);
+        TestFolders.Delete(_starter);
+        TestFolders.Delete(_game);
     }
 
     [Fact]

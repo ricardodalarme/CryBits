@@ -98,7 +98,7 @@ public sealed class DropFlushTests
             Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             try
             {
-                Directory.Delete(root, recursive: true);
+                TestFolders.Delete(root);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {

@@ -36,7 +36,7 @@ public sealed class AssetFieldTests
         }
         finally
         {
-            Directory.Delete(game, recursive: true);
+            TestFolders.Delete(game);
         }
     }
 

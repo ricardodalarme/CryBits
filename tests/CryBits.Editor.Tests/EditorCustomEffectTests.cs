@@ -23,7 +23,7 @@ public sealed class EditorCustomEffectTests : IDisposable
 
     private readonly string _game = StarterGameCopy.Create();
 
-    public void Dispose() => Directory.Delete(_game, recursive: true);
+    public void Dispose() => TestFolders.Delete(_game);
 
     [Fact]
     public async Task Custom_effect_survives_folder_open_validation_and_save()

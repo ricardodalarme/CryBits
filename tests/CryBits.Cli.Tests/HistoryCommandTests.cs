@@ -128,7 +128,7 @@ public sealed class HistoryCommandTests
             Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             try
             {
-                Directory.Delete(root, recursive: true);
+                TestFolders.Delete(root);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
@@ -173,7 +173,7 @@ public sealed class HistoryCommandTests
         finally
         {
             Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-            Directory.Delete(root, recursive: true);
+            TestFolders.Delete(root);
         }
     }
 

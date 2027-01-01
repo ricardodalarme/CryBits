@@ -19,7 +19,7 @@ public sealed class RulesFormulaToolsTests : IDisposable
 {
     private readonly string _game = StarterGameCopy.Create();
 
-    public void Dispose() => Directory.Delete(_game, recursive: true);
+    public void Dispose() => TestFolders.Delete(_game);
 
     /// <summary>Completions filter by the trailing word and insert cleanly into the formula.</summary>
     [Fact]

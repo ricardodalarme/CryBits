@@ -100,7 +100,7 @@ public sealed class BankDurabilityTests
         finally
         {
             Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-            Directory.Delete(root, recursive: true);
+            TestFolders.Delete(root);
         }
     }
 
@@ -209,7 +209,7 @@ public sealed class BankDurabilityTests
         finally
         {
             Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-            Directory.Delete(root, recursive: true);
+            TestFolders.Delete(root);
         }
     }
 

@@ -17,7 +17,7 @@ public sealed class EventEditorTests : IDisposable
 {
     private readonly string _game = StarterGameCopy.Create();
 
-    public void Dispose() => Directory.Delete(_game, recursive: true);
+    public void Dispose() => TestFolders.Delete(_game);
 
     [Fact]
     public async Task An_event_is_built_saved_changed_and_removed_across_reopening()

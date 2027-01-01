@@ -35,7 +35,7 @@ public sealed class ShellFoundationTests
             }
             finally
             {
-                Directory.Delete(folder, recursive: true);
+                TestFolders.Delete(folder);
             }
         });
 
@@ -67,7 +67,7 @@ public sealed class ShellFoundationTests
             }
             finally
             {
-                Directory.Delete(folder, recursive: true);
+                TestFolders.Delete(folder);
             }
         });
 
@@ -93,7 +93,7 @@ public sealed class ShellFoundationTests
             }
             finally
             {
-                Directory.Delete(folder, recursive: true);
+                TestFolders.Delete(folder);
             }
         });
 
@@ -115,7 +115,7 @@ public sealed class ShellFoundationTests
         }
         finally
         {
-            Directory.Delete(folder, recursive: true);
+            TestFolders.Delete(folder);
         }
     }
 }

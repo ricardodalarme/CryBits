@@ -21,7 +21,7 @@ public sealed class TimelineDragTests : IDisposable
 {
     private readonly string _game = StarterGameCopy.Create();
 
-    public void Dispose() => Directory.Delete(_game, recursive: true);
+    public void Dispose() => TestFolders.Delete(_game);
 
     [Fact]
     public Task Dragging_a_step_moves_it_as_one_step_of_undo_and_arrows_do_too() =>

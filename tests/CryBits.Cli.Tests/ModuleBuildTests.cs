@@ -53,8 +53,8 @@ public sealed class ModuleBuildTests
         }
         finally
         {
-            Directory.Delete(modules, recursive: true);
-            Directory.Delete(game, recursive: true);
+            TestFolders.Delete(modules);
+            TestFolders.Delete(game);
         }
     }
 
@@ -92,8 +92,8 @@ public sealed class ModuleBuildTests
         }
         finally
         {
-            Directory.Delete(modules, recursive: true);
-            Directory.Delete(game, recursive: true);
+            TestFolders.Delete(modules);
+            TestFolders.Delete(game);
         }
     }
 
@@ -143,7 +143,7 @@ public sealed class ModuleBuildTests
         }
         finally
         {
-            Directory.Delete(project, recursive: true);
+            TestFolders.Delete(project);
         }
     }
 

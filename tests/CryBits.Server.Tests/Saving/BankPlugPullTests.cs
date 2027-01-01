@@ -134,7 +134,7 @@ public sealed class BankPlugPullTests
         finally
         {
             SqliteConnection.ClearAllPools();
-            Directory.Delete(root, recursive: true);
+            TestFolders.Delete(root);
         }
     }
 

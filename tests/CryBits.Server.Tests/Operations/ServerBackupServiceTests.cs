@@ -102,7 +102,7 @@ public sealed class ServerBackupServiceTests
 
         // Make the output folder a file so the next backup cannot write.
         var folder = options.Backup.ResolveFolder(options);
-        Directory.Delete(folder, recursive: true);
+        TestFolders.Delete(folder);
         await File.WriteAllTextAsync(folder, "not a folder", TestContext.Current.CancellationToken);
 
         var failed = await service.CreateAsync("test", TestContext.Current.CancellationToken);
@@ -212,7 +212,7 @@ public sealed class ServerBackupServiceTests
                 Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
                 if (Directory.Exists(Root))
                 {
-                    Directory.Delete(Root, recursive: true);
+                    TestFolders.Delete(Root);
                 }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

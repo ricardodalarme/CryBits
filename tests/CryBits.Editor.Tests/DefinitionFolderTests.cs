@@ -16,7 +16,7 @@ public sealed class DefinitionFolderTests : IDisposable
 
     private string Items => Path.Combine(Game, "definitions", "items");
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => TestFolders.Delete(_root);
 
     [Fact]
     public void Editing_adding_and_deleting_survive_saving_and_reopening()

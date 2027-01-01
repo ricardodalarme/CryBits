@@ -319,7 +319,7 @@ public sealed class LocalizationEditorTests
             }
             finally
             {
-                Directory.Delete(game, recursive: true);
+                TestFolders.Delete(game);
             }
         });
 

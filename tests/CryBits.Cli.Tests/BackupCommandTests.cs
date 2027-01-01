@@ -48,7 +48,7 @@ public sealed class BackupCommandTests
 
             // Delete the originals, then restore into a new test-server folder.
             File.Delete(database);
-            Directory.Delete(game, recursive: true);
+            TestFolders.Delete(game);
             var restoredFolder = Path.Combine(root, "test-server");
             var restore = await RunAsync(
                 ct,
@@ -143,7 +143,7 @@ public sealed class BackupCommandTests
             Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             try
             {
-                Directory.Delete(root, recursive: true);
+                TestFolders.Delete(root);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {

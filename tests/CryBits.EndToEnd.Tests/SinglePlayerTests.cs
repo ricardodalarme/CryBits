@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using CryBits.Client.Commands;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
@@ -92,11 +93,7 @@ public sealed class SinglePlayerTests
         }
         finally
         {
-            try
-            {
-                Directory.Delete(root, recursive: true);
-            }
-            catch (IOException) { }
+            TestFolders.Delete(root);
         }
     }
 
@@ -136,11 +133,7 @@ public sealed class SinglePlayerTests
         }
         finally
         {
-            try
-            {
-                Directory.Delete(root, recursive: true);
-            }
-            catch (IOException) { }
+            TestFolders.Delete(root);
         }
     }
 
@@ -172,11 +165,7 @@ public sealed class SinglePlayerTests
         }
         finally
         {
-            try
-            {
-                Directory.Delete(root, recursive: true);
-            }
-            catch (IOException) { }
+            TestFolders.Delete(root);
         }
     }
 
@@ -227,7 +216,20 @@ public sealed class SinglePlayerTests
                     client.Pump();
                 }
 
+                // Moves already sent still land, so wait until the character stands still.
+                var still = Stopwatch.StartNew();
                 moved = Self(client).Position.Tile;
+                while (still.Elapsed < TimeSpan.FromSeconds(1))
+                {
+                    await Task.Delay(33, deadline.Token);
+                    client.Pump();
+                    if (Self(client).Position.Tile != moved)
+                    {
+                        moved = Self(client).Position.Tile;
+                        still.Restart();
+                    }
+                }
+
                 Assert.NotEqual(start, moved);
             }
 
@@ -256,11 +258,7 @@ public sealed class SinglePlayerTests
         }
         finally
         {
-            try
-            {
-                Directory.Delete(root, recursive: true);
-            }
-            catch (IOException) { }
+            TestFolders.Delete(root);
         }
     }
 

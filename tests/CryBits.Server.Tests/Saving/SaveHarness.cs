@@ -90,7 +90,7 @@ internal sealed class SaveHarness : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await _store.DisposeAsync();
-        Directory.Delete(_directory, recursive: true);
+        TestFolders.Delete(_directory);
     }
 
     private sealed class Sink : ICharacterSaveSink

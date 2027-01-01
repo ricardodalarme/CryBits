@@ -24,10 +24,10 @@ public sealed class StartScreenTests : IDisposable
 
     public void Dispose()
     {
-        Directory.Delete(_root, recursive: true);
+        TestFolders.Delete(_root);
         foreach (var game in _games.Where(Directory.Exists))
         {
-            Directory.Delete(game, recursive: true);
+            TestFolders.Delete(game);
         }
     }
 

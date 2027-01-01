@@ -20,7 +20,7 @@ public sealed class EffectPartsTests : IDisposable
 
     public void Dispose()
     {
-        Directory.Delete(_game, recursive: true);
+        TestFolders.Delete(_game);
         File.Delete(_recent);
     }
 

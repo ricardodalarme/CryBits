@@ -18,7 +18,7 @@ public sealed class ScenePreviewTests : IDisposable
 {
     private readonly string _game = StarterGameCopy.Create();
 
-    public void Dispose() => Directory.Delete(_game, recursive: true);
+    public void Dispose() => TestFolders.Delete(_game);
 
     [Fact]
     public Task A_spell_a_weather_and_the_looks_of_a_class_are_drawn() =>

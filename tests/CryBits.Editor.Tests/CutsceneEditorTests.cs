@@ -21,7 +21,7 @@ public sealed class CutsceneEditorTests : IDisposable
 
     public void Dispose()
     {
-        Directory.Delete(_game, recursive: true);
+        TestFolders.Delete(_game);
         File.Delete(_recent);
     }
 

@@ -19,7 +19,7 @@ public sealed class ModuleDefinitionFileTests : IDisposable
 
     private string Ores => Path.Combine(_game, "definitions", "mygame.ore");
 
-    public void Dispose() => Directory.Delete(_game, recursive: true);
+    public void Dispose() => TestFolders.Delete(_game);
 
     [Fact]
     public void Editing_a_hand_written_module_file_updates_that_file()

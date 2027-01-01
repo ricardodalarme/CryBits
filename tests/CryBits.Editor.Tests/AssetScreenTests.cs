@@ -19,7 +19,7 @@ public sealed class AssetScreenTests : IDisposable
 {
     private readonly string _game = StarterGameCopy.Create();
 
-    public void Dispose() => Directory.Delete(_game, recursive: true);
+    public void Dispose() => TestFolders.Delete(_game);
 
     [Fact]
     public Task Files_are_filtered_described_and_linked_to_what_uses_them() =>

@@ -262,22 +262,18 @@ public sealed class WorkspaceRemediationTests
     [Fact]
     public async Task PublishCancellation_ReleasesTheWorkspaceForFurtherEdits()
     {
-        var gateway = new FakeContentStore
-        {
-            SaveGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously),
-        };
-        var session = new ProjectSession(EditorTestData.EmptyBase(), gateway);
+        var gateway = new FakeContentStore();
+        using var session = new ProjectSession(EditorTestData.EmptyBase(), gateway);
         session.Apply(EditorTestData.LocalizationEdit());
         using var cts = new CancellationTokenSource();
-
-        var publish = session.SaveAsync(cts.Token);
+        // A write that has started runs to its end, so the request is cancelled before it can start.
         cts.Cancel();
-        gateway.SaveGate.TrySetResult();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => publish);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => session.SaveAsync(cts.Token));
+
+        Assert.Equal(0, gateway.SaveCalls);
         session.Apply(new SetLocalizationEdit("en", new LocalizationKey("item.after.cancel"), "Shield"));
         Assert.True(session.CanUndo);
-        session.Dispose();
     }
 
     [Fact]

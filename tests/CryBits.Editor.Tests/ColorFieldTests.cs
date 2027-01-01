@@ -63,7 +63,7 @@ public sealed class ColorFieldTests
             }
             finally
             {
-                Directory.Delete(folder, recursive: true);
+                TestFolders.Delete(folder);
             }
         });
 }

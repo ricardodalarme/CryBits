@@ -32,7 +32,7 @@ public sealed class LiveEditorAttachTests
         }
         finally
         {
-            Directory.Delete(project, recursive: true);
+            TestFolders.Delete(project);
         }
     }
 
@@ -156,7 +156,7 @@ public sealed class LiveEditorAttachTests
                 File.Delete(descriptorPath);
             }
 
-            Directory.Delete(project, recursive: true);
+            TestFolders.Delete(project);
         }
     }
 }

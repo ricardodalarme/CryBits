@@ -127,12 +127,11 @@ public sealed class PlayFlowTests
             var beforeSell = CountItem(await tools.Observe("Alice"), "Health potion");
             var sold = await tools.Sell("Alice", "Health potion", 1, ct);
             Assert.Contains("sold 1 Health potion for 7", sold, StringComparison.Ordinal);
-            Assert.Equal(beforeSell - 1, CountItem(await tools.Observe("Alice"), "Health potion"));
+            await WaitForItemCountAsync(tools, "Alice", "Health potion", beforeSell - 1, ct);
 
             var finalBuy = await tools.Buy("Alice", "Health potion", 1, ct);
             Assert.Contains("bought 1 Health potion for 15", finalBuy, StringComparison.Ordinal);
-            var finalSeen = await tools.Observe("Alice");
-            Assert.Equal(beforeSell, CountItem(finalSeen, "Health potion"));
+            var finalSeen = await WaitForItemCountAsync(tools, "Alice", "Health potion", beforeSell, ct);
             Assert.Contains("Spider patrol [done]", finalSeen, StringComparison.Ordinal);
         }
         finally
@@ -252,6 +251,33 @@ public sealed class PlayFlowTests
             if (started.Elapsed > TimeSpan.FromSeconds(20))
             {
                 Assert.Fail($"'{text}' did not appear in:\n{observed}");
+            }
+
+            await Task.Delay(100, cancellationToken);
+        }
+    }
+
+    // A command is answered before the bag it changed is observed.
+    private static async Task<string> WaitForItemCountAsync(
+        PlayTools tools,
+        string player,
+        string item,
+        int count,
+        CancellationToken cancellationToken
+    )
+    {
+        var started = Stopwatch.StartNew();
+        while (true)
+        {
+            var observed = await tools.Observe(player);
+            if (CountItem(observed, item) == count)
+            {
+                return observed;
+            }
+
+            if (started.Elapsed > TimeSpan.FromSeconds(20))
+            {
+                Assert.Fail($"{item} did not reach {count} in:\n{observed}");
             }
 
             await Task.Delay(100, cancellationToken);

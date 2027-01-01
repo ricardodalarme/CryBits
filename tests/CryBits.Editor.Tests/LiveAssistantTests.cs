@@ -144,7 +144,7 @@ public sealed class LiveAssistantTests
             }
             finally
             {
-                Directory.Delete(folder, recursive: true);
+                TestFolders.Delete(folder);
             }
         });
 
@@ -213,7 +213,7 @@ public sealed class LiveAssistantTests
             }
             finally
             {
-                Directory.Delete(folder, recursive: true);
+                TestFolders.Delete(folder);
             }
         });
 

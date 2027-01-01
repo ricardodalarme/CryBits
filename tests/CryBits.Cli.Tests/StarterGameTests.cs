@@ -123,7 +123,7 @@ public sealed class StarterGameTests
         }
         finally
         {
-            Directory.Delete(output, recursive: true);
+            TestFolders.Delete(output);
         }
     }
 

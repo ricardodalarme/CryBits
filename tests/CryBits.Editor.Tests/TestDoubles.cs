@@ -36,7 +36,7 @@ internal static class EditorTestData
     public static ProjectFolder Folder()
     {
         var path = Directory.CreateTempSubdirectory("crybits-editor-").FullName;
-        AppDomain.CurrentDomain.ProcessExit += (_, _) => Directory.Delete(path, recursive: true);
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => TestFolders.Delete(path);
         return ProjectFolder.CreateEmpty(path);
     }
 

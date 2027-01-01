@@ -546,7 +546,7 @@ public sealed class EditorToolTests
                     File.SetAttributes(file, FileAttributes.Normal);
                 }
 
-                Directory.Delete(folder, recursive: true);
+                TestFolders.Delete(folder);
             }
         }
         catch (IOException) { }

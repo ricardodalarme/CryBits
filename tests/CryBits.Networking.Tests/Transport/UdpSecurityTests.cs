@@ -226,25 +226,19 @@ public sealed class UdpSecurityTests
     [Fact]
     public async Task A_wrong_client_root_key_never_creates_a_server_session()
     {
-        await using var rig = new Rig(handshakeTimeout: TimeSpan.FromMilliseconds(500));
+        await using var rig = new Rig(handshakeTimeout: TestSessions.Timeout);
         using var issued = rig.Issue(IPAddress.Loopback);
         var wrongRoot = issued.ClientToServerRootKey.ToArray();
         wrongRoot[0] ^= 0x55;
         var credential = new ConnectTokenCredential(issued.Token, wrongRoot, issued.ServerToClientRootKey);
-        using var acceptDeadline = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-        acceptDeadline.CancelAfter(TimeSpan.FromMilliseconds(400));
-        var accepting = rig.Listener.AcceptAsync(acceptDeadline.Token).AsTask();
+        var accepting = rig.Listener.AcceptAsync(Ct).AsTask();
 
         await using var client = await rig.Client.ConnectSecureAsync(rig.Listener.LocalAddress, credential, Ct);
-        await client.SendAsync(
-            "hello"u8.ToArray(),
-            new SendOptions(ChannelKind.Control, DeliveryMode.ReliableOrdered),
-            Ct
-        );
+        // The client cannot tell yet. The server closes the session once it reads the bad response.
+        var received = await TestSessions.ReceiveAsync(client);
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
-            await accepting.WaitAsync(TestSessions.Timeout, Ct)
-        );
+        Assert.False(received.Success);
+        Assert.False(accepting.IsCompleted);
     }
 
     [Fact]

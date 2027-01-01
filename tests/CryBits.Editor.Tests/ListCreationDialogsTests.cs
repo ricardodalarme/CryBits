@@ -120,7 +120,7 @@ public sealed class ListCreationDialogsTests
             }
             finally
             {
-                Directory.Delete(game, recursive: true);
+                TestFolders.Delete(game);
             }
         });
 

@@ -16,7 +16,7 @@ public sealed class StarterGameAutotileTests : IDisposable
 {
     private readonly string _game = StarterGameCopy.Create();
 
-    public void Dispose() => Directory.Delete(_game, recursive: true);
+    public void Dispose() => TestFolders.Delete(_game);
 
     [Fact]
     public void Starter_game_water_tileset_carries_a_sixteen_tile_autotile()

@@ -32,7 +32,7 @@ public sealed class EditorWordingTests
         }
         finally
         {
-            Directory.Delete(folder, recursive: true);
+            TestFolders.Delete(folder);
         }
     }
 
@@ -62,7 +62,7 @@ public sealed class EditorWordingTests
         }
         finally
         {
-            Directory.Delete(folder, recursive: true);
+            TestFolders.Delete(folder);
         }
     }
 
@@ -96,7 +96,7 @@ public sealed class EditorWordingTests
             }
             finally
             {
-                Directory.Delete(folder, recursive: true);
+                TestFolders.Delete(folder);
             }
         });
 }

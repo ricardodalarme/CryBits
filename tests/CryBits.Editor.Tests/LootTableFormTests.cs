@@ -12,7 +12,7 @@ public sealed class LootTableFormTests : IDisposable
 {
     private readonly string _game = StarterGameCopy.Create();
 
-    public void Dispose() => Directory.Delete(_game, recursive: true);
+    public void Dispose() => TestFolders.Delete(_game);
 
     [Fact]
     public void A_row_weight_table_item_and_condition_are_saved_from_the_form()

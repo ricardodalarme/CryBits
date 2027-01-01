@@ -17,7 +17,7 @@ public sealed class EditorNewEffectRowTests : IDisposable
 
     private readonly string _game = StarterGameCopy.Create();
 
-    public void Dispose() => Directory.Delete(_game, recursive: true);
+    public void Dispose() => TestFolders.Delete(_game);
 
     [Fact]
     public async Task A_new_effect_row_validates_as_it_is()

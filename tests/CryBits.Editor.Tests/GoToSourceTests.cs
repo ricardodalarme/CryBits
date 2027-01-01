@@ -23,7 +23,7 @@ public sealed class GoToSourceTests : IDisposable
 {
     private readonly string _game = StarterGameCopy.Create();
 
-    public void Dispose() => Directory.Delete(_game, recursive: true);
+    public void Dispose() => TestFolders.Delete(_game);
 
     [Theory]
     [InlineData("The field 'pages[0].commands[0].conditions' is bad", "pages[0].commands[0].conditions")]

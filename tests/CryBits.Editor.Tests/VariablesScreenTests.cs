@@ -15,7 +15,7 @@ public sealed class VariablesScreenTests : IDisposable
 {
     private readonly string _game = StarterGameCopy.Create();
 
-    public void Dispose() => Directory.Delete(_game, recursive: true);
+    public void Dispose() => TestFolders.Delete(_game);
 
     /// <summary>A maker can create a world variable on the Variables tab, save, reopen, and see it in formula completions.</summary>
     [Fact]

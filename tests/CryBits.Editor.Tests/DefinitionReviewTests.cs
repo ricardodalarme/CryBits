@@ -229,7 +229,7 @@ public sealed class DefinitionReviewTests
             }
             finally
             {
-                Directory.Delete(game, recursive: true);
+                TestFolders.Delete(game);
             }
         });
 

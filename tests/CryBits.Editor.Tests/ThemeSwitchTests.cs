@@ -14,8 +14,8 @@ public sealed class ThemeSwitchTests : IDisposable
 
     public void Dispose()
     {
-        Directory.Delete(_project, recursive: true);
-        Directory.Delete(_folder, recursive: true);
+        TestFolders.Delete(_project);
+        TestFolders.Delete(_folder);
     }
 
     [Fact]

@@ -12,7 +12,7 @@ public sealed class LockedChoiceTests : IDisposable
 {
     private readonly string _game = StarterGameCopy.Create();
 
-    public void Dispose() => Directory.Delete(_game, recursive: true);
+    public void Dispose() => TestFolders.Delete(_game);
 
     [Fact]
     public async Task The_locked_reason_of_an_answer_is_saved_and_reopened()

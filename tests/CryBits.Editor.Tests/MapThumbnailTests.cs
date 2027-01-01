@@ -16,7 +16,7 @@ public sealed class MapThumbnailTests(ITestOutputHelper output) : IDisposable
 {
     private readonly string _game = StarterGameCopy.Create();
 
-    public void Dispose() => Directory.Delete(_game, recursive: true);
+    public void Dispose() => TestFolders.Delete(_game);
 
     [Fact]
     public void A_hundred_maps_are_drawn_with_colour_and_quickly()

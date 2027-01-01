@@ -1326,7 +1326,7 @@ public sealed partial class OnlineTwoPlayerTests
             var events = alice.Runtime.Events.Subscribe();
             using (var shopDeadline = CancellationTokenSource.CreateLinkedTokenSource(ct))
             {
-                shopDeadline.CancelAfter(TimeSpan.FromSeconds(60));
+                shopDeadline.CancelAfter(TimeSpan.FromSeconds(180));
                 ReplicaEntity? keeper = null;
                 while (keeper is null)
                 {
@@ -1379,7 +1379,7 @@ public sealed partial class OnlineTwoPlayerTests
 
             using (var fightDeadline = CancellationTokenSource.CreateLinkedTokenSource(ct))
             {
-                fightDeadline.CancelAfter(TimeSpan.FromSeconds(120));
+                fightDeadline.CancelAfter(TimeSpan.FromSeconds(300));
                 // Timed by the clock: a busy machine makes fewer passes while the server keeps its tick rate.
                 long swung = 0;
                 while ((Self(alice).Progression?.Level ?? 0) < 2)
@@ -1432,7 +1432,7 @@ public sealed partial class OnlineTwoPlayerTests
             // Pick up a drop. It belongs to whoever earned it for a while, so both players try.
             using (var lootDeadline = CancellationTokenSource.CreateLinkedTokenSource(ct))
             {
-                lootDeadline.CancelAfter(TimeSpan.FromSeconds(90));
+                lootDeadline.CancelAfter(TimeSpan.FromSeconds(180));
                 ServerConnection[] players = [alice, bruno];
                 // A level reward can reach a bag just after the fight, so the counted drop is never one of its items.
                 HashSet<ContentId<ItemDefinition>> rewarded =
@@ -1782,7 +1782,8 @@ public sealed partial class OnlineTwoPlayerTests
     private static async Task WaitUntilAsync(Func<bool> done, Func<int> pump, CancellationToken ct)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        deadline.CancelAfter(TimeSpan.FromSeconds(20));
+        // A guard against a hang, not a speed check: a loaded runner is many times slower.
+        deadline.CancelAfter(TimeSpan.FromSeconds(60));
         while (!done())
         {
             pump();

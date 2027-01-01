@@ -394,8 +394,8 @@ public sealed class LoginEndpointTests
         {
             try
             {
-                Directory.Delete(pinFolder, recursive: true);
-                Directory.Delete(dataDirectory, recursive: true);
+                TestFolders.Delete(pinFolder);
+                TestFolders.Delete(dataDirectory);
             }
             catch (IOException) { }
         }

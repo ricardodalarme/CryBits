@@ -143,7 +143,7 @@ public sealed class WalkingTests
         }
         finally
         {
-            Directory.Delete(output, recursive: true);
+            TestFolders.Delete(output);
         }
     }
 

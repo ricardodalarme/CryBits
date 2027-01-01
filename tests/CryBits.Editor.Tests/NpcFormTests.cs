@@ -13,7 +13,7 @@ public sealed class NpcFormTests : IDisposable
 {
     private readonly string _game = StarterGameCopy.Create();
 
-    public void Dispose() => Directory.Delete(_game, recursive: true);
+    public void Dispose() => TestFolders.Delete(_game);
 
     [Fact]
     public void Rules_attack_and_variation_survive_saving_and_reopening()

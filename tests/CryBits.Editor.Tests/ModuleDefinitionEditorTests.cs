@@ -205,7 +205,7 @@ public sealed class ModuleDefinitionEditorTests
         }
         finally
         {
-            Directory.Delete(game, recursive: true);
+            TestFolders.Delete(game);
         }
     }
 }

@@ -19,7 +19,7 @@ public sealed class ConditionGroupTests : IDisposable
     private const string Inner = Outer + " row 1 Of these";
     private readonly string _game = StarterGameCopy.Create();
 
-    public void Dispose() => Directory.Delete(_game, recursive: true);
+    public void Dispose() => TestFolders.Delete(_game);
 
     [Fact]
     public Task Nested_groups_are_built_undone_saved_and_shown_again() =>

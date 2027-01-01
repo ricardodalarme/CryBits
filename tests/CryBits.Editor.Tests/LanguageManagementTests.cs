@@ -11,7 +11,7 @@ public sealed class LanguageManagementTests : IDisposable
 {
     private readonly string _game = StarterGameCopy.Create();
 
-    public void Dispose() => Directory.Delete(_game, recursive: true);
+    public void Dispose() => TestFolders.Delete(_game);
 
     [Fact]
     public Task An_added_language_is_saved_before_any_translation_and_can_become_the_fallback_or_be_removed() =>

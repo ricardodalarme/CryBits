@@ -29,7 +29,7 @@ public sealed class ProjectFolderTests : IDisposable
     {
         if (Directory.Exists(_root))
         {
-            Directory.Delete(_root, recursive: true);
+            TestFolders.Delete(_root);
         }
     }
 

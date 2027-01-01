@@ -59,7 +59,7 @@ internal static class ContentTestClient
         {
             if (Directory.Exists(folder))
             {
-                Directory.Delete(folder, recursive: true);
+                TestFolders.Delete(folder);
             }
         }
         catch (IOException) { }

@@ -206,7 +206,7 @@ public sealed class TradeHistoryDurabilityTests
         public ValueTask DisposeAsync()
         {
             Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-            Directory.Delete(_root, recursive: true);
+            TestFolders.Delete(_root);
             return ValueTask.CompletedTask;
         }
     }

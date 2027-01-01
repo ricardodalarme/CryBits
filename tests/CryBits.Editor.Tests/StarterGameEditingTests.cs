@@ -21,7 +21,7 @@ public sealed class StarterGameEditingTests : IDisposable
 {
     private readonly string _game = StarterGameCopy.Create();
 
-    public void Dispose() => Directory.Delete(_game, recursive: true);
+    public void Dispose() => TestFolders.Delete(_game);
 
     [Theory]
     [InlineData("village")]

@@ -24,7 +24,7 @@ public sealed class AnimationEditorTests : IDisposable
     private readonly string _root = Directory.CreateTempSubdirectory("crybits-animations-").FullName;
     private readonly FakeEditorDialogs _dialogs = new();
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => TestFolders.Delete(_root);
 
     [Fact]
     public Task An_imported_rpg_maker_sheet_walks_without_any_editing() =>
@@ -95,7 +95,7 @@ public sealed class AnimationEditorTests : IDisposable
                 before.SpriteSheet!.Animations.Select(clip => clip.Name).Order(),
                 saved.SpriteSheet!.Animations.Select(clip => clip.Name).Order()
             );
-            Directory.Delete(game, recursive: true);
+            TestFolders.Delete(game);
         });
 
     [Fact]
@@ -160,7 +160,7 @@ public sealed class AnimationEditorTests : IDisposable
             Assert.DoesNotContain("rest", module.ClipList.Clips);
             module.ClipList.SelectedClip = "idle";
             Assert.False(module.ClipList.DeleteClipCommand.CanExecute(null));
-            Directory.Delete(game, recursive: true);
+            TestFolders.Delete(game);
         });
 
     [Fact]
@@ -190,7 +190,7 @@ public sealed class AnimationEditorTests : IDisposable
             Assert.Contains(module.Wardrobe.Report, line => line.Contains("has no sit", StringComparison.Ordinal));
             // What was worn stays worn after an edit.
             Assert.True(module.Wardrobe.Wearables.First().IsWorn);
-            Directory.Delete(game, recursive: true);
+            TestFolders.Delete(game);
         });
 
     [Fact]
@@ -216,7 +216,7 @@ public sealed class AnimationEditorTests : IDisposable
             Assert.All(SheetPatterns.Read(saved), clip =>
                 Assert.Equal(clip.Directions[1].Select(frame => frame with { Mirrored = true }), clip.Directions[3])
             );
-            Directory.Delete(game, recursive: true);
+            TestFolders.Delete(game);
         });
 
     [Fact]
@@ -284,7 +284,7 @@ public sealed class AnimationEditorTests : IDisposable
             AvaloniaTestHost.Pump();
             Assert.Equal("sit", Animations(window).SelectedItem);
             window.Close();
-            Directory.Delete(game, recursive: true);
+            TestFolders.Delete(game);
         });
 
     [Fact]
@@ -306,7 +306,7 @@ public sealed class AnimationEditorTests : IDisposable
                 line.Contains("look-weapon-sword.png): attack runs at a different speed.", StringComparison.Ordinal)
             );
             Assert.Contains("own animations", module.Wardrobe.Report[0], StringComparison.Ordinal);
-            Directory.Delete(game, recursive: true);
+            TestFolders.Delete(game);
         });
 
     private static ListBox Animations(Window window) =>
@@ -436,7 +436,7 @@ public sealed class AnimationEditorTests : IDisposable
             module.Anchors.SelectedPoint = "Hand";
             module.Anchors.RemovePointCommand.Execute(null);
             Assert.False(module.Anchors.HasOwnAnchor);
-            Directory.Delete(game, recursive: true);
+            TestFolders.Delete(game);
         });
 
     [Fact]
@@ -461,7 +461,7 @@ public sealed class AnimationEditorTests : IDisposable
             }
 
             Assert.Equal(8, module.Preview.Tick);
-            Directory.Delete(game, recursive: true);
+            TestFolders.Delete(game);
         });
 
     [Fact]
@@ -508,7 +508,7 @@ public sealed class AnimationEditorTests : IDisposable
             Assert.Equal(24, saved.Frames[0].Width);
             Assert.True(sheet.TryGetAnimation("attack", out var attack));
             Assert.False(attack!.Loop);
-            Directory.Delete(game, recursive: true);
+            TestFolders.Delete(game);
         });
 
     [Fact]
@@ -585,7 +585,7 @@ public sealed class AnimationEditorTests : IDisposable
             }
 
             window.Close();
-            Directory.Delete(game, recursive: true);
+            TestFolders.Delete(game);
         });
 
     private string Picture(string name, int width, int height)
@@ -620,7 +620,7 @@ public sealed class AnimationEditorTests : IDisposable
     {
         try
         {
-            Directory.Delete(folder, recursive: true);
+            TestFolders.Delete(folder);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

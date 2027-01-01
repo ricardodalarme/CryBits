@@ -331,7 +331,7 @@ public sealed class DefinitionFormsTests
             }
             finally
             {
-                Directory.Delete(game, recursive: true);
+                TestFolders.Delete(game);
             }
         });
 }

@@ -260,7 +260,7 @@ public sealed class PlayOrchestrationTests
             }
             finally
             {
-                Directory.Delete(session, recursive: true);
+                TestFolders.Delete(session);
             }
         });
     }
@@ -282,8 +282,8 @@ public sealed class PlayOrchestrationTests
         }
         finally
         {
-            Directory.Delete(project, recursive: true);
-            Directory.Delete(session, recursive: true);
+            TestFolders.Delete(project);
+            TestFolders.Delete(session);
         }
     }
 
@@ -330,7 +330,7 @@ public sealed class PlayOrchestrationTests
         {
             try
             {
-                Directory.Delete(project, recursive: true);
+                TestFolders.Delete(project);
             }
             catch (IOException)
             {

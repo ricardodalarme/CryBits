@@ -39,7 +39,7 @@ public sealed class RulesInputTests
             }
             finally
             {
-                Directory.Delete(folder, recursive: true);
+                TestFolders.Delete(folder);
             }
         });
 }

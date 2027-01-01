@@ -8,7 +8,7 @@ public sealed class DefinitionKindDefaultTests : IDisposable
 {
     private readonly string _game = StarterGameCopy.Create();
 
-    public void Dispose() => Directory.Delete(_game, recursive: true);
+    public void Dispose() => TestFolders.Delete(_game);
 
     [Fact]
     public Task Definitions_opens_on_the_first_kind_of_the_tree() =>

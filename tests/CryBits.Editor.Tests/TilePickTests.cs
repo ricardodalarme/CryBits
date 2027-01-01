@@ -16,7 +16,7 @@ public sealed class TilePickTests : IDisposable
     private readonly string _game = StarterGameCopy.Create();
     private readonly FakeEditorDialogs _dialogs = new();
 
-    public void Dispose() => Directory.Delete(_game, recursive: true);
+    public void Dispose() => TestFolders.Delete(_game);
 
     [Fact]
     public Task A_class_start_picked_on_another_map_is_one_undo_step() =>

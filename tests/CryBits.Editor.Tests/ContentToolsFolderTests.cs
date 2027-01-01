@@ -26,7 +26,7 @@ public sealed class ContentToolsFolderTests : IDisposable
     {
         if (Directory.Exists(_root))
         {
-            Directory.Delete(_root, recursive: true);
+            TestFolders.Delete(_root);
         }
     }
 

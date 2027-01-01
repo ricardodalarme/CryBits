@@ -36,7 +36,7 @@ public sealed class DialogueGraphTests : IDisposable
     {
         if (Directory.Exists(_game))
         {
-            Directory.Delete(_game, recursive: true);
+            TestFolders.Delete(_game);
         }
     }
 

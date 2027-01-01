@@ -186,7 +186,7 @@ public sealed class DefinitionLookEditorTests
         }
         finally
         {
-            Directory.Delete(game, recursive: true);
+            TestFolders.Delete(game);
         }
     }
 
@@ -269,7 +269,7 @@ public sealed class DefinitionLookEditorTests
         }
         finally
         {
-            Directory.Delete(game, recursive: true);
+            TestFolders.Delete(game);
         }
     }
 

@@ -16,7 +16,7 @@ public sealed class MapScreenTests : IDisposable
 {
     private readonly string _game = StarterGameCopy.Create();
 
-    public void Dispose() => Directory.Delete(_game, recursive: true);
+    public void Dispose() => TestFolders.Delete(_game);
 
     [Fact]
     public Task Screens_show_layers_cell_details_and_the_tile_atlas() =>

@@ -48,7 +48,7 @@ public sealed class CliBuildTests
         }
         finally
         {
-            Directory.Delete(output, recursive: true);
+            TestFolders.Delete(output);
         }
     }
 
@@ -68,7 +68,7 @@ public sealed class CliBuildTests
         }
         finally
         {
-            Directory.Delete(output, recursive: true);
+            TestFolders.Delete(output);
         }
     }
 
@@ -133,7 +133,7 @@ public sealed class CliBuildTests
         }
         finally
         {
-            Directory.Delete(output, recursive: true);
+            TestFolders.Delete(output);
         }
     }
 
@@ -177,8 +177,8 @@ public sealed class CliBuildTests
         }
         finally
         {
-            Directory.Delete(output, recursive: true);
-            Directory.Delete(modules, recursive: true);
+            TestFolders.Delete(output);
+            TestFolders.Delete(modules);
         }
     }
 
@@ -214,8 +214,8 @@ public sealed class CliBuildTests
         }
         finally
         {
-            Directory.Delete(output, recursive: true);
-            Directory.Delete(modules, recursive: true);
+            TestFolders.Delete(output);
+            TestFolders.Delete(modules);
         }
     }
 
@@ -247,8 +247,8 @@ public sealed class CliBuildTests
         }
         finally
         {
-            Directory.Delete(output, recursive: true);
-            Directory.Delete(modules, recursive: true);
+            TestFolders.Delete(output);
+            TestFolders.Delete(modules);
         }
     }
 
@@ -286,7 +286,7 @@ public sealed class CliBuildTests
         }
         finally
         {
-            Directory.Delete(modules, recursive: true);
+            TestFolders.Delete(modules);
         }
     }
 
@@ -316,7 +316,7 @@ public sealed class CliBuildTests
         }
         finally
         {
-            Directory.Delete(output, recursive: true);
+            TestFolders.Delete(output);
         }
     }
 
@@ -546,6 +546,6 @@ public sealed class CliBuildTests
 
         public string Output { get; }
 
-        public void Dispose() => Directory.Delete(Root, recursive: true);
+        public void Dispose() => TestFolders.Delete(Root);
     }
 }

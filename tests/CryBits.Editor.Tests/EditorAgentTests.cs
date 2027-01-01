@@ -38,7 +38,7 @@ public sealed class EditorAgentTests
             }
             finally
             {
-                Directory.Delete(folder, recursive: true);
+                TestFolders.Delete(folder);
             }
         });
 
@@ -84,7 +84,7 @@ public sealed class EditorAgentTests
             }
             finally
             {
-                Directory.Delete(folder, recursive: true);
+                TestFolders.Delete(folder);
             }
         });
 
@@ -163,11 +163,7 @@ public sealed class EditorAgentTests
             }
             finally
             {
-                try
-                {
-                    Directory.Delete(folder, recursive: true);
-                }
-                catch (IOException) { }
+                TestFolders.Delete(folder);
             }
         });
 
@@ -203,7 +199,7 @@ public sealed class EditorAgentTests
             }
             finally
             {
-                Directory.Delete(folder, recursive: true);
+                TestFolders.Delete(folder);
             }
         });
 
@@ -244,7 +240,7 @@ public sealed class EditorAgentTests
             }
             finally
             {
-                Directory.Delete(folder, recursive: true);
+                TestFolders.Delete(folder);
             }
         });
 
@@ -289,7 +285,7 @@ public sealed class EditorAgentTests
             }
             finally
             {
-                Directory.Delete(folder, recursive: true);
+                TestFolders.Delete(folder);
             }
         });
 
@@ -353,7 +349,7 @@ public sealed class EditorAgentTests
             }
             finally
             {
-                Directory.Delete(folder, recursive: true);
+                TestFolders.Delete(folder);
             }
         });
 
@@ -406,7 +402,7 @@ public sealed class EditorAgentTests
             }
             finally
             {
-                Directory.Delete(folder, recursive: true);
+                TestFolders.Delete(folder);
             }
         });
 
@@ -450,11 +446,7 @@ public sealed class EditorAgentTests
             }
             finally
             {
-                try
-                {
-                    Directory.Delete(folder, recursive: true);
-                }
-                catch (IOException) { }
+                TestFolders.Delete(folder);
             }
         });
 
@@ -500,11 +492,7 @@ public sealed class EditorAgentTests
             }
             finally
             {
-                try
-                {
-                    Directory.Delete(folder, recursive: true);
-                }
-                catch (IOException) { }
+                TestFolders.Delete(folder);
             }
         });
 }
