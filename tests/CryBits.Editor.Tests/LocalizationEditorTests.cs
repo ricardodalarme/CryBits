@@ -101,9 +101,7 @@ public sealed class LocalizationEditorTests
         Assert.Equal("pt-BR", module.Entry.PreviewSource);
         Assert.False(module.Entry.PreviewUsesFallback);
 
-        module.NewEntry.Key = "only.pt";
-        module.NewEntry.Value = "Somente";
-        module.AddEntry();
+        module.AddEntry("only.pt", "Somente");
 
         var missingFallback = Assert.Single(module.EditorDiagnostics, diagnostic =>
             diagnostic.Code == LocalizationDiagnosticCodes.MissingFallbackKey
@@ -156,14 +154,9 @@ public sealed class LocalizationEditorTests
         var localization = Assert.IsType<LocalizationEditorViewModel>(
             shell.Modules.Single(static module => module.Id == "localization")
         );
-        localization.NewEntry.Key = "menu.play";
-        localization.NewEntry.Value = "Play";
-        localization.AddEntry();
-        localization.Locales.NewCode = "pt-BR";
-        localization.Locales.Add();
-        localization.NewEntry.Key = "menu.play";
-        localization.NewEntry.Value = "Jogar";
-        localization.AddEntry();
+        localization.AddEntry("menu.play", "Play");
+        localization.Locales.Add("pt-BR");
+        localization.AddEntry("menu.play", "Jogar");
 
         Assert.True(shell.Checking.IsDirty);
         Assert.Contains(session.Diff().Changes, change =>
@@ -202,8 +195,7 @@ public sealed class LocalizationEditorTests
         using var module = new LocalizationEditorViewModel(session);
         string[] before = [.. module.Locales.Codes];
 
-        module.Locales.NewCode = code;
-        module.Locales.Add();
+        module.Locales.Add(code);
 
         Assert.Equal(before, module.Locales.Codes);
         Assert.Equal("en", module.SelectedLocale);
@@ -216,12 +208,10 @@ public sealed class LocalizationEditorTests
         using var session = new ProjectSession(MultiLocaleBase(), gateway);
         using var module = new LocalizationEditorViewModel(session);
 
-        module.Locales.NewCode = "PT-br";
-        module.Locales.Add();
+        module.Locales.Add("PT-br");
         Assert.Equal("pt-BR", module.SelectedLocale);
 
-        module.Locales.NewCode = "zh-hant-tw";
-        module.Locales.Add();
+        module.Locales.Add("zh-hant-tw");
         Assert.Equal("zh-Hant-TW", module.SelectedLocale);
         Assert.Equal(["en", "pt-BR", "zh-Hant-TW"], module.Locales.Codes);
     }
@@ -232,9 +222,7 @@ public sealed class LocalizationEditorTests
         var gateway = new FakeContentStore { BaseSnapshot = MultiLocaleBase() };
         using var session = new ProjectSession(MultiLocaleBase(), gateway);
         using var module = new LocalizationEditorViewModel(session);
-        module.NewEntry.Key = "temporary";
-        module.NewEntry.Value = "Soon gone";
-        module.AddEntry();
+        module.AddEntry("temporary", "Soon gone");
         module.SelectedEntry = module.Entries.Single(row => row.KeyText == "temporary");
 
         module.RemoveEntry();
@@ -265,13 +253,10 @@ public sealed class LocalizationEditorTests
         var gateway = new FakeContentStore { BaseSnapshot = MultiLocaleBase() };
         using var session = new ProjectSession(MultiLocaleBase(), gateway);
         using var module = new LocalizationEditorViewModel(session);
-        module.NewEntry.Key = "greeting";
-        module.NewEntry.Value = "Overwritten";
-
-        module.AddEntry();
+        module.AddEntry("greeting", "Overwritten");
 
         Assert.False(session.HasChanges);
-        Assert.Equal("Overwritten", module.NewEntry.Value);
+        Assert.Contains("already has", module.Status, StringComparison.OrdinalIgnoreCase);
         Assert.Equal("Hello {name}", module.Entries.Single(row => row.Key.Equals(Greeting)).Value);
     }
 
@@ -288,9 +273,7 @@ public sealed class LocalizationEditorTests
         Assert.Equal("Score: {0}", module.Entry.Value);
         module.SelectedLocale = "pt-BR";
         module.SelectedLocale = "en";
-        module.NewEntry.Key = "unrelated";
-        module.NewEntry.Value = "Unrelated";
-        module.AddEntry();
+        module.AddEntry("unrelated", "Unrelated");
         module.SelectedEntry = module.Entries.Single(row => row.Key.Equals(Greeting));
 
         Assert.Equal("Half typed", module.Entry.Value);

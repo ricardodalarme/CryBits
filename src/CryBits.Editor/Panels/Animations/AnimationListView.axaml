@@ -13,7 +13,7 @@
           <Button
             Classes="icon"
             AutomationProperties.Name="Add animation"
-            ToolTip.Tip="Add an animation with the name below"
+            ToolTip.Tip="Add an animation"
             Command="{Binding ClipList.AddClipCommand}"
           >
             <nox:Icon Size="12" Data="{DynamicResource NoxIconAdd}" />
@@ -30,16 +30,12 @@
       </nox:Pane.Actions>
       <DockPanel>
         <StackPanel DockPanel.Dock="Bottom" Margin="8,4" Spacing="4">
-          <TextBox
-            AutomationProperties.Name="Animation name"
-            PlaceholderText="attack, cast, sit…"
-            Text="{Binding ClipList.NewName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-          />
           <Button
             HorizontalAlignment="Stretch"
             HorizontalContentAlignment="Center"
-            AutomationProperties.Name="Rename"
+            AutomationProperties.Name="Rename animation"
             Content="Rename"
+            ToolTip.Tip="Rename the chosen animation"
             Command="{Binding ClipList.RenameClipCommand}"
           />
           <TextBlock Classes="caption" Text="{Binding ClipList.Hint}" TextWrapping="Wrap" />

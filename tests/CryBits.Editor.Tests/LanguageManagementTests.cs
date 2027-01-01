@@ -23,8 +23,7 @@ public sealed class LanguageManagementTests : IDisposable
             var module = await Open(editor);
             var shell = editor.Workspace!;
 
-            module.Locales.NewCode = "fr";
-            module.Locales.Add();
+            module.Locales.Add("fr");
 
             Assert.True(shell.Checking.IsDirty);
             await shell.Projects.SaveCommand.ExecuteAsync();

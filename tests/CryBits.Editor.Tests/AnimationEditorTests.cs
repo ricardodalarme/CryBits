@@ -110,8 +110,7 @@ public sealed class AnimationEditorTests : IDisposable
             module.Cutter.SelectedSheet = module.Cutter.Sheets.Single(sheet => sheet.Name == "knight.png");
             var others = SheetPatterns.Read(module.Preview.Shown!).ToDictionary(clip => clip.Name);
 
-            module.ClipList.NewName = "Sit";
-            module.ClipList.AddClipCommand.Execute(null);
+            Assert.True(module.ClipList.AddClip("Sit"), module.Status);
             module.Timeline.AddStepCommand.Execute(null);
             // The knight faces down on the third row: its third picture moves every direction to column three.
             module.Timeline.PickPicture(33, 33);
@@ -154,8 +153,7 @@ public sealed class AnimationEditorTests : IDisposable
                     .Directions.SelectMany(direction => direction)
             );
 
-            module.ClipList.NewName = "rest";
-            module.ClipList.RenameClipCommand.Execute(null);
+            Assert.True(module.ClipList.RenameClip("rest"), module.Status);
             Assert.Contains("rest", module.ClipList.Clips);
             module.ClipList.DeleteClipCommand.Execute(null);
             Assert.DoesNotContain("rest", module.ClipList.Clips);
@@ -186,8 +184,7 @@ public sealed class AnimationEditorTests : IDisposable
             Assert.True(module.Wardrobe.Layers.Count > dressed);
             Assert.False(shell.Checking.IsDirty);
 
-            module.ClipList.NewName = "sit";
-            module.ClipList.AddClipCommand.Execute(null);
+            Assert.True(module.ClipList.AddClip("sit"), module.Status);
 
             Assert.Contains(module.Wardrobe.Report, line => line.Contains("has no sit", StringComparison.Ordinal));
             // What was worn stays worn after an edit.
@@ -282,8 +279,7 @@ public sealed class AnimationEditorTests : IDisposable
                 }
             }
 
-            module.ClipList.NewName = "sit";
-            module.ClipList.AddClipCommand.Execute(null);
+            Assert.True(module.ClipList.AddClip("sit"), module.Status);
             AvaloniaTestHost.Pump();
             Assert.Equal("sit", Animations(window).SelectedItem);
             window.Close();
@@ -393,8 +389,7 @@ public sealed class AnimationEditorTests : IDisposable
             );
 
             module.ClipList.SelectedClip = "walk";
-            module.ClipList.NewName = "stroll";
-            module.ClipList.RenameClipCommand.Execute(null);
+            Assert.True(module.ClipList.RenameClip("stroll"), module.Status);
             module.ClipList.SelectedClip = "attack";
             Assert.Equal("stroll", module.Marks.SelectedNext);
             module.ClipList.SelectedClip = "stroll";

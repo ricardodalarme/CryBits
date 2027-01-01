@@ -9,6 +9,24 @@
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel>
       <nox:Pane Header="Languages">
+        <nox:Pane.Actions>
+          <Button
+            Classes="icon"
+            AutomationProperties.Name="Add locale"
+            ToolTip.Tip="Add a language"
+            Command="{Binding Locales.AddCommand}"
+          >
+            <nox:Icon Size="12" Data="{DynamicResource NoxIconAdd}" />
+          </Button>
+          <Button
+            Classes="icon"
+            AutomationProperties.Name="Remove selected language"
+            ToolTip.Tip="Remove the selected language"
+            Command="{Binding RemoveLocaleCommand}"
+          >
+            <nox:Icon Size="12" Data="{DynamicResource NoxIconRemove}" />
+          </Button>
+        </nox:Pane.Actions>
         <StackPanel Spacing="4">
           <ListBox
             Classes="flush"
@@ -47,20 +65,6 @@
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
-          <DockPanel Margin="8,0">
-            <Button
-              DockPanel.Dock="Right"
-              Margin="4,0,0,0"
-              Content="Add"
-              AutomationProperties.Name="Add locale"
-              Command="{Binding Locales.AddCommand}"
-            />
-            <TextBox
-              AutomationProperties.Name="New locale code"
-              PlaceholderText="Code, such as fr"
-              Text="{Binding Locales.NewCode}"
-            />
-          </DockPanel>
           <TextBlock
             Margin="8,0"
             Classes="caption"
@@ -74,11 +78,6 @@
               Content="Make fallback"
               AutomationProperties.Name="Make selected language the fallback"
               Command="{Binding MakeFallbackCommand}"
-            />
-            <Button
-              Content="Remove language"
-              AutomationProperties.Name="Remove selected language"
-              Command="{Binding RemoveLocaleCommand}"
             />
           </WrapPanel>
         </StackPanel>

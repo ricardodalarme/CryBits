@@ -11,6 +11,14 @@
     <nox:Pane.Actions>
       <Button
         Classes="icon"
+        AutomationProperties.Name="Add tileset"
+        ToolTip.Tip="Open a dialog to create a tileset from an imported image"
+        Command="{Binding Creator.NewTilesetCommand}"
+      >
+        <nox:Icon Size="12" Data="{DynamicResource NoxIconAdd}" />
+      </Button>
+      <Button
+        Classes="icon"
         AutomationProperties.Name="Remove tileset"
         ToolTip.Tip="Delete the selected tileset"
         Command="{Binding DeleteTilesetCommand}"
@@ -19,26 +27,7 @@
       </Button>
     </nox:Pane.Actions>
     <DockPanel>
-      <StackPanel DockPanel.Dock="Bottom" Margin="8" Spacing="6">
-        <TextBlock FontWeight="SemiBold" Text="New tileset" />
-        <TextBox
-          AutomationProperties.Name="New tileset name"
-          PlaceholderText="Name"
-          Text="{Binding Creator.NewName, Mode=TwoWay}"
-        />
-        <ComboBox
-          HorizontalAlignment="Stretch"
-          AutomationProperties.Name="Tileset image"
-          PlaceholderText="Image"
-          ItemsSource="{Binding Creator.Images}"
-          SelectedItem="{Binding Creator.NewImage, Mode=TwoWay}"
-        />
-        <Button
-          HorizontalAlignment="Stretch"
-          HorizontalContentAlignment="Center"
-          Content="Create tileset"
-          Command="{Binding Creator.NewTilesetCommand}"
-        />
+      <StackPanel DockPanel.Dock="Bottom" Margin="8">
         <TextBlock Classes="caption" Text="{Binding Status}" TextWrapping="Wrap" />
       </StackPanel>
       <lists:SearchListPane

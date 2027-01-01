@@ -32,11 +32,14 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
         : base("localization", "Localization", "Translate the texts of your game.")
     {
         _session = session;
-        Locales = new LocaleListViewModel(OpenLocale);
+        Locales = new LocaleListViewModel(OpenLocale, () => Dialogs);
         Keys = new KeyTableViewModel(row => SelectedEntry = row);
-        NewEntry = new NewEntryViewModel();
         Entry = new LocalizationEntryViewModel();
-        AddEntryCommand = new RelayCommand(AddEntry, () => !_disposed);
+        AddEntryCommand = new AsyncRelayCommand(
+            AddEntryAsync,
+            () => !_disposed,
+            exception => Status = exception.Message
+        );
         SaveEntryCommand = new RelayCommand(SaveEntry, CanChangeEntry);
         CommitEntryCommand = new RelayCommand(() =>
         {
@@ -70,9 +73,6 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
 
     /// <summary>The key table.</summary>
     public KeyTableViewModel Keys { get; }
-
-    /// <summary>The new key form.</summary>
-    public NewEntryViewModel NewEntry { get; }
 
     /// <summary>The selected entry.</summary>
     public LocalizationEntryViewModel Entry { get; }
@@ -129,8 +129,8 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
     /// <summary>The localization validation diagnostics of the draft.</summary>
     public override IReadOnlyList<Diagnostic> EditorDiagnostics => _diagnostics;
 
-    /// <summary>The command that stages a new entry.</summary>
-    public RelayCommand AddEntryCommand { get; }
+    /// <summary>The command that opens a dialog to stage a new entry.</summary>
+    public AsyncRelayCommand AddEntryCommand { get; }
 
     /// <summary>The command that stages the selected entry's edited value.</summary>
     public RelayCommand SaveEntryCommand { get; }
@@ -143,6 +143,43 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
 
     /// <summary>The command that removes the selected entry from the selected locale.</summary>
     public RelayCommand RemoveEntryCommand { get; }
+
+    private async Task AddEntryAsync()
+    {
+        if (Dialogs is not { } dialogs)
+        {
+            Status = "The editor could not open the Add key dialog.";
+            return;
+        }
+
+        var dialog = new AddLocalizationEntryDialog(ValidateNewKey)
+        {
+            Title = "Add localization key",
+            PrimaryText = "Add",
+        };
+        if (await dialogs.ShowAsync(dialog).ConfigureAwait(true) is { } entry)
+        {
+            AddEntry(entry.Key, entry.Value);
+        }
+    }
+
+    private string? ValidateNewKey(string keyText)
+    {
+        if (keyText.Length == 0)
+        {
+            return "Type a localization key before adding an entry.";
+        }
+
+        if (keyText.Any(char.IsWhiteSpace))
+        {
+            return "A key has no spaces. Join words with dots or hyphens, such as quest.old-well.name.";
+        }
+
+        var key = new LocalizationKey(keyText);
+        return _draft.Localization.ContainsInLocale(key, _selectedLocale)
+            ? $"The locale {_selectedLocale} already has {keyText}."
+            : null;
+    }
 
     /// <inheritdoc />
     public override bool Handles(DocumentPath path) => path.Kind == DocumentKind.Localization;
@@ -193,9 +230,9 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
     }
 
     /// <summary>Stages a new entry for the selected locale; an existing key is left unchanged.</summary>
-    public void AddEntry()
+    public void AddEntry(string keyText, string value)
     {
-        var keyText = NewEntry.Key.Trim();
+        keyText = keyText.Trim();
         if (keyText.Length == 0)
         {
             Status = "Type a localization key before adding an entry.";
@@ -218,13 +255,12 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
 
         var previous = _selectedKey;
         _selectedKey = keyText;
-        if (!Apply(key, NewEntry.Value))
+        if (!Apply(key, value))
         {
             _selectedKey = previous;
             return;
         }
 
-        NewEntry.Clear();
         Status = $"Staged localization entry {_selectedLocale}/{keyText}.";
     }
 

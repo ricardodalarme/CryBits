@@ -25,6 +25,9 @@
     <DataTemplate DataType="dialogs:NewMapDialog">
       <views:NewMapDialogView />
     </DataTemplate>
+    <DataTemplate DataType="dialogs:TextPromptDialog">
+      <views:TextPromptDialogView />
+    </DataTemplate>
     <DataTemplate DataType="dialogs:EntityPickerDialog">
       <views:EntityPickerDialogView />
     </DataTemplate>

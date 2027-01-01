@@ -59,10 +59,9 @@ public sealed class TilesetEditorTests
     {
         using var session = CreateSession(out _);
         using var module = new TilesetEditorViewModel(session, EditorAssetImageSource.Empty);
-        module.Creator.NewName = "Second";
-        module.Creator.NewImage = module.Creator.Images.First(image => image.Id == EditorTestData.TextureId);
+        var image = module.Creator.Images.First(image => image.Id == EditorTestData.TextureId);
         var first = module.SelectedTileset!;
-        Assert.True(module.Creator.CreateTileset(), module.Status);
+        Assert.True(module.Creator.CreateTileset("Second", image), module.Status);
         module.Usage.SelectAsset(EditorTestData.IconId);
 
         module.SelectedTileset = module.Tilesets.Single(entry => entry.Id == first.Id);

@@ -3,16 +3,20 @@
   xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:loc="using:CryBits.Editor.Panels.Localization"
+  xmlns:nox="using:Nox.Avalonia"
   x:DataType="loc:LocalizationEditorViewModel"
 >
   <DockPanel>
     <DockPanel DockPanel.Dock="Top" Margin="8">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
         <Button
-          Content="+ Key"
-          AutomationProperties.Name="New key"
-          Command="{Binding NewEntry.ToggleCommand}"
-        />
+          Classes="icon"
+          AutomationProperties.Name="Add key"
+          ToolTip.Tip="Add a localization key"
+          Command="{Binding AddEntryCommand}"
+        >
+          <nox:Icon Size="12" Data="{DynamicResource NoxIconAdd}" />
+        </Button>
         <Button
           Content="Check placeholders"
           AutomationProperties.Name="Check placeholders"
@@ -45,31 +49,6 @@
         Text="{Binding Keys.Search}"
       />
     </DockPanel>
-    <Grid
-      DockPanel.Dock="Top"
-      Margin="8,0,8,8"
-      ColumnDefinitions="*,2*,Auto"
-      ColumnSpacing="8"
-      IsVisible="{Binding NewEntry.IsOpen}"
-    >
-      <TextBox
-        AutomationProperties.Name="Key name"
-        PlaceholderText="Key"
-        Text="{Binding NewEntry.Key}"
-      />
-      <TextBox
-        Grid.Column="1"
-        AutomationProperties.Name="Key text"
-        PlaceholderText="Text"
-        Text="{Binding NewEntry.Value}"
-      />
-      <Button
-        Grid.Column="2"
-        Content="Add entry"
-        AutomationProperties.Name="Add entry"
-        Command="{Binding AddEntryCommand}"
-      />
-    </Grid>
     <TextBlock
       DockPanel.Dock="Bottom"
       Classes="caption"

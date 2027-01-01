@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CryBits.Content.Localization;
+using CryBits.Editor.Ui.Dialogs;
 
 namespace CryBits.Editor.Panels.Localization;
 
@@ -8,11 +9,13 @@ public sealed class LocaleListViewModel : ViewModelBase
 {
     private readonly ObservableCollection<LocaleItem> _items = [];
     private readonly Func<string, bool> _open;
+    private readonly Func<IEditorDialogs?> _dialogs;
 
-    internal LocaleListViewModel(Func<string, bool> open)
+    internal LocaleListViewModel(Func<string, bool> open, Func<IEditorDialogs?> dialogs)
     {
         _open = open;
-        AddCommand = new RelayCommand(Add);
+        _dialogs = dialogs;
+        AddCommand = new AsyncRelayCommand(AddAsync, onFault: exception => Error = exception.Message);
     }
 
     /// <summary>The locales.</summary>
@@ -28,13 +31,6 @@ public sealed class LocaleListViewModel : ViewModelBase
         private set => SetProperty(ref field, value);
     } = string.Empty;
 
-    /// <summary>The locale code typed for a new table.</summary>
-    public string NewCode
-    {
-        get;
-        set => SetProperty(ref field, value ?? string.Empty);
-    } = string.Empty;
-
     /// <summary>Why a typed code was refused, or empty.</summary>
     public string Error
     {
@@ -42,16 +38,18 @@ public sealed class LocaleListViewModel : ViewModelBase
         private set => SetProperty(ref field, value);
     } = string.Empty;
 
-    /// <summary>Opens or selects the locale table typed in <see cref="NewCode"/>.</summary>
-    public RelayCommand AddCommand { get; }
+    /// <summary>Opens a dialog to add or select a locale table.</summary>
+    public AsyncRelayCommand AddCommand { get; }
 
-    /// <summary>Opens or selects the locale table typed in <see cref="NewCode"/>.</summary>
-    public void Add()
+    /// <summary>Opens or selects a locale table.</summary>
+    /// <param name="text">The locale code.</param>
+    /// <returns><see langword="true"/> when the locale was opened.</returns>
+    public bool Add(string text)
     {
-        if (!LocaleCodes.TryCanonicalize(NewCode.Trim(), out var code))
+        if (!LocaleCodes.TryCanonicalize(text.Trim(), out var code))
         {
             Error = "Type a locale code such as en or pt-BR: letters and digits, with parts separated by '-'.";
-            return;
+            return false;
         }
 
         Error = string.Empty;
@@ -59,9 +57,28 @@ public sealed class LocaleListViewModel : ViewModelBase
         var existing = _items.FirstOrDefault(item =>
             string.Equals(item.Code, code, StringComparison.OrdinalIgnoreCase)
         );
-        if (_open(existing?.Code ?? code))
+        return _open(existing?.Code ?? code);
+    }
+
+    private async Task AddAsync()
+    {
+        if (_dialogs() is not { } dialogs)
         {
-            NewCode = string.Empty;
+            Error = "The editor could not open the Add language dialog.";
+            return;
+        }
+
+        var dialog = new TextPromptDialog(ValidateCode)
+        {
+            Title = "Add language",
+            PrimaryText = "Add",
+            Label = "Code",
+            AutomationName = "New locale code",
+            Placeholder = "Code, such as fr",
+        };
+        if (await dialogs.ShowAsync(dialog).ConfigureAwait(true) is { } code)
+        {
+            Add(code);
         }
     }
 
@@ -104,4 +121,9 @@ public sealed class LocaleListViewModel : ViewModelBase
             position++;
         }
     }
+
+    private static string? ValidateCode(string code) =>
+        LocaleCodes.TryCanonicalize(code, out _)
+            ? null
+            : "Type a locale code such as en or pt-BR: letters and digits, with parts separated by '-'.";
 }

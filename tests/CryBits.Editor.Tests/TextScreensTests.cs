@@ -42,11 +42,9 @@ public sealed class TextScreensTests : IDisposable
 
             // One key only the fallback has, and one only the other locale has: a warning and an error.
             var localization = shell.Modules.OfType<LocalizationEditorViewModel>().Single();
-            localization.NewEntry.Key = "screen.warning";
-            localization.AddEntry();
+            localization.AddEntry("screen.warning", string.Empty);
             localization.SelectedLocale = "pt-BR";
-            localization.NewEntry.Key = "screen.error";
-            localization.AddEntry();
+            localization.AddEntry("screen.error", string.Empty);
             AvaloniaTestHost.Pump();
 
             foreach (var id in (string[])["rules", "localization", "validation"])

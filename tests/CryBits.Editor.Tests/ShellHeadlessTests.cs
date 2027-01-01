@@ -97,6 +97,44 @@ public sealed class ShellHeadlessTests
         });
 
     [Fact]
+    public Task List_modules_use_named_icon_actions() =>
+        AvaloniaTestHost.RunAsync(async () =>
+        {
+            using var provider = BuildProvider(out var editor);
+            var window = provider.GetRequiredService<ShellWindow>();
+            window.Show();
+            var shell = await editor.ShowAsync(EditorTestData.Folder(), Session(EditorTestData.EmptyBase()));
+
+            var tilesets = Assert.IsType<TilesetEditorViewModel>(
+                shell.Modules.Single(static module => module.Id == "tilesets")
+            );
+            shell.SelectedModule = tilesets;
+            AvaloniaTestHost.Pump();
+            AssertIconAction(window, "Add tileset", tilesets.Creator.NewTilesetCommand);
+            AssertIconAction(window, "Remove tileset", tilesets.DeleteTilesetCommand);
+
+            var localization = Assert.IsType<LocalizationEditorViewModel>(
+                shell.Modules.Single(static module => module.Id == "localization")
+            );
+            shell.SelectedModule = localization;
+            AvaloniaTestHost.Pump();
+            AssertIconAction(window, "Add locale", localization.Locales.AddCommand);
+            AssertIconAction(window, "Remove selected language", localization.RemoveLocaleCommand);
+            AssertIconAction(window, "Add key", localization.AddEntryCommand);
+
+            var animations = Assert.IsType<AnimationsViewModel>(
+                shell.Modules.Single(static module => module.Id == "animations")
+            );
+            shell.SelectedModule = animations;
+            AvaloniaTestHost.Pump();
+            AssertIconAction(window, "Add animation", animations.ClipList.AddClipCommand);
+            AssertIconAction(window, "Delete animation", animations.ClipList.DeleteClipCommand);
+
+            window.Close();
+            AvaloniaTestHost.Pump();
+        });
+
+    [Fact]
     public Task LocalizationModule_KeepsTheChosenLocaleWhileEditingInTheWindow() =>
         AvaloniaTestHost.RunAsync(async () =>
         {
@@ -111,11 +149,8 @@ public sealed class ShellHeadlessTests
             shell.SelectedModule = shell.Modules.Single(static module => module.Id == "localization");
             AvaloniaTestHost.Pump();
             var module = Assert.IsType<LocalizationEditorViewModel>(shell.SelectedModule);
-            module.NewEntry.Key = "greeting";
-            module.NewEntry.Value = "Hello";
-            module.AddEntry();
-            module.Locales.NewCode = "pt-BR";
-            module.Locales.Add();
+            module.AddEntry("greeting", "Hello");
+            module.Locales.Add("pt-BR");
             AvaloniaTestHost.Pump();
 
             var view = Assert.IsType<LocalizationModuleView>(FindModuleHost(window)!.Presenter?.Child);
@@ -350,6 +385,15 @@ public sealed class ShellHeadlessTests
             .GetVisualDescendants()
             .OfType<ContentControl>()
             .SingleOrDefault(static host => host.Name == "ModuleHost");
+
+    private static void AssertIconAction(Window window, string name, object command)
+    {
+        var button = Assert.Single(window.GetVisualDescendants().OfType<Button>(), button =>
+            AutomationProperties.GetName(button) == name
+        );
+        Assert.Contains("icon", button.Classes);
+        Assert.Same(command, button.Command);
+    }
 
     private sealed class BindingResourceCollector : ILogSink
     {

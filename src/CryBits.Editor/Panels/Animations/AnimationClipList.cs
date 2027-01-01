@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CryBits.Content.Assets;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Workspace.Editing;
+using CryBits.Editor.Ui.Dialogs;
 
 namespace CryBits.Editor.Panels.Animations;
 
@@ -16,9 +17,15 @@ public sealed class AnimationClipList : ViewModelBase
     internal AnimationClipList(AnimationsViewModel owner)
     {
         _owner = owner;
-        AddClipCommand = new RelayCommand(AddClip, () => Shown is not null && NewName.Trim().Length > 0);
-        RenameClipCommand = new RelayCommand(RenameClip, () =>
-            SelectedClip is not (null or "idle") && NewName.Trim().Length > 0
+        AddClipCommand = new AsyncRelayCommand(
+            AddClipAsync,
+            () => Shown?.SpriteSheet is not null,
+            exception => _owner.SetStatus(exception.Message)
+        );
+        RenameClipCommand = new AsyncRelayCommand(
+            RenameClipAsync,
+            () => SelectedClip is not (null or "idle"),
+            exception => _owner.SetStatus(exception.Message)
         );
         DeleteClipCommand = new RelayCommand(DeleteClip, () => SelectedClip is not (null or "idle"));
     }
@@ -40,19 +47,6 @@ public sealed class AnimationClipList : ViewModelBase
             }
         }
     }
-
-    /// <summary>The name for a new or renamed animation.</summary>
-    public string NewName
-    {
-        get;
-        set
-        {
-            if (SetProperty(ref field, value ?? string.Empty))
-            {
-                RaiseStates();
-            }
-        }
-    } = string.Empty;
 
     /// <summary>Whether the chosen animation starts over after its last step.</summary>
     public bool Repeats
@@ -78,11 +72,11 @@ public sealed class AnimationClipList : ViewModelBase
             _ => $"A player starts it by typing /{SelectedClip} in the chat. It ends when they walk.",
         };
 
-    /// <summary>Adds an animation named <see cref="NewName"/>.</summary>
-    public RelayCommand AddClipCommand { get; }
+    /// <summary>Opens a dialog to add an animation.</summary>
+    public AsyncRelayCommand AddClipCommand { get; }
 
-    /// <summary>Renames the chosen animation to <see cref="NewName"/>.</summary>
-    public RelayCommand RenameClipCommand { get; }
+    /// <summary>Opens a dialog to rename the chosen animation.</summary>
+    public AsyncRelayCommand RenameClipCommand { get; }
 
     /// <summary>Deletes the chosen animation.</summary>
     public RelayCommand DeleteClipCommand { get; }
@@ -160,33 +154,24 @@ public sealed class AnimationClipList : ViewModelBase
         OnPropertyChanged(nameof(Hint));
     }
 
-    private string? FreeName()
+    /// <summary>Adds an animation with the given name.</summary>
+    /// <param name="value">The name to add.</param>
+    /// <returns><see langword="true"/> when the animation was added.</returns>
+    public bool AddClip(string value)
     {
-        var name = NewName.Trim().ToLowerInvariant();
-        // A player starts an animation by typing its name in the chat.
-        if (name.Any(static letter => !char.IsAsciiLetterOrDigit(letter) && letter is not ('-' or '_')))
+        if (Shown is not { SpriteSheet: not null } shown)
         {
-            _owner.SetStatus("Name an animation with letters, digits, - or _, without spaces.");
-            return null;
+            return false;
         }
 
-        if (!_clips.Contains(name))
+        if (NameError(value, null) is { } error)
         {
-            return name;
+            _owner.SetStatus(error);
+            return false;
         }
 
-        _owner.SetStatus($"There is already an animation called {name}.");
-        return null;
-    }
-
-    private void AddClip()
-    {
-        if (Shown?.SpriteSheet is null || FreeName() is not { } name)
-        {
-            return;
-        }
-
-        var clips = SheetPatterns.Read(Shown).ToList();
+        var name = value.Trim().ToLowerInvariant();
+        var clips = SheetPatterns.Read(shown).ToList();
         var idle = clips.First(static clip => clip.Name == "idle");
         clips.Add(
             idle with
@@ -199,27 +184,114 @@ public sealed class AnimationClipList : ViewModelBase
         );
         _clip = name;
         _owner.Timeline.Restart();
-        NewName = string.Empty;
         Write(clips, $"Added {name}. Press Add step, then click its pictures on the sheet.");
+        return true;
     }
 
-    private void RenameClip()
+    /// <summary>Renames the chosen animation.</summary>
+    /// <param name="value">The new name.</param>
+    /// <returns><see langword="true"/> when the animation was renamed.</returns>
+    public bool RenameClip(string value)
     {
-        if (Shown?.SpriteSheet is null || SelectedClip is not { } old || old == "idle" || FreeName() is not { } name)
+        if (Shown is not { SpriteSheet: not null } shown || SelectedClip is not { } old || old == "idle")
         {
-            return;
+            return false;
+        }
+
+        if (NameError(value, old) is { } error)
+        {
+            _owner.SetStatus(error);
+            return false;
+        }
+
+        var name = value.Trim().ToLowerInvariant();
+        if (name == old)
+        {
+            return true;
         }
 
         List<SheetClip> clips =
         [
             .. SheetPatterns
-                .Read(Shown)
+                .Read(shown)
                 .Select(clip => clip.Next == old ? clip with { Next = name } : clip)
                 .Select(clip => clip.Name == old ? clip with { Name = name } : clip),
         ];
         _clip = name;
-        NewName = string.Empty;
         Write(clips, $"Renamed {old} to {name}.");
+        return true;
+    }
+
+    private string? NameError(string value, string? replacing)
+    {
+        var name = value.Trim().ToLowerInvariant();
+        if (name.Length == 0)
+        {
+            return "Type an animation name.";
+        }
+
+        // A player starts an animation by typing its name in the chat.
+        if (name.Any(static letter => !char.IsAsciiLetterOrDigit(letter) && letter is not ('-' or '_')))
+        {
+            return "Name an animation with letters, digits, - or _, without spaces.";
+        }
+
+        if (!_clips.Contains(name) || name == replacing)
+        {
+            return null;
+        }
+
+        return $"There is already an animation called {name}.";
+    }
+
+    private async Task AddClipAsync()
+    {
+        if (_owner.Dialogs is not { } dialogs)
+        {
+            _owner.SetStatus("The editor could not open the Add animation dialog.");
+            return;
+        }
+
+        var dialog = new TextPromptDialog(value => NameError(value, null))
+        {
+            Title = "Add animation",
+            PrimaryText = "Add",
+            Label = "Animation name",
+            AutomationName = "Animation name",
+            Placeholder = "attack, cast, sit",
+        };
+        if (await dialogs.ShowAsync(dialog).ConfigureAwait(true) is { } name)
+        {
+            AddClip(name);
+        }
+    }
+
+    private async Task RenameClipAsync()
+    {
+        if (SelectedClip is not { } current)
+        {
+            return;
+        }
+
+        if (_owner.Dialogs is not { } dialogs)
+        {
+            _owner.SetStatus("The editor could not open the Rename animation dialog.");
+            return;
+        }
+
+        var dialog = new TextPromptDialog(value => NameError(value, current))
+        {
+            Title = "Rename animation",
+            PrimaryText = "Rename",
+            Label = "Animation name",
+            AutomationName = "Animation name",
+            Placeholder = "attack, cast, sit",
+            Value = current,
+        };
+        if (await dialogs.ShowAsync(dialog).ConfigureAwait(true) is { } name)
+        {
+            RenameClip(name);
+        }
     }
 
     private void DeleteClip()

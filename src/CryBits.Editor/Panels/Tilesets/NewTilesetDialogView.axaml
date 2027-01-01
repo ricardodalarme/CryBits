@@ -1,0 +1,27 @@
+<UserControl
+  x:Class="CryBits.Editor.Panels.Tilesets.NewTilesetDialogView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:nox="using:Nox.Avalonia"
+  xmlns:tilesets="using:CryBits.Editor.Panels.Tilesets"
+  x:DataType="tilesets:NewTilesetDialog"
+  Width="440"
+>
+  <StackPanel Spacing="6">
+    <nox:FormRow Label="Name">
+      <TextBox
+        AutomationProperties.Name="New tileset name"
+        Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+      />
+    </nox:FormRow>
+    <nox:FormRow Label="Image">
+      <ComboBox
+        HorizontalAlignment="Stretch"
+        AutomationProperties.Name="Tileset image"
+        ItemsSource="{Binding Images}"
+        SelectedItem="{Binding Image}"
+      />
+    </nox:FormRow>
+    <TextBlock Classes="caption" Text="{Binding ImageHint}" TextWrapping="Wrap" />
+  </StackPanel>
+</UserControl>

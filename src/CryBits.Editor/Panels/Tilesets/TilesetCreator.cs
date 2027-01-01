@@ -15,32 +15,22 @@ public sealed class TilesetCreator : ViewModelBase
     internal TilesetCreator(TilesetEditorViewModel module)
     {
         _module = module;
-        NewTilesetCommand = new RelayCommand(() => CreateTileset());
+        NewTilesetCommand = new AsyncRelayCommand(CreateTilesetAsync, onFault: exception =>
+            _module.Report(exception.Message)
+        );
     }
 
-    /// <summary>The command that makes a tileset from <see cref="NewImage"/>.</summary>
-    public RelayCommand NewTilesetCommand { get; }
+    /// <summary>Asks for the name and image of a new tileset.</summary>
+    public AsyncRelayCommand NewTilesetCommand { get; }
 
     /// <summary>The images a tileset can be cut from.</summary>
     public IReadOnlyList<AssetChoice> Images { get; private set; } = [];
 
-    /// <summary>The image of the tileset to create.</summary>
-    public AssetChoice? NewImage
-    {
-        get;
-        set => SetProperty(ref field, value);
-    }
-
-    /// <summary>The name of the tileset to create.</summary>
-    public string NewName
-    {
-        get;
-        set => SetProperty(ref field, value ?? string.Empty);
-    } = string.Empty;
-
     /// <summary>Makes a tileset from the chosen image, cut into tiles of the game's tile size.</summary>
+    /// <param name="name">The tileset name.</param>
+    /// <param name="image">The image to cut into tiles.</param>
     /// <returns><see langword="true"/> when the tileset was created.</returns>
-    public bool CreateTileset()
+    public bool CreateTileset(string name, AssetChoice? image)
     {
         if (_module.Draft is not { } draft)
         {
@@ -48,26 +38,32 @@ public sealed class TilesetCreator : ViewModelBase
             return false;
         }
 
-        if (NewName.Trim().Length == 0 || NewImage is not { } image)
+        if (name.Trim().Length == 0 || image is not { } choice)
         {
             _module.Report("Type a name and pick an image. Images are imported under Assets.");
             return false;
         }
 
+        if (!draft.Assets.TryGet(choice.Id, out var asset) || asset.Kind != AssetKind.Texture)
+        {
+            _module.Report("That image is no longer available. Choose an imported texture.");
+            return false;
+        }
+
         var size = draft.Rules.TileSize;
-        var tiles = TileGridBuilder.Build(image.Size, size, size);
+        var tiles = TileGridBuilder.Build(new ImageSize(asset.Width, asset.Height), size, size);
         if (tiles.Length == 0)
         {
             _module.Report(FormattableString.Invariant($"The image is smaller than one {size}x{size} tile."));
             return false;
         }
 
-        var (name, text) = GameText.Write(draft.Localization, default, NewName, "tileset", "name");
+        var (localizedName, text) = GameText.Write(draft.Localization, default, name.Trim(), "tileset", "name");
         var tileset = new TilesetDefinition
         {
             Id = ContentId<TilesetDefinition>.New(),
-            Name = name,
-            Texture = image.Id,
+            Name = localizedName,
+            Texture = choice.Id,
             TileWidth = size,
             TileHeight = size,
             Tiles = tiles,
@@ -75,7 +71,6 @@ public sealed class TilesetCreator : ViewModelBase
 
         _module.Session.ApplyAll([text!, new AddDefinitionEdit<TilesetDefinition>(tileset)]);
         _module.SelectedTileset = _module.Tilesets.FirstOrDefault(entry => entry.Id == tileset.Id.Value);
-        NewName = string.Empty;
         _module.Report(
             FormattableString.Invariant($"Tileset created with {tiles.Length} tiles. Paint with it on a map.")
         );
@@ -85,7 +80,6 @@ public sealed class TilesetCreator : ViewModelBase
 
     internal void Load(ContentSnapshot? draft, IReadOnlyList<AssetChoice> assets)
     {
-        var chosen = NewImage?.Id;
         Images = draft is null
             ? []
             :
@@ -97,7 +91,20 @@ public sealed class TilesetCreator : ViewModelBase
                 ),
             ];
         OnPropertyChanged(nameof(Images));
-        NewImage = Images.FirstOrDefault(choice => choice.Id == chosen);
-        NewTilesetCommand.RaiseCanExecuteChanged();
+    }
+
+    private async Task CreateTilesetAsync()
+    {
+        if (_module.Dialogs is not { } dialogs)
+        {
+            _module.Report("The editor could not open the New tileset dialog.");
+            return;
+        }
+
+        var dialog = new NewTilesetDialog(Images) { Title = "New tileset", PrimaryText = "Create" };
+        if (await dialogs.ShowAsync(dialog).ConfigureAwait(true) is { } request)
+        {
+            CreateTileset(request.Name, request.Image);
+        }
     }
 }

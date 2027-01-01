@@ -61,6 +61,15 @@
       <animations:AnimationsModuleView />
     </DataTemplate>
     <DataTemplate
+      DataType="{x:Type loc:AddLocalizationEntryDialog}"
+      x:DataType="loc:AddLocalizationEntryDialog"
+    >
+      <loc:AddLocalizationEntryDialogView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type tiles:NewTilesetDialog}" x:DataType="tiles:NewTilesetDialog">
+      <tiles:NewTilesetDialogView />
+    </DataTemplate>
+    <DataTemplate
       DataType="{x:Type validation:ValidationModuleViewModel}"
       x:DataType="validation:ValidationModuleViewModel"
     >
