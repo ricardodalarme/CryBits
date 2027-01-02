@@ -25,7 +25,6 @@ public sealed class HudLayoutTests
         "CharacterButton",
         "InventoryButton",
         "PartyButton",
-        "TradeButton",
         "SettingsButton",
     ];
 
@@ -135,52 +134,11 @@ public sealed class HudLayoutTests
         Assert.Empty(overlaps);
         Assert.All(names, name => Assert.True(screen.Contains(hud.Rect(name)), name));
 
-        // The status has no fixed height and wraps: "Bruna wants to trade..." takes two 18-pixel lines.
+        // The status has no fixed height and wraps: a long one takes two 18-pixel lines.
         Assert.True(
-            hud.Int("TradeWindowNearbyTitle", "Y") - hud.Int("TradeWindowStatus", "Y") >= 36,
-            "TradeWindowStatus needs room for two lines above TradeWindowNearbyTitle"
+            hud.Int("TradeWindowBagTitle", "Y") - hud.Int("TradeWindowStatus", "Y") >= 36,
+            "TradeWindowStatus needs room for two lines above TradeWindowBagTitle"
         );
-    }
-
-    [Theory]
-    [InlineData(1280, 720, 4)]
-    [InlineData(1512, 816, 4)]
-    [InlineData(1920, 1080, 4)]
-    [InlineData(1280, 720, 8)]
-    [InlineData(1920, 1080, 8)]
-    public void Trade_nearby_fits_many_players_without_overlapping_titles_or_bag(int width, int height, int playerCount)
-    {
-        var scale = Display.InterfaceScale(width, height);
-        var hud = Hud.Load(width / scale, height / scale);
-        var nearby = hud.Rect("TradeNearby");
-        var bagTitle = hud.Rect("TradeWindowBagTitle");
-        var bag = hud.Rect("TradeInventory");
-        var spacing = hud.Has("TradeNearby", "StackSpacing") ? hud.Int("TradeNearby", "StackSpacing") : 2f;
-
-        var layout = GumInterface.ComputeButtonListLayout(nearby.Width, nearby.Height, spacing, playerCount);
-
-        Assert.Equal(playerCount, layout.VisibleCount);
-        var rows = new List<Rect>(layout.VisibleCount);
-        for (var index = 0; index < layout.VisibleCount; index++)
-        {
-            var col = layout.Columns > 1 ? index % layout.Columns : 0;
-            var row = layout.Columns > 1 ? index / layout.Columns : index;
-            var rect = new Rect(
-                nearby.X + (col * (layout.RowWidth + spacing)),
-                nearby.Y + (row * (layout.RowHeight + spacing)),
-                layout.RowWidth,
-                layout.RowHeight
-            );
-            Assert.True(nearby.Contains(rect), $"TradeNearby:{index} {rect} leaves TradeNearby {nearby}");
-            Assert.False(
-                rect.Overlaps(bagTitle),
-                $"TradeNearby:{index} {rect} overlaps TradeWindowBagTitle {bagTitle}"
-            );
-            Assert.False(rect.Overlaps(bag), $"TradeNearby:{index} {rect} overlaps TradeInventory {bag}");
-            rows.Add(rect);
-        }
-
-        Assert.All(rows, row => Assert.Single(rows, row.Overlaps));
     }
 
     // Beside a shop, a trade or a bank the character window shrinks to the worn items, clear of them all.

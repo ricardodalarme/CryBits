@@ -25,4 +25,7 @@ public enum TradeChangeKind : byte
 
     /// <summary>A death, a disconnect, a zone change or a restart closed the session.</summary>
     Closed = 5,
+
+    /// <summary>The invited player accepted, so both sides can offer.</summary>
+    Accepted = 6,
 }

@@ -1016,7 +1016,7 @@ public sealed class PlayTools(PlaySession game)
     [
         McpServerTool(Name = "trade_invite"),
         Description(
-            "Walk next to another player and invite them to trade. The trade opens for both players to offer items and confirm."
+            "Walk next to another player and invite them to trade. They answer with trade_accept, or trade_cancel to decline."
         )
     ]
     public Task<string> TradeInvite(
@@ -1044,12 +1044,45 @@ public sealed class PlayTools(PlaySession game)
                 .ConfigureAwait(false);
             await PlaySession
                 .UntilAsync(
-                    () => game.With(() => who.Screens.State<ClientTradeState>().IsOpen || who.Rejections > rejections),
+                    () =>
+                        game.With(() =>
+                            !who.Screens.State<ClientTradeState>().Partner.IsEmpty || who.Rejections > rejections
+                        ),
                     3,
                     cancellationToken
                 )
                 .ConfigureAwait(false);
             return game.With(() => $"{game.Trade(who)}\n{game.Status(who)}\n{PlaySession.News(who)}");
+        });
+
+    /// <summary>Accepts another player's trade invite.</summary>
+    /// <param name="player">The invited player.</param>
+    /// <param name="cancellationToken">Cancels the command.</param>
+    /// <returns>The trade state and messages.</returns>
+    [McpServerTool(Name = "trade_accept"), Description("Accept the trade invite another player sent you.")]
+    public Task<string> TradeAccept(string player, CancellationToken cancellationToken = default) =>
+        Run(async () =>
+        {
+            var who = game.Find(player);
+            var partner = game.With(() => who.Screens.State<ClientTradeState>().Partner);
+            if (partner.IsEmpty)
+            {
+                throw new InvalidOperationException($"{who.Name} has no trade invite to accept.");
+            }
+
+            var rejections = game.With(() => who.Rejections);
+            await game.SendAsync(() =>
+                    new TradeSender(who.Session.Commands).TradeAcceptAsync(partner, cancellationToken)
+                )
+                .ConfigureAwait(false);
+            await PlaySession
+                .UntilAsync(
+                    () => game.With(() => who.Screens.State<ClientTradeState>().IsOpen || who.Rejections > rejections),
+                    3,
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
+            return game.With(() => $"{game.Trade(who)}\n{PlaySession.News(who)}");
         });
 
     /// <summary>Offers an item stack in the open trade.</summary>

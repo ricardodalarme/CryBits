@@ -106,6 +106,9 @@ public sealed class TradeConservationTests
                                 zone.AddCommand(
                                     new PlayerCommand<InviteToTrade>(player, sequence, new InviteToTrade(other))
                                 );
+                                zone.AddCommand(
+                                    new PlayerCommand<AcceptTrade>(other, sequence, new AcceptTrade(player))
+                                );
                                 break;
                             case Act.Offer:
                                 zone.AddCommand(

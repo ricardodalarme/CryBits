@@ -146,6 +146,22 @@ public sealed class GumInterface
         }
     }
 
+    /// <summary>Like <see cref="WorldClick"/>, for the secondary button.</summary>
+    public static (int X, int Y)? WorldSecondaryClick
+    {
+        get
+        {
+            var cursor = GumService.Default.Cursor;
+            return cursor.SecondaryPush && cursor.VisualOver is null ? (cursor.X, cursor.Y) : null;
+        }
+    }
+
+    /// <summary>Where the pointer is, in interface units, or <see langword="null"/> before the interface runs.</summary>
+    public static (float X, float Y)? Pointer =>
+        GumService.Default.Cursor is { } cursor
+            ? (cursor.XRespectingGumZoomAndBounds(), cursor.YRespectingGumZoomAndBounds())
+            : null;
+
     /// <summary>The text box of one instance name.</summary>
     /// <param name="name">The instance name.</param>
     public TextBox TextBox(string name) => Loader.TextBox(name);

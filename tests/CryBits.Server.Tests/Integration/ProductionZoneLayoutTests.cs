@@ -725,6 +725,7 @@ public sealed class ProductionZoneLayoutTests
 
             var clock = new TestClock(content);
             plan.Boundary.Commands.Add(new PlayerCommand<InviteToTrade>(a, 1, new InviteToTrade(b)));
+            plan.Boundary.Commands.Add(new PlayerCommand<AcceptTrade>(b, 1, new AcceptTrade(a)));
             clock.Run(plan, zone, 1);
             plan.Boundary.Commands.Add(new PlayerCommand<OfferTrade>(a, 2, new OfferTrade(b, 0, 3)));
             plan.Boundary.Commands.Add(new PlayerCommand<OfferTrade>(b, 3, new OfferTrade(a, 0, 1)));

@@ -75,6 +75,13 @@ internal static class FairPlayFields
                 (f, v) => f with { LingerInCombat = v }
             ),
             Toggle("Trade while in combat", f => f.TradeInCombat, (f, v) => f with { TradeInCombat = v }),
+            Number(
+                    "Largest distance to start a trade, in tiles",
+                    f => f.TradeReachTiles,
+                    (f, v) => f with { TradeReachTiles = v },
+                    hint: "0 is any"
+                )
+                .Range(0, 100),
             Toggle("Change equipment while in combat", f => f.EquipInCombat, (f, v) => f with { EquipInCombat = v }),
             Toggle("Use items while in combat", f => f.UseItemsInCombat, (f, v) => f with { UseItemsInCombat = v }),
             Toggle(

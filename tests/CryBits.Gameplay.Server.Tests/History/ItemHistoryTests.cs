@@ -63,6 +63,7 @@ public sealed class ItemHistoryTests
         var b = zone.AddPlayer(2, inventoryB);
 
         zone.AddCommand(new PlayerCommand<InviteToTrade>(a, 1, new InviteToTrade(b)));
+        zone.AddCommand(new PlayerCommand<AcceptTrade>(b, 1, new AcceptTrade(a)));
         zone.AddCommand(new PlayerCommand<OfferTrade>(a, 2, new OfferTrade(b, 0, 10)));
         zone.AddCommand(new PlayerCommand<OfferTrade>(b, 3, new OfferTrade(a, 0, 1)));
         zone.AddCommand(new PlayerCommand<ConfirmTrade>(a, 4, new ConfirmTrade(b, -1)));

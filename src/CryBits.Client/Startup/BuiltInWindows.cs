@@ -161,6 +161,8 @@ public sealed class BuiltInWindows : IClientModule
             .AddWindow("rpg.cast_bar", context => new CastBarWindow(context))
             .AddWindow("rpg.party", context => new PartyWindow(context))
             .AddWindow("rpg.trade", context => new TradeWindow(context))
+            .AddWindow("rpg.trade_request", context => new TradeRequestWindow(context))
+            .AddWindow("rpg.player_menu", context => new PlayerMenuWindow(context))
             .AddWindow("rpg.inventory", context => new InventoryWindow(context))
             .AddWindow("rpg.character", context => new CharacterWindow(context))
             .AddWindow("rpg.shop", context => new ShopWindow(context))

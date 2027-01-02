@@ -11,6 +11,7 @@ public sealed class TradeModule : IGameModule
     {
         ArgumentNullException.ThrowIfNull(game);
         game.AddCommand<InviteToTrade>()
+            .AddCommand<AcceptTrade>()
             .AddCommand<OfferTrade>()
             .AddCommand<ConfirmTrade>()
             .AddCommand<CancelTrade>()

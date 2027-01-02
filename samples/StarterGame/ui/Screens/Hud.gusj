@@ -2036,7 +2036,7 @@
           "Name": "InventoryButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -78.0
+          "ValueAsFloat": -44.0
         },
         {
           "Name": "InventoryButton.XUnits",
@@ -2108,7 +2108,7 @@
           "Name": "CharacterButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -44.0
+          "ValueAsFloat": -10.0
         },
         {
           "Name": "CharacterButton.XUnits",
@@ -6090,7 +6090,7 @@
           "Name": "TradeWindow.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 448.0
+          "ValueAsFloat": 336.0
         },
         {
           "Name": "TradeWindow.HeightUnits",
@@ -6429,144 +6429,6 @@
           "ValueAsString": "trade.status"
         },
         {
-          "Name": "TradeWindowNearbyTitle.Parent",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "TradeWindow"
-        },
-        {
-          "Name": "TradeWindowNearbyTitle.X",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 10.0
-        },
-        {
-          "Name": "TradeWindowNearbyTitle.Y",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 70.0
-        },
-        {
-          "Name": "TradeWindowNearbyTitle.XUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "TradeWindowNearbyTitle.XOrigin",
-          "Type": "HorizontalAlignment",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "TradeWindowNearbyTitle.YUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 1
-        },
-        {
-          "Name": "TradeWindowNearbyTitle.YOrigin",
-          "Type": "VerticalAlignment",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "TradeWindowNearbyTitle.Width",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 312.0
-        },
-        {
-          "Name": "TradeWindowNearbyTitle.WidthUnits",
-          "Type": "DimensionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "TradeWindowNearbyTitle.Text",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": ""
-        },
-        {
-          "Name": "TradeWindowNearbyTitle.ValueName",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "trade.nearby_title"
-        },
-        {
-          "Name": "TradeNearby.Parent",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "TradeWindow"
-        },
-        {
-          "Name": "TradeNearby.X",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 10.0
-        },
-        {
-          "Name": "TradeNearby.Y",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 88.0
-        },
-        {
-          "Name": "TradeNearby.XUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "TradeNearby.XOrigin",
-          "Type": "HorizontalAlignment",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "TradeNearby.YUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "TradeNearby.YOrigin",
-          "Type": "VerticalAlignment",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "TradeNearby.Width",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 312.0
-        },
-        {
-          "Name": "TradeNearby.WidthUnits",
-          "Type": "DimensionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "TradeNearby.Height",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 88.0
-        },
-        {
-          "Name": "TradeNearby.HeightUnits",
-          "Type": "DimensionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "TradeNearby.ListName",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "trade.nearby"
-        },
-        {
           "Name": "TradeWindowBagTitle.Parent",
           "Type": "string",
           "SetsValue": true,
@@ -6582,7 +6444,7 @@
           "Name": "TradeWindowBagTitle.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 182.0
+          "ValueAsFloat": 70.0
         },
         {
           "Name": "TradeWindowBagTitle.XUnits",
@@ -6648,7 +6510,7 @@
           "Name": "TradeInventory.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 200.0
+          "ValueAsFloat": 88.0
         },
         {
           "Name": "TradeInventory.XUnits",
@@ -6720,7 +6582,7 @@
           "Name": "TradeWindowYourTitle.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 294.0
+          "ValueAsFloat": 182.0
         },
         {
           "Name": "TradeWindowYourTitle.XUnits",
@@ -6786,7 +6648,7 @@
           "Name": "TradeYourOffers.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 312.0
+          "ValueAsFloat": 200.0
         },
         {
           "Name": "TradeYourOffers.XUnits",
@@ -6858,7 +6720,7 @@
           "Name": "TradeWindowTheirTitle.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 344.0
+          "ValueAsFloat": 232.0
         },
         {
           "Name": "TradeWindowTheirTitle.XUnits",
@@ -6924,7 +6786,7 @@
           "Name": "TradeTheirOffers.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 362.0
+          "ValueAsFloat": 250.0
         },
         {
           "Name": "TradeTheirOffers.XUnits",
@@ -6981,84 +6843,6 @@
           "ValueAsString": "trade.their_offers"
         },
         {
-          "Name": "TradeInviteButton.Parent",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "TradeWindow"
-        },
-        {
-          "Name": "TradeInviteButton.X",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 10.0
-        },
-        {
-          "Name": "TradeInviteButton.Y",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": -16.0
-        },
-        {
-          "Name": "TradeInviteButton.XUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "TradeInviteButton.XOrigin",
-          "Type": "HorizontalAlignment",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "TradeInviteButton.YUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 5
-        },
-        {
-          "Name": "TradeInviteButton.YOrigin",
-          "Type": "VerticalAlignment",
-          "SetsValue": true,
-          "ValueAsInt": 2
-        },
-        {
-          "Name": "TradeInviteButton.Width",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 98.0
-        },
-        {
-          "Name": "TradeInviteButton.WidthUnits",
-          "Type": "DimensionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "TradeInviteButton.Height",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 28.0
-        },
-        {
-          "Name": "TradeInviteButton.HeightUnits",
-          "Type": "DimensionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "TradeInviteButton.Text",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "Invite"
-        },
-        {
-          "Name": "TradeInviteButton.ActionName",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "rpg.trade_invite"
-        },
-        {
           "Name": "TradeConfirmButton.Parent",
           "Type": "string",
           "SetsValue": true,
@@ -7068,7 +6852,7 @@
           "Name": "TradeConfirmButton.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 117.0
+          "ValueAsFloat": 10.0
         },
         {
           "Name": "TradeConfirmButton.Y",
@@ -7104,7 +6888,7 @@
           "Name": "TradeConfirmButton.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 98.0
+          "ValueAsFloat": 151.0
         },
         {
           "Name": "TradeConfirmButton.WidthUnits",
@@ -7146,7 +6930,7 @@
           "Name": "TradeCancelButton.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 224.0
+          "ValueAsFloat": 171.0
         },
         {
           "Name": "TradeCancelButton.Y",
@@ -7182,7 +6966,7 @@
           "Name": "TradeCancelButton.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 98.0
+          "ValueAsFloat": 151.0
         },
         {
           "Name": "TradeCancelButton.WidthUnits",
@@ -9471,78 +9255,6 @@
           "ValueAsString": "rpg.toggle_party"
         },
         {
-          "Name": "TradeButton.X",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": -138.0
-        },
-        {
-          "Name": "TradeButton.Y",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": -10.0
-        },
-        {
-          "Name": "TradeButton.XUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 4
-        },
-        {
-          "Name": "TradeButton.XOrigin",
-          "Type": "HorizontalAlignment",
-          "SetsValue": true,
-          "ValueAsInt": 2
-        },
-        {
-          "Name": "TradeButton.YUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 5
-        },
-        {
-          "Name": "TradeButton.YOrigin",
-          "Type": "VerticalAlignment",
-          "SetsValue": true,
-          "ValueAsInt": 2
-        },
-        {
-          "Name": "TradeButton.Width",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 122.0
-        },
-        {
-          "Name": "TradeButton.WidthUnits",
-          "Type": "DimensionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "TradeButton.Height",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 28.0
-        },
-        {
-          "Name": "TradeButton.HeightUnits",
-          "Type": "DimensionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "TradeButton.Text",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": ""
-        },
-        {
-          "Name": "TradeButton.ActionName",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "rpg.toggle_trade"
-        },
-        {
           "Name": "SettingsButton.X",
           "Type": "float",
           "SetsValue": true,
@@ -9679,12 +9391,6 @@
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "hud.party_button"
-        },
-        {
-          "Name": "TradeButton.ValueName",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "hud.trade_button"
         },
         {
           "Name": "SettingsButton.ValueName",
@@ -10570,18 +10276,6 @@
         },
         {
           "Name": "PartyNearby.StackSpacing",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 2.0
-        },
-        {
-          "Name": "TradeNearby.ChildrenLayout",
-          "Type": "ChildrenLayout",
-          "SetsValue": true,
-          "ValueAsInt": 1
-        },
-        {
-          "Name": "TradeNearby.StackSpacing",
           "Type": "float",
           "SetsValue": true,
           "ValueAsFloat": 2.0
@@ -18508,6 +18202,762 @@
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "chat.tabs"
+        },
+        {
+          "Name": "TradeRequest.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "TradeRequest.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 180.0
+        },
+        {
+          "Name": "TradeRequest.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "TradeRequest.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TradeRequest.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TradeRequest.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeRequest.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 300.0
+        },
+        {
+          "Name": "TradeRequest.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeRequest.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 92.0
+        },
+        {
+          "Name": "TradeRequest.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeRequest.HasEvents",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "TradeRequest.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "window.trade_request"
+        },
+        {
+          "Name": "TradeRequestBack.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "TradeRequest"
+        },
+        {
+          "Name": "TradeRequestBack.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "TradeRequestBack.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "TradeRequestBack.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeRequestBack.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeRequestBack.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TradeRequestBack.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeRequestBack.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "TradeRequestBack.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "TradeRequestBack.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "TradeRequestBack.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "TradeRequestBack.IsFilled",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "TradeRequestBack.FillRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 18
+        },
+        {
+          "Name": "TradeRequestBack.FillGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 20
+        },
+        {
+          "Name": "TradeRequestBack.FillBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 30
+        },
+        {
+          "Name": "TradeRequestBack.FillAlpha",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 235
+        },
+        {
+          "Name": "TradeRequestBack.StrokeRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 90
+        },
+        {
+          "Name": "TradeRequestBack.StrokeGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 100
+        },
+        {
+          "Name": "TradeRequestBack.StrokeBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 140
+        },
+        {
+          "Name": "TradeRequestBack.StrokeWidth",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 1.0
+        },
+        {
+          "Name": "TradeRequestText.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "TradeRequest"
+        },
+        {
+          "Name": "TradeRequestText.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "TradeRequestText.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "TradeRequestText.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeRequestText.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeRequestText.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TradeRequestText.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeRequestText.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 280.0
+        },
+        {
+          "Name": "TradeRequestText.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeRequestText.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "TradeRequestText.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "trade_request.text"
+        },
+        {
+          "Name": "TradeRequestAccept.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "TradeRequest"
+        },
+        {
+          "Name": "TradeRequestAccept.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "TradeRequestAccept.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -16.0
+        },
+        {
+          "Name": "TradeRequestAccept.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeRequestAccept.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeRequestAccept.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 5
+        },
+        {
+          "Name": "TradeRequestAccept.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "TradeRequestAccept.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 135.0
+        },
+        {
+          "Name": "TradeRequestAccept.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeRequestAccept.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "TradeRequestAccept.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeRequestAccept.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "TradeRequestAccept.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.trade_accept"
+        },
+        {
+          "Name": "TradeRequestAccept.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "trade_request.accept"
+        },
+        {
+          "Name": "TradeRequestDecline.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "TradeRequest"
+        },
+        {
+          "Name": "TradeRequestDecline.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 155.0
+        },
+        {
+          "Name": "TradeRequestDecline.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -16.0
+        },
+        {
+          "Name": "TradeRequestDecline.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeRequestDecline.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeRequestDecline.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 5
+        },
+        {
+          "Name": "TradeRequestDecline.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "TradeRequestDecline.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 135.0
+        },
+        {
+          "Name": "TradeRequestDecline.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeRequestDecline.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "TradeRequestDecline.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeRequestDecline.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "TradeRequestDecline.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.trade_decline"
+        },
+        {
+          "Name": "TradeRequestDecline.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "trade_request.decline"
+        },
+        {
+          "Name": "PlayerMenu.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "PlayerMenu.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "PlayerMenu.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PlayerMenu.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PlayerMenu.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "PlayerMenu.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PlayerMenu.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 190.0
+        },
+        {
+          "Name": "PlayerMenu.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PlayerMenu.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 96.0
+        },
+        {
+          "Name": "PlayerMenu.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PlayerMenu.HasEvents",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "PlayerMenu.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "window.player_menu"
+        },
+        {
+          "Name": "PlayerMenuBack.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "PlayerMenu"
+        },
+        {
+          "Name": "PlayerMenuBack.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "PlayerMenuBack.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "PlayerMenuBack.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PlayerMenuBack.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PlayerMenuBack.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "PlayerMenuBack.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PlayerMenuBack.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "PlayerMenuBack.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "PlayerMenuBack.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "PlayerMenuBack.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "PlayerMenuBack.IsFilled",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "PlayerMenuBack.FillRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 18
+        },
+        {
+          "Name": "PlayerMenuBack.FillGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 20
+        },
+        {
+          "Name": "PlayerMenuBack.FillBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 30
+        },
+        {
+          "Name": "PlayerMenuBack.FillAlpha",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 235
+        },
+        {
+          "Name": "PlayerMenuBack.StrokeRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 90
+        },
+        {
+          "Name": "PlayerMenuBack.StrokeGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 100
+        },
+        {
+          "Name": "PlayerMenuBack.StrokeBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 140
+        },
+        {
+          "Name": "PlayerMenuBack.StrokeWidth",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 1.0
+        },
+        {
+          "Name": "PlayerMenuTitle.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "PlayerMenu"
+        },
+        {
+          "Name": "PlayerMenuTitle.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "PlayerMenuTitle.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 8.0
+        },
+        {
+          "Name": "PlayerMenuTitle.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PlayerMenuTitle.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PlayerMenuTitle.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "PlayerMenuTitle.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PlayerMenuTitle.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "PlayerMenuTitle.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "player_menu.title"
+        },
+        {
+          "Name": "PlayerMenuActions.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "PlayerMenu"
+        },
+        {
+          "Name": "PlayerMenuActions.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "PlayerMenuActions.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "PlayerMenuActions.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PlayerMenuActions.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PlayerMenuActions.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PlayerMenuActions.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PlayerMenuActions.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 170.0
+        },
+        {
+          "Name": "PlayerMenuActions.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PlayerMenuActions.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 58.0
+        },
+        {
+          "Name": "PlayerMenuActions.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PlayerMenuActions.ListName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "player_menu.actions"
+        },
+        {
+          "Name": "PlayerMenuActions.ChildrenLayout",
+          "Type": "ChildrenLayout",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "PlayerMenuActions.StackSpacing",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 2.0
         }
       ]
     }
@@ -18627,10 +19077,6 @@
     },
     {
       "Name": "PartyButton",
-      "BaseType": "Controls/ButtonStandard"
-    },
-    {
-      "Name": "TradeButton",
       "BaseType": "Controls/ButtonStandard"
     },
     {
@@ -18878,14 +19324,6 @@
       "BaseType": "Controls/Label"
     },
     {
-      "Name": "TradeWindowNearbyTitle",
-      "BaseType": "Controls/Label"
-    },
-    {
-      "Name": "TradeNearby",
-      "BaseType": "Container"
-    },
-    {
       "Name": "TradeWindowBagTitle",
       "BaseType": "Controls/Label"
     },
@@ -18908,10 +19346,6 @@
     {
       "Name": "TradeTheirOffers",
       "BaseType": "Container"
-    },
-    {
-      "Name": "TradeInviteButton",
-      "BaseType": "Controls/ButtonStandard"
     },
     {
       "Name": "TradeConfirmButton",
@@ -19448,6 +19882,42 @@
     {
       "Name": "CraftingWindowHint",
       "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "TradeRequest",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "TradeRequestBack",
+      "BaseType": "Rectangle"
+    },
+    {
+      "Name": "TradeRequestText",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "TradeRequestAccept",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "TradeRequestDecline",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "PlayerMenu",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "PlayerMenuBack",
+      "BaseType": "Rectangle"
+    },
+    {
+      "Name": "PlayerMenuTitle",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "PlayerMenuActions",
+      "BaseType": "Container"
     }
   ]
 }

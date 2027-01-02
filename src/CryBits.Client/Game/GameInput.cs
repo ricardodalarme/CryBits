@@ -48,9 +48,13 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
     /// </summary>
     public void Click(EntityKey clicked)
     {
+        _screens.Get<PlayerMenuWindow>().Close();
         var target = _screens.Get<PlayerTarget>();
         _picked = target.Select(clicked) && target.Friendly;
     }
+
+    /// <summary>Opens the menu of the player a secondary click landed on.</summary>
+    public void SecondaryClick(EntityKey clicked) => _screens.Get<PlayerMenuWindow>().Open(clicked);
 
     /// <summary>Enter sends the form of a menu screen while one of its boxes is being typed in.</summary>
     public void ReadMenuKeys()

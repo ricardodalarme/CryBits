@@ -1,16 +1,16 @@
 using System.Globalization;
+using CryBits.Client.Combat;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Client.Items;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions.Items;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
-using Microsoft.Xna.Framework.Input;
-using Keys = Microsoft.Xna.Framework.Input.Keys;
 
 namespace CryBits.Client.Trade;
 
-/// <summary>The trade window: invite, offers from both sides, confirm and cancel. What it shows is <see cref="ClientTradeState"/>.</summary>
+/// <summary>The trade window: offers from both sides, confirm and cancel. What it shows is <see cref="ClientTradeState"/>.</summary>
 public sealed class TradeWindow(ScreenContext context) : ClientWindow(context)
 {
     private PlayerNames Names => Context.State<PlayerNames>();
@@ -24,14 +24,21 @@ public sealed class TradeWindow(ScreenContext context) : ClientWindow(context)
         set => Trade.IsOpen = value;
     }
 
+    /// <summary>Closing the window cancels the trade: nothing would open it again.</summary>
+    public override void Close()
+    {
+        if (Trade.Partner.IsEmpty)
+        {
+            IsOpen = false;
+        }
+        else
+        {
+            _ = Trade.Cancel();
+        }
+    }
+
     /// <inheritdoc />
     public override WindowKind Kind => WindowKind.Modal;
-
-    /// <inheritdoc />
-    public override InputAction ToggleAction => InputAction.Trade;
-
-    /// <inheritdoc />
-    public override bool ShowsNearbyPlayers => true;
 
     /// <summary>The list name of the local player's bag in the trade window.</summary>
     public const string TradeInventoryList = "trade.inventory";
@@ -42,55 +49,64 @@ public sealed class TradeWindow(ScreenContext context) : ClientWindow(context)
     /// <summary>The list name of the other player's offers.</summary>
     public const string TradeTheirOffersList = "trade.their_offers";
 
-    /// <summary>The list name of nearby players the player can invite to trade.</summary>
-    public const string TradeNearbyList = "trade.nearby";
+    /// <inheritdoc />
+    public override IEnumerable<ListEntry> PlayerActions(EntityKey player) =>
+        player == Trade.Partner && !Trade.Accepted && !Trade.IsAsked
+            ?
+            [
+                new ListEntry(Context.Texts.Local("ui.trade.cancel_invite", "Cancel trade invite"), () =>
+                    _ = Trade.Cancel()
+                ),
+            ]
+            : [new ListEntry(Context.Texts.Local("ui.trade.action", "Trade"), () => Trade.Invite(player))];
 
     /// <inheritdoc />
-    public override void ReadOpenKeys(ScreenKeys keys)
+    public override bool ReadChatCommand(string line)
     {
-        if (keys.Pressed(Keys.Up) || keys.PadPressed(Buttons.DPadUp))
+        var space = line.IndexOf(' ', StringComparison.Ordinal);
+        var command = space < 0 ? line : line[..space];
+        if (!command.Equals("/trade", StringComparison.OrdinalIgnoreCase))
         {
-            Trade.MoveSelection(-1);
+            return false;
         }
-        else if (keys.Pressed(Keys.Down) || keys.PadPressed(Buttons.DPadDown))
-        {
-            Trade.MoveSelection(1);
-        }
-        else if (
-            (keys.Pressed(Keys.Enter) || keys.Pressed(Keys.Space) || keys.PadPressed(Buttons.A))
-            && Trade.Partner.IsEmpty
-            && !Trade.Selected.IsEmpty
-        )
-        {
-            Trade.Invite(Trade.Selected);
-        }
-    }
 
-    private List<ListEntry> TradeNearbyRows()
-    {
-        var rows = new List<ListEntry>();
-        var players = Names.Nearby();
-        foreach (var key in players)
+        var name = space < 0 ? string.Empty : line[space..].Trim();
+        var player = Names
+            .Nearby()
+            .FirstOrDefault(key => Names.Name(key).Equals(name, StringComparison.OrdinalIgnoreCase), EntityKey.Empty);
+        if (player.IsEmpty)
         {
-            var at = key;
-            Names.Remember(key);
-            var marker = key == Trade.Selected ? "> " : "  ";
-            var health = Context.World.TryGet(key, out var entity)
-                ? string.Create(CultureInfo.InvariantCulture, $"HP {entity.Vitals.Hp}/{entity.Vitals.MaxHp}")
-                : Context.Texts.Local("ui.party.health_unknown", "HP --");
-            rows.Add(
-                new ListEntry(string.Create(CultureInfo.InvariantCulture, $"{marker}{Names.Name(key)}  {health}"), () =>
-                    Trade.Select(at)
-                )
+            Trade.Tell(
+                name.Length == 0
+                    ? Context.Texts.Local("ui.trade.command_usage", "Write /trade and the player's name.")
+                    : Context.Texts.Format("ui.trade.not_found", "You do not see a player called {0}.", name)
             );
         }
-
-        if (rows.Count == 0)
+        else
         {
-            rows.Add(new ListEntry(Context.Texts.Local("ui.party.no_nearby", "No other players nearby."), () => { }));
+            Trade.Invite(player);
         }
 
-        return rows;
+        return true;
+    }
+
+    /// <inheritdoc />
+    public override void ReadWorldKeys(ScreenKeys keys)
+    {
+        // A waiting invite owns the key: the request window answers it.
+        if (!keys.WasPressed(InputAction.Trade) || Trade.IsAsked)
+        {
+            return;
+        }
+
+        if (Context.State<PlayerTarget>().Entity is { Kind: EntityKind.Player } target)
+        {
+            Trade.Invite(target.Key);
+        }
+        else
+        {
+            Trade.Tell(Context.Texts.Local("ui.trade.pick_first", "Right-click a player, or write /trade name."));
+        }
     }
 
     private List<ListEntry> TradeInventoryRows()
@@ -212,22 +228,17 @@ public sealed class TradeWindow(ScreenContext context) : ClientWindow(context)
     /// <inheritdoc />
     public override void Bind(InterfaceBindings bindings)
     {
-        bindings.Values["hud.trade_button"] = () => Context.Texts.Local("ui.hud.trade_button", "Trade (T)");
         bindings.Flags["window.trade"] = () => IsOpen;
         bindings.Flags["trade.waiting"] = () => Trade.Waiting;
         bindings.Values["trade.title"] = () => Context.Texts.Local("ui.trade.title", "Trade");
         bindings.Values["trade.status"] = () => Trade.Summary;
-        bindings.Values["trade.nearby_title"] = () => Context.Texts.Local("ui.trade.nearby_title", "Nearby players");
         bindings.Values["trade.bag_title"] = () => Context.Texts.Local("ui.trade.bag_title", "Your bag");
         bindings.Values["trade.your_title"] = () => Context.Texts.Local("ui.trade.your_title", "Your offer");
         bindings.Values["trade.their_title"] = () => Context.Texts.Local("ui.trade.their_title", "Their offer");
-        bindings.Lists[TradeNearbyList] = TradeNearbyRows;
         bindings.Lists[TradeInventoryList] = TradeInventoryRows;
         bindings.Lists[TradeYourOffersList] = TradeYourOfferRows;
         bindings.Lists[TradeTheirOffersList] = TradeTheirOfferRows;
-        bindings.Actions["rpg.toggle_trade"] = () => IsOpen = !IsOpen;
-        bindings.Actions["rpg.close_trade"] = () => IsOpen = false;
-        bindings.Actions["rpg.trade_invite"] = () => _ = Trade.InviteSelected();
+        bindings.Actions["rpg.close_trade"] = Close;
         bindings.Actions["rpg.trade_confirm"] = () => _ = Trade.Confirm();
         bindings.Actions["rpg.trade_cancel"] = () => _ = Trade.Cancel();
     }

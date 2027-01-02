@@ -45,6 +45,9 @@ public sealed record FairPlayRules
     /// <summary>Whether players can trade while in combat.</summary>
     public bool TradeInCombat { get; init; }
 
+    /// <summary>How many tiles apart players can be to start a trade; zero allows any distance on the map.</summary>
+    public int TradeReachTiles { get; init; } = 5;
+
     /// <summary>Whether players can change equipment while in combat.</summary>
     public bool EquipInCombat { get; init; }
 
@@ -77,5 +80,6 @@ public sealed record FairPlayRules
         && MaxGroundItems is >= 1 and <= 10000
         && PlayerCombatSeconds is >= 0 and <= 3600
         && MaxLevelDifference >= 0
+        && TradeReachTiles is >= 0 and <= 100
         && PlayerDamagePercent is >= 0 and <= 1000;
 }

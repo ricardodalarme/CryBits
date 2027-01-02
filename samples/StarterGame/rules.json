@@ -70,6 +70,7 @@
     "playerCombatSeconds": 10,
     "lingerInCombat": true,
     "tradeInCombat": false,
+    "tradeReachTiles": 5,
     "equipInCombat": false,
     "useItemsInCombat": true,
     "teleportInCombat": false,

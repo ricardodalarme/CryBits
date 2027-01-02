@@ -504,7 +504,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         var text = new StringBuilder();
         text.AppendLine(
             CultureInfo.InvariantCulture,
-            $"trade: {(screens.State<ClientTradeState>().IsOpen ? "open" : "closed")} with {partner}"
+            $"trade: {(screens.State<ClientTradeState>().IsOpen ? "open" : "invite pending")} with {partner}"
         );
         text.AppendLine(
             CultureInfo.InvariantCulture,

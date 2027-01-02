@@ -266,6 +266,7 @@ internal static class HarnessFixtures
         }
 
         builder.At(80).TradeInvite(Alice, Bob);
+        builder.At(80).TradeAccept(Bob, Alice);
         builder.At(81).TradeOffer(Alice, Bob, 0, 1);
         builder.At(82).TradeOffer(Bob, Alice, 0, 5);
         builder.At(83).TradeConfirm(Alice, Bob);

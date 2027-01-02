@@ -296,6 +296,7 @@ public sealed class FightRulesTests
         var alice = zone.AddPlayer(1);
         var bruna = zone.AddPlayer(2);
         zone.AddCommand(new PlayerCommand<InviteToTrade>(alice, 1, new InviteToTrade(bruna)));
+        zone.AddCommand(new PlayerCommand<AcceptTrade>(bruna, 1, new AcceptTrade(alice)));
         zone.AddCommand(new PlayerCommand<ConfirmTrade>(bruna, 2, new ConfirmTrade(alice, -1)));
         zone.RunPhase(SystemPhase.GlobalDomain, 100);
         Assert.Empty(zone.Events<CommandRejectedEvent>().ToArray());

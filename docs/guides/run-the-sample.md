@@ -47,7 +47,10 @@ On the login screen choose **Register**, create an account and a character, then
 | Space | Attack |
 | F | Pick up the item under you |
 | E | Talk to an NPC, then choose with the arrows and Enter |
-| I, G, C, P, T, O, K | Inventory, equipment, character, party, trade, options, keys |
+| I, G, C, P, O, K | Inventory, equipment, character, party, options, keys |
+| T | Trade with the player you selected, or accept a trade |
+
+To trade, stand near another player and right-click them, or write `/trade Name` in the chat.
 
 ## Play with another player on two computers
 

@@ -40,6 +40,25 @@ public sealed class TradeRegistryTests
         Assert.Empty(journal.Entries);
     }
 
+    /// <summary>Nothing moves towards a trade before the invited player says yes.</summary>
+    [Fact]
+    public void Only_the_invited_player_accepts_and_offers_wait_for_it()
+    {
+        var (registry, _) = DomainTestKit.NewTradeRegistry();
+        var inventory = DomainTestKit.Inventory((InventoryTestKit.Gold, 10));
+        Assert.True(registry.TryInvite(DomainTestKit.At(0), A, HandleA, B, HandleB, out _));
+
+        Assert.False(registry.TryOffer(DomainTestKit.At(1), A, B, inventory, 0, 5, out var offer));
+        Assert.Equal(TradeFailure.NotAccepted, offer);
+        Assert.False(registry.TryConfirm(DomainTestKit.At(1), B, A, out var confirm));
+        Assert.Equal(TradeFailure.NotAccepted, confirm);
+        Assert.False(registry.TryAccept(DomainTestKit.At(1), A, B, out var own));
+        Assert.Equal(TradeFailure.NotAccepted, own);
+
+        Assert.True(registry.TryAccept(DomainTestKit.At(2), B, A, out _));
+        Assert.True(registry.TryOffer(DomainTestKit.At(3), A, B, inventory, 0, 5, out _));
+    }
+
     /// <summary>An offer reserves exactly the offered slot of the offering participant.</summary>
     [Fact]
     public void Offer_reserves_the_offered_slot()
@@ -78,9 +97,9 @@ public sealed class TradeRegistryTests
         Assert.True(registry.TryOffer(DomainTestKit.At(2), B, A, inventoryB, 0, 1, out _));
 
         var facts = registry.PendingChanges.ToArray();
-        Assert.Equal(3, facts.Length);
+        Assert.Equal(4, facts.Length);
 
-        var firstOffer = facts[1];
+        var firstOffer = facts[2];
         Assert.Equal(TradeChangeKind.OfferChanged, firstOffer.Kind);
         Assert.Equal(1, firstOffer.Version);
         Assert.Equal(1, firstOffer.OfferCountA);
@@ -89,7 +108,7 @@ public sealed class TradeRegistryTests
         Assert.Equal(InventoryTestKit.Gold.Value, firstOffer.OffersA[0].Item);
         Assert.Equal(1, firstOffer.Tick.Value);
 
-        var secondOffer = facts[2];
+        var secondOffer = facts[3];
         Assert.Equal(TradeChangeKind.OfferChanged, secondOffer.Kind);
         Assert.Equal(2, secondOffer.Version);
         Assert.Equal(1, secondOffer.OfferCountA);
@@ -435,7 +454,7 @@ public sealed class TradeRegistryTests
     {
         var (registry, _) = DomainTestKit.NewTradeRegistry(new TradeRules(inviteExpiryTicks: 5));
         var inventoryA = DomainTestKit.Inventory((InventoryTestKit.Gold, 10));
-        OpenSession(registry);
+        Assert.True(registry.TryInvite(DomainTestKit.At(0), A, HandleA, B, HandleB, out _));
 
         Assert.Equal(0, registry.Advance(DomainTestKit.At(4)));
 
@@ -642,6 +661,7 @@ public sealed class TradeRegistryTests
         var inventoryB = DomainTestKit.Inventory((InventoryTestKit.Sword, 1));
 
         Assert.True(registryB.TryInvite(DomainTestKit.At(0), A, HandleA, B, HandleB, out _));
+        Assert.True(registryB.TryAccept(DomainTestKit.At(0), B, A, out _));
         Assert.True(registryB.TryOffer(DomainTestKit.At(1), A, B, inventoryA, 0, 10, out _));
         Assert.True(registryB.TryOffer(DomainTestKit.At(1), B, A, inventoryB, 0, 1, out _));
 
@@ -792,6 +812,7 @@ public sealed class TradeRegistryTests
 
         var first = OpenSession(registry);
         Assert.True(registry.TryInvite(DomainTestKit.At(0), C, HandleC, D, HandleD, out _));
+        Assert.True(registry.TryAccept(DomainTestKit.At(0), D, C, out _));
 
         Assert.True(registry.TryOffer(DomainTestKit.At(1), A, B, inventoryA, 0, 10, out _));
         Assert.True(registry.TryOffer(DomainTestKit.At(1), C, D, inventoryC, 0, 3, out _));
@@ -894,10 +915,11 @@ public sealed class TradeRegistryTests
                     out _
                 )
             );
+            Assert.True(registry.TryAccept(DomainTestKit.At(0), target, actor, out _));
         }
 
         Span<TradeChangeFact> buffer = stackalloc TradeChangeFact[TradeRegistry.ChangeCapacity];
-        Assert.Equal(TradeRegistry.SessionCapacity, registry.DrainPendingChanges(buffer));
+        Assert.Equal(TradeRegistry.ChangeCapacity, registry.DrainPendingChanges(buffer));
 
         // Two offers per session fill the ring exactly; one more fact drops the oldest.
         for (var pass = 0; pass < 2; pass++)
@@ -949,6 +971,7 @@ public sealed class TradeRegistryTests
     private static TradeId OpenSession(TradeRegistry registry)
     {
         Assert.True(registry.TryInvite(DomainTestKit.At(0), A, HandleA, B, HandleB, out _));
+        Assert.True(registry.TryAccept(DomainTestKit.At(0), B, A, out _));
         Assert.True(registry.TryGetSession(A, out var session));
         return session.Id;
     }

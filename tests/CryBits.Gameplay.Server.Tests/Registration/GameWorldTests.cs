@@ -64,6 +64,7 @@ public sealed class GameWorldTests
         );
         var trade = new Trade(game, ledger, layout, a, b);
         game.Submit(Zone, new PlayerCommand<InviteToTrade>(a, 1, new InviteToTrade(b)));
+        game.Submit(Zone, new PlayerCommand<AcceptTrade>(b, 1, new AcceptTrade(a)));
         game.Submit(Zone, new PlayerCommand<OfferTrade>(a, 2, new OfferTrade(b, 0, 10)));
         game.Submit(Zone, new PlayerCommand<OfferTrade>(b, 3, new OfferTrade(a, 0, 1)));
         Assert.Empty(trade.Step(1));

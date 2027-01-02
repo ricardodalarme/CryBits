@@ -556,6 +556,39 @@ internal sealed class TradeInviteAction : ScenarioCommandAction
         );
 }
 
+/// <summary>Enqueues a <see cref="AcceptTrade"/> for scenario keys.</summary>
+internal sealed class TradeAcceptAction : ScenarioCommandAction
+{
+    private readonly EntityKey _actor;
+    private readonly EntityKey _target;
+    private readonly uint _sequence;
+
+    /// <summary>Initializes the action.</summary>
+    internal TradeAcceptAction(Tick tick, uint sequence, EntityKey actor, EntityKey target)
+        : base(
+            tick,
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"trade-accept seq={sequence} actor={actor.Value} target={target.Value}"
+            )
+        )
+    {
+        _sequence = sequence;
+        _actor = actor;
+        _target = target;
+    }
+
+    /// <inheritdoc />
+    protected override void Append(HarnessWorld world) =>
+        world.Enqueue(
+            new PlayerCommand<AcceptTrade>(
+                world.FindHandle(_actor),
+                _sequence,
+                new AcceptTrade(world.FindHandle(_target))
+            )
+        );
+}
+
 /// <summary>Enqueues a <see cref="OfferTrade"/> for scenario keys.</summary>
 internal sealed class TradeOfferAction : ScenarioCommandAction
 {

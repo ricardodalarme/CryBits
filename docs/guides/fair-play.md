@@ -25,6 +25,7 @@ A **Safe** map area does the same for one rectangle. The `fairPlay` group of `ru
 | `playerCombatSeconds` | 10 | The same for hits between players |
 | `lingerInCombat` | true | Leaving in combat keeps the character in the world until the fight ends |
 | `tradeInCombat` | false | Allow trading in combat |
+| `tradeReachTiles` | 5 | How many tiles apart players can be to start a trade; 0 is any distance |
 | `equipInCombat` | false | Allow changing equipment in combat |
 | `useItemsInCombat` | true | Allow consumables in combat |
 | `teleportInCombat` | false | Allow items that teleport in combat |

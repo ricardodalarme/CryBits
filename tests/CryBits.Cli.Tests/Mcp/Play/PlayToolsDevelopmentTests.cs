@@ -68,8 +68,11 @@ public sealed class PlayToolsDevelopmentTests
             Assert.True(brunaPotions > 0 && brunaSwords > 0);
 
             var invited = await tools.TradeInvite("Alice", "Bruna", ct);
-            Assert.Contains("trade: open", invited, StringComparison.Ordinal);
-            await WaitForAsync(tools, "Bruna", "trade: open", ct);
+            Assert.Contains("trade: invite pending", invited, StringComparison.Ordinal);
+            await WaitForAsync(tools, "Bruna", "trade: invite pending", ct);
+            var accepted = await tools.TradeAccept("Bruna", ct);
+            Assert.Contains("trade: open", accepted, StringComparison.Ordinal);
+            await WaitForAsync(tools, "Alice", "trade: open", ct);
 
             var aliceOffer = await tools.TradeOffer("Alice", "Health potion", 1, ct);
             Assert.Contains("Health potion x1", aliceOffer, StringComparison.Ordinal);

@@ -11,7 +11,7 @@ namespace CryBits.Cli.Mcp.Play;
 public sealed class WindowTools(PlaySession game)
 {
     private const string Steps =
-        "Commands run in order, stopping at the first that fails. click W | hover W | drag W W (W is a widget name from the list, name:index for a row or slot, or x,y in window pixels) | "
+        "Commands run in order, stopping at the first that fails. click W | rightclick x,y | hover W | drag W W (W is a widget name from the list, name:index for a row or slot, or x,y in window pixels) | "
         + "type text | key Name (I, Enter, Escape, Back, Tab...) | hold Keys seconds (walk with hold W 1.5, run with hold LeftShift+D 1) | wait seconds | "
         + "screen Login/Characters/Hud (waits for it) | expect Widget text | size 1600x900. Empty only looks.";
 

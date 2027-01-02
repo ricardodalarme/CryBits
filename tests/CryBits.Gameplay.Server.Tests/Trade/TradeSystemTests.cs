@@ -96,6 +96,7 @@ public sealed class TradeSystemTests
         var b = zone.AddPlayer(2, inventoryB);
 
         zone.AddCommand(new PlayerCommand<InviteToTrade>(a, 1, new InviteToTrade(b)));
+        zone.AddCommand(new PlayerCommand<AcceptTrade>(b, 1, new AcceptTrade(a)));
         zone.AddCommand(new PlayerCommand<OfferTrade>(a, 2, new OfferTrade(b, 0, 10)));
         zone.AddCommand(new PlayerCommand<OfferTrade>(b, 3, new OfferTrade(a, 0, 1)));
         zone.AddCommand(new PlayerCommand<ConfirmTrade>(a, 4, new ConfirmTrade(b, -1)));
@@ -135,6 +136,7 @@ public sealed class TradeSystemTests
         var b = zone.AddPlayer(2, inventoryB);
 
         zone.AddCommand(new PlayerCommand<InviteToTrade>(a, 1, new InviteToTrade(b)));
+        zone.AddCommand(new PlayerCommand<AcceptTrade>(b, 1, new AcceptTrade(a)));
         zone.AddCommand(new PlayerCommand<OfferTrade>(a, 2, new OfferTrade(b, 0, 10)));
         zone.AddCommand(new PlayerCommand<OfferTrade>(b, 3, new OfferTrade(a, 0, 1)));
         zone.AddCommand(new PlayerCommand<ConfirmTrade>(a, 4, new ConfirmTrade(b, -1)));
@@ -172,6 +174,7 @@ public sealed class TradeSystemTests
         var b = zone.AddPlayer(2, inventoryB);
 
         zone.AddCommand(new PlayerCommand<InviteToTrade>(a, 1, new InviteToTrade(b)));
+        zone.AddCommand(new PlayerCommand<AcceptTrade>(b, 1, new AcceptTrade(a)));
         zone.AddCommand(new PlayerCommand<OfferTrade>(a, 2, new OfferTrade(b, 0, 5)));
         zone.AddCommand(new PlayerCommand<OfferTrade>(b, 3, new OfferTrade(a, 0, 1)));
         zone.AddCommand(new PlayerCommand<ConfirmTrade>(a, 4, new ConfirmTrade(b, -1)));
@@ -181,6 +184,7 @@ public sealed class TradeSystemTests
         Assert.Equal(
             [
                 TradeChangeKind.Invited,
+                TradeChangeKind.Accepted,
                 TradeChangeKind.OfferChanged,
                 TradeChangeKind.OfferChanged,
                 TradeChangeKind.Confirmed,
@@ -189,13 +193,13 @@ public sealed class TradeSystemTests
         );
         // An intermediate offer update carries the offers as they stood when it was recorded, not the
         // offers a later command in the same tick added.
-        Assert.Equal(1, updates[1].Version);
-        Assert.Equal(1, updates[1].OfferCountA);
-        Assert.Equal(0, updates[1].OfferCountB);
-        Assert.Equal(5, updates[1].OffersA[0].Amount);
-        Assert.Equal(2, updates[2].Version);
+        Assert.Equal(1, updates[2].Version);
         Assert.Equal(1, updates[2].OfferCountA);
-        Assert.Equal(1, updates[2].OfferCountB);
+        Assert.Equal(0, updates[2].OfferCountB);
+        Assert.Equal(5, updates[2].OffersA[0].Amount);
+        Assert.Equal(2, updates[3].Version);
+        Assert.Equal(1, updates[3].OfferCountA);
+        Assert.Equal(1, updates[3].OfferCountB);
         Assert.Equal(zone.World.Entities.Key(a), updates[^1].ParticipantA);
         Assert.Equal(zone.World.Entities.Key(b), updates[^1].ParticipantB);
         Assert.Equal(2, updates[^1].Version);
@@ -263,6 +267,7 @@ public sealed class TradeSystemTests
         var b = zone.AddPlayer(2, inventoryB);
 
         zone.AddCommand(new PlayerCommand<InviteToTrade>(a, 1, new InviteToTrade(b)));
+        zone.AddCommand(new PlayerCommand<AcceptTrade>(b, 1, new AcceptTrade(a)));
         zone.AddCommand(new PlayerCommand<OfferTrade>(a, 2, new OfferTrade(b, 0, 5)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
@@ -291,6 +296,7 @@ public sealed class TradeSystemTests
         var b = zone.AddPlayer(2, inventoryB);
 
         zone.AddCommand(new PlayerCommand<InviteToTrade>(a, 1, new InviteToTrade(b)));
+        zone.AddCommand(new PlayerCommand<AcceptTrade>(b, 1, new AcceptTrade(a)));
         zone.AddCommand(new PlayerCommand<OfferTrade>(a, 2, new OfferTrade(b, 0, 10)));
         zone.AddCommand(new PlayerCommand<OfferTrade>(b, 3, new OfferTrade(a, 0, 1)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
@@ -321,6 +327,7 @@ public sealed class TradeSystemTests
         var b = zone.AddPlayer(2, inventoryB);
 
         zone.AddCommand(new PlayerCommand<InviteToTrade>(a, 1, new InviteToTrade(b)));
+        zone.AddCommand(new PlayerCommand<AcceptTrade>(b, 1, new AcceptTrade(a)));
         zone.AddCommand(new PlayerCommand<OfferTrade>(a, 2, new OfferTrade(b, 0, 10)));
         zone.AddCommand(new PlayerCommand<OfferTrade>(b, 3, new OfferTrade(a, 0, 1)));
         zone.AddCommand(new PlayerCommand<ConfirmTrade>(a, 4, new ConfirmTrade(b, -1)));
@@ -516,6 +523,7 @@ public sealed class TradeSystemTests
         var partnerKey = zone.World.Entities.Key(partner);
 
         Assert.True(zone.Trade.TryInvite(DomainTestKit.At(0), actorKey, actor, partnerKey, partner, out _));
+        Assert.True(zone.Trade.TryAccept(DomainTestKit.At(0), partnerKey, actorKey, out _));
         Assert.True(
             zone.Trade.TryOffer(DomainTestKit.At(0), actorKey, partnerKey, inventory, slot, amount, out var failure)
         );

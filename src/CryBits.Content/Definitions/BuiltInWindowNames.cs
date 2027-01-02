@@ -76,7 +76,6 @@ public static class BuiltInWindowNames
         "hud.spells_button",
         "hud.spells_cast",
         "hud.target_title",
-        "hud.trade_button",
         "inventory.filter",
         "inventory.status",
         "keybindings.page",
@@ -104,6 +103,7 @@ public static class BuiltInWindowNames
         "player.strength",
         "player.title",
         "player.will",
+        "player_menu.title",
         "quest.log",
         "quest.log.status",
         "quest.tracker",
@@ -170,11 +170,13 @@ public static class BuiltInWindowNames
         "target.level",
         "target.name",
         "trade.bag_title",
-        "trade.nearby_title",
         "trade.status",
         "trade.their_title",
         "trade.title",
         "trade.your_title",
+        "trade_request.accept",
+        "trade_request.decline",
+        "trade_request.text",
     ];
 
     /// <summary>The built-in Percents names.</summary>
@@ -229,11 +231,13 @@ public static class BuiltInWindowNames
         "window.key_bindings",
         "window.map",
         "window.party",
+        "window.player_menu",
         "window.quest_log",
         "window.settings",
         "window.shop",
         "window.spells",
         "window.trade",
+        "window.trade_request",
     ];
 
     /// <summary>The built-in Actions names.</summary>
@@ -327,10 +331,10 @@ public static class BuiltInWindowNames
         "rpg.toggle_quest_log",
         "rpg.toggle_settings",
         "rpg.toggle_spells",
-        "rpg.toggle_trade",
+        "rpg.trade_accept",
         "rpg.trade_cancel",
         "rpg.trade_confirm",
-        "rpg.trade_invite",
+        "rpg.trade_decline",
     ];
 
     /// <summary>The built-in Lists names.</summary>
@@ -356,11 +360,11 @@ public static class BuiltInWindowNames
         "party.nearby",
         "player.statuses",
         "player.vitals",
+        "player_menu.actions",
         "shop.stock",
         "spells.list",
         "target.statuses",
         "trade.inventory",
-        "trade.nearby",
         "trade.their_offers",
         "trade.your_offers",
     ];

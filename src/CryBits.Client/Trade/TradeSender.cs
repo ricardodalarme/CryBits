@@ -14,6 +14,12 @@ public sealed class TradeSender(IClientCommandConnection connection)
         CancellationToken cancellationToken = default
     ) => connection.SendTargetAsync(target, static handle => new InviteToTrade(handle), cancellationToken);
 
+    /// <summary>Accepts another player's invite.</summary>
+    public Task<ClientCommandResult> TradeAcceptAsync(
+        EntityKey target,
+        CancellationToken cancellationToken = default
+    ) => connection.SendTargetAsync(target, static handle => new AcceptTrade(handle), cancellationToken);
+
     /// <summary>Offers items from one inventory slot in the open trade.</summary>
     public Task<ClientCommandResult> TradeOfferAsync(
         EntityKey target,

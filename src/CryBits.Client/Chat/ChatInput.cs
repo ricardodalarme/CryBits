@@ -110,6 +110,14 @@ public sealed class ChatInput(ScreenContext context) : ScreenPart(context)
         var to = string.Empty;
         var trimmed = text.Trim();
         if (
+            trimmed.StartsWith('/', StringComparison.Ordinal)
+            && Context.Windows.Any(window => window.ReadChatCommand(trimmed))
+        )
+        {
+            return;
+        }
+
+        if (
             trimmed.Equals("/r", StringComparison.OrdinalIgnoreCase)
             || trimmed.StartsWith("/r ", StringComparison.OrdinalIgnoreCase)
         )

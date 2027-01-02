@@ -4,6 +4,7 @@ using CryBits.Contracts.Commands;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
+using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Server.Inventory;
@@ -141,6 +142,14 @@ public sealed class TradeSystem : ISystem
 
         EmitPendingChanges(context);
 
+        var accepts = commands.Get<PlayerCommand<AcceptTrade>>();
+        for (var index = 0; index < accepts.Length; index++)
+        {
+            Accept(context, accepts[index], tick);
+        }
+
+        EmitPendingChanges(context);
+
         var offers = commands.Get<PlayerCommand<OfferTrade>>();
         for (var index = 0; index < offers.Length; index++)
         {
@@ -199,11 +208,87 @@ public sealed class TradeSystem : ISystem
             return;
         }
 
+        if (!InReach(context, command.Actor, command.Command.Target))
+        {
+            RejectTooFar(context, command.Actor, command.Sequence, tick);
+            return;
+        }
+
         if (!Registry.TryInvite(tick, actorKey, command.Actor, targetKey, command.Command.Target, out var failure))
         {
             Reject(context, command.Actor, command.Sequence, Map(failure), tick);
         }
     }
+
+    /// <summary>Applies one accepted invite.</summary>
+    private void Accept(in SystemContext context, in PlayerCommand<AcceptTrade> command, Tick tick)
+    {
+        if (
+            !TryResolvePlayer(context, command.Actor, out var actorKey, out var reason)
+            || !TryResolvePlayer(context, command.Command.Target, out var targetKey, out reason)
+        )
+        {
+            Reject(context, command.Actor, command.Sequence, reason, tick);
+            return;
+        }
+
+        if (StaffBlocked(context.World, command.Actor) || StaffBlocked(context.World, command.Command.Target))
+        {
+            RejectStaff(context, command.Actor, command.Sequence, tick);
+            return;
+        }
+
+        if (
+            !context.Content.Rules.FairPlay.TradeInCombat
+            && (
+                FightRules.InCombat(context.World, context.Tick, command.Actor)
+                || FightRules.InCombat(context.World, context.Tick, command.Command.Target)
+            )
+        )
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InCombat, tick);
+            return;
+        }
+
+        if (!InReach(context, command.Actor, command.Command.Target))
+        {
+            RejectTooFar(context, command.Actor, command.Sequence, tick);
+            return;
+        }
+
+        if (!Registry.TryAccept(tick, actorKey, targetKey, out var failure))
+        {
+            Reject(context, command.Actor, command.Sequence, Map(failure), tick);
+        }
+    }
+
+    // Whether two players stand close enough to start a trade, counted in tiles in any direction.
+    private static bool InReach(in SystemContext context, EntityHandle actor, EntityHandle target)
+    {
+        var tiles = context.Content.Rules.FairPlay.TradeReachTiles;
+        if (tiles == 0 || !context.World.Has<Position>(actor) || !context.World.Has<Position>(target))
+        {
+            return true;
+        }
+
+        var from = context.World.Read<Position>(actor);
+        var to = context.World.Read<Position>(target);
+        var reach = (long)tiles * WorldUnits.PerTile;
+        return from.Map == to.Map
+            && Math.Abs((long)from.World.X - to.World.X) <= reach
+            && Math.Abs((long)from.World.Y - to.World.Y) <= reach;
+    }
+
+    private static void RejectTooFar(in SystemContext context, EntityHandle actor, uint sequence, Tick tick) =>
+        context.Events?.Emit(
+            new CommandRejectedEvent(
+                actor,
+                sequence,
+                CommandRejectionReason.Custom,
+                tick,
+                RefusalText.From("ui.refusal.trade_too_far")
+            )
+        );
 
     /// <summary>Applies one offer request against the actor's current inventory.</summary>
     private void Offer(in SystemContext context, in PlayerCommand<OfferTrade> command, Tick tick)

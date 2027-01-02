@@ -1,5 +1,6 @@
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
+using CryBits.Core.Ids;
 
 namespace CryBits.Client.Screens;
 
@@ -50,6 +51,15 @@ public abstract class ClientWindow(ScreenContext context) : ScreenPart(context)
 
     /// <summary>Whether the window lists the players around, so it is redrawn when they change.</summary>
     public virtual bool ShowsNearbyPlayers => false;
+
+    /// <summary>What this window offers to do with another player, as rows of the player menu.</summary>
+    /// <param name="player">The player that was picked.</param>
+    public virtual IEnumerable<ListEntry> PlayerActions(EntityKey player) => [];
+
+    /// <summary>Handles a chat line such as <c>/trade Name</c> on this side, without sending it.</summary>
+    /// <param name="line">The trimmed line, starting with a slash.</param>
+    /// <returns><see langword="true"/> when the line was this window's command.</returns>
+    public virtual bool ReadChatCommand(string line) => false;
 
     /// <summary>Closes the window, as Escape does.</summary>
     public virtual void Close() => IsOpen = false;

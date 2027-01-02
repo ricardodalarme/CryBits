@@ -130,6 +130,13 @@ public sealed class ScenarioTick
     public ScenarioTick TradeInvite(EntityKey actor, EntityKey target) =>
         Add(new TradeInviteAction(Tick, Builder.NextSequence(), actor, target));
 
+    /// <summary>Schedules the answer that accepts a trade invite.</summary>
+    /// <param name="actor">The durable identity of the invited player.</param>
+    /// <param name="target">The durable identity of the inviting player.</param>
+    /// <returns>This tick builder.</returns>
+    public ScenarioTick TradeAccept(EntityKey actor, EntityKey target) =>
+        Add(new TradeAcceptAction(Tick, Builder.NextSequence(), actor, target));
+
     /// <summary>Schedules a trade offer.</summary>
     /// <param name="actor">The durable identity of the offering player.</param>
     /// <param name="target">The durable identity of the other participant.</param>

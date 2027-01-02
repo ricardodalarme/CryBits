@@ -59,4 +59,7 @@ public enum TradeFailure
 
     /// <summary>The durability journal rejected the commit, so nothing moved.</summary>
     JournalRejected,
+
+    /// <summary>The invited player has not accepted yet, or someone else tried to accept.</summary>
+    NotAccepted,
 }

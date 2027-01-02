@@ -355,6 +355,42 @@ public sealed class TradeRegistry : ISlotHolds
         return true;
     }
 
+    /// <summary>Accepts an invite, which opens the trade for offers.</summary>
+    /// <param name="tick">The authoritative tick.</param>
+    /// <param name="actor">The durable identity of the invited player.</param>
+    /// <param name="target">The durable identity of the player who invited.</param>
+    /// <param name="failure"><see cref="TradeFailure.None"/> on success; otherwise the rejection reason.</param>
+    /// <returns><see langword="true"/> when the trade is now open.</returns>
+    public bool TryAccept(Tick tick, EntityKey actor, EntityKey target, out TradeFailure failure)
+    {
+        failure = TradeFailure.NoSession;
+
+        if (!TryFindSession(actor, target, out var index))
+        {
+            return false;
+        }
+
+        ref var session = ref _sessions[index];
+
+        if (ExpireIfPending(ref session, tick))
+        {
+            failure = TradeFailure.InviteExpired;
+            return false;
+        }
+
+        if (session.State != TradeState.Inviting || !session.ParticipantB.Equals(actor))
+        {
+            failure = TradeFailure.NotAccepted;
+            return false;
+        }
+
+        session.State = TradeState.Offering;
+        session.LastActivityTick = tick.Value;
+        RecordChange(in _sessions[index], TradeChangeKind.Accepted, tick);
+        failure = TradeFailure.None;
+        return true;
+    }
+
     /// <summary>Adds an offer to the actor's side and reserves its inventory slot.</summary>
     /// <param name="tick">The authoritative tick.</param>
     /// <param name="actor">The durable identity of the offering participant.</param>
@@ -398,6 +434,12 @@ public sealed class TradeRegistry : ISlotHolds
         if (ExpireIfStale(ref session, tick))
         {
             failure = TradeFailure.OfferExpired;
+            return false;
+        }
+
+        if (session.State == TradeState.Inviting)
+        {
+            failure = TradeFailure.NotAccepted;
             return false;
         }
 
@@ -522,6 +564,12 @@ public sealed class TradeRegistry : ISlotHolds
         if (ExpireIfStale(ref session, tick))
         {
             failure = TradeFailure.OfferExpired;
+            return false;
+        }
+
+        if (session.State == TradeState.Inviting)
+        {
+            failure = TradeFailure.NotAccepted;
             return false;
         }
 

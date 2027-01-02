@@ -255,6 +255,12 @@ internal sealed class CryBitsGame : Microsoft.Xna.Framework.Game, IScriptTarget
                 Input.Click(World.At(click.X, click.Y, parameters.BackBufferWidth, parameters.BackBufferHeight));
             }
 
+            if (GumInterface.WorldSecondaryClick is { } pick)
+            {
+                var parameters = GraphicsDevice.PresentationParameters;
+                Input.SecondaryClick(World.At(pick.X, pick.Y, parameters.BackBufferWidth, parameters.BackBufferHeight));
+            }
+
             Input.ReadPlayKeys(gameTime.ElapsedGameTime.TotalSeconds);
         }
         else if (Screens.Screen == ClientScreen.Hud)

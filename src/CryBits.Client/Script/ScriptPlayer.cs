@@ -35,7 +35,7 @@ public interface IScriptTarget
 /// </summary>
 /// <remarks>
 /// One command per line, <c>#</c> starts a comment and <c>{id}</c> becomes a number unique to this run:
-/// <c>screen Name</c>, <c>expect Widget text</c>, <c>click Widget [index]</c>, <c>hover Widget [index]</c>,
+/// <c>screen Name</c>, <c>expect Widget text</c>, <c>click Widget [index]</c>, <c>rightclick x,y</c>, <c>hover Widget [index]</c>,
 /// <c>type text</c>, <c>key Name</c>, <c>hold Name seconds</c>, <c>wait seconds</c>, <c>size WxH</c>,
 /// <c>screenshot file.png</c>, <c>drag from to</c>, <c>quit</c>. A target is a widget name, <c>name:index</c>
 /// for a row or cell, or <c>x,y</c> in window pixels. An agent feeds the same commands one at a time to an
@@ -51,6 +51,7 @@ public sealed class ScriptPlayer
         "screen",
         "expect",
         "click",
+        "rightclick",
         "hover",
         "type",
         "key",
@@ -70,6 +71,7 @@ public sealed class ScriptPlayer
     private int _phase;
     private Point _pointer;
     private bool _pressed;
+    private bool _secondary;
     private Keys[] _keys = [];
 
     private ScriptPlayer(List<(int, string, string)> lines)
@@ -102,9 +104,9 @@ public sealed class ScriptPlayer
             _pointer.X,
             _pointer.Y,
             0,
-            _pressed ? ButtonState.Pressed : ButtonState.Released,
+            _pressed && !_secondary ? ButtonState.Pressed : ButtonState.Released,
             ButtonState.Released,
-            ButtonState.Released,
+            _pressed && _secondary ? ButtonState.Pressed : ButtonState.Released,
             ButtonState.Released,
             ButtonState.Released
         );
@@ -195,7 +197,9 @@ public sealed class ScriptPlayer
     }
 
     private double Patience(string command) =>
-        _interactive && command is "click" or "hover" or "drag" ? PointerPatienceSeconds : PatienceSeconds;
+        _interactive && command is "click" or "rightclick" or "hover" or "drag"
+            ? PointerPatienceSeconds
+            : PatienceSeconds;
 
     private void Fail(int line, string reason)
     {
@@ -226,8 +230,10 @@ public sealed class ScriptPlayer
                         .TextOf(words[0])
                         ?.Contains(argument[words[0].Length..].Trim(), StringComparison.OrdinalIgnoreCase) == true;
             case "click":
+            case "rightclick":
             case "hover":
-                return Point(command == "click", words, target);
+                _secondary = command == "rightclick";
+                return Point(command != "hover", words, target);
             case "drag":
                 return Drag(words, target);
             case "type":

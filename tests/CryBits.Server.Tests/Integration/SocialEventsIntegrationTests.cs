@@ -200,6 +200,18 @@ public sealed class SocialEventsIntegrationTests
         Assert.Equal(AliceKey, bobInvite.ParticipantB);
         Assert.Equal(TradeChangeKind.Invited, bobInvite.Change);
 
+        Queue(
+            harness,
+            bobSession,
+            1,
+            MessageIds.ModuleCommand,
+            ModuleFrames.Command(
+                OwnAlias(harness, bobSession, bob).Value,
+                1,
+                new AcceptTrade(new EntityHandle(AliasOf(harness, bobSession, alice).Value, 1))
+            )
+        );
+        Assert.Equal(1, harness.Tick().CommandsAccepted);
         // Alice offers one item: both see Alice's offer on the correct side.
         Queue(
             harness,
@@ -232,11 +244,11 @@ public sealed class SocialEventsIntegrationTests
         Queue(
             harness,
             bobSession,
-            1,
+            2,
             MessageIds.ModuleCommand,
             ModuleFrames.Command(
                 OwnAlias(harness, bobSession, bob).Value,
-                1,
+                2,
                 new OfferTrade(new EntityHandle(AliasOf(harness, bobSession, alice).Value, 1), 0, 1)
             )
         );
@@ -275,11 +287,11 @@ public sealed class SocialEventsIntegrationTests
         Queue(
             harness,
             bobSession,
-            2,
+            3,
             MessageIds.ModuleCommand,
             ModuleFrames.Command(
                 OwnAlias(harness, bobSession, bob).Value,
-                2,
+                3,
                 new ConfirmTrade(
                     new EntityHandle(AliasOf(harness, bobSession, alice).Value, 1),
                     ConfirmTrade.CurrentOfferVersion
@@ -374,6 +386,18 @@ public sealed class SocialEventsIntegrationTests
         Assert.Equal(1, harness.Tick().CommandsAccepted);
         Queue(
             harness,
+            bobSession,
+            2,
+            MessageIds.ModuleCommand,
+            ModuleFrames.Command(
+                OwnAlias(harness, bobSession, bob).Value,
+                2,
+                new AcceptTrade(new EntityHandle(AliasOf(harness, bobSession, alice).Value, 1))
+            )
+        );
+        Assert.Equal(1, harness.Tick().CommandsAccepted);
+        Queue(
+            harness,
             aliceSession,
             3,
             MessageIds.ModuleCommand,
@@ -387,11 +411,11 @@ public sealed class SocialEventsIntegrationTests
         Queue(
             harness,
             bobSession,
-            2,
+            3,
             MessageIds.ModuleCommand,
             ModuleFrames.Command(
                 OwnAlias(harness, bobSession, bob).Value,
-                2,
+                3,
                 new OfferTrade(new EntityHandle(AliasOf(harness, bobSession, alice).Value, 1), 0, 1)
             )
         );
@@ -414,11 +438,11 @@ public sealed class SocialEventsIntegrationTests
         Queue(
             harness,
             bobSession,
-            3,
+            4,
             MessageIds.ModuleCommand,
             ModuleFrames.Command(
                 OwnAlias(harness, bobSession, bob).Value,
-                3,
+                4,
                 new ConfirmTrade(
                     new EntityHandle(AliasOf(harness, bobSession, alice).Value, 1),
                     ConfirmTrade.CurrentOfferVersion
@@ -469,6 +493,18 @@ public sealed class SocialEventsIntegrationTests
                 OwnAlias(harness, aliceSession, alice).Value,
                 1,
                 new InviteToTrade(new EntityHandle(AliasOf(harness, aliceSession, bob).Value, 1))
+            )
+        );
+        Assert.Equal(1, harness.Tick().CommandsAccepted);
+        Queue(
+            harness,
+            bobSession,
+            1,
+            MessageIds.ModuleCommand,
+            ModuleFrames.Command(
+                OwnAlias(harness, bobSession, bob).Value,
+                1,
+                new AcceptTrade(new EntityHandle(AliasOf(harness, bobSession, alice).Value, 1))
             )
         );
         Assert.Equal(1, harness.Tick().CommandsAccepted);

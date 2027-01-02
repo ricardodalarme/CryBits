@@ -22,6 +22,7 @@ public sealed class ClientTradeState(ScreenContext context, PlayerNames names) :
     {
         None,
         Invite,
+        Accept,
         Offer,
         Confirm,
         Cancel,
@@ -32,11 +33,11 @@ public sealed class ClientTradeState(ScreenContext context, PlayerNames names) :
     private (int Slot, ContentId<ItemDefinition> Item, int Amount)? _tradePendingOffer;
     private int _tradeUnconfirmedOfferIndex = -1;
     private bool _tradeWaiting;
-    private bool _tradeInviteUnconfirmed;
+    private EntityKey _invitedByMe;
     private long _tradeSince;
     private string _tradeMessage = string.Empty;
 
-    /// <summary>Whether the trade is on screen; an invitation opens it and its end closes it.</summary>
+    /// <summary>Whether the trade is on screen; accepting an invite opens it and its end closes it.</summary>
     public bool IsOpen
     {
         get;
@@ -50,14 +51,22 @@ public sealed class ClientTradeState(ScreenContext context, PlayerNames names) :
         }
     }
 
+    /// <summary>Whether the invite was accepted, so both sides can offer.</summary>
+    public bool Accepted { get; private set; }
+
+    /// <summary>Whether another player waits for an answer to their invite.</summary>
+    public bool IsAsked => !Accepted && !Partner.IsEmpty && _invitedByMe != Partner;
+
+    private bool InviteStands { get; set; }
+
+    // Sent, and the server has not said yet that the invite stands, so a refusal is about it.
+    private bool InvitePending => !InviteStands && !Partner.IsEmpty && _invitedByMe == Partner;
+
     /// <summary>Whether a trade request is in flight or the local player already confirmed.</summary>
     public bool Waiting => _tradeWaiting || OwnConfirmed;
 
     /// <summary>The other participant's durable identity, or <see cref="EntityKey.Empty"/> when no trade is open.</summary>
     public EntityKey Partner { get; private set; }
-
-    /// <summary>The nearby player selected for a trade invite, or <see cref="EntityKey.Empty"/>.</summary>
-    public EntityKey Selected { get; private set; }
 
     /// <summary>The local player's offered stacks in offer order.</summary>
     public IReadOnlyList<TradeOfferLine> Offers => [.. _tradeOffers];
@@ -77,42 +86,6 @@ public sealed class ClientTradeState(ScreenContext context, PlayerNames names) :
     /// <summary>The readable status line of the trade window.</summary>
     public string Summary => TradeStatus();
 
-    /// <summary>Selects one nearby player as the trade invite target.</summary>
-    /// <param name="player">The nearby player's durable identity.</param>
-    /// <returns><see langword="true"/> when the player is another player currently in the replica.</returns>
-    public bool Select(EntityKey player)
-    {
-        if (player.IsEmpty || player == Context.Player.Key || !_names.IsNearby(player))
-        {
-            return false;
-        }
-
-        Selected = player;
-        _names.Remember(player);
-        _tradeMessage = string.Empty;
-        Context.Changed();
-        return true;
-    }
-
-    /// <summary>Moves the selected nearby trade target up or down through the sorted nearby player list.</summary>
-    /// <param name="delta">The direction to move (negative for previous, positive for next).</param>
-    /// <returns><see langword="true"/> when a nearby player is selected.</returns>
-    public bool MoveSelection(int delta)
-    {
-        var players = _names.Nearby();
-        if (players.Length == 0)
-        {
-            return false;
-        }
-
-        var current = players.IndexOf(Selected);
-        var next =
-            current < 0
-                ? (delta < 0 ? players.Length - 1 : 0)
-                : ((current + delta) % players.Length + players.Length) % players.Length;
-        return Select(players[next]);
-    }
-
     /// <summary>Invites a nearby player to trade.</summary>
     /// <param name="target">The nearby player to trade with.</param>
     /// <returns><see langword="true"/> when the invite request was started.</returns>
@@ -125,7 +98,7 @@ public sealed class ClientTradeState(ScreenContext context, PlayerNames names) :
 
         if (target.IsEmpty || target == Context.Player.Key || !_names.IsNearby(target))
         {
-            _tradeMessage = Context.Texts.Local("ui.trade.no_target", "Choose a nearby player first.");
+            Tell(Context.Texts.Local("ui.trade.no_target", "Choose a nearby player first."));
             return false;
         }
 
@@ -133,40 +106,42 @@ public sealed class ClientTradeState(ScreenContext context, PlayerNames names) :
         // open trade on screen.
         if (!Partner.IsEmpty)
         {
-            _tradeMessage = Context.Texts.Local("ui.trade.busy", "Finish or cancel the current trade first.");
+            Tell(Context.Texts.Local("ui.trade.busy", "Finish or cancel the current trade first."));
             return false;
         }
 
-        Selected = target;
+        _invitedByMe = target;
         Partner = target;
         _names.Remember(target);
         _tradeWaiting = true;
         _tradeSince = Environment.TickCount64;
         _tradeMessage = Context.Texts.Format("ui.trade.inviting", "Inviting {0} to trade...", _names.Name(target));
         _ = Context.Requests.Run(() =>
-            CompleteTradeCommandAsync(TradePending.Invite, target, () =>
+            CompleteTradeCommandAsync(TradePending.Invite, () =>
                 new TradeSender(Context.Session.Commands).TradeInviteAsync(target)
             )
         );
         return true;
     }
 
-    /// <summary>Invites the selected player, or says that one has to be chosen.</summary>
-    /// <returns><see langword="true"/> when the invite request was started.</returns>
-    public bool InviteSelected()
+    /// <summary>Accepts the invite another player is waiting on.</summary>
+    /// <returns><see langword="true"/> when the answer was sent.</returns>
+    public bool Accept()
     {
-        if (_tradeWaiting || OwnConfirmed)
+        if (_tradeWaiting || !IsAsked)
         {
             return false;
         }
 
-        if (Selected.IsEmpty)
-        {
-            _tradeMessage = Context.Texts.Local("ui.trade.no_target", "Choose a nearby player first.");
-            return false;
-        }
-
-        return Invite(Selected);
+        _tradeWaiting = true;
+        _tradeSince = Environment.TickCount64;
+        var target = Partner;
+        _ = Context.Requests.Run(() =>
+            CompleteTradeCommandAsync(TradePending.Accept, () =>
+                new TradeSender(Context.Session.Commands).TradeAcceptAsync(target)
+            )
+        );
+        return true;
     }
 
     /// <summary>Offers the whole stack of one bag slot in the open trade.</summary>
@@ -194,9 +169,8 @@ public sealed class ClientTradeState(ScreenContext context, PlayerNames names) :
             return false;
         }
 
-        if (Partner.IsEmpty)
+        if (!Accepted)
         {
-            _tradeMessage = Context.Texts.Local("ui.trade.no_partner", "Invite someone to trade first.");
             return false;
         }
 
@@ -236,7 +210,7 @@ public sealed class ClientTradeState(ScreenContext context, PlayerNames names) :
         );
         var target = Partner;
         _ = Context.Requests.Run(() =>
-            CompleteTradeCommandAsync(TradePending.Offer, target, () =>
+            CompleteTradeCommandAsync(TradePending.Offer, () =>
                 new TradeSender(Context.Session.Commands).TradeOfferAsync(target, inventorySlot, amount)
             )
         );
@@ -252,9 +226,8 @@ public sealed class ClientTradeState(ScreenContext context, PlayerNames names) :
             return false;
         }
 
-        if (Partner.IsEmpty)
+        if (!Accepted)
         {
-            _tradeMessage = Context.Texts.Local("ui.trade.no_partner", "Invite someone to trade first.");
             return false;
         }
 
@@ -273,7 +246,7 @@ public sealed class ClientTradeState(ScreenContext context, PlayerNames names) :
         var target = Partner;
         var offerVersion = Version;
         _ = Context.Requests.Run(() =>
-            CompleteTradeCommandAsync(TradePending.Confirm, target, () =>
+            CompleteTradeCommandAsync(TradePending.Confirm, () =>
                 new TradeSender(Context.Session.Commands).TradeConfirmAsync(target, offerVersion)
             )
         );
@@ -281,24 +254,12 @@ public sealed class ClientTradeState(ScreenContext context, PlayerNames names) :
     }
 
     /// <summary>Cancels the open trade, releasing every reservation on the server.</summary>
-    /// <returns><see langword="true"/> when the cancel request was started or the empty trade was cleared.</returns>
+    /// <returns><see langword="true"/> when the cancel request was started.</returns>
     public bool Cancel()
     {
-        if (_tradeWaiting)
+        if (_tradeWaiting || Partner.IsEmpty)
         {
             return false;
-        }
-
-        if (Partner.IsEmpty)
-        {
-            if (_tradeOffers.Count == 0 && !OwnConfirmed)
-            {
-                _tradeMessage = Context.Texts.Local("ui.trade.no_partner", "Invite someone to trade first.");
-                return false;
-            }
-
-            ClearTradeState(Context.Texts.Local("ui.trade.cancelled", "Trade cancelled."));
-            return true;
         }
 
         _tradeWaiting = true;
@@ -306,18 +267,14 @@ public sealed class ClientTradeState(ScreenContext context, PlayerNames names) :
         _tradeMessage = Context.Texts.Local("ui.trade.cancelling", "Cancelling the trade...");
         var target = Partner;
         _ = Context.Requests.Run(() =>
-            CompleteTradeCommandAsync(TradePending.Cancel, target, () =>
+            CompleteTradeCommandAsync(TradePending.Cancel, () =>
                 new TradeSender(Context.Session.Commands).TradeCancelAsync(target)
             )
         );
         return true;
     }
 
-    private async Task CompleteTradeCommandAsync(
-        TradePending pending,
-        EntityKey target,
-        Func<Task<ClientCommandResult>> request
-    )
+    private async Task CompleteTradeCommandAsync(TradePending pending, Func<Task<ClientCommandResult>> request)
     {
         ClientCommandResult result;
         try
@@ -336,6 +293,7 @@ public sealed class ClientTradeState(ScreenContext context, PlayerNames names) :
             if (pending == TradePending.Invite)
             {
                 Partner = EntityKey.Empty;
+                _invitedByMe = EntityKey.Empty;
             }
 
             _tradeMessage = Context.Texts.Friendly(result.Error!);
@@ -346,21 +304,11 @@ public sealed class ClientTradeState(ScreenContext context, PlayerNames names) :
         _tradeWaiting = false;
         switch (pending)
         {
-            case TradePending.Invite:
-                _tradeInviteUnconfirmed = true;
-                _tradeMessage = Context.Texts.Format(
-                    "ui.trade.invite_sent",
-                    "Invite sent to {0}. Waiting for an answer.",
-                    _names.Name(target)
-                );
-                break;
-
             case TradePending.Offer:
                 if (_tradePendingOffer is { } offer)
                 {
                     _tradeOffers.Add(new TradeOfferLine(offer.Slot, offer.Item, offer.Amount));
                     _tradeUnconfirmedOfferIndex = _tradeOffers.Count - 1;
-                    _tradeInviteUnconfirmed = false;
                     _tradeMessage = Context.Texts.Format(
                         "ui.trade.offer_sent",
                         "Offered {0} x{1}.",
@@ -374,7 +322,6 @@ public sealed class ClientTradeState(ScreenContext context, PlayerNames names) :
 
             case TradePending.Confirm:
                 OwnConfirmed = true;
-                _tradeInviteUnconfirmed = false;
                 _tradeMessage = Context.Texts.Local(
                     "ui.trade.confirmed_waiting",
                     "Confirmed. Waiting for the other player."
@@ -382,7 +329,12 @@ public sealed class ClientTradeState(ScreenContext context, PlayerNames names) :
                 break;
 
             case TradePending.Cancel:
-                ClearTradeState(Context.Texts.Local("ui.trade.cancelled", "Trade cancelled."));
+                // The server's own fact may have closed it already, and said so.
+                if (!Partner.IsEmpty)
+                {
+                    End(Context.Texts.Local("ui.trade.cancelled", "Trade cancelled."));
+                }
+
                 break;
         }
     }
@@ -431,35 +383,33 @@ public sealed class ClientTradeState(ScreenContext context, PlayerNames names) :
             _tradePartnerOffers.Add(new TradeOfferLine(offer.InventorySlot, offer.Item, offer.Amount));
         }
 
-        var invitedByMe = _tradeInviteUnconfirmed;
+        var invitedByMe = _invitedByMe == Partner;
         _tradeWaiting = false;
-        _tradeInviteUnconfirmed = false;
+        InviteStands = true;
         _tradePendingOffer = null;
         _tradeUnconfirmedOfferIndex = -1;
 
         switch (change)
         {
             case TradeChangeKind.Invited:
-                IsOpen = true;
-                _tradeMessage =
-                    Partner.IsEmpty ? Context.Texts.Local("ui.trade.invited_unknown", "A trade invitation arrived.")
-                    : invitedByMe
-                        ? Context.Texts.Format(
-                            "ui.trade.invite_sent",
-                            "Invite sent to {0}. Waiting for an answer.",
-                            _names.Name(Partner)
-                        )
-                    : Context.Texts.Format(
-                        "ui.trade.invited",
-                        "{0} wants to trade. Offer items or confirm.",
+                _tradeMessage = invitedByMe
+                    ? Context.Texts.Format(
+                        "ui.trade.invite_sent",
+                        "Invite sent to {0}. Waiting for an answer.",
                         _names.Name(Partner)
-                    );
-                if (!invitedByMe)
-                {
-                    Context.State<ChatLog>().Add(_tradeMessage);
-                    Context.State<ChatLog>().Announce(_tradeMessage, seconds: 6);
-                }
+                    )
+                    : Context.Texts.Format("ui.trade.invited", "{0} wants to trade.", _names.Name(Partner));
+                Tell(_tradeMessage);
+                break;
 
+            case TradeChangeKind.Accepted:
+                Accepted = true;
+                IsOpen = true;
+                _tradeMessage = Context.Texts.Format(
+                    "ui.trade.hint_partner",
+                    "Trading with {0}. Click bag items to offer, then Confirm.",
+                    _names.Name(Partner)
+                );
                 break;
 
             case TradeChangeKind.OfferChanged:
@@ -484,20 +434,33 @@ public sealed class ClientTradeState(ScreenContext context, PlayerNames names) :
                 break;
 
             case TradeChangeKind.Cancelled:
-                ClearTradeState(Context.Texts.Local("ui.trade.cancelled", "Trade cancelled."));
-                IsOpen = false;
+                End(Context.Texts.Local("ui.trade.cancelled", "Trade cancelled."));
                 break;
 
             case TradeChangeKind.Expired:
-                ClearTradeState(Context.Texts.Local("ui.trade.expired", "The trade expired."));
-                IsOpen = false;
+                End(Context.Texts.Local("ui.trade.expired", "The trade expired."));
                 break;
 
             default:
-                ClearTradeState(Context.Texts.Local("ui.trade.closed", "The trade closed."));
-                IsOpen = false;
+                End(Context.Texts.Local("ui.trade.closed", "The trade closed."));
                 break;
         }
+    }
+
+    // The window goes away with the trade, so the reason is said on the screen.
+    private void End(string message)
+    {
+        ClearTradeState(message);
+        IsOpen = false;
+        Tell(message);
+    }
+
+    /// <summary>Says something about trading on screen and in the chat.</summary>
+    internal void Tell(string message)
+    {
+        _tradeMessage = message;
+        Context.State<ChatLog>().Add(message);
+        Context.State<ChatLog>().Announce(message, seconds: 6);
     }
 
     private void RecordTrade(TradeRaised raised)
@@ -519,9 +482,7 @@ public sealed class ClientTradeState(ScreenContext context, PlayerNames names) :
 
         var partner = raised.Subject == self ? raised.Target : raised.Subject;
         var partnerName = partner.IsEmpty ? _names.Name(Partner) : _names.Name(partner);
-        ClearTradeState(Context.Texts.Format("ui.trade.complete", "Trade complete with {0}.", partnerName));
-        IsOpen = false;
-        Context.State<ChatLog>().Add(_tradeMessage);
+        End(Context.Texts.Format("ui.trade.complete", "Trade complete with {0}.", partnerName));
     }
 
     private void CompleteTradeRefusal(string message)
@@ -531,13 +492,13 @@ public sealed class ClientTradeState(ScreenContext context, PlayerNames names) :
             _tradeOffers.RemoveAt(_tradeUnconfirmedOfferIndex);
         }
 
-        if (_tradeInviteUnconfirmed && _tradeOffers.Count == 0 && !OwnConfirmed)
+        if (InvitePending)
         {
             Partner = EntityKey.Empty;
+            _invitedByMe = EntityKey.Empty;
         }
 
         _tradeUnconfirmedOfferIndex = -1;
-        _tradeInviteUnconfirmed = false;
         _tradeWaiting = false;
         OwnConfirmed = false;
         _tradePendingOffer = null;
@@ -547,10 +508,16 @@ public sealed class ClientTradeState(ScreenContext context, PlayerNames names) :
     /// <inheritdoc />
     public override bool OnRefused(string reason)
     {
+        // No trade window is open before the answer, so the reason is said on the screen.
+        if (InvitePending || IsAsked)
+        {
+            Context.State<ChatLog>().Announce(reason, seconds: 6);
+        }
+
         if (
             !_tradeWaiting
             && !OwnConfirmed
-            && !_tradeInviteUnconfirmed
+            && !InvitePending
             && _tradeUnconfirmedOfferIndex < 0
             && _tradePendingOffer is null
         )
@@ -575,6 +542,12 @@ public sealed class ClientTradeState(ScreenContext context, PlayerNames names) :
             _tradeWaiting = false;
             _tradePendingOffer = null;
             _tradeMessage = Context.Texts.Local("ui.trade.timeout", "The server did not answer.");
+            if (InvitePending)
+            {
+                Partner = EntityKey.Empty;
+                _invitedByMe = EntityKey.Empty;
+                Tell(_tradeMessage);
+            }
         }
     }
 
@@ -583,9 +556,11 @@ public sealed class ClientTradeState(ScreenContext context, PlayerNames names) :
         _tradeOffers.Clear();
         _tradePartnerOffers.Clear();
         Partner = EntityKey.Empty;
+        _invitedByMe = EntityKey.Empty;
+        Accepted = false;
+        InviteStands = false;
         _tradePendingOffer = null;
         _tradeUnconfirmedOfferIndex = -1;
-        _tradeInviteUnconfirmed = false;
         _tradeWaiting = false;
         OwnConfirmed = false;
         PartnerConfirmed = false;
@@ -629,15 +604,12 @@ public sealed class ClientTradeState(ScreenContext context, PlayerNames names) :
             );
         }
 
-        if (Partner.IsEmpty)
-        {
-            return Context.Texts.Local("ui.trade.hint_none", "Choose a nearby player and press Invite.");
-        }
-
-        return Context.Texts.Format(
-            "ui.trade.hint_partner",
-            "Trading with {0}. Click bag items to offer, then Confirm.",
-            _names.Name(Partner)
-        );
+        return Partner.IsEmpty
+            ? string.Empty
+            : Context.Texts.Format(
+                "ui.trade.hint_partner",
+                "Trading with {0}. Click bag items to offer, then Confirm.",
+                _names.Name(Partner)
+            );
     }
 }

@@ -8,7 +8,7 @@ namespace CryBits.Gameplay.Server.Trade;
 /// The legal transitions are:
 /// </para>
 /// <code>
-/// Inviting --offer--> Offering --both confirm--> Confirmed --commit--> Committing --> Committed
+/// Inviting --accept--> Offering --both confirm--> Confirmed --commit--> Committing --> Committed
 ///    |                    |                          |                        |
 ///    +--------------------+--------------------------+------------------------+--> Cancelled
 /// </code>
@@ -24,10 +24,10 @@ namespace CryBits.Gameplay.Server.Trade;
 /// </remarks>
 public enum TradeState
 {
-    /// <summary>The session exists but neither side has offered an item.</summary>
+    /// <summary>The invited player has not accepted yet; nothing can be offered or confirmed.</summary>
     Inviting = 0,
 
-    /// <summary>At least one side has offered, and the offers reserve their slots.</summary>
+    /// <summary>The invite was accepted; offers reserve their slots.</summary>
     Offering = 1,
 
     /// <summary>Both sides confirmed the current offer version.</summary>

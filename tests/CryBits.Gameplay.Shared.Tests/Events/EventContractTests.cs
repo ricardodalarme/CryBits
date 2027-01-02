@@ -278,7 +278,8 @@ public sealed class EventContractTests
         Assert.Equal(6, (int)PartyChangeKind.Declined);
         Assert.Equal(5, Enum.GetValues<EntityKind>().Length);
         Assert.Equal(7, Enum.GetValues<PartyChangeKind>().Length);
-        Assert.Equal(6, Enum.GetValues<TradeChangeKind>().Length);
+        Assert.Equal(6, (int)TradeChangeKind.Accepted);
+        Assert.Equal(7, Enum.GetValues<TradeChangeKind>().Length);
     }
 
     private static PartyRosterEvent CreatePartyRoster()

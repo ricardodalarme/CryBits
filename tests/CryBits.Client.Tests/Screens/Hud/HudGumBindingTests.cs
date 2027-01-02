@@ -48,10 +48,10 @@ public sealed class HudGumBindingTests
         Assert.Equal(TradeWindow.TradeInventoryList, bound["TradeInventory.ListName"]);
         Assert.Equal(TradeWindow.TradeYourOffersList, bound["TradeYourOffers.ListName"]);
         Assert.Equal(TradeWindow.TradeTheirOffersList, bound["TradeTheirOffers.ListName"]);
-        Assert.Equal(TradeWindow.TradeNearbyList, bound["TradeNearby.ListName"]);
+        Assert.Equal("player_menu.actions", bound["PlayerMenuActions.ListName"]);
+        Assert.Equal("rpg.trade_accept", bound["TradeRequestAccept.ActionName"]);
         Assert.Equal(KeyBindingsWindow.KeyBindingsList, bound["KeyBindingsActions.ListName"]);
         Assert.Contains("party", bound["PartyButton.ActionName"], StringComparison.Ordinal);
-        Assert.Contains("trade", bound["TradeButton.ActionName"], StringComparison.Ordinal);
         Assert.Contains("settings", bound["SettingsButton.ActionName"], StringComparison.Ordinal);
         Assert.False(instances.ContainsKey("KeyBindingsButton"), "the key screen is reached from Options only");
         Assert.Equal("rpg.open_key_bindings", bound["SettingsOpenKeysButton.ActionName"]);
@@ -156,18 +156,16 @@ public sealed class HudGumBindingTests
             Assert.True(screens.Bindings.Knows(kind, value), $"{name} = {value} is not a known {kind}");
         }
 
-        foreach (var prefix in new[] { "party", "trade", "settings", "key_bindings" })
+        foreach (var prefix in new[] { "party", "settings", "key_bindings" })
         {
             Assert.True(screens.Bindings.Actions.ContainsKey("rpg.toggle_" + prefix), prefix);
             screens.Bindings.Actions["rpg.toggle_" + prefix]();
         }
 
         Assert.True(screens.Get<PartyWindow>().IsOpen);
-        Assert.True(screens.State<ClientTradeState>().IsOpen);
         Assert.True(screens.Get<SettingsWindow>().IsOpen);
         Assert.True(screens.Get<KeyBindingsWindow>().IsOpen);
         Assert.True(screens.Bindings.Flags["window.party"]());
-        Assert.True(screens.Bindings.Flags["window.trade"]());
         Assert.True(screens.Bindings.Flags["window.settings"]());
         Assert.True(screens.Bindings.Flags["window.key_bindings"]());
 
@@ -179,8 +177,6 @@ public sealed class HudGumBindingTests
                 "party.members_title",
                 "party.nearby_title",
                 "trade.title",
-                "trade.status",
-                "trade.nearby_title",
                 "trade.bag_title",
                 "trade.your_title",
                 "trade.their_title",
@@ -209,7 +205,6 @@ public sealed class HudGumBindingTests
                 TradeWindow.TradeInventoryList,
                 TradeWindow.TradeYourOffersList,
                 TradeWindow.TradeTheirOffersList,
-                TradeWindow.TradeNearbyList,
                 KeyBindingsWindow.KeyBindingsList,
             }
         )

@@ -73,6 +73,9 @@ public sealed class ScreenContext
     /// <param name="window">The window.</param>
     internal void AddWindow(ClientWindow window) => _windows[window.GetType()] = window;
 
+    /// <summary>Every window, in the order they were added.</summary>
+    internal IEnumerable<ClientWindow> Windows => _windows.Values.OfType<ClientWindow>();
+
     /// <summary>A window of the client, for a reader a module registered.</summary>
     /// <typeparam name="T">The window's class.</typeparam>
     /// <returns>The window.</returns>

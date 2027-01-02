@@ -334,7 +334,13 @@ public sealed partial class OnlineTwoPlayerTests
 
         Assert.True(alice.State<ClientTradeState>().Invite(second.LocalPlayer.Key));
         await WaitUntilAsync(
-            () => bruno.State<ClientTradeState>().IsOpen && !alice.State<ClientTradeState>().Waiting,
+            () => bruno.State<ClientTradeState>().IsAsked && !alice.State<ClientTradeState>().Waiting,
+            Frame,
+            ct
+        );
+        Assert.True(bruno.State<ClientTradeState>().Accept());
+        await WaitUntilAsync(
+            () => alice.State<ClientTradeState>().IsOpen && bruno.State<ClientTradeState>().IsOpen,
             Frame,
             ct
         );
