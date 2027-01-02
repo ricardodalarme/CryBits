@@ -79,6 +79,42 @@ jobs:
           path: artifacts/determinism/*.txt
           if-no-files-found: error
 
+  # The phone programs are not in the solution, so nothing else notices when they break (ADR-091).
+  phone:
+    name: phone (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: android
+            os: ubuntu-latest
+            project: src/CryBits.Client.Android
+          - platform: ios
+            os: macos-latest
+            project: src/CryBits.Client.iOS
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Use a Java the Android build accepts
+        if: matrix.platform == 'android'
+        run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+
+      - name: Install the workload
+        run: dotnet workload install ${{ matrix.platform }}
+
+      - name: Build
+        run: dotnet build ${{ matrix.project }} -c Release --nologo
+
   # No hash is checked in: the operating systems have to agree with each other.
   determinism-compare:
     name: determinism-compare

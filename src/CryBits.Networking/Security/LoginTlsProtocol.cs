@@ -16,12 +16,13 @@ public static class LoginTlsProtocol
     /// <summary>The protocol list offered on the login listener and client.</summary>
     public static SslProtocols EnabledProtocols => SslProtocols.Tls12 | SslProtocols.Tls13;
 
-    /// <summary>The cipher suite policy, or <see langword="null"/> on Windows.</summary>
+    /// <summary>The cipher suite policy, or <see langword="null"/> where the system's own list must be used.</summary>
     public static CipherSuitesPolicy? CipherPolicy
     {
         get
         {
-            if (OperatingSystem.IsWindows())
+            // Android fails every handshake that names a list, before the certificate is seen (ADR-091).
+            if (OperatingSystem.IsWindows() || OperatingSystem.IsAndroid())
             {
                 return null;
             }

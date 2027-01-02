@@ -112,6 +112,21 @@ public static class ContentCompiler
             return Failure(request, schemaHash, diagnostics);
         }
 
+        try
+        {
+            ProjectSettings.Read(request.AuthoringRoot);
+        }
+        catch (Exception exception)
+            when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidDocument,
+                exception.Message,
+                CompileSources.Document(ProjectSettings.FileName),
+                "Fix the file, or remove it for a desktop game."
+            );
+        }
+
         LoadedAuthoring? authoring;
         AssetSection assets;
         ContentSnapshot? snapshot;

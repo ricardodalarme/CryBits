@@ -648,7 +648,7 @@ public sealed class ArchitectureRules
     {
         var root = FindRepositoryRoot();
         var seen = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        foreach (var project in Directory.GetFiles(Path.Combine(root, "src"), "*.csproj", SearchOption.AllDirectories))
+        foreach (var project in TargetProjects(root))
         {
             using var stream = File.OpenRead(CompiledPath(root, project));
             using var portable = new PEReader(stream);
@@ -1049,9 +1049,26 @@ public sealed class ArchitectureRules
             _ => false,
         };
 
+    private static readonly string[] PhonePrograms = ["CryBits.Client.Android", "CryBits.Client.iOS"];
+
+    [Fact]
+    public void Phone_programs_only_start_the_client()
+    {
+        var root = FindRepositoryRoot();
+
+        foreach (var name in PhonePrograms)
+        {
+            var project = Path.Combine(root, "src", name, name + ".csproj");
+            Assert.Equal(["CryBits.Client.csproj"], ProjectReferences(project));
+        }
+    }
+
     internal static string[] TargetProjects(string root) =>
         [
-            .. Directory.GetFiles(Path.Combine(root, "src"), "*.csproj", SearchOption.AllDirectories),
+            .. Directory
+                .GetFiles(Path.Combine(root, "src"), "*.csproj", SearchOption.AllDirectories)
+                // Phone programs need a mobile workload, so they stay out of the solution (ADR-091).
+                .Where(project => !PhonePrograms.Contains(Path.GetFileNameWithoutExtension(project))),
             Path.Combine(root, "tests", "CryBits.Testing", "CryBits.Testing.csproj"),
         ];
 

@@ -1,0 +1,7 @@
+{
+  // Where this game is made to run. Without this list a game is for windows, macos and linux only.
+  "platforms": ["windows", "macos", "linux", "android", "ios"],
+  "app": { "id": "net.crybits.sample", "name": "CryBits Sample" },
+  // Change this to your server before giving the app to players.
+  "server": { "host": "127.0.0.1" }
+}

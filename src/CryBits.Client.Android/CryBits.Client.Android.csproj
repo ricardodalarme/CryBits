@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Not in CryBits.slnx: it needs the android workload. `crybits app` builds it (ADR-091). -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-android</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <SupportedOSPlatformVersion Condition="'$(SupportedOSPlatformVersion)' == ''"
+      >29</SupportedOSPlatformVersion>
+    <ApplicationId Condition="'$(ApplicationId)' == ''">net.crybits.client</ApplicationId>
+    <ApplicationTitle Condition="'$(ApplicationTitle)' == ''">CryBits</ApplicationTitle>
+    <ApplicationDisplayVersion Condition="'$(ApplicationDisplayVersion)' == ''"
+      >1.0</ApplicationDisplayVersion>
+    <ApplicationVersion Condition="'$(ApplicationVersion)' == ''">1</ApplicationVersion>
+    <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+    <!-- The engine libraries report trim warnings that the desktop build never sees. -->
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MonoGame.Framework.Android" />
+    <!-- The client is compiled against the desktop MonoGame; the phone brings its own. -->
+    <PackageReference
+      Include="MonoGame.Framework.DesktopGL"
+      ExcludeAssets="all"
+      PrivateAssets="all"
+    />
+    <ProjectReference Include="../CryBits.Client/CryBits.Client.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Read only by reflection, which trimming does not see. -->
+    <TrimmerRootAssembly Include="System.Text.Json" />
+    <TrimmerRootAssembly Include="System.Collections.Immutable" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(CryBitsGame)' != ''">
+    <AndroidAsset Include="$(CryBitsGame)/content.cbz" Link="Assets/content.cbz" />
+    <AndroidAsset Include="$(CryBitsGame)/client.json" Link="Assets/client.json" />
+  </ItemGroup>
+</Project>

@@ -8,6 +8,7 @@
 | Know why something is the way it is | [Decisions](decisions/README.md) |
 | Contribute code | [AGENTS.md](../AGENTS.md), then the [skills](../.agents/README.md) |
 | Run the sample game | [Run the sample](guides/run-the-sample.md) |
+| Make your game for Android or iOS | [Phones](guides/phones.md) |
 | Set up misses, dodges, blocks and defence | [Damage, hits and defence](guides/combat.md) |
 | Give each party its own dungeon | [Private copies of maps](guides/map-copies.md) |
 | Make a boss fight | [Bosses](guides/bosses.md) |

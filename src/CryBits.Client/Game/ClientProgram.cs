@@ -5,6 +5,21 @@ namespace CryBits.Client.Game;
 /// <summary>Opens the game window; the client program only calls this.</summary>
 public static class ClientProgram
 {
+    /// <summary>
+    /// The game of a program that runs its own loop, such as a phone app, where <c>Run</c> returns at once.
+    /// </summary>
+    /// <param name="client">The client to play.</param>
+    /// <param name="options">What the player or a tool asks of the window.</param>
+    /// <param name="window">The window of the program the game runs in.</param>
+    /// <returns>The game, not yet running.</returns>
+    public static Microsoft.Xna.Framework.Game Create(ClientGraph client, PlayOptions options, IGameWindow window)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(window);
+        return new CryBitsGame(client, options, window);
+    }
+
     /// <summary>Plays until the window closes.</summary>
     /// <param name="client">The client to play.</param>
     /// <param name="options">What the player or a tool asks of the window.</param>

@@ -11,6 +11,7 @@ registrar.RegisterInstance(typeof(IAnsiConsole), console);
 registrar.RegisterInstance(typeof(ContentBuildService), builds);
 registrar.RegisterInstance(typeof(ValidateCommand), new ValidateCommand(builds, console));
 registrar.RegisterInstance(typeof(BuildCommand), new BuildCommand(builds, console));
+registrar.RegisterInstance(typeof(AppCommand), new AppCommand(builds, console));
 registrar.RegisterInstance(typeof(BackupCommand), new BackupCommand(console));
 registrar.RegisterInstance(typeof(RestoreCommand), new RestoreCommand(console));
 registrar.RegisterInstance(typeof(HistoryFollowCommand), new HistoryFollowCommand(console));
@@ -29,6 +30,7 @@ app.Configure(config =>
 
     config.AddCommand<ValidateCommand>("validate").WithDescription("Validate an authoring workspace ");
     config.AddCommand<BuildCommand>("build").WithDescription("Compile a deterministic content bundle ");
+    config.AddCommand<AppCommand>("app").WithDescription("Build the Android or iOS app of a game that lists it ");
     config
         .AddCommand<BackupCommand>("backup")
         .WithDescription("Back up the database and game folder, verify the backup, and keep the newest ones ");

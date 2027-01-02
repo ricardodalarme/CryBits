@@ -147,9 +147,10 @@ public sealed class InterfaceFiles
         FileManager.CustomGetStreamFromFile = path =>
         {
             var normalized = path.Replace('\\', '/');
-            var key = normalized.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-                ? normalized[prefix.Length..]
-                : normalized;
+            // On a phone Gum takes a rooted path for a relative one and puts "./Content" before it.
+            var tail = prefix.TrimStart('/');
+            var at = normalized.IndexOf(tail, StringComparison.OrdinalIgnoreCase);
+            var key = at >= 0 ? normalized[(at + tail.Length)..] : normalized;
             if (!memory.TryGetValue(key, out var bytes))
             {
                 throw new FileNotFoundException($"The interface file is not in the bundle: {key}", key);

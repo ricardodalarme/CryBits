@@ -38,6 +38,37 @@ public sealed class BuildSettings : ValidateSettings
     public string? Modules { get; set; }
 }
 
+/// <summary>Options of <c>app</c>.</summary>
+public sealed class AppSettingsOptions : LocalCommandSettings
+{
+    /// <summary>The game folder.</summary>
+    [CommandArgument(0, "<path>")]
+    public string Path { get; set; } = string.Empty;
+
+    /// <summary><c>android</c> or <c>ios</c>; the game must list it.</summary>
+    [CommandOption("--platform <NAME>")]
+    public string Platform { get; set; } = string.Empty;
+
+    /// <summary>
+    /// A folder <c>build</c> already wrote, to package the very content the server runs; without it the game is
+    /// built anew, with a new revision.
+    /// </summary>
+    [CommandOption("--content <PATH>")]
+    public string? Content { get; set; }
+
+    /// <summary>The folder that receives the app.</summary>
+    [CommandOption("--output <PATH>")]
+    public string Output { get; set; } = "apps";
+
+    /// <summary>Whether to build for players instead of for trying.</summary>
+    [CommandOption("--release")]
+    public bool Release { get; set; }
+
+    /// <summary>For iOS, whether to build for an iPhone, which needs signing, instead of the simulator.</summary>
+    [CommandOption("--device")]
+    public bool Device { get; set; }
+}
+
 /// <summary>Options of <c>backup</c>.</summary>
 public sealed class BackupSettings : LocalCommandSettings
 {
