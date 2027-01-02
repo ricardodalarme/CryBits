@@ -54,6 +54,22 @@ not report some style rules. Fix those by hand or with `dotnet format style`, th
 - No sleep. Step ticks, use a fake `TimeProvider`, or wait for a condition with a limit.
 - No shared state, fixed port, real user folder or order between tests.
 
+## Not worth a test
+
+Ask: if this went red, would an engine user, game maker or maintainer learn that something they rely on
+broke? If not, do not write it, and delete it where you find it:
+
+- restates the code: defaults, empty objects, a constructor or property reading back what was set
+- tests C# or .NET: `with`, deconstruction, the equality a record generates
+- repeats the compiler: `sealed`, an `unmanaged` constraint, "the assembly loads"
+- repeats a lower layer's outcomes; a higher layer asserts what it adds
+- takes the same path as another case and probes no new limit
+
+Keep it, even if it looks like one of these, when it covers determinism, saves or duplicated items and
+money, security or hostile input, a wire, save or content format, a rule in `AGENTS.md`, a default a game
+maker relies on, failing safely, or the two sides of a limit. When unsure, keep. A name only raises a
+suspicion; read the test.
+
 ## Flaky test
 
 Run it 50 times alone and again beside the full suite. Find what it races with and remove the
