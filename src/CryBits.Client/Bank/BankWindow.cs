@@ -79,7 +79,7 @@ public sealed class BankWindow : ClientWindow
         bindings.Actions["rpg.bank_tab"] = () => State.Tab = (State.Tab + 1) % Math.Max(1, Tabs());
         bindings.Actions["rpg.bank_buy_tab"] = BuyTab;
         bindings.Actions["rpg.bank_sort"] = Sort;
-        bindings.Actions["rpg.bank_amount"] = State.NextStep;
+        bindings.Actions["rpg.bank_amount"] = () => Context.State<BankState>().NextStep();
         bindings.Actions["rpg.bank_deposit"] = () => MoveMoney(withdraw: false);
         bindings.Actions["rpg.bank_withdraw"] = () => MoveMoney(withdraw: true);
         bindings.Values["hud.bank_title"] = Title;

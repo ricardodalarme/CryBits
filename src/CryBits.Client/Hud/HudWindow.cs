@@ -337,7 +337,7 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
             Context.Self is { } p ? Percent(p.Vitals.Hp, p.Vitals.MaxHp) : 0;
         bindings.Percents["player.mana_percent"] = () =>
             Context.Self is { } p ? Percent(p.Vitals.Mp, p.Vitals.MaxMp) : 0;
-        bindings.Values["chat.log"] = Context.State<ChatLog>().Text;
+        bindings.Values["chat.log"] = () => Context.State<ChatLog>().Text();
         bindings.Lists["chat.tabs"] = TabRows;
         bindings.Lists["chat.links"] = LinkRows;
 

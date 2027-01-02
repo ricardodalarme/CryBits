@@ -1,5 +1,8 @@
+using CryBits.Client.Bank;
 using CryBits.Client.Chat;
+using CryBits.Client.Events;
 using CryBits.Client.Hud;
+using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Testing;
 
@@ -65,5 +68,23 @@ public sealed class ChatScreenTests
 
         Assert.Empty(screens.State<ChatMemory>().LastWhisperer);
         Assert.Empty(screens.State<ChatMemory>().Partner);
+    }
+
+    [Fact]
+    public async Task Bound_names_use_the_new_world_states_after_the_world_states_are_replaced()
+    {
+        await using var fixture = await SocialScreenFixture.StartAsync();
+        var screens = fixture.Screens;
+        var before = screens.State<ChatLog>();
+        screens.Bindings.Actions["client.logout"]();
+        await fixture.PumpUntilAsync(() => screens.State<ChatLog>() != before, "the game was never started over");
+
+        fixture.Runtime.Publish(SystemMessageRaised.Create(0, EntityKey.Empty, "The door is locked."));
+        screens.Update();
+
+        Assert.Contains("The door is locked.", screens.Bindings.Values["chat.log"](), StringComparison.Ordinal);
+
+        screens.Bindings.Actions["rpg.bank_amount"]();
+        Assert.NotEqual(0, screens.State<BankState>().Step);
     }
 }

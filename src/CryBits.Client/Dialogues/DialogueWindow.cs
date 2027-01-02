@@ -103,7 +103,7 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
         bindings.Values["dialogue.text"] = () => Dialogue.Text;
         bindings.Values["dialogue.status"] = () => Dialogue.Hint;
         bindings.Lists["dialogue.choices"] = DialogueChoiceRows;
-        bindings.Actions["rpg.dialogue_leave"] = Dialogue.Cancel;
+        bindings.Actions["rpg.dialogue_leave"] = () => Context.State<DialogueState>().Cancel();
     }
 
     private List<ListEntry> DialogueChoiceRows()
