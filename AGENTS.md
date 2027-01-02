@@ -53,7 +53,8 @@ work="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.wor
 cat "$work/README.md"
 ```
 
-The build, lane and play scripts are in `$work/eng`, outside the repository. Below, and in the
+The build, lane and play scripts are in `$work/eng`, and the decision records (ADRs) in
+`$work/decisions`, both outside the repository. Below, and in the
 skills, `$work` is the folder found by the command above. Run them from inside your checkout.
 
 ### The code is behind the documents

@@ -18,7 +18,7 @@ bun run build    # into dist/, and fails on a broken internal link
 | Colours              | `src/styles/`                                 |
 | Fonts                | `src/fonts.mjs`                               |
 
-Decision records are not part of the site; they stay in [`docs/decisions`](../docs/decisions/README.md).
+Decision records (ADRs) are not part of the site or of this repository.
 
 The clips and editor pictures come from the sample game. `public/media/fight.mp4` is the real
 client and `public/media/maps.mp4` is the real editor; record them again when either changes a lot.

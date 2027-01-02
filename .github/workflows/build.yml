@@ -7,7 +7,6 @@ on:
     paths-ignore:
       - "*.md"
       - "website/src/content/docs/guides/**"
-      - "docs/decisions/**"
       - "website/public/**"
       - "website/src/assets/**"
       - "website/src/components/**"
@@ -17,7 +16,6 @@ on:
     paths-ignore:
       - "*.md"
       - "website/src/content/docs/guides/**"
-      - "docs/decisions/**"
       - "website/public/**"
       - "website/src/assets/**"
       - "website/src/components/**"

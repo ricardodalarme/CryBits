@@ -33,7 +33,7 @@ same record JSON, and only the tile chunks are binary.
 
 A map lists its own tile layers, each `ground` (below characters) or `fringe` (above them), and a
 chunk keys its tiles by layer id; collision and attributes belong to the chunk
-([ADR-094](https://github.com/ricardodalarme/CryBits/blob/main/docs/decisions/0094-maps-have-their-own-list-of-tile-layers.md)).
+(ADR-094).
 
 `ContentType`, made from `[Definition]`, is the one description of a content type, built-in or
 from a module. One walk, `ContentWalk`, finds every reference, asset and text key in any
@@ -79,7 +79,7 @@ flowchart TB
   form when it wants something better.
 - **Properties** shows a property grid for the map or for what is selected: name, music, light,
   weather, fog, spawns and warps. Every change can be undone
-  ([ADR-085](https://github.com/ricardodalarme/CryBits/blob/main/docs/decisions/0085-the-editor-uses-nox.md)).
+  (ADR-085).
 - **Panels** can be moved, floated and closed. The editor remembers the layout.
 - **Maps** are painted with tiles, autotiles, areas, spawns, warps and events.
 - **Layers** of a map are added, named, ordered, switched between ground and fringe, hidden and
@@ -126,7 +126,7 @@ removes something players still own is refused with a list of what uses it.
 Players get new content when they connect, and the game program updates itself. A character
 document and each of its module sections have a version; upgrading old versions is not built,
 because nothing has been released. Removing an item asks for a replacement.
-See [ADR-083](https://github.com/ricardodalarme/CryBits/blob/main/docs/decisions/0083-live-games-can-be-updated.md).
+See ADR-083.
 
 ## Creating content
 

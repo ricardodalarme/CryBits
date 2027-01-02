@@ -42,7 +42,7 @@ sequenceDiagram
 ```
 
 Sign-up and password recovery also use the login endpoint
-([ADR-082](https://github.com/ricardodalarme/CryBits/blob/main/docs/decisions/0082-accounts-and-characters-are-created-on-the-server.md)).
+(ADR-082).
 
 The login endpoint may run inside the server program. It is separate because
 passwords belong on TLS and game traffic belongs on UDP.
@@ -50,7 +50,7 @@ passwords belong on TLS and game traffic belongs on UDP.
 LiteNetLib does not encrypt. Every game packet is encrypted and authenticated with
 keys from the token, one key per direction, a counter as nonce and a replay window.
 This design needs a security review before a public server uses it. See
-[ADR-063](https://github.com/ricardodalarme/CryBits/blob/main/docs/decisions/0063-udp-through-litenetlib-is-the-default-transport.md) and the
+ADR-063 and the
 full design with the threat table in [Security](/architecture/security/).
 
 ## Channels
@@ -81,7 +81,7 @@ flowchart LR
 
 - The server sends differences from what the client confirmed, so a lost packet heals
   itself.
-- A snapshot fits one packet ([ADR-075](https://github.com/ricardodalarme/CryBits/blob/main/docs/decisions/0075-snapshots-fit-one-packet-and-are-prioritised.md)).
+- A snapshot fits one packet (ADR-075).
 - If a client falls too far behind it gets a full view again.
 - Private data, such as inventory, goes only to its owner.
 - What a component sends is declared with the component
@@ -112,7 +112,7 @@ the past, between two snapshots.
 ## Contracts
 
 Messages are C# types with attributes
-([ADR-066](https://github.com/ricardodalarme/CryBits/blob/main/docs/decisions/0066-contracts-are-declared-once-in-c.md)):
+(ADR-066):
 
 ```csharp
 [Command("rpg.use_item", PerSecond = 5)]

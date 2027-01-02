@@ -38,7 +38,7 @@ tests keep both renderers equal.
 
 A character is a stack of layers, such as body, hair, clothes and weapon. Each layer's sheet
 has named animations in 1, 4 or 8 directions
-([ADR-080](https://github.com/ricardodalarme/CryBits/blob/main/docs/decisions/0080-characters-are-layers-with-named-animations.md)).
+(ADR-080).
 
 ```mermaid
 flowchart LR
@@ -53,7 +53,7 @@ The server sends what a character is doing. It never sends frames.
 
 - **Visual effects** combine sprites, particles, light, shake, flash and sound. A spell, hit,
   event or script starts one by name
-  ([ADR-081](https://github.com/ricardodalarme/CryBits/blob/main/docs/decisions/0081-visual-effects-are-content.md)).
+  (ADR-081).
 - **Maps** have music, ambient light, light sources, weather and fog.
 - **Day and night** follow a clock owned by the server. Events and NPCs can use it.
 - Effects have a budget, and players can reduce flashing and shaking.

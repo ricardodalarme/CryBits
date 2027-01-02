@@ -7,8 +7,8 @@ description: Chooses libraries, tools and designs for CryBits from current evide
 
 ## Before choosing
 
-1. Read `docs/decisions/README.md`. If it is decided, follow it. If it was wrong, write a new
-   ADR with the new evidence.
+1. Read `$work/decisions/README.md` (`$work` is defined in `AGENTS.md`). If it is decided,
+   follow it. If it was wrong, write a new ADR with the new evidence.
 2. Look up the current state: official documentation, release notes, licence and open issues
    of the version you would use. Do not rely on memory.
 3. Ask, in this order: can we delete the need? Does .NET already do it? Does a package we have
@@ -27,11 +27,12 @@ description: Chooses libraries, tools and designs for CryBits from current evide
 
 Prefer the newest stable release. A preview needs a reason in the ADR. Upgrade in a commit of
 its own, with the gates run before and after. Avalonia, Nox, Dock and the property grid move
-together. SkiaSharp follows Avalonia ([ADR-061](../../../docs/decisions/0061-package-survey-decisions.md)).
+together. SkiaSharp follows Avalonia (ADR-061).
 
 ## Writing an ADR
 
-`docs/decisions/NNNN-short-title.md` with the next free number, and a row in the index:
+`$work/decisions/NNNN-short-title.md` with the next free number, and a row in the index. Commit it
+in the `.work` repository:
 
 ```markdown
 # ADR-NNN: The decision as a sentence

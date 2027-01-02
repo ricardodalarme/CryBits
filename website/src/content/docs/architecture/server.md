@@ -21,7 +21,7 @@ background worker drains the last one.
 
 ## Zones
 
-Decided in [ADR-073](https://github.com/ricardodalarme/CryBits/blob/main/docs/decisions/0073-one-map-instance-is-one-zone.md): one running
+Decided in ADR-073: one running
 copy of a map is one zone. A zone has its own entities, random streams, spatial index
 and change table, and shares no mutable state with others.
 
@@ -102,7 +102,7 @@ stateDiagram-v2
     Closed --> Running: operator reopens
 ```
 
-Decided in [ADR-069](https://github.com/ricardodalarme/CryBits/blob/main/docs/decisions/0069-a-faulted-zone-restarts.md). The zone's players
+Decided in ADR-069. The zone's players
 are disconnected and return to their last good snapshot when they log in again. Three
 faults within five minutes close the zone until the server restarts.
 
@@ -132,7 +132,7 @@ sequenceDiagram
   save is offered again later, and the save of someone leaving is accepted anyway.
 - A character is a row (name, class, place, level, played time), its goods (bag, equipment and
   items owed) and one named, versioned section per saved component
-  ([ADR-072](https://github.com/ricardodalarme/CryBits/blob/main/docs/decisions/0072-modules-own-their-save-data.md)). Goods stay typed because item
+  (ADR-072). Goods stay typed because item
   history, restores and trades edit them.
 - A character whose section cannot be read, or that lacks its vitals or progression, does not enter
   the world, so no default is ever saved over what is stored.

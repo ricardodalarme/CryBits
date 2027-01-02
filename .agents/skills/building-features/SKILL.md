@@ -43,4 +43,4 @@ Skip a line only when it does not apply, and say so in the report.
 - Running events are saved positions, not threads, and have a budget per tick.
 - Loot chances and hidden conditions stay in the server part of the bundle.
 - Scripts use only the approved API. The check prevents mistakes, not attacks
-  ([ADR-074](../../../docs/decisions/0074-three-levels-events-c-scripts-and-modules.md)).
+  (ADR-074).

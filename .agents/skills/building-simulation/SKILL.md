@@ -14,14 +14,14 @@ Read `website/src/content/docs/architecture/server.md` and the Movement and Comb
 2. No wall clock, `Random`, `Guid.NewGuid` or `EntityKey.New` inside a tick. Spawns use
    `DeterministicEntityKeys` and `World.Create(key)`.
 3. Iterate in a stable order. Break ties by handle index, never by dictionary order or
-   `EntityKey` ([ADR-049](../../../docs/decisions/0049-runtime-tie-breaks-use-handle-index-never-entitykey-order.md)).
+   `EntityKey` (ADR-049).
 4. Declare every read and write. The world changes only through `World`.
 5. No reference to protocol, networking, databases, files or rendering.
 6. Never trust a command: check owner, alive, range, visibility, cooldown and slot bounds.
 
 ## Free movement
 
-[ADR-078](../../../docs/decisions/0078-characters-move-freely.md): 1,024 units per tile, one
+ADR-078: 1,024 units per tile, one
 input per tick, one axis at a time so characters slide along walls. Client, server, NPCs and
 event routes call the same kernel. Characters pass through each other. The tile grid is for
 painting and path finding. Do not extend the old one-tile step code.

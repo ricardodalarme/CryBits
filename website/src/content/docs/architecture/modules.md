@@ -260,7 +260,7 @@ and public `init` properties in camel case, so `KnockbackEffect(int Tiles)` is w
 ## Trust
 
 Module DLLs run with **full trust**: whatever the program loading them can do, they can do
-([ADR-074](https://github.com/ricardodalarme/CryBits/blob/main/docs/decisions/0074-three-levels-events-c-scripts-and-modules.md)). That includes the editor
+(ADR-074). That includes the editor
 and `crybits build` opening someone else's project, not only the server and the client. Only use
 modules whose source you trust.
 
@@ -413,4 +413,4 @@ program calls them, so files in `scripts/` do nothing. The spike showed that a c
 marked `[EventScript]` through the same builder, with the same duplicate errors as modules.
 
 The API check prevents mistakes, not attacks. Only run projects you trust. Details are in
-[ADR-074](https://github.com/ricardodalarme/CryBits/blob/main/docs/decisions/0074-three-levels-events-c-scripts-and-modules.md).
+ADR-074.

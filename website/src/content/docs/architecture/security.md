@@ -3,9 +3,9 @@ title: "Security"
 ---
 
 This page is the design for secure login, connect tokens and encrypted game traffic. It
-implements [ADR-063](https://github.com/ricardodalarme/CryBits/blob/main/docs/decisions/0063-udp-through-litenetlib-is-the-default-transport.md),
-[ADR-082](https://github.com/ricardodalarme/CryBits/blob/main/docs/decisions/0082-accounts-and-characters-are-created-on-the-server.md) and
-[ADR-086](https://github.com/ricardodalarme/CryBits/blob/main/docs/decisions/0086-secure-login-and-connect-tokens.md).
+implements ADR-063,
+ADR-082 and
+ADR-086.
 
 **Built in E05-03.** The login endpoint, connect tokens and encrypted game traffic run as
 described here. Still missing: a fingerprint field on the game client's login screen
@@ -73,7 +73,7 @@ The certificate mode is an explicit configuration value,
 mode is never guessed at run time from file presence; when the option is omitted, startup
 validation resolves it once and logs the resolved mode: `Ca` when certificate files are
 configured, otherwise `Pinned`. Both modes are supported, as decided in
-[ADR-086](https://github.com/ricardodalarme/CryBits/blob/main/docs/decisions/0086-secure-login-and-connect-tokens.md).
+ADR-086.
 
 | Mode | When to use | Server | Client |
 |---|---|---|---|
@@ -1078,5 +1078,5 @@ Integration and attack:
 - Confirm the explicit key-use limits and forced reconnect (24 h / `2^32` frames / 1 TiB).
 - Confirm address binding scope (IPv4 exact, IPv6 `/64`) and that version 1 has no roaming.
 - The certificate choice is decided in
-  [ADR-086](https://github.com/ricardodalarme/CryBits/blob/main/docs/decisions/0086-secure-login-and-connect-tokens.md): `Ca` and `Pinned`, a
+  ADR-086: `Ca` and `Pinned`, a
   generated long-lived certificate when `Pinned` has none, no trust on first use.

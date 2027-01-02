@@ -2,8 +2,8 @@
 
 Enforced by `tests/CryBits.Architecture.Tests`, on the project files and on the compiled
 assemblies, so a type that arrives through another project's reference counts too. The layout
-is [ADR-068](../../../../docs/decisions/0068-from-37-projects-to-about-17.md), with two more
-projects from [ADR-088](../../../../docs/decisions/0088-built-in-gameplay-has-its-own-projects.md). Change this page
+is ADR-068, with two more
+projects from ADR-088. Change this page
 and the tests together. All names start with `CryBits.`.
 
 | Project | Holds | May use |

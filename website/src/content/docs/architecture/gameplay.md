@@ -54,7 +54,7 @@ types are for results only the engine defines.
 
 ## Movement
 
-Characters move freely in any direction ([ADR-078](https://github.com/ricardodalarme/CryBits/blob/main/docs/decisions/0078-characters-move-freely.md)).
+Characters move freely in any direction (ADR-078).
 The grid is for painting maps and finding paths.
 
 ```mermaid
@@ -107,7 +107,7 @@ ticket E23-02.
 
 ## Stats are data
 
-Decided in [ADR-070](https://github.com/ricardodalarme/CryBits/blob/main/docs/decisions/0070-stats-equipment-slots-and-item-categories-are-data.md).
+Decided in ADR-070.
 A game lists its own stats, vitals, equipment slots and damage types. Derived values
 use small integer formulas checked when content is compiled:
 

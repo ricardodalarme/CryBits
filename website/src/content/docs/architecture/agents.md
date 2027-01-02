@@ -7,7 +7,7 @@ goblins and test it" should work. Engine contributors use the same tools for tes
 
 > `dotnet run --project src/CryBits.Cli -- mcp` serves the make, edit and play tools
 > (`.mcp.json` registers it). The editor tools run the real editor headless in its own process.
-> See [ADR-084](https://github.com/ricardodalarme/CryBits/blob/main/docs/decisions/0084-ai-agents-use-crybits-through-one-mcp-server.md).
+> See ADR-084.
 
 ```mermaid
 flowchart LR

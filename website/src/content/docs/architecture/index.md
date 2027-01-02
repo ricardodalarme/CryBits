@@ -171,7 +171,7 @@ samples/   a small demo game with its example module
 
 `Contracts` and `Simulation` hold the engine. `Gameplay.Shared` and `Gameplay.Server` hold the built-in
 gameplay, in the same shape as a game's own module, so it can only use what games can use
-([ADR-088](https://github.com/ricardodalarme/CryBits/blob/main/docs/decisions/0088-built-in-gameplay-has-its-own-projects.md)). To decide where something goes,
+(ADR-088). To decide where something goes,
 ask: would a farming game without combat still need it? If yes, it is engine. If no, it is gameplay.
 
 The compiler guards these lines:
@@ -187,7 +187,7 @@ Tests guard this:
 it builds and validates content, and `crybits mcp` plays the game for an AI agent, which is why
 it also uses `Client`, and `Server` to play a recording again inside the tools.
 
-The code follows this layout ([ADR-068](https://github.com/ricardodalarme/CryBits/blob/main/docs/decisions/0068-from-37-projects-to-about-17.md)).
+The code follows this layout (ADR-068).
 
 A project exists when it ships separately or when the compiler must enforce a
 boundary. Everything else is a folder.
@@ -222,7 +222,7 @@ MonoGame nor Gum, and a test keeps it so.
 8. **Published content is immutable** and identified by its hash.
 9. **Saving never skips silently.** A failed save is visible.
 10. **Built-in features use the public module API.** No private route.
-11. **On disk, things are named, not numbered** ([ADR-071](https://github.com/ricardodalarme/CryBits/blob/main/docs/decisions/0071-names-are-identity-numbers-are-derived.md)).
+11. **On disk, things are named, not numbered** (ADR-071).
 12. **Every boundary above has a test.** `tests/CryBits.Architecture.Tests` checks the project
     graph and third-party stacks; [AGENTS.md](https://github.com/ricardodalarme/CryBits/blob/main/AGENTS.md) and these pages hold the rules.
 
