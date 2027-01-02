@@ -45,14 +45,14 @@ internal static class NpcKind
                     new SectionLayout("Dialogue", "Dialogue", "Conversation")
                 ),
                 new SectionLayout("Spells, in order", "Spells"),
-                new SectionLayout("Own loot", "Drops"),
-                new SectionLayout("Loot tables", "LootTables"),
+                new SectionLayout("Loot", "Drops"),
                 new SectionLayout("Attack", "Weapon", "Weapon.*")
             )
             {
                 Tables = new Dictionary<string, TableStyle>
                 {
                     ["Rules"] = new(["When", "Value", "Do", "CooldownSeconds"]),
+                    ["Loot"] = new(["Item", "ChancePerMille", "MinAmount", "MaxAmount"]),
                 },
             },
             Panels = static (_, _) =>

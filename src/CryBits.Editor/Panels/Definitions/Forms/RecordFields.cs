@@ -5,6 +5,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CryBits.Content.Definitions;
+using CryBits.Content.Definitions.Items;
 using CryBits.Content.Definitions.Npcs;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
@@ -646,6 +647,22 @@ internal static class RecordFields
                 ReferenceKind = target.Kind,
                 ReferenceType = target.Type,
                 Assets = form?.Asset ?? default,
+            };
+        }
+
+        if (
+            declared.IsGenericType
+            && declared.GetGenericTypeDefinition() == typeof(ImmutableArray<>)
+            && declared.GetGenericArguments()[0] == typeof(LootChoice)
+        )
+        {
+            return column with
+            {
+                Kind = DefinitionFieldKind.List,
+                ListRowType = typeof(LootChoice),
+                NestedColumns = Columns(typeof(LootChoice), vocabulary),
+                Getter = row => property.GetValue(row),
+                Setter = (row, value) => RecordAccess.SetMember(row, property.Name, value),
             };
         }
 

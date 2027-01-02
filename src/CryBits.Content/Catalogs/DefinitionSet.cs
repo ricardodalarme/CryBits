@@ -187,13 +187,6 @@ public sealed record DefinitionSet
         init => CatalogByType = Put(value);
     }
 
-    /// <summary>The loot tables NPCs share.</summary>
-    public DefinitionCatalog<LootTableDefinition> LootTables
-    {
-        get => Get<LootTableDefinition>();
-        init => CatalogByType = Put(value);
-    }
-
     /// <summary>Gets the map events.</summary>
     public DefinitionCatalog<EventDefinition> Events
     {

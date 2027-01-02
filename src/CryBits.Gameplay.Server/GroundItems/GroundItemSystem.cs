@@ -454,7 +454,7 @@ public sealed class GroundItemSystem : ISystem
         context.Events?.Emit(new ItemPickedUpEvent(command.Actor, item, context.Tick.Tick));
     }
 
-    /// <summary>Rolls the loot table of every NPC death the previous phase reported.</summary>
+    /// <summary>Rolls the drops of every NPC death the previous phase reported.</summary>
     private void SpawnLoot(in SystemContext context, World world, long tick, ref int spawnIndex)
     {
         var events = context.Events;
@@ -573,7 +573,7 @@ public sealed class GroundItemSystem : ISystem
         }
     }
 
-    /// <summary>Rolls a loot table for one player and lays the result where the NPC fell.</summary>
+    /// <summary>Rolls the drops for one player and lays the result where the NPC fell.</summary>
     private bool DropLoot(
         in SystemContext context,
         World world,
@@ -598,7 +598,6 @@ public sealed class GroundItemSystem : ISystem
         var draws = 0UL;
         LootRoller.Roll(
             definition,
-            content.Definitions.LootTables,
             ref random,
             multiplier,
             conditions =>

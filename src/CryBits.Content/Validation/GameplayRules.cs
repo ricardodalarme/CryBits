@@ -35,11 +35,6 @@ internal static class GameplayRules
             ItemValidationRules.ValidateItem(context, definition);
         }
 
-        foreach (var table in context.Definitions.LootTables.All)
-        {
-            LootValidationRules.ValidateLootTable(context, table);
-        }
-
         foreach (var definition in context.Definitions.Npcs.All)
         {
             NpcValidationRules.ValidateNpc(context, definition);

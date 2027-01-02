@@ -31,7 +31,7 @@ M5 to M10 are the milestones in the roadmap.
 |---|---|---|---|
 | Items | Requirements, cooldowns, binding, charges, limits, clear tooltips | Parts | M6 |
 | Items with own data | Bonuses, durability, maker's name, a unique id that stops copies | None | M6 |
-| Loot tables | Nested, conditional, bad-luck protection, "roll 10,000 times" | Parts | M6 |
+| NPC loot | Conditional drops, bad-luck protection, "roll 10,000 times" | Parts | M6 |
 | Ground items | Loot belongs to who earned it, filters, take all | Parts | M5 |
 | Equipment | Sets, two hands, shields, effects on hit, costumes, saved sets | Parts | M6 |
 | Bags | Size by game, bags as items, sort, search, lock | Parts | M6 |

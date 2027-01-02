@@ -169,7 +169,7 @@ twice. Each run has a command budget per tick, so an endless loop cannot stall a
 | Group | Features |
 |---|---|
 | Core | stats, combat, levels, classes, death and respawn |
-| Items | inventory, equipment, hotbar, loot tables, ground items, shops |
+| Items | inventory, equipment, hotbar, NPC drops, ground items, shops |
 | Magic | spells, status effects, projectiles, areas |
 | World | NPC behaviour, spawns, map events, dialogue, quests, warps, day and night, PvP rules |
 | Crafting | recipes, professions |

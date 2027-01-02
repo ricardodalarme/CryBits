@@ -110,7 +110,7 @@ internal static class DefinitionTestData
             MovementSpeed = 8,
             ExperienceReward = 40,
             Dialogue = new LocalizationKey("npc.slime.dialogue"),
-            Drops = [new LootEntry(ItemId, 500, 1, 2)],
+            Drops = [new LootEntry(ItemId, 500, 1, 2) { Conditions = [new LevelCondition(2)] }],
             RespawnSeconds = 30,
         };
 

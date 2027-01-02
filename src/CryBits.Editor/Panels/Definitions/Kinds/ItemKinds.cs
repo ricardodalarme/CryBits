@@ -1,12 +1,11 @@
 using CryBits.Content.Definitions.Items;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Definitions.Screen;
-using CryBits.Editor.Panels.Definitions.Side;
 using CryBits.Editor.Panels.Previews;
 
 namespace CryBits.Editor.Panels.Definitions.Kinds;
 
-/// <summary>Items and loot tables.</summary>
+/// <summary>Items.</summary>
 internal static class ItemKinds
 {
     public static DefinitionKind Item(string group) =>
@@ -34,23 +33,5 @@ internal static class ItemKinds
             ),
             Panels = static (context, _) => [new LookPanelViewModel(context.Images)],
             Subtitle = static (item, _) => DefinitionFormSchema.Humanize(((ItemDefinition)item).Kind.ToString()),
-        };
-
-    public static DefinitionKind LootTable(string group) =>
-        new(typeof(LootTableDefinition), group)
-        {
-            Layout = new FormLayout(
-                new SectionLayout("General", "Name", "Description", "Rolls", "NoRepeats"),
-                new SectionLayout("Entries", "Entries")
-            )
-            {
-                Tables = new Dictionary<string, TableStyle>
-                {
-                    ["Entries"] = new(["Item", "Table", "Weight", "ChancePerMille", "MinAmount", "MaxAmount"]),
-                },
-            },
-            Panels = static (_, _) => [new LootPanelViewModel()],
-            Subtitle = static (table, _) =>
-                FormattableString.Invariant($"{((LootTableDefinition)table).Entries.Length} entries"),
         };
 }

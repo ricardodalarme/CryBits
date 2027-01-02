@@ -524,7 +524,6 @@ public sealed class DefinitionEditorTests
                 ContentType.Of<SpellDefinition>(),
                 ContentType.Of<AreaDefinition>(),
                 ContentType.Of<SummonDefinition>(),
-                ContentType.Of<LootTableDefinition>(),
                 ContentType.Of<VisualEffectDefinition>(),
                 ContentType.Of<BankDefinition>(),
                 ContentType.Of<CutsceneDefinition>(),
@@ -557,7 +556,7 @@ public sealed class DefinitionEditorTests
         Assert.Equal(ContentType.Of<QuestDefinition>(), module.SelectedKind);
         Assert.NotEqual(Guid.Empty, module.Form<QuestDefinition>().Id);
 
-        module.SelectedKindIndex = 25;
+        module.SelectedKindIndex = 24;
         Assert.Equal(ContentType.Of<StaffRoleDefinition>(), module.SelectedKind);
         Assert.NotEqual(Guid.Empty, module.Form<StaffRoleDefinition>().Id);
     }

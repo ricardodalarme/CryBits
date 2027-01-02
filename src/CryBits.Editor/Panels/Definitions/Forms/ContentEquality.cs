@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Immutable;
 using System.Reflection;
 
 namespace CryBits.Editor.Panels.Definitions.Forms;
@@ -7,7 +8,7 @@ namespace CryBits.Editor.Panels.Definitions.Forms;
 /// Compares immutable content values by value, including immutable array contents.
 /// </summary>
 /// <remarks>
-/// C# record equality compares <see cref="System.Collections.Immutable.ImmutableArray{T}"/> members by
+/// C# record equality compares <see cref="ImmutableArray{T}"/> members by
 /// the identity of their underlying array, so two records with equal list elements are not equal. The
 /// editor uses this comparison to decide whether a form edit actually changed the definition before
 /// staging a workspace edit.
@@ -48,8 +49,8 @@ internal static class ContentEquality
 
         if (left is IEnumerable leftSequence && right is IEnumerable rightSequence)
         {
-            var leftEnumerator = leftSequence.GetEnumerator();
-            var rightEnumerator = rightSequence.GetEnumerator();
+            var leftEnumerator = Items(leftSequence).GetEnumerator();
+            var rightEnumerator = Items(rightSequence).GetEnumerator();
             while (true)
             {
                 var leftHas = leftEnumerator.MoveNext();
@@ -98,4 +99,13 @@ internal static class ContentEquality
 
         return true;
     }
+
+    // A struct made without its constructor, such as a new list row, holds default arrays that mean "empty".
+    private static IEnumerable Items(IEnumerable sequence) =>
+        sequence is IStructuralEquatable and IList list
+        && sequence.GetType() is { IsGenericType: true } type
+        && type.GetGenericTypeDefinition() == typeof(ImmutableArray<>)
+        && (bool)type.GetProperty(nameof(ImmutableArray<>.IsDefault))!.GetValue(list)!
+            ? Array.Empty<object>()
+            : sequence;
 }

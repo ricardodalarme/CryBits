@@ -36,7 +36,6 @@ internal static class BuiltInDefinitionKinds
         new(typeof(ItemCategoryDefinition), Economy),
         new(typeof(EquipmentSlotDefinition), Economy),
         new(typeof(RarityDefinition), Economy),
-        ItemKinds.LootTable(Economy),
         Previewed<ShopDefinition>(Economy, KindPreviews.Shop),
         new(typeof(BankDefinition), Economy),
         new(typeof(CraftingStationDefinition), Crafting),

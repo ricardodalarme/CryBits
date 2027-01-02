@@ -20,7 +20,7 @@ break references.
 ## The record is the format
 
 A definition file lies in the folder of its kind, which has the name of the list
-(`definitions/items/`, `definitions/lootTables/`), and is `{ "items": [ ... ] }`. It holds one entry
+(`definitions/items/`, `definitions/npcs/`), and is `{ "items": [ ... ] }`. It holds one entry
 or several and its name is free; the editor names a new one by its id. Each entry is the C# record
 itself: the same names in camel case, ids as GUIDs, colours as `"#RRGGBB"`, flags as a list of names.
 A field at its default is not written, and an unknown field is an error that names it. Bundles hold

@@ -1,15 +1,15 @@
 using System.Globalization;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions.Items;
 using CryBits.Content.Definitions.Npcs;
 using CryBits.Content.Rules;
+using CryBits.Core.Determinism;
 
 namespace CryBits.Editor.Panels.Definitions.Side;
 
-/// <summary>Rolls a loot table, or the loot of an NPC, many times.</summary>
+/// <summary>Rolls the loot of an NPC many times.</summary>
 internal sealed class LootPanelViewModel : SidePanelViewModel
 {
-    private object? _source;
+    private NpcDefinition? _source;
     private ContentSnapshot? _draft;
     private ulong _seed = 1;
 
@@ -50,35 +50,24 @@ internal sealed class LootPanelViewModel : SidePanelViewModel
             Summary = string.Empty;
         }
 
-        _source = definition;
+        _source = definition as NpcDefinition;
         _draft = draft;
-        IsVisible = definition is LootTableDefinition or NpcDefinition;
+        IsVisible = _source is not null;
     }
 
     private void Roll(int times)
     {
-        if (_draft is not { } draft || _source is null)
+        if (_draft is not { } draft || _source is not { } npc)
         {
             return;
         }
 
-        var tables = draft.Definitions.LootTables;
         var multiplier = draft.Rules.Loot.GlobalChanceMultiplierPerMille;
-        LootSource? source = _source switch
-        {
-            LootTableDefinition table => (ref random, results) =>
-                LootRoller.Roll(table, tables, ref random, multiplier, null, results),
-            NpcDefinition npc => (ref random, results) =>
-                LootRoller.Roll(npc, tables, ref random, multiplier, null, results),
-            _ => null,
-        };
-        if (source is null)
-        {
-            return;
-        }
+        void Source(ref DeterministicRandom random, ICollection<LootResult> results) =>
+            LootRoller.Roll(npc, ref random, multiplier, null, results);
 
-        // One roll is a new one every press; many rolls give the same answer for the same table.
-        var tallies = LootTest.Run(times, times == 1 ? _seed++ : 1, source);
+        // One roll is a new one every press; many rolls give the same answer for the same NPC.
+        var tallies = LootTest.Run(times, times == 1 ? _seed++ : 1, Source);
         Bars =
         [
             .. tallies.Select(tally => new LootBar(

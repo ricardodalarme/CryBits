@@ -1,7 +1,6 @@
 using CryBits.Content.Definitions.Items;
 using CryBits.Content.Definitions.Npcs;
 using CryBits.Content.Rules;
-using CryBits.Core.Ids;
 
 namespace CryBits.Content.Validation;
 
@@ -82,32 +81,17 @@ internal static class NpcValidationRules
             );
         }
 
-        var known = new Dictionary<ContentId<LootTableDefinition>, LootValidationRules.LootUse>();
-        long stacks = definition.Drops.Length;
-        long steps = 0;
-        foreach (var id in definition.LootTables)
-        {
-            if (context.Definitions.LootTables.TryGet(id, out var table))
-            {
-                var use = LootValidationRules.WorstUse(context, table, known);
-                stacks = LootValidationRules.Cap(stacks + use.Stacks);
-                steps = LootValidationRules.Cap(steps + use.Steps);
-            }
-        }
+        ValidateDrops(context, definition, source);
+    }
 
-        if (stacks > LootRoller.MaxStacks || steps > LootRoller.MaxSteps)
+    private static void ValidateDrops(ValidationContext context, NpcDefinition definition, string source)
+    {
+        long stacks = 0;
+        for (var index = 0; index < definition.Drops.Length; index++)
         {
-            context.Error(
-                ValidationCodes.InvalidLootRange,
-                FormattableString.Invariant(
-                    $"One defeat can make {steps} picks and give {stacks} stacks; the limits are {LootRoller.MaxSteps} and {LootRoller.MaxStacks}."
-                ),
-                source
-            );
-        }
-
-        foreach (var drop in definition.Drops)
-        {
+            var drop = definition.Drops[index];
+            var at = FormattableString.Invariant($"drops[{index}]");
+            ConditionRules.Validate(context, drop.Conditions, source, at + ".conditions");
             if (drop.ChancePerMille is < 0 or > 1000)
             {
                 context.Error(
@@ -119,16 +103,65 @@ internal static class NpcValidationRules
                 );
             }
 
-            if (drop.MinAmount <= 0 || drop.MinAmount > drop.MaxAmount)
+            GameTuningValidationRules.Check(
+                context,
+                drop.Item is null != drop.OneOf.IsEmpty,
+                source,
+                "a drop gives an item or a list to pick from, and not both"
+            );
+            if (drop.OneOf.IsEmpty)
             {
-                context.Error(
-                    ValidationCodes.InvalidLootRange,
-                    FormattableString.Invariant(
-                        $"The loot amount range {drop.MinAmount}..{drop.MaxAmount} must be positive and non-empty."
-                    ),
-                    source
-                );
+                ValidateAmount(context, drop.MinAmount, drop.MaxAmount, source);
+                stacks++;
+                continue;
             }
+
+            GameTuningValidationRules.Check(
+                context,
+                drop.Picks <= LootEntry.MaxPicks && drop.OneOf.Length <= LootEntry.MaxChoices,
+                source,
+                "a drop makes at most 20 picks from at most 100 choices"
+            );
+            for (var choiceIndex = 0; choiceIndex < drop.OneOf.Length; choiceIndex++)
+            {
+                var choice = drop.OneOf[choiceIndex];
+                ConditionRules.Validate(
+                    context,
+                    choice.Conditions,
+                    source,
+                    FormattableString.Invariant($"{at}.oneOf[{choiceIndex}].conditions")
+                );
+                GameTuningValidationRules.Check(context, choice.Weight > 0, source, "a loot weight must be positive");
+                if (choice.Item is not null)
+                {
+                    ValidateAmount(context, choice.MinAmount, choice.MaxAmount, source);
+                }
+            }
+
+            stacks += drop.NoRepeats
+                ? Math.Min(drop.Picks, drop.OneOf.Count(static choice => choice.Item is not null))
+                : drop.Picks;
+        }
+
+        GameTuningValidationRules.Check(
+            context,
+            stacks <= LootRoller.MaxStacks,
+            source,
+            "one defeat can give at most 50 stacks"
+        );
+    }
+
+    private static void ValidateAmount(ValidationContext context, int minimum, int maximum, string source)
+    {
+        if (minimum <= 0 || minimum > maximum)
+        {
+            context.Error(
+                ValidationCodes.InvalidLootRange,
+                FormattableString.Invariant(
+                    $"The loot amount range {minimum}..{maximum} must be positive and non-empty."
+                ),
+                source
+            );
         }
     }
 }

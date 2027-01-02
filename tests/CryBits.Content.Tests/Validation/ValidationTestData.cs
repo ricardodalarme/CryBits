@@ -173,7 +173,6 @@ internal static class ValidationTestData
     /// <param name="assets">The asset catalog, or <see langword="null"/> for the valid fixture.</param>
     /// <param name="rules">The rules, or <see langword="null"/> for <see cref="GameRules.Default"/>.</param>
     /// <param name="localization">The localization set, or <see langword="null"/> for the fixture keys.</param>
-    /// <param name="lootTables">The loot tables, none by default.</param>
     /// <param name="variables">The declared variables, none by default.</param>
     /// <param name="recipes">The recipes; none by default.</param>
     /// <param name="areas">The persistent ground areas, none by default.</param>
@@ -194,7 +193,6 @@ internal static class ValidationTestData
         IEnumerable<AssetDescriptor>? assets = null,
         GameRules? rules = null,
         LocalizationSet? localization = null,
-        IEnumerable<LootTableDefinition>? lootTables = null,
         IEnumerable<VariableDefinition>? variables = null,
         IEnumerable<RecipeDefinition>? recipes = null,
         IEnumerable<AreaDefinition>? areas = null,
@@ -216,7 +214,6 @@ internal static class ValidationTestData
                 Dialogues = new DefinitionCatalog<DialogueDefinition>(dialogues ?? [CreateDialogue()]),
                 Quests = new DefinitionCatalog<QuestDefinition>(quests ?? [CreateQuest()]),
                 Events = new DefinitionCatalog<EventDefinition>(events ?? []),
-                LootTables = new DefinitionCatalog<LootTableDefinition>(lootTables ?? []),
                 Variables = new DefinitionCatalog<VariableDefinition>(variables ?? []),
                 Recipes = new DefinitionCatalog<RecipeDefinition>(recipes ?? []),
                 Areas = new DefinitionCatalog<AreaDefinition>(areas ?? []),

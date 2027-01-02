@@ -7,6 +7,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Definitions.Dialogues;
 using CryBits.Content.Definitions.Items;
+using CryBits.Content.Definitions.Npcs;
 using CryBits.Content.Definitions.Quests;
 using CryBits.Content.Definitions.Stats;
 using CryBits.Content.Pipeline.Session;
@@ -99,13 +100,13 @@ public sealed class DefinitionReviewTests
             var snapshot = EditorTestData.DefinitionBase();
             using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
             using var module = new DefinitionEditorViewModel(session);
-            module.SelectedKind = ContentType.Of<LootTableDefinition>();
+            module.SelectedKind = ContentType.Of<NpcDefinition>();
             module.StartNew();
             var window = Show(module);
-            DefinitionScreen.Press(window, "Add Entries");
+            DefinitionScreen.Press(window, "Add Loot");
 
-            var remove = DefinitionScreen.Named<Button>(window, "Remove Entries row 1");
-            var row = DefinitionScreen.Named<Button>(window, "Select Entries row 1");
+            var remove = DefinitionScreen.Named<Button>(window, "Remove Loot row 1");
+            var row = DefinitionScreen.Named<Button>(window, "Select Loot row 1");
             var corner = remove.TranslatePoint(new Point(remove.Bounds.Width, remove.Bounds.Height), window)!.Value;
 
             Assert.True(remove.Bounds.Height > 0);

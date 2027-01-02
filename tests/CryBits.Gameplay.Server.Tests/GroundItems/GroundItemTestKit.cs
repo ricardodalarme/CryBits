@@ -60,7 +60,7 @@ internal static class GroundItemTestKit
     internal static readonly ContentId<ShopDefinition> Market = new(Guid.Parse("20000000-0000-4000-8000-000000000001"));
 
     /// <summary>Creates a content snapshot with the fixture items and one lootable NPC.</summary>
-    /// <param name="drops">The NPC loot table, or <see langword="null"/> for none.</param>
+    /// <param name="drops">The NPC drops, or <see langword="null"/> for none.</param>
     /// <param name="lootMultiplierPerMille">The global loot chance multiplier.</param>
     /// <param name="behavior">The behaviour of the fixture NPC.</param>
     /// <param name="movementSpeed">The movement speed of the fixture NPC.</param>

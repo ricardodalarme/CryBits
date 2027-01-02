@@ -355,6 +355,25 @@ public sealed class GroundItemSystemTests
         zone.Spatial.Validate(zone.World);
     }
 
+    /// <summary>A drop with a condition falls only for a killer who meets it.</summary>
+    [Fact]
+    public void Loot_skips_a_drop_the_killer_does_not_meet()
+    {
+        var content = GroundItemTestKit.NewContent([
+            new LootEntry(GroundItemTestKit.Rock, 1000, 1, 1) { Conditions = [new LevelCondition(1)] },
+            new LootEntry(GroundItemTestKit.Elixir, 1000, 1, 1) { Conditions = [new LevelCondition(50)] },
+        ]);
+        var zone = new GroundZone(content);
+        var player = zone.AddPlayer(1, Tile);
+        var npc = zone.AddNpc(2, new TilePosition(4, 4), GroundItemTestKit.Looter);
+        Kill(zone, npc);
+
+        zone.StageEvent(new EntityDiedEvent(npc, player, new Tick(1)));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        Assert.Equal(GroundItemTestKit.Rock, zone.World.Read<GroundItem>(SingleGround(zone)).Item);
+    }
+
     /// <summary>A rolled loot amount stays inside the inclusive authored bounds.</summary>
     [Fact]
     public void Loot_amount_stays_inside_the_bounds()
@@ -659,7 +678,7 @@ public sealed class GroundItemSystemTests
 
         var definition = content.Definitions.Npcs.Items[0];
         var rolled = LootTest.Run(Kills, 1, (ref random, results) =>
-            LootRoller.Roll(definition, content.Definitions.LootTables, ref random, 1000, null, results)
+            LootRoller.Roll(definition, ref random, 1000, null, results)
         );
 
         Assert.Equal(2, rolled.Count);

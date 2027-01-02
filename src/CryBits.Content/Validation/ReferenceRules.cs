@@ -150,8 +150,7 @@ internal static class ReferenceRules
         {
             _ when target == typeof(ItemDefinition) && field.StartsWith("startingItems", StringComparison.Ordinal) =>
                 ValidationCodes.MissingStartItem,
-            _ when target == typeof(ItemDefinition) || target == typeof(LootTableDefinition) =>
-                ValidationCodes.MissingItem,
+            _ when target == typeof(ItemDefinition) => ValidationCodes.MissingItem,
             _ when target == typeof(ClassDefinition) => ValidationCodes.MissingClass,
             _ when target == typeof(NpcDefinition) => ValidationCodes.MissingNpc,
             _ when target == typeof(ShopDefinition) => ValidationCodes.MissingShop,

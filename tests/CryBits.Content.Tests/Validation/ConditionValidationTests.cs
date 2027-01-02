@@ -43,24 +43,16 @@ public sealed class ConditionValidationTests
     }
 
     [Fact]
-    public void A_loot_entry_condition_is_checked_too()
+    public void A_drop_condition_is_checked_too()
     {
-        var table = new LootTableDefinition
+        var npc = ValidationTestData.CreateNpc() with
         {
-            Id = new ContentId<LootTableDefinition>(new Guid("2a000000-0000-4000-8000-000000000001")),
-            Name = new LocalizationKey("loot.test"),
-            Entries = [new LootTableEntry { Conditions = [new ChanceCondition(101)] }],
+            Drops = [new LootEntry(ValidationTestData.ItemId, 500, 1, 1) { Conditions = [new ChanceCondition(101)] }],
         };
-        var snapshot = ValidationTestData.CreateSnapshot();
-        snapshot = snapshot.WithDefinitions(
-            snapshot.Definitions with
-            {
-                LootTables = new DefinitionCatalog<LootTableDefinition>([table]),
-            }
-        );
 
-        Assert.Contains(ContentValidator.Validate(snapshot).Diagnostics, static diagnostic =>
-            diagnostic.Code == ValidationCodes.InvalidCondition
+        Assert.Contains(
+            ContentValidator.Validate(ValidationTestData.CreateSnapshot(npcs: [npc])).Diagnostics,
+            static diagnostic => diagnostic.Code == ValidationCodes.InvalidCondition
         );
     }
 

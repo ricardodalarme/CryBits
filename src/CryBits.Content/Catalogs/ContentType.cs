@@ -59,7 +59,6 @@ public abstract class ContentType
         Engine<SpellDefinition>(),
         Engine<AreaDefinition>(),
         Engine<SummonDefinition>(),
-        Engine<LootTableDefinition>(),
         Engine<EventDefinition>(),
         Engine<VisualEffectDefinition>(),
         Engine<BankDefinition>(),
@@ -168,7 +167,7 @@ public abstract class ContentType
     /// <inheritdoc />
     public override string ToString() => Title;
 
-    // Also answers "loottable" and "equipmentslot": the name without its dashes, and the list name's singular.
+    // Also answers "staffrole" and "equipmentslot": the name without its dashes, and the list name's singular.
     private bool Answers(string text) =>
         Same(text, Name)
         || Same(text, Name.Replace("-", string.Empty, StringComparison.Ordinal))

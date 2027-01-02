@@ -8,7 +8,7 @@ behaviour rules, the same ones every NPC uses. The sample's cyclops is the examp
 - Players near it see its name, health and phase across the top of the screen while it is hurt.
 - What it says is also shown large in the middle of the screen.
 - Every player who hurt it, and their party members on the same map, finds loot of their own where it
-  fell. Nobody else can take it. Each one's drops and loot tables are rolled separately, with their own
+  fell. Nobody else can take it. Each one's drops are rolled separately, with their own
   conditions.
 
 ## Phases

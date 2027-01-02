@@ -186,17 +186,13 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
         }
     }
 
-    /// <summary>The independently rolled loot table of the NPC.</summary>
-    [Form("Loot", "The independently rolled loot table of the NPC.", Group = "Rewards")]
+    /// <summary>What the NPC can drop when it dies.</summary>
+    [Form(
+        "Loot",
+        "What this NPC can drop. Each drop rolls on its own chance and gives one item or picks from a list.",
+        Group = "Rewards"
+    )]
     public ImmutableArray<LootEntry> Drops
-    {
-        get;
-        init => field = ContentArrays.Normalize(value);
-    } = [];
-
-    /// <summary>Shared loot tables rolled when the NPC dies, after <see cref="Drops"/>.</summary>
-    [Form("Loot tables", "Shared loot tables rolled when this NPC dies.", Group = "Rewards")]
-    public ImmutableArray<ContentId<LootTableDefinition>> LootTables
     {
         get;
         init => field = ContentArrays.Normalize(value);
