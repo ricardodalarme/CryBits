@@ -49,9 +49,7 @@ public sealed class HotbarWindow : ClientWindow
     {
         bindings.Values["hud.hotbar_title"] = () => Context.Texts.Local("ui.hud.hotbar_title", "Hotbar");
         bindings.Lists[HotbarGrid] = HotbarRows;
-        _grids.Declare(bindings, HotbarGrid, ItemGridKind.Hotbar, "hotbar", () =>
-            Context.Texts.Local("ui.hotbar.hint", "Items or spells: 1-0 use, click clears.")
-        );
+        _grids.Declare(bindings, HotbarGrid, ItemGridKind.Hotbar, "hotbar", () => string.Empty);
     }
 
     internal void ResetFromReplica() => ClearPendingHotbar();
