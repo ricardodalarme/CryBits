@@ -1,0 +1,117 @@
+/* The documentation theme. Colours come from the logo. Starlight's `white` is the strongest text
+   colour and `black` the page colour, so the light theme swaps them. */
+:root {
+  --sl-font: var(--font-body);
+  --sl-font-mono: var(--font-code);
+  --cb-on: #d12d31;
+  --cb-code: #212121;
+
+  --sl-color-accent-low: #3d1b1e;
+  --sl-color-accent: #d12d31;
+  --sl-color-accent-high: #ff8a7e;
+  --sl-color-white: #f2f2f2;
+  --sl-color-gray-1: #e6e6e6;
+  --sl-color-gray-2: #d0d0d0;
+  --sl-color-gray-3: #b5b5b5;
+  --sl-color-gray-4: #5c5c5c;
+  --sl-color-gray-5: #343434;
+  --sl-color-gray-6: #212121;
+  --sl-color-black: #141414;
+  --sl-color-bg-nav: #141414;
+  --sl-color-bg-sidebar: #141414;
+  --sl-color-hairline: #343434;
+  --sl-color-hairline-light: #343434;
+  --sl-color-hairline-shade: #343434;
+}
+
+:root[data-theme="light"] {
+  --cb-code: #241417;
+
+  --sl-color-accent-low: #fbe4e4;
+  --sl-color-accent: #d12d31;
+  --sl-color-accent-high: #c4262b;
+  --sl-color-white: #241417;
+  --sl-color-gray-1: #2f1f22;
+  --sl-color-gray-2: #3d2d30;
+  --sl-color-gray-3: #66565a;
+  --sl-color-gray-4: #998b8e;
+  --sl-color-gray-5: #e4dcdc;
+  --sl-color-gray-6: #f5f0f0;
+  --sl-color-gray-7: #f5f0f0;
+  --sl-color-black: #fff;
+  --sl-color-bg-nav: #fff;
+  --sl-color-bg-sidebar: #fff;
+  --sl-color-hairline: #e4dcdc;
+  --sl-color-hairline-light: #e4dcdc;
+  --sl-color-hairline-shade: #e4dcdc;
+}
+
+.sl-markdown-content :is(h1, h2, h3, h4),
+h1#_top {
+  font-family: var(--font-head);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+code {
+  font-variant-ligatures: none;
+}
+
+/* Square corners everywhere, as on the landing page. */
+site-search button,
+.sidebar-content a,
+.pagination-links a,
+.sl-markdown-content :not(pre) > code,
+starlight-toc a {
+  border-radius: 0 !important;
+}
+
+.sidebar-content summary .large {
+  font-family: var(--font-head);
+  font-size: var(--sl-text-base);
+  font-weight: 600;
+  color: var(--sl-color-white);
+}
+
+.sidebar-content a[aria-current="page"],
+.sidebar-content a[aria-current="page"]:hover {
+  background: var(--cb-on);
+  color: #fff;
+}
+
+.pagination-links a {
+  box-shadow: none;
+}
+
+.pagination-links a:hover {
+  border-color: var(--sl-color-white);
+}
+
+.pagination-links .link-title {
+  font-family: var(--font-head);
+  font-weight: 600;
+}
+
+pre.mermaid {
+  background: transparent;
+}
+
+/* The title and the text are one column, as on the landing page. */
+.content-panel + .content-panel {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.sl-markdown-content h2 {
+  font-size: 1.75rem;
+}
+
+.sl-markdown-content h3 {
+  font-size: 1.3125rem;
+}
+
+.sidebar-content ul ul li {
+  margin-inline-start: 0;
+  border-inline-start: 0;
+  padding-inline-start: 0;
+}

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="1024" height="1024" role="img">
+  <title>CryBits client</title>
+  <rect width="16" height="16" rx="3.5" fill="#E5383B"></rect>
+  <path
+    fill="#FFFFFF"
+    fill-rule="evenodd"
+    d="M7.5 2 L7.5 14 L10.5 14 L10.5 12.5 L12 12.5 L12 6.5 L10.5 6.5 L10.5 5 L9 5 L9 2ZM10 7 L10 10 L9 10 L9 7ZM13.5 3.5 L12 3.5 L12 5 L13.5 5ZM3.64 7.19 L3.36 7.74 L3.15 8.33 L3.06 8.79 L3 9.41 L3.02 9.87 L3.11 10.49 L3.29 11.08 L3.55 11.65 L3.88 12.18 L4.18 12.54 L4.63 12.96 L5.13 13.33 L5.68 13.62 L6.27 13.83 L6.88 13.96 L7.5 14 L7.5 2 L3.9 6.8ZM6 7 L6 10 L5 10 L5 7Z"
+  ></path>
+</svg>

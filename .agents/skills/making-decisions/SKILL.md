@@ -51,7 +51,7 @@ Never rewrite an accepted one: add a new one and mark the old one as replaced.
 
 ## Documentation
 
-- `docs/architecture` describes the design. `docs/roadmap.md` says what works today, checked
+- `website/src/content/docs/architecture` describes the design. `website/src/content/docs/roadmap.md` says what works today, checked
   by using it.
 - Write for a tired reader with basic English: short sentences, common words, one idea each.
 - Use a Mermaid diagram for a flow or a relation, not as decoration.

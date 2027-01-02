@@ -37,7 +37,7 @@ Examples: [references/patterns.md](references/patterns.md). C# 15 and .NET 11, w
   formatting. Elsewhere, prefer clear code.
 - Measure before optimizing. A `perf` commit contains before and after numbers.
 - Comments explain a constraint the code cannot show. No history, no ticket numbers.
-- An abstraction needs two real users today, or a boundary from `docs/architecture`.
+- An abstraction needs two real users today, or a boundary from `website/src/content/docs/architecture`.
 
 ## Packages
 

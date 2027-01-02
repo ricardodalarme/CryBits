@@ -360,9 +360,11 @@ public sealed class ArchitectureRules
     public void ArchitectureReadme_ProjectGraph_MatchesProjectReferences()
     {
         var root = FindRepositoryRoot();
-        var readme = File.ReadAllText(Path.Combine(root, "docs", "architecture", "README.md"));
+        var readme = File.ReadAllText(
+            Path.Combine(root, "website", "src", "content", "docs", "architecture", "index.md")
+        );
         var heading = readme.IndexOf("## Projects", StringComparison.Ordinal);
-        Assert.True(heading >= 0, "docs/architecture/README.md has no Projects section.");
+        Assert.True(heading >= 0, "website/src/content/docs/architecture/index.md has no Projects section.");
         var fence = readme.IndexOf("```mermaid", heading, StringComparison.Ordinal);
         Assert.True(fence >= 0, "The Projects section has no mermaid graph.");
         var bodyStart = readme.IndexOf('\n', fence) + 1;

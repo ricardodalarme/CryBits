@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://crybits.dalarme.dev/sitemap-index.xml

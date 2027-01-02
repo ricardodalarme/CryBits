@@ -10,7 +10,7 @@ Tickets:   run `python3 <main checkout>/.work/work.py pack <id>` for the files. 
            feature has. You decide how. .work/feature-standard.md applies to each.
 Worktree:  <absolute path>, branch feat/<slug>. Work only there. `cd` does not last between
            commands: use absolute paths.
-Read:      AGENTS.md, the tickets, docs/architecture/<page>.md, and the skills
+Read:      AGENTS.md, the tickets, website/src/content/docs/architecture/<page>.md, and the skills
            implementing-tickets, <area skills> in .agents/skills
 Others now: <pack, slug, the files they own>. Contracts: .work/notes/contracts.md
 Learned:   <anything earlier packs found out>

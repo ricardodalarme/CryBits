@@ -1,0 +1,138 @@
+---
+// The six editors: a list to pick from and one picture or clip at a time.
+import { Image } from "astro:assets";
+import effects from "../assets/editor-effects.png";
+import events from "../assets/editor-events.png";
+import items from "../assets/editor-items.png";
+import mapsPoster from "../assets/editor-maps.png";
+import monsters from "../assets/editor-monsters.png";
+import quests from "../assets/editor-quests.png";
+
+const editors = [
+  {
+    name: "Maps",
+    text: "Pick a tile and paint. Here the village of the sample game goes down one stroke at a time.",
+    alt: "The map editor while the sample village is painted: trees, paths, then houses.",
+    image: mapsPoster,
+    video: "/media/maps.mp4",
+  },
+  {
+    name: "Monsters",
+    text: "This is the forest spider. It notices you from 5 tiles away and comes back 20 seconds after it dies.",
+    alt: "A form with the name, sprite and behaviour of the forest spider.",
+    image: monsters,
+  },
+  {
+    name: "Events",
+    text: "Open a chest and find 25 gold and a potion. That takes two lines.",
+    alt: "The event editor with the two commands that a chest runs.",
+    image: events,
+  },
+  {
+    name: "Quests",
+    text: "Spider patrol: defeat 3 forest spiders for a reward.",
+    alt: "The quest editor with the requirements and objectives of Spider patrol.",
+    image: quests,
+  },
+  {
+    name: "Items",
+    text: "A short sword, with its slot and price, shown on each class that can hold it.",
+    alt: "The item editor with the settings of the short sword.",
+    image: items,
+  },
+  {
+    name: "Visual effects",
+    text: "Change the particles and watch them play in the preview.",
+    alt: "The effect editor with a preview of a healing effect and its timeline.",
+    image: effects,
+  },
+];
+---
+
+<editor-showcase class="editor-grid">
+  <div>
+    {editors.map((editor, index) => (
+      <div>
+        <button type="button" class="pick" aria-expanded={index === 0 ? "true" : "false"}>
+          {editor.name}
+        </button>
+        <p class="pick-text" hidden={index !== 0}>
+          {editor.text}
+        </p>
+      </div>
+    ))}
+  </div>
+  <div>
+    {editors.map((editor, index) => (
+      <figure hidden={index !== 0}>
+        {editor.video ? (
+          <video
+            class="shot"
+            src={editor.video}
+            poster={editor.image.src}
+            aria-label={editor.alt}
+            controls
+            muted
+            loop
+            playsinline
+            preload="none"
+          />
+        ) : (
+          <Image
+            class="shot"
+            src={editor.image}
+            alt={editor.alt}
+            widths={[640, 960, 1440]}
+            sizes="(min-width: 60rem) 52rem, 100vw"
+            quality={90}
+          />
+        )}
+      </figure>
+    ))}
+  </div>
+</editor-showcase>
+
+<style>
+figure {
+  margin: 0;
+}
+</style>
+
+<script>
+class EditorShowcase extends HTMLElement {
+  connectedCallback() {
+    const picks = [...this.querySelectorAll<HTMLButtonElement>(".pick")];
+    const figures = [...this.querySelectorAll("figure")];
+    const still = matchMedia("(prefers-reduced-motion: reduce)");
+    const show = (chosen: number) => {
+      picks.forEach((pick, index) => {
+        pick.setAttribute("aria-expanded", String(index === chosen));
+        const text = pick.nextElementSibling as HTMLElement;
+        text.hidden = index !== chosen;
+      });
+      figures.forEach((figure, index) => {
+        figure.hidden = index !== chosen;
+        const video = figure.querySelector("video");
+        if (!video) return;
+        if (index === chosen && !still.matches) void video.play().catch(() => {});
+        else video.pause();
+      });
+    };
+    picks.forEach((pick, index) => {
+      pick.addEventListener("click", () => show(index));
+    });
+
+    // The first clip starts when it is scrolled into view.
+    const watcher = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return;
+        watcher.disconnect();
+        show(picks.findIndex((pick) => pick.getAttribute("aria-expanded") === "true"));
+      },
+      { threshold: 0.4 },
+    );
+    watcher.observe(this);
+  }
+}
+customElements.define("editor-showcase", EditorShowcase);
+</script>

@@ -1,25 +1,25 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/crybits-horizontal-color-on-dark.svg">
-    <img src="docs/images/crybits-horizontal-color.svg" alt="CryBits" width="420">
+    <source media="(prefers-color-scheme: dark)" srcset="website/src/assets/logo-on-dark.svg">
+    <img src="website/src/assets/logo.svg" alt="CryBits" width="420">
   </picture>
 </p>
 
 CryBits is an open source engine for making your own 2D online RPG, written in C#. It aims to give you what RPG Maker gives you (maps, items, NPCs, classes, quests, events and editors), with a server that players connect to.
 
-> **In development, before 1.0.** The sample game can be played alone or online, but expect missing features and breaking changes. See [what works today](docs/roadmap.md), [every feature and its state](docs/features.md) and [how it is designed](docs/architecture/README.md).
+> **In development, before 1.0.** The sample game can be played alone or online, but expect missing features and breaking changes. See [what works today](website/src/content/docs/roadmap.md), [every feature and its state](website/src/content/docs/features.md) and [how it is designed](website/src/content/docs/architecture/index.md).
 
 [![Build Status](https://github.com/ricardodalarme/CryBits/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/ricardodalarme/CryBits/actions/workflows/build.yml) [![CodeFactor](https://www.codefactor.io/repository/github/ricardodalarme/crybits/badge)](https://www.codefactor.io/repository/github/ricardodalarme/crybits) [![Discord](https://img.shields.io/discord/699374914905571408?color=%237289DA&label=Discord&logoColor=white)](https://discord.gg/zuB9vhU)
 
 <p align="center">
-  <img src="docs/images/game.png" alt="The sample village in the game window" width="800">
+  <img src="website/src/assets/game.png" alt="The sample village in the game window" width="800">
 </p>
 
 ## Download
 
 Get the editor, the game, the server and the sample for Windows, macOS (Apple silicon) or Linux from
 [Releases](https://github.com/ricardodalarme/CryBits/releases). Nothing else needs to be installed;
-[the first start](docs/guides/download.md) has the steps. 0.8.0 is a rewrite: nothing from 0.7.1 carries over.
+[the first start](website/src/content/docs/guides/download.md) has the steps. 0.8.0 is a rewrite: nothing from 0.7.1 carries over.
 
 ## Try the sample game from source
 
@@ -31,7 +31,7 @@ dotnet run --project src/CryBits.Cli -- build samples/StarterGame --output artif
 dotnet run --project src/CryBits.Client.Desktop -- --game artifacts/game --single-player
 ```
 
-Choose **Register**, create a character and press **Play**. [Run the sample game](docs/guides/run-the-sample.md) has the keys and how to play with other people.
+Choose **Register**, create a character and press **Play**. [Run the sample game](website/src/content/docs/guides/run-the-sample.md) has the keys and how to play with other people.
 
 ## Make your own game
 
@@ -41,7 +41,7 @@ Open a game folder in the editor, starting with the sample:
 dotnet run --project src/CryBits.Editor
 ```
 
-A game is a folder of plain files; see [`samples/StarterGame`](samples/StarterGame/README.md). The [documentation](docs/README.md) has guides for combat, spells, quests, map events, effects, bosses and more. AI assistants can make and play a game too: see [the guide](docs/guides/ai-assistants.md).
+A game is a folder of plain files; see [`samples/StarterGame`](samples/StarterGame/README.md). The [documentation](website/src/content/docs/) has guides for combat, spells, quests, map events, effects, bosses and more. AI assistants can make and play a game too: see [the guide](website/src/content/docs/guides/ai-assistants.md).
 
 ## What is in the repository
 
@@ -51,7 +51,8 @@ A game is a folder of plain files; see [`samples/StarterGame`](samples/StarterGa
 | `tests/` | Tests for every project, plus end-to-end and architecture tests |
 | `samples/` | The sample game |
 | `benchmarks/` | Speed measurements |
-| `docs/` | Architecture, decisions, guides and roadmap |
+| `website/` | The website, with the guides, architecture and roadmap |
+| `docs/` | Decision records |
 
 ## Contributing
 

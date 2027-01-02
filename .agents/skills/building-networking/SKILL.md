@@ -5,7 +5,7 @@ description: Builds CryBits client-server communication, covering message contra
 
 # Building networking
 
-Read `docs/architecture/networking.md`, ADR-063 and ADR-066, and ADR-075 when working on
+Read `website/src/content/docs/architecture/networking.md`, ADR-063 and ADR-066, and ADR-075 when working on
 snapshots.
 
 ## Rules

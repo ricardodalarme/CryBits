@@ -1,0 +1,62 @@
+---
+// The commands that get a visitor into the sample game. The same ones are in the run guide.
+const steps = [
+  ["Get the source", "git clone https://github.com/ricardodalarme/CryBits.git && cd CryBits"],
+  ["Build the programs", "dotnet build CryBits.slnx -c Debug"],
+  [
+    "Build the sample game",
+    "dotnet run --project src/CryBits.Cli -- build samples/StarterGame --output artifacts/game",
+  ],
+  [
+    "Play",
+    "dotnet run --project src/CryBits.Client.Desktop -- --game artifacts/game --single-player",
+  ],
+];
+
+import face from "../assets/face-white.svg";
+---
+
+<copy-commands class="wrap run-grid">
+  <div class="stack">
+    <img class="face" src={face.src} alt="" width="112" height="112">
+    <h2>Walk around the village in four commands</h2>
+    <p class="lead">
+      You need Git and the <a href="https://dotnet.microsoft.com/download">.NET 11 SDK</a>. In the
+      game, choose Register, create a character and press Play.
+    </p>
+    <div class="actions">
+      <button type="button" class="btn btn-white" aria-live="polite">Copy all four commands</button>
+    </div>
+  </div>
+  <ol class="steps">
+    {steps.map(([label, command]) => (
+      <li>
+        <span>{label}</span>
+        <code>{command}</code>
+      </li>
+    ))}
+  </ol>
+</copy-commands>
+
+<script>
+class CopyCommands extends HTMLElement {
+  connectedCallback() {
+    const button = this.querySelector("button");
+    if (!button) return;
+    const idle = button.textContent;
+    button.addEventListener("click", async () => {
+      const text = [...this.querySelectorAll("code")].map((code) => code.textContent).join("\n");
+      try {
+        await navigator.clipboard.writeText(text);
+        button.textContent = "Copied";
+      } catch {
+        button.textContent = "Copy blocked. Select the text instead.";
+      }
+      setTimeout(() => {
+        button.textContent = idle;
+      }, 2500);
+    });
+  }
+}
+customElements.define("copy-commands", CopyCommands);
+</script>

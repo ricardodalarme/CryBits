@@ -5,7 +5,7 @@ touching code.
 
 ## Mission
 
-Build the engine described in [`docs/architecture/`](docs/architecture/README.md): a
+Build the engine described in [`website/src/content/docs/architecture/`](website/src/content/docs/architecture/index.md): a
 C# engine other people use to make their own 2D online RPGs.
 
 When two designs are possible, prefer the one that is simpler for a game maker.
@@ -13,8 +13,8 @@ When two designs are possible, prefer the one that is simpler for a game maker.
 ## Read order
 
 1. This file
-2. [`docs/architecture/README.md`](docs/architecture/README.md) and the page for your area
-3. [`docs/roadmap.md`](docs/roadmap.md)
+2. [`website/src/content/docs/architecture/index.md`](website/src/content/docs/architecture/index.md) and the page for your area
+3. [`website/src/content/docs/roadmap.md`](website/src/content/docs/roadmap.md)
 4. Your ticket
 5. The matching skills
 
@@ -58,7 +58,7 @@ skills, `$work` is the folder found by the command above. Run them from inside y
 
 ### The code is behind the documents
 
-`docs/architecture` describes the target. The project layout is in place. Messages are C#
+`website/src/content/docs/architecture` describes the target. The project layout is in place. Messages are C#
 types in `CryBits.Networking/Messages`; there is no schema language.
 
 An ADR marked **proposed** needs the orchestrator to accept it before anyone builds it. The owner

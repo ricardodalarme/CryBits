@@ -1,0 +1,152 @@
+---
+import "../styles/landing.css";
+import logo from "../assets/logo.svg";
+import logoOnDark from "../assets/logo-on-dark.svg";
+import Clip from "../components/Clip.astro";
+import Commands from "../components/Commands.astro";
+import Fonts from "../components/Fonts.astro";
+import Showcase from "../components/Showcase.astro";
+import { discord, repo } from "../links.mjs";
+
+const docs = "/guides/run-the-sample/";
+const title = "CryBits: make your own online RPG";
+const description =
+  "An open source engine, written in C#, for making your own 2D online RPG: maps, monsters, quests and a server your players connect to.";
+
+const footer = [
+  {
+    heading: "Learn",
+    links: [
+      ["Run the sample game", docs],
+      ["Map events", "/guides/map-events/"],
+      ["How it is built", "/architecture/"],
+      ["What works today", "/features/"],
+    ],
+  },
+  {
+    heading: "Build with us",
+    links: [
+      ["Source code", repo],
+      ["Contribute", `${repo}#contributing`],
+      ["Roadmap", "/roadmap/"],
+    ],
+  },
+  {
+    heading: "Get help",
+    links: [
+      ["Discord", discord],
+      ["Report a problem", `${repo}/issues`],
+    ],
+  },
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{title}</title>
+    <meta name="description" content={description}>
+    <meta property="og:title" content={title}>
+    <meta property="og:description" content={description}>
+    <meta property="og:type" content="website">
+    <meta property="og:image" content={new URL("/social.png", Astro.site)}>
+    <meta name="twitter:card" content="summary_large_image">
+    <Fonts />
+    <link rel="canonical" href={new URL("/", Astro.site)}>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap">
+        <a class="top-logo" href="/"><img src={logo.src} alt="CryBits" width="146" height="48"></a>
+        <nav aria-label="Main">
+          <a href={docs}>Docs</a>
+          <a class="extra" href={discord}>Discord</a>
+          <a href={repo}>GitHub</a>
+        </nav>
+      </div>
+    </header>
+    <main>
+      <section class="hero">
+        <div class="wrap hero-copy">
+          <h1>Make your own online RPG</h1>
+          <div class="hero-side">
+            <p>
+              CryBits is an open source engine, written in C#. Paint maps, fill them with monsters
+              and quests, and run a server your players connect to.
+            </p>
+            <div class="actions">
+              <a class="btn btn-main" href="#run">Run the sample game</a>
+              <a class="btn btn-quiet" href={docs}>Read the docs</a>
+            </div>
+            <p class="small">
+              In development, before 1.0. There is no download yet, so you build it from source.
+            </p>
+          </div>
+        </div>
+        <div class="world" role="img" aria-label="The village of the sample game."></div>
+      </section>
+
+      <section class="band editor">
+        <div class="wrap">
+          <div class="editor-head">
+            <h2>You paint it and fill it in. No code needed.</h2>
+            <p class="lead">
+              The editor is a desktop program for maps, items, monsters, spells, quests and events.
+              Everything you see here comes from the sample game.
+            </p>
+          </div>
+          <Showcase />
+        </div>
+      </section>
+
+      <section class="play band">
+        <div class="wrap play-grid">
+          <Clip />
+          <div class="play-copy">
+            <h2>Then your players move in</h2>
+            <p class="lead">
+              The sample game has a village with a trader, wilds full of spiders and snakes, and a
+              cave with a one-eyed master at the end.
+            </p>
+            <p class="lead">
+              Play it alone or online: fight, cast spells, loot, trade, follow quests and party up.
+            </p>
+            <a class="btn btn-quiet" href="#run">Run the sample game</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="run band" id="run">
+        <Commands />
+      </section>
+    </main>
+    <footer class="foot">
+      <div class="wrap foot-main">
+        <div class="foot-brand">
+          <img src={logoOnDark.src} alt="CryBits" width="183" height="60">
+          <p>The open source engine for making your own 2D online RPG.</p>
+        </div>
+        {footer.map(({ heading, links }) => (
+          <nav aria-label={heading}>
+            <h2>{heading}</h2>
+            <ul>
+              {links.map(([label, href]) => (
+                <li>
+                  <a href={href}>{label}</a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
+      </div>
+      <div class="wrap foot-end">
+        <p>
+          CryBits is free to use under the <a href={`${repo}/blob/main/LICENSE`}>MIT licence</a>.
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>

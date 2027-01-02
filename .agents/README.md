@@ -27,7 +27,7 @@ Do not add instructions to a folder that belongs to one tool.
 ## Changing a skill
 
 - Add only what an agent got wrong or could not find out. Remove what became obvious.
-- One place per fact: rules in `AGENTS.md`, design in `docs/architecture`, method here.
+- One place per fact: rules in `AGENTS.md`, design in `website/src/content/docs/architecture`, method here.
 - The description says what the skill does and when to use it, in the third person.
 - Keep `SKILL.md` short and link directly to its references.
 - Then run `python3 .agents/check_skills.py`, and try the skill on a real ticket.

@@ -5,7 +5,7 @@ description: Builds the CryBits game window with MonoGame and the game interface
 
 # Building the game client
 
-Read `docs/architecture/client.md`. MonoGame owns the window, input and sound. Gum draws the
+Read `website/src/content/docs/architecture/client.md`. MonoGame owns the window, input and sound. Gum draws the
 interface inside it. Avalonia is only for the editor.
 
 Before using MonoGame or Gum APIs, read the documentation for the versions in
@@ -67,4 +67,4 @@ readable. Report frame time (p50 and p99) and draw calls next to the budget.
 Tests pass while a screen is visibly broken. After changing a screen, widget or input, use it
 in the real window: MCP `start_game`, `open_window`, then `use_window` (open each window you
 touched, click its buttons, drag its items). Fix or report every layout problem it lists,
-and look at the picture. See `docs/architecture/agents.md`.
+and look at the picture. See `website/src/content/docs/architecture/agents.md`.

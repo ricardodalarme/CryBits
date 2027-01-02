@@ -72,7 +72,8 @@ jobs:
             build samples/StarterGame --output "$folder/game"
           git archive --format=tar HEAD:samples/StarterGame | (mkdir -p "$folder/StarterGame" && tar -x -C "$folder/StarterGame")
           cp LICENSE "$folder/"
-          cp docs/guides/download.md "$folder/README.md"
+          # The guide is a website page: swap its front matter for a heading.
+          { echo "# CryBits"; awk 'front >= 2; /^---$/ { front++ }' website/src/content/docs/guides/download.md; } > "$folder/README.md"
 
           rm -f "$folder"/CryBits.*.xml "$folder"/crybits.xml
           # Some native libraries arrive unsigned. An ad-hoc signature is no certificate, and costs nothing.

@@ -5,7 +5,7 @@ description: Builds the CryBits server program, covering sessions, accounts, cha
 
 # Building the server
 
-Read `docs/architecture/server.md`. Player data is the one thing that cannot be rebuilt.
+Read `website/src/content/docs/architecture/server.md`. Player data is the one thing that cannot be rebuilt.
 
 ## Tick and threads
 

@@ -1,0 +1,23 @@
+---
+// Words in place of Starlight's icons.
+import { discord, repo } from "../links.mjs";
+---
+
+<a class="cb-top-link" href={repo}>GitHub</a>
+<a class="cb-top-link" href={discord}>Discord</a>
+
+<style>
+.cb-top-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--sl-color-white);
+  font-size: var(--sl-text-sm);
+  font-weight: 500;
+  text-decoration: none;
+}
+.cb-top-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+</style>

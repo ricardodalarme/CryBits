@@ -1,0 +1,10 @@
+---
+// Preloaded, so that a new page does not draw first in the fallback font.
+import { Font } from "astro:assets";
+
+const latin = [{ subset: "latin" }];
+---
+
+<Font cssVariable="--font-body" preload={latin} />
+<Font cssVariable="--font-head" preload={latin} />
+<Font cssVariable="--font-code" preload={latin} />

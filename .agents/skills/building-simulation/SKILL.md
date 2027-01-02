@@ -5,8 +5,8 @@ description: Builds deterministic server-side game rules with the CryBits ECS, c
 
 # Building the simulation
 
-Read `docs/architecture/server.md` and the Movement and Combat parts of
-`docs/architecture/gameplay.md`. API examples are in the `writing-engine-code` skill.
+Read `website/src/content/docs/architecture/server.md` and the Movement and Combat parts of
+`website/src/content/docs/architecture/gameplay.md`. API examples are in the `writing-engine-code` skill.
 
 ## Rules that break the game when ignored
 

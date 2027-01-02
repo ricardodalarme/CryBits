@@ -5,7 +5,7 @@ description: Adds RPG features through the CryBits module API and shared vocabul
 
 # Building features
 
-Read `docs/architecture/modules.md` and `docs/architecture/gameplay.md`. Names there are the
+Read `website/src/content/docs/architecture/modules.md` and `website/src/content/docs/architecture/gameplay.md`. Names there are the
 target: check what E03 has built before using them.
 
 ## Decide first

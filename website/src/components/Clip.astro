@@ -1,0 +1,39 @@
+---
+import poster from "../assets/fight-poster.png";
+---
+
+<fight-clip class="clip">
+  <video
+    src="/media/fight.mp4"
+    poster={poster.src}
+    width="832"
+    height="600"
+    aria-label="A knight fights forest spiders, picks up the loot and reaches level 2 in the sample game."
+    muted
+    loop
+    playsinline
+    preload="none"
+  ></video>
+  <button type="button" class="btn btn-main">Watch a fight</button>
+</fight-clip>
+
+<script>
+class FightClip extends HTMLElement {
+  connectedCallback() {
+    const video = this.querySelector("video");
+    const button = this.querySelector("button");
+    if (!video || !button) return;
+    button.addEventListener("click", () => {
+      if (video.paused) void video.play();
+      else video.pause();
+    });
+    video.addEventListener("play", () => {
+      button.textContent = "Stop the clip";
+    });
+    video.addEventListener("pause", () => {
+      button.textContent = "Watch a fight";
+    });
+  }
+}
+customElements.define("fight-clip", FightClip);
+</script>

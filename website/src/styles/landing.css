@@ -1,0 +1,381 @@
+/* The landing page. Colours come from the logo and from the sample game's own tiles. */
+:root {
+  --red-deep: #d12d31; /* white text is 4.5:1 or better on this one */
+  --ink: #241417;
+  --ink-soft: #66565a;
+  --grass: #adbc3a; /* the exact colour of the grass tile, so the world has no edge */
+  --line: #e4dcdc;
+}
+*,
+*::before {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: var(--ink);
+  background: #fff;
+  font: 400 1.0625rem / 1.6 var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2 {
+  font-family: var(--font-head);
+  margin: 0;
+  text-wrap: balance;
+}
+h2 {
+  font-size: clamp(2rem, 4.6vw, 3.5rem);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+}
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+img,
+video {
+  display: block;
+  max-width: 100%;
+}
+code {
+  font-family: var(--font-code);
+  font-variant-ligatures: none;
+}
+:is(a, button, summary):focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+.wrap {
+  width: 100%;
+  max-width: 78rem;
+  margin-inline: auto;
+  padding-inline: clamp(1.25rem, 4vw, 3rem);
+}
+.band {
+  padding-block: clamp(4.5rem, 9vw, 8rem);
+}
+.lead {
+  font-size: 1.1875rem;
+  max-width: 36em;
+}
+
+/* Header */
+.top .wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  min-height: 5rem;
+}
+.top-logo img {
+  height: 3rem;
+  width: auto;
+  margin-left: -0.3rem;
+}
+.top nav {
+  display: flex;
+  gap: clamp(1rem, 2.4vw, 2.25rem);
+}
+.top nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 500;
+}
+.top nav a:hover {
+  text-decoration: underline 2px;
+  text-underline-offset: 0.3em;
+}
+
+/* Hero: the headline stands on the same grass as the world below it */
+.hero {
+  background: var(--grass);
+}
+.hero-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 2rem clamp(2rem, 6vw, 5rem);
+  align-items: end;
+  padding-block: clamp(2.5rem, 5vw, 4.25rem) 1.5rem;
+}
+h1 {
+  /* Also by height: laptop screens are wide but short. */
+  font-size: clamp(3rem, min(7.4vw, 11svh), 6.25rem);
+  font-weight: 800;
+  line-height: 0.94;
+  letter-spacing: -0.035em;
+}
+.hero-side {
+  display: grid;
+  gap: 1.5rem;
+}
+.hero-side p {
+  font-size: 1.1875rem;
+  line-height: 1.5;
+  font-weight: 500;
+}
+.hero-side .small {
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.25rem;
+  padding: 0 1.5rem;
+  border: 0;
+  font: 600 1.0625rem / 1 var(--font-body);
+  text-decoration: none;
+  cursor: pointer;
+}
+.btn-main {
+  background: var(--red-deep);
+  color: #fff;
+}
+.btn-main:hover {
+  background: var(--ink);
+}
+.btn-quiet {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.btn-quiet:hover,
+.btn-white:hover {
+  background: var(--ink);
+  color: #fff;
+}
+.btn-white {
+  background: #fff;
+  color: var(--ink);
+}
+/* Twice the size of the art, or three times on a screen tall enough: whole multiples stay sharp. */
+.world {
+  height: 20rem;
+  background: var(--grass) url("../assets/village.png") top center / auto 100% no-repeat;
+  image-rendering: pixelated;
+}
+@media (min-width: 45.01rem) and (min-height: 59rem) {
+  .world {
+    height: 30rem;
+  }
+}
+
+/* The picture and its list are seen together. */
+.editor {
+  padding-block: clamp(3rem, 8svh, 7rem);
+}
+
+/* Editor */
+.editor-head {
+  display: grid;
+  gap: 1.25rem;
+  margin-bottom: clamp(1.5rem, 4svh, 3.5rem);
+}
+.editor-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
+  gap: clamp(1.5rem, 4vw, 4rem);
+  align-items: start;
+}
+.pick {
+  display: block;
+  width: 100%;
+  padding: 1.0625rem 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: var(--ink-soft);
+  text-align: left;
+  font: 600 1.375rem / 1.25 var(--font-head);
+  cursor: pointer;
+}
+.pick:hover {
+  color: var(--ink);
+}
+.pick[aria-expanded="true"] {
+  color: #c4262b;
+}
+.pick-text {
+  padding: 0 0 1.25rem;
+}
+.shot {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  background: #141414;
+}
+[hidden] {
+  display: none !important;
+}
+
+/* Sample game */
+.play {
+  background: #f5f0f0;
+}
+.play-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: clamp(2rem, 5vw, 5rem);
+  align-items: center;
+}
+.play-copy {
+  display: grid;
+  gap: 1.5rem;
+  justify-items: start;
+}
+.clip {
+  display: grid;
+}
+.clip > * {
+  grid-area: 1 / 1;
+}
+.clip video {
+  width: 100%;
+  height: auto;
+}
+.clip button {
+  place-self: end start;
+}
+
+/* Run it */
+.run {
+  background: var(--red-deep);
+  color: #fff;
+}
+.run-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 2.5rem clamp(2rem, 5vw, 5rem);
+  align-items: center;
+}
+.stack {
+  display: grid;
+  gap: 1.25rem;
+  align-content: start;
+}
+.face {
+  width: 7rem;
+  height: 7rem;
+  margin-left: -0.6rem;
+}
+.run a {
+  color: #fff;
+  font-weight: 600;
+  text-underline-offset: 0.2em;
+}
+.run :is(a, button):focus-visible,
+.foot a:focus-visible {
+  outline-color: #fff;
+}
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+.steps li {
+  background: var(--ink);
+  padding: 1rem 1.25rem;
+}
+.steps span {
+  display: block;
+  color: #e6dadc;
+  font-size: 0.9375rem;
+}
+.steps code {
+  display: block;
+  margin-top: 0.375rem;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+}
+
+/* Footer */
+.foot {
+  background: #141414;
+  color: #b8b8b8;
+  font-size: 0.9375rem;
+}
+.foot-main {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  gap: 2.5rem clamp(1.5rem, 4vw, 4rem);
+  padding-block: clamp(3rem, 6vw, 5rem) 3rem;
+}
+.foot-brand {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
+.foot-brand img {
+  height: 3.75rem;
+  width: auto;
+  margin-left: -0.4rem;
+}
+.foot-brand p {
+  max-width: 19rem;
+}
+.foot h2 {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0;
+  color: #fff;
+}
+.foot ul {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+}
+.foot a {
+  color: inherit;
+}
+.foot li a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  text-decoration: none;
+}
+.foot a:hover {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.foot-end p {
+  padding-block: 1.5rem;
+  border-top: 1px solid #343434;
+}
+
+@media (max-width: 60rem) {
+  .hero-copy,
+  .editor-grid,
+  .play-grid,
+  .run-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 45rem) {
+  .foot-main {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .foot-brand {
+    grid-column: 1 / -1;
+  }
+  .top nav .extra {
+    display: none;
+  }
+  .top-logo img {
+    height: 2.5rem;
+  }
+}

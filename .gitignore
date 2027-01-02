@@ -37,3 +37,8 @@ server-data/
 
 # Local tickets, research and notes (never committed)
 /.work/
+
+# Website build output and dependencies
+website/node_modules/
+website/dist/
+website/.astro/

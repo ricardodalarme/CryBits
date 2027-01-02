@@ -6,13 +6,23 @@ on:
       - main
     paths-ignore:
       - "*.md"
-      - "docs/guides/**"
+      - "website/src/content/docs/guides/**"
       - "docs/decisions/**"
+      - "website/public/**"
+      - "website/src/assets/**"
+      - "website/src/components/**"
+      - "website/src/pages/**"
+      - "website/src/styles/**"
   pull_request:
     paths-ignore:
       - "*.md"
-      - "docs/guides/**"
+      - "website/src/content/docs/guides/**"
       - "docs/decisions/**"
+      - "website/public/**"
+      - "website/src/assets/**"
+      - "website/src/components/**"
+      - "website/src/pages/**"
+      - "website/src/styles/**"
     types:
       - opened
       - synchronize

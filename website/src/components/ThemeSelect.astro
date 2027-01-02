@@ -1,0 +1,48 @@
+---
+// One button in place of Starlight's three-way select. Without a stored choice the system decides.
+---
+
+<theme-toggle>
+  <button type="button">Dark theme</button>
+</theme-toggle>
+
+<script>
+class ThemeToggle extends HTMLElement {
+  connectedCallback() {
+    const button = this.querySelector("button");
+    if (!button) return;
+    const label = () => {
+      const dark = document.documentElement.dataset["theme"] === "dark";
+      button.textContent = dark ? "Light theme" : "Dark theme";
+    };
+    // The header and the mobile menu each have a toggle; both follow the page.
+    new MutationObserver(label).observe(document.documentElement, {
+      attributeFilter: ["data-theme"],
+    });
+    button.addEventListener("click", () => {
+      const theme = document.documentElement.dataset["theme"] === "dark" ? "light" : "dark";
+      document.documentElement.dataset["theme"] = theme;
+      localStorage.setItem("starlight-theme", theme);
+    });
+    label();
+  }
+}
+customElements.define("theme-toggle", ThemeToggle);
+</script>
+
+<style>
+button {
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sl-color-white);
+  font-size: var(--sl-text-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+button:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+</style>

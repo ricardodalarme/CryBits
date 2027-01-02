@@ -5,7 +5,7 @@ description: Builds the CryBits desktop editor and content pipeline with Avaloni
 
 # Building the editor
 
-Read `docs/architecture/content-and-editor.md` and
+Read `website/src/content/docs/architecture/content-and-editor.md` and
 [ADR-085](../../../docs/decisions/0085-the-editor-uses-nox.md). The user is a game maker who may
 never have written code.
 
