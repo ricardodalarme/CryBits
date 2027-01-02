@@ -93,7 +93,9 @@ public sealed class LoginFlow
         LogIn(user, password);
     }
 
-    /// <summary>Signs in and moves to the character screen.</summary>
+    /// <summary>
+    /// Signs in and moves to the character list, or to character creation when the account has none.
+    /// </summary>
     /// <param name="user">The user name.</param>
     /// <param name="password">The password.</param>
     public void LogIn(string user, string password) => _host.Run(() => SignInAsync(user, password));
@@ -130,7 +132,7 @@ public sealed class LoginFlow
             }
 
             // The code is shown once, so it goes wherever signing in ended, with why when it failed.
-            var signedIn = Stage == LoginStage.Characters;
+            var signedIn = Stage is LoginStage.Characters or LoginStage.CreateCharacter;
             var next = Status;
             if (!signedIn)
             {
@@ -323,6 +325,13 @@ public sealed class LoginFlow
             {
                 await EnterWorldAsync(created);
             }
+
+            // The character exists, so a failed entry is retried from the list, which has Play.
+            if (Stage != LoginStage.Hud)
+            {
+                Stage = LoginStage.Characters;
+                _host.Navigate(Stage);
+            }
         });
     }
 
@@ -441,8 +450,8 @@ public sealed class LoginFlow
                 ? _host.Local("ui.login.no_characters", "Create your first character.")
                 : string.Empty
         );
-        Stage = LoginStage.Characters;
-        _host.Navigate(LoginStage.Characters);
+        Stage = _characters.Count == 0 ? LoginStage.CreateCharacter : LoginStage.Characters;
+        _host.Navigate(Stage);
     }
 
     private async Task EnterWorldAsync(AccountCharacter chosen)

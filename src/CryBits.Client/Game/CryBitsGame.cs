@@ -218,7 +218,11 @@ internal sealed class CryBitsGame : Microsoft.Xna.Framework.Game, IScriptTarget
         Screens.Update();
         ShowScreen();
 
-        if (!_entered && Screens.Screen == ClientScreen.Characters && _options.Character is { } character)
+        if (
+            !_entered
+            && Screens.Screen is ClientScreen.Characters or ClientScreen.CreateCharacter
+            && _options.Character is { } character
+        )
         {
             _entered = true;
             Screens.Get<MenusWindow>().Play(character);

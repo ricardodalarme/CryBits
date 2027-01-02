@@ -68,6 +68,11 @@
       "LinkType": 0
     },
     {
+      "Name": "CreateCharacter",
+      "ElementType": 0,
+      "LinkType": 0
+    },
+    {
       "Name": "Characters",
       "ElementType": 0,
       "LinkType": 0

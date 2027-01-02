@@ -601,6 +601,8 @@
     "ui.screen.account.delete_password": "Senha",
     "ui.screen.account.delete": "Excluir conta",
     "ui.screen.account.back": "Voltar",
+    "ui.screen.characters.new": "Novo personagem",
+    "ui.screen.characters.back": "Voltar",
     "ui.screen.characters.account": "Conta",
     "ui.recover.user_name": "O nome de usuário precisa de 3 ou mais letras, dígitos ou sublinhados.",
     "ui.recover.password": "A senha precisa de 8 ou mais caracteres.",

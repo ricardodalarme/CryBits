@@ -421,7 +421,7 @@ public sealed partial class OnlineTwoPlayerTests
         AssertOk(await client.Accounts.RegisterAsync("creator", "password-1", ct));
         var screens = Screens(client);
         screens.Get<MenusWindow>().LogIn("creator", "password-1");
-        await PumpUntilAsync(screens, () => screens.Screen == ClientScreen.Characters, ct);
+        await PumpUntilAsync(screens, () => screens.Screen == ClientScreen.CreateCharacter, ct);
 
         var cleared = 0;
         screens.Get<MenusWindow>().ClearNewCharacterName = () => cleared++;
@@ -429,13 +429,32 @@ public sealed partial class OnlineTwoPlayerTests
         screens.Bindings.Actions["client.create_character"]();
         var refusedFrom = screens.Get<MenusWindow>().Status;
         await PumpUntilAsync(screens, () => screens.Get<MenusWindow>().Status != refusedFrom, ct);
-        Assert.Equal(ClientScreen.Characters, screens.Screen);
+        Assert.Equal(ClientScreen.CreateCharacter, screens.Screen);
         Assert.Equal(0, cleared);
 
         screens.Get<MenusWindow>().NewCharacterName = () => "Carla";
         screens.Bindings.Actions["client.create_character"]();
         await PumpUntilAsync(screens, () => screens.Screen == ClientScreen.Hud, ct);
         Assert.Equal(1, cleared);
+    }
+
+    [Fact]
+    public async Task Registering_signs_in_and_opens_character_creation()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var server = await Server.StartAsync(ct);
+        await using var client = server.Client();
+        var screens = Screens(client);
+        var menus = screens.Get<MenusWindow>();
+        menus.Credentials = () => ("newcomer", "password-1");
+        menus.ConfirmPassword = () => "password-1";
+
+        screens.Bindings.Actions["client.register"]();
+        await PumpUntilAsync(screens, () => screens.Screen == ClientScreen.CreateCharacter, ct);
+
+        menus.NewCharacterName = () => "Nora";
+        screens.Bindings.Actions["client.create_character"]();
+        await PumpUntilAsync(screens, () => screens.Screen == ClientScreen.Hud, ct);
     }
 
     [Fact]

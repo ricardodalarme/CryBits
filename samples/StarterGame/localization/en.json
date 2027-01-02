@@ -600,6 +600,8 @@
     "ui.screen.account.delete_password": "Password",
     "ui.screen.account.delete": "Delete account",
     "ui.screen.account.back": "Back",
+    "ui.screen.characters.new": "New character",
+    "ui.screen.characters.back": "Back",
     "ui.screen.characters.account": "Account",
     "ui.recover.user_name": "The user name needs 3 or more letters, digits or underscores.",
     "ui.recover.password": "The password needs 8 or more characters.",

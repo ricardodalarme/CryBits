@@ -96,7 +96,7 @@ public sealed class RecoveryScreenTests
         await PumpUntilAsync(
             screens,
             () =>
-                screens.Screen == ClientScreen.Characters
+                screens.Screen == ClientScreen.CreateCharacter
                 && screens.Get<MenusWindow>().Status.Contains("CODE-1", StringComparison.Ordinal),
             "the new account never reached character selection"
         );

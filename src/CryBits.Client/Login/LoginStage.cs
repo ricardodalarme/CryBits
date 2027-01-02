@@ -18,6 +18,9 @@ public enum LoginStage
     /// <summary>Choosing a character.</summary>
     Characters,
 
+    /// <summary>Creating a character.</summary>
+    CreateCharacter,
+
     /// <summary>In the world.</summary>
     Hud,
 }

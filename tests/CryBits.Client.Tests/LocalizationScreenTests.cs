@@ -177,7 +177,9 @@ public sealed class LocalizationScreenTests
             () => content
         );
 
-        foreach (var screen in new[] { "Login", "Register", "Recover", "Characters", "Account", "Hud" })
+        foreach (
+            var screen in new[] { "Login", "Register", "Recover", "Characters", "CreateCharacter", "Account", "Hud" }
+        )
         {
             using var document = JsonDocument.Parse(
                 File.ReadAllText(Path.Combine(SampleRoot(), "ui", "Screens", screen + ".gusj"))

@@ -61,7 +61,7 @@ public sealed class MenusWindow : ClientWindow
     /// <summary>The name typed for a new character.</summary>
     public Func<string> NewCharacterName { get; set; } = () => string.Empty;
 
-    /// <summary>Empties the name box of the character screen once its name has been used.</summary>
+    /// <summary>Empties the name box of the creation screen once its name has been used.</summary>
     public Action ClearNewCharacterName { get; set; } = () => { };
 
     /// <summary>What is wrong with a new account, or <see langword="null"/> when the server may be asked.</summary>
@@ -88,7 +88,7 @@ public sealed class MenusWindow : ClientWindow
                 var (recoverUser, code, newPassword, again) = RecoveryInputs();
                 _flow.Recover(recoverUser, code, newPassword, again);
                 break;
-            case ClientScreen.Characters:
+            case ClientScreen.CreateCharacter:
                 _flow.CreateCharacter(
                     NewCharacterName(),
                     _picker.Class?.Id.Value ?? Guid.Empty,
@@ -142,11 +142,12 @@ public sealed class MenusWindow : ClientWindow
             DeleteAccountPassword = () => ui.PasswordBox("DeletePassword").Password ?? string.Empty;
             ui.PasswordBox("CurrentPassword").IsFocused = true;
         }
-        else if (screen == nameof(ClientScreen.Characters))
+        else if (screen == nameof(ClientScreen.CreateCharacter))
         {
             NewCharacterName = () => ui.TextBox("CharacterName").Text ?? string.Empty;
             ClearNewCharacterName = () => ui.TextBox("CharacterName").Text = string.Empty;
             ShowPreview(ui);
+            ui.TextBox("CharacterName").IsFocused = true;
         }
     }
 
@@ -224,6 +225,7 @@ public sealed class MenusWindow : ClientWindow
         bindings.Actions["client.show_recover"] = () => Open(ClientScreen.Recover);
         bindings.Actions["client.show_account"] = () => Open(ClientScreen.Account);
         bindings.Actions["client.show_characters"] = () => Open(ClientScreen.Characters);
+        bindings.Actions["client.show_create_character"] = () => Open(ClientScreen.CreateCharacter);
         bindings.Actions["client.register"] = () =>
         {
             var (user, password) = Credentials();
@@ -351,6 +353,9 @@ public sealed class MenusWindow : ClientWindow
         bindings.Values["screen.characters.look"] = () => Context.Texts.Local("ui.screen.characters.look", "Look");
         bindings.Values["screen.characters.create"] = () =>
             Context.Texts.Local("ui.screen.characters.create", "Create character");
+        bindings.Values["screen.characters.new"] = () =>
+            Context.Texts.Local("ui.screen.characters.new", "New character");
+        bindings.Values["screen.characters.back"] = () => Context.Texts.Local("ui.screen.characters.back", "Back");
         bindings.Values["screen.characters.account"] = () =>
             Context.Texts.Local("ui.screen.characters.account", "Account");
         bindings.Values["screen.characters.logout"] = () =>
@@ -373,7 +378,7 @@ public sealed class MenusWindow : ClientWindow
         }
     }
 
-    /// <summary>Signs in and moves to the character screen.</summary>
+    /// <summary>Signs in and moves to the character list or to character creation.</summary>
     public void LogIn(string user, string password) => _flow.LogIn(user, password);
 
     /// <summary>Enters the world with one character.</summary>
@@ -396,6 +401,7 @@ public sealed class MenusWindow : ClientWindow
             ClientScreen.Recover => LoginStage.Recover,
             ClientScreen.Account => LoginStage.Account,
             ClientScreen.Characters => LoginStage.Characters,
+            ClientScreen.CreateCharacter => LoginStage.CreateCharacter,
             _ => LoginStage.Hud,
         };
 
@@ -407,6 +413,7 @@ public sealed class MenusWindow : ClientWindow
             LoginStage.Recover => ClientScreen.Recover,
             LoginStage.Account => ClientScreen.Account,
             LoginStage.Characters => ClientScreen.Characters,
+            LoginStage.CreateCharacter => ClientScreen.CreateCharacter,
             _ => ClientScreen.Hud,
         };
 
