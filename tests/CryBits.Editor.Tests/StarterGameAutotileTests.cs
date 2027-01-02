@@ -1,4 +1,5 @@
 using CryBits.Content.Definitions.Tilesets;
+using CryBits.Content.Maps;
 using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Core.Math;
@@ -86,8 +87,8 @@ public sealed class StarterGameAutotileTests : IDisposable
         // The game scene reads the same resolved cells the editor drew.
         var game = new MapSceneBuilder(draft.Assets, draft.Rules.TileSize);
         var list = game.GetChunk(village, draft.Revision, new ChunkCoord(0, 0));
-        var sources = list
-            .Ground.Items.OfType<DrawSprite>()
+        var sources = list.Layers[0]
+            .Tiles.Items.OfType<DrawSprite>()
             .Where(static sprite => sprite.Source is not null)
             .Select(static sprite => sprite.Source!.Value)
             .ToArray();
@@ -124,7 +125,7 @@ public sealed class StarterGameAutotileTests : IDisposable
 
     private static void AssertTile(MapChunk chunk, int x, int y, int sourceX, int sourceY)
     {
-        var tile = chunk.Ground[TileGeometry.LocalIndex(x, y)];
+        var tile = chunk.Layer(MapLayer.Defaults[0].Id)[TileGeometry.LocalIndex(x, y)];
         Assert.Equal(TileFlags.Autotile, tile.Flags);
         Assert.Equal((sourceX, sourceY), (tile.SourceX, tile.SourceY));
     }

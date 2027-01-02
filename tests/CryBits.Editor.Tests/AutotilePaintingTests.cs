@@ -267,7 +267,8 @@ public sealed class AutotilePaintingTests
         var gameBuilder = new MapSceneBuilder(Assets(), 32);
         var chunk = gameBuilder.GetChunk(map, snapshot.Revision, MapTestData.FirstChunk);
         var gameSprites = chunk
-            .Ground.Items.OfType<DrawSprite>()
+            .Layers[0]
+            .Tiles.Items.OfType<DrawSprite>()
             .Where(static sprite => sprite.Source is not null)
             .Select(static sprite => (sprite.Destination, Source: sprite.Source!.Value))
             .OrderBy(static pair => pair.Destination.Y)
@@ -301,12 +302,15 @@ public sealed class AutotilePaintingTests
     {
         Assert.True(session.TryGetDraftSnapshot(out var snapshot));
         var map = snapshot.Maps.Get(EditorTestData.MapId);
-        if (!map.TryGetChunk(TileGeometry.ChunkOf(position), out var chunk) || chunk.Ground.IsEmpty)
+        if (
+            !map.TryGetChunk(TileGeometry.ChunkOf(position), out var chunk)
+            || chunk.Layer(MapLayer.Defaults[0].Id).IsEmpty
+        )
         {
             return default;
         }
 
-        return chunk.Ground[TileGeometry.LocalIndex(position)];
+        return chunk.Layer(MapLayer.Defaults[0].Id)[TileGeometry.LocalIndex(position)];
     }
 
     private static MapEditorViewModel Module(ProjectSession session)
@@ -383,12 +387,13 @@ public sealed class AutotilePaintingTests
         };
         var definition = new MapDefinition
         {
+            Layers = MapLayer.Defaults,
             Id = EditorTestData.MapId,
             Zone = EditorTestData.ZoneId,
             Name = EditorTestData.MapNameKey,
             Bounds = new TileRect(0, 0, 16, 16),
             Environment = MapEnvironment.Default,
-            AssetPalette = [EditorTestData.TextureId],
+            AssetPalette = [AssetId.Empty, EditorTestData.TextureId],
             Revision = 1,
         };
         var definitions = new DefinitionSet(

@@ -6,11 +6,11 @@ using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Tools;
-using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Editor.Workspace;
+using SkiaSharp;
 
 namespace CryBits.Editor.Tests;
 
@@ -74,16 +74,15 @@ public sealed class ContentToolsFolderTests : IDisposable
     }
 
     [Fact]
-    public void Painting_an_editor_map_keeps_its_blank_tile_slot_zero()
+    public void Painting_an_editor_map_keeps_the_empty_slot_zero()
     {
         var game = Path.Combine(_root, "editor-map");
         var project = ContentProject.Create(game, ContentProjectTemplate.Starter);
-        // The editor adds the blank tile and imports a tileset image before a map can use them.
+        // The editor imports a tileset image before a map can use it.
         var folder = EditorProjects.Open(game);
-        folder.EnsureBlankTile();
         var before = folder.Snapshot.Assets.Items.Select(static asset => asset.Id).ToHashSet();
         var image = Path.Combine(_root, "tiles.png");
-        File.WriteAllBytes(image, BlankTileAsset.Png());
+        File.WriteAllBytes(image, Picture());
         var texture = folder.Import(image, AssetUse.Tiles).Items.Single(asset => !before.Contains(asset.Id)).Id;
         project = ContentProject.Open(game);
         var tilesetId = Guid.Parse("aaaaaaaa-1111-4111-8111-111111111111");
@@ -118,26 +117,35 @@ public sealed class ContentToolsFolderTests : IDisposable
         var mapId = new MapId(Guid.Parse("bbbbbbbb-2222-4222-8222-222222222222"));
         var definition = new MapDefinition
         {
+            Layers = MapLayer.Defaults,
             Id = mapId,
             Zone = new ZoneId(mapId.Value),
             Name = new LocalizationKey("map.editor.name"),
             Bounds = new TileRect(0, 0, 4, 4),
             Environment = MapEnvironment.Default,
-            AssetPalette = [BlankTileAsset.Id],
+            AssetPalette = [AssetId.Empty],
             Revision = 1,
         };
         var placed = project.ApplyEdits([new SetMapEdit(mapId, definition)]);
         Assert.True(placed.Saved, string.Join("; ", placed.Validation.Diagnostics));
 
-        var painted = project.PaintArea(mapId, 0, 0, 1, 1, MapTileLayer.Ground, tilesetId, tile: 0);
+        var painted = project.PaintArea(mapId, 0, 0, 1, 1, "Ground", tilesetId, tile: 0);
 
         Assert.True(painted.Saved, string.Join("; ", painted.Validation.Diagnostics));
         var opened = EditorProjects.Open(game);
         var map = opened.Snapshot.Maps.Get(mapId);
-        Assert.Equal(BlankTileAsset.Id, map.Definition.AssetPalette[0]);
+        Assert.Equal(AssetId.Empty, map.Definition.AssetPalette[0]);
         Assert.Equal(texture, map.Definition.AssetPalette[1]);
         var chunk = map.GetChunk(new ChunkCoord(0, 0));
-        Assert.Equal((ushort)1, chunk.Ground.GetTile(0, 0).AssetIndex);
-        Assert.Equal((ushort)0, chunk.Ground.GetTile(1, 0).AssetIndex);
+        Assert.Equal((ushort)1, chunk.Layer(MapLayer.Defaults[0].Id).GetTile(0, 0).AssetIndex);
+        Assert.Equal((ushort)0, chunk.Layer(MapLayer.Defaults[0].Id).GetTile(1, 0).AssetIndex);
+    }
+
+    private static byte[] Picture()
+    {
+        using var bitmap = new SKBitmap(16, 16);
+        bitmap.Erase(SKColors.Teal);
+        using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
     }
 }

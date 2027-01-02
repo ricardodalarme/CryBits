@@ -553,26 +553,6 @@ public sealed class ProjectFolder
     }
 
     /// <summary>
-    /// Adds the transparent image that unpainted map cells show, unless the game has it. Like an import,
-    /// it is written at once.
-    /// </summary>
-    /// <returns>The assets of the game.</returns>
-    public AssetCatalog EnsureBlankTile()
-    {
-        if (Snapshot.Assets.TryGet(BlankTileAsset.Id, out _))
-        {
-            return Snapshot.Assets;
-        }
-
-        return AddAsset(
-            BlankTileAsset.Id.Value,
-            BlankTileAsset.Path,
-            new JsonObject { ["kind"] = "texture" },
-            BlankTileAsset.Png()
-        );
-    }
-
-    /// <summary>
     /// Takes a file out of <c>assets.json</c> and deletes it. Like an import, this happens at once.
     /// </summary>
     /// <returns>The remaining assets of the game.</returns>

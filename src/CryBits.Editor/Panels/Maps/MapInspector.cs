@@ -1,7 +1,6 @@
 using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Maps;
 using CryBits.Content.Maps.Tiles;
-using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Math;
 
 namespace CryBits.Editor.Panels.Maps;
@@ -12,9 +11,9 @@ public sealed class MapInspector : ViewModelBase
     private readonly MapDraft _draft;
     private readonly MapBrush _brush;
     private readonly MapAttributeTool _attribute;
-    private readonly Func<MapTileLayer> _layer;
+    private readonly Func<MapLayerId> _layer;
 
-    internal MapInspector(MapDraft draft, MapBrush brush, MapAttributeTool attribute, Func<MapTileLayer> layer)
+    internal MapInspector(MapDraft draft, MapBrush brush, MapAttributeTool attribute, Func<MapLayerId> layer)
     {
         _draft = draft;
         _brush = brush;
@@ -63,7 +62,9 @@ public sealed class MapInspector : ViewModelBase
     /// <summary>A readable selection summary.</summary>
     public string SelectionSummary =>
         Selection is { } selection
-            ? FormattableString.Invariant($"tile {selection.Position.X},{selection.Position.Y} · {selection.Layer}")
+            ? FormattableString.Invariant(
+                $"tile {selection.Position.X},{selection.Position.Y} · {LayerName(selection.Layer)}"
+            )
             : "No tile selected";
 
     internal void Refresh(bool loadAttributeEditor = true)
@@ -93,9 +94,11 @@ public sealed class MapInspector : ViewModelBase
         var attribute = selection.Attribute;
         List<MapCellRow> rows =
         [
-            new("Layer", selection.Layer.ToString()),
-            new("Ground", SourceName(selection.Ground)),
-            new("Fringe", SourceName(selection.Fringe)),
+            new("Layer", LayerName(selection.Layer)),
+            .. (_draft.Map?.Definition.DrawOrder().Reverse() ?? []).Select(layer => new MapCellRow(
+                layer.Name,
+                SourceName(selection.TileOn(layer.Id))
+            )),
             new("Blocked", YesNo(selection.Blocked || attribute?.Blocked == true)),
             new("Bridge", YesNo(attribute?.Bridge == true)),
             new("Stairs", YesNo(attribute?.Stairs == true)),
@@ -132,6 +135,8 @@ public sealed class MapInspector : ViewModelBase
 
         return rows;
     }
+
+    private string LayerName(MapLayerId id) => _draft.Map?.Definition.FindLayer(id)?.Name ?? string.Empty;
 
     private string SourceName(MapTile? tile)
     {

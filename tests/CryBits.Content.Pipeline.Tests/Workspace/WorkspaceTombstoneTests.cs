@@ -1,6 +1,6 @@
 using CryBits.Content.Definitions.Items;
+using CryBits.Content.Maps;
 using CryBits.Content.Maps.Tiles;
-using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Content.Tests.Validation;
 
@@ -20,7 +20,7 @@ public sealed class WorkspaceTombstoneTests
             new SetTileEdit(
                 WorkspaceTestData.FirstMapId,
                 WorkspaceTestData.ChunkCoord,
-                MapTileLayer.Ground,
+                MapLayer.Defaults[0].Id,
                 LocalIndex: 0,
                 WorkspaceTestData.Tile()
             )
@@ -31,7 +31,7 @@ public sealed class WorkspaceTombstoneTests
             .Maps.Get(WorkspaceTestData.FirstMapId)
             .GetChunk(WorkspaceTestData.ChunkCoord);
 
-        Assert.Equal(WorkspaceTestData.Tile(), chunk.Ground[0]);
+        Assert.Equal(WorkspaceTestData.Tile(), chunk.Layer(MapLayer.Defaults[0].Id)[0]);
         Assert.True(workspace.HasChanges);
     }
 
@@ -44,8 +44,7 @@ public sealed class WorkspaceTombstoneTests
             WorkspaceTestData.ChunkCoord,
             revision: 1,
             Core.Hashing.ContentHash.Empty,
-            TileLayer.Empty,
-            TileLayer.Empty,
+            null,
             CollisionMask.Empty.WithBlocked(0, 0, blocked: true)
         );
 

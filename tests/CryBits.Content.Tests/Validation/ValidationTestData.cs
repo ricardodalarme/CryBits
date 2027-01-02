@@ -405,10 +405,11 @@ internal static class ValidationTestData
         {
             Id = FirstMapId,
             Zone = ZoneId,
+            Layers = MapLayer.Defaults,
             Name = FirstMapNameKey,
             Bounds = new TileRect(0, 0, 64, 64),
             Environment = new MapEnvironment(MusicAssetId, 3, WeatherId, null),
-            AssetPalette = [TilesetTextureAssetId],
+            AssetPalette = [AssetId.Empty, TilesetTextureAssetId],
             Spawns = [new SpawnPoint(1, new TilePosition(10, 10), Direction.Down, SpawnKind.Player)],
             Npcs = [new NpcPlacement(NpcId, new TilePosition(8, 8))],
             Warps =
@@ -428,10 +429,11 @@ internal static class ValidationTestData
         {
             Id = SecondMapId,
             Zone = ZoneId,
+            Layers = MapLayer.Defaults,
             Name = SecondMapNameKey,
             Bounds = new TileRect(0, 0, 32, 32),
             Environment = MapEnvironment.Default,
-            AssetPalette = [TilesetTextureAssetId],
+            AssetPalette = [AssetId.Empty, TilesetTextureAssetId],
             Spawns = [new SpawnPoint(1, new TilePosition(1, 1), Direction.Down, SpawnKind.Player)],
             Revision = 1,
         };
@@ -557,8 +559,7 @@ internal static class ValidationTestData
             coord,
             revision: 1,
             hash,
-            ground ?? TileLayer.Empty,
-            fringe ?? TileLayer.Empty,
+            Tiles(ground ?? TileLayer.Empty, fringe ?? TileLayer.Empty),
             collision,
             attributes
         );
@@ -639,4 +640,9 @@ internal static class ValidationTestData
             ),
             "en"
         );
+
+    private static ImmutableSortedDictionary<MapLayerId, TileLayer> Tiles(TileLayer ground, TileLayer? fringe = null) =>
+        ImmutableSortedDictionary<MapLayerId, TileLayer>
+            .Empty.Add(MapLayer.Defaults[0].Id, ground)
+            .Add(MapLayer.Defaults[1].Id, fringe ?? TileLayer.Empty);
 }

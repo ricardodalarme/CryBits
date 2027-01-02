@@ -52,20 +52,21 @@ internal static class MapCompiler
                 continue;
             }
 
-            var ground = authored.Ground;
-            var fringe = authored.Fringe;
+            var tiles = authored.Tiles;
             var collision = authored.Collision;
             var attributes = authored.Attributes.ToBuilder();
 
             ApplyMirror(definition, chunkCoord, attributes);
 
-            if (ground.IsEmpty && fringe.IsEmpty && collision.Count == 0 && attributes.Count == 0)
+            if (tiles.IsEmpty && collision.Count == 0 && attributes.Count == 0)
             {
                 continue;
             }
 
-            ValidatePalette(definition, chunkCoord, ground, "ground", diagnostics);
-            ValidatePalette(definition, chunkCoord, fringe, "fringe", diagnostics);
+            foreach (var (id, layer) in tiles)
+            {
+                ValidatePalette(definition, chunkCoord, layer, id, diagnostics);
+            }
 
             byte[] payload;
             try
@@ -73,8 +74,7 @@ internal static class MapCompiler
                 payload = MapChunkCodec.Encode(
                     chunkCoord,
                     definition.Revision,
-                    ground,
-                    fringe,
+                    tiles,
                     collision,
                     attributes.ToImmutable()
                 );
@@ -94,8 +94,7 @@ internal static class MapCompiler
                 chunkCoord,
                 definition.Revision,
                 ContentHash.From(payload),
-                ground,
-                fringe,
+                tiles,
                 collision,
                 attributes.ToImmutable()
             );
@@ -179,15 +178,10 @@ internal static class MapCompiler
         MapDefinition definition,
         ChunkCoord coord,
         TileLayer layer,
-        string layerName,
+        MapLayerId id,
         CompileDiagnosticBag diagnostics
     )
     {
-        if (layer.IsEmpty)
-        {
-            return;
-        }
-
         for (var i = 0; i < layer.AssetIndex.Length; i++)
         {
             var index = layer.AssetIndex[i];
@@ -199,7 +193,7 @@ internal static class MapCompiler
             diagnostics.Error(
                 CompileDiagnosticCodes.InvalidPalette,
                 FormattableString.Invariant(
-                    $"The {layerName} layer references palette index {index} at local tile {i}, but the palette has {definition.AssetPaletteLength} entries. Content validation reports the same condition as content.reference.invalid-palette-index."
+                    $"Layer {id} references palette index {index} at local tile {i}, but the palette has {definition.AssetPaletteLength} entries. Content validation reports the same condition as content.reference.invalid-palette-index."
                 ),
                 CompileSources.Chunk(definition.Id.Value, coord.X, coord.Y),
                 "Add the asset to the map palette or correct the layer index."

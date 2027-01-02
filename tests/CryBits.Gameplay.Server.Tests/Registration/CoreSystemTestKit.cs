@@ -236,14 +236,14 @@ internal static class CoreSystemTestKit
             coordinate,
             revision: 1,
             ContentHash.FromUtf8(hashSeed),
-            TileLayer.Empty,
-            TileLayer.Empty,
+            null,
             collision,
             authored.ToImmutable()
         );
 
         var definition = new MapDefinition
         {
+            Layers = MapLayer.Defaults,
             Id = id,
             Zone = mapZone ?? Zone,
             Name = new LocalizationKey("map.core.name"),

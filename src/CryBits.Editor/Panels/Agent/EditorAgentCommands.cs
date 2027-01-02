@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using CryBits.Content.Maps;
 using CryBits.Editor.Panels.Shell;
 
 namespace CryBits.Editor.Panels.Agent;
@@ -174,12 +175,45 @@ internal sealed class EditorAgentCommands
                 var height = Math.Max(1, OptionalInt(request, "height", 1));
                 var sourceX = OptionalInt(request, "sourceX", 0);
                 var sourceY = OptionalInt(request, "sourceY", 0);
-                var layer = OptionalInt(request, "layer", 0);
+                var layer = OptionalString(request, "layer") ?? string.Empty;
                 Activity(FormattableString.Invariant($"Painting {width}x{height} tiles at ({x}, {y})"));
                 var snapshot = await _agent
                     .PaintTilesAsync(x, y, width, height, sourceX, sourceY, layer, ct)
                     .ConfigureAwait(true);
                 return Diff(_last, snapshot);
+            }
+            case "add_layer":
+            {
+                var name = OptionalString(request, "name") ?? string.Empty;
+                var kind = LayerKind(request) ?? MapLayerKind.Ground;
+                Activity($"Adding layer '{name}'");
+                return Diff(_last, await _agent.AddLayerAsync(name, kind, ct).ConfigureAwait(true));
+            }
+            case "change_layer":
+            {
+                var layer = OptionalString(request, "layer")
+                    ?? throw new InvalidOperationException("change_layer: a layer name is required.");
+                var move = OptionalString(request, "move");
+                bool? up = move?.ToLowerInvariant() switch
+                {
+                    null or "" => null,
+                    "up" => true,
+                    "down" => false,
+                    _ => throw new InvalidOperationException("change_layer: 'move' is up or down."),
+                };
+                Activity($"Changing layer '{layer}'");
+                var name = OptionalString(request, "name") ?? string.Empty;
+                var changed = await _agent
+                    .ChangeLayerAsync(layer, name, LayerKind(request), up, ct)
+                    .ConfigureAwait(true);
+                return Diff(_last, changed);
+            }
+            case "remove_layer":
+            {
+                var layer = OptionalString(request, "layer")
+                    ?? throw new InvalidOperationException("remove_layer: a layer name is required.");
+                Activity($"Removing layer '{layer}'");
+                return Diff(_last, await _agent.RemoveLayerAsync(layer, ct).ConfigureAwait(true));
             }
             default:
                 throw new InvalidOperationException($"Unknown editor command '{command}'.");
@@ -191,6 +225,15 @@ internal sealed class EditorAgentCommands
     /// <returns>The JSON node.</returns>
     internal static JsonNode Serialize(EditorSnapshot snapshot) =>
         JsonSerializer.SerializeToNode(snapshot, Json) ?? new JsonObject();
+
+    private static MapLayerKind? LayerKind(JsonElement request) =>
+        OptionalString(request, "kind")?.ToLowerInvariant() switch
+        {
+            null or "" => null,
+            "ground" => MapLayerKind.Ground,
+            "fringe" => MapLayerKind.Fringe,
+            _ => throw new InvalidOperationException("A layer kind is ground or fringe."),
+        };
 
     private ShellViewModel Workspace =>
         _editor.Workspace ?? throw new InvalidOperationException("No project is open. Use editor_open_project.");

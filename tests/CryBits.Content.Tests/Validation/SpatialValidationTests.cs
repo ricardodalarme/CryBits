@@ -427,8 +427,7 @@ public sealed class SpatialValidationTests
             chunk.Coord,
             chunk.Revision,
             chunk.Hash,
-            chunk.Ground,
-            chunk.Fringe,
+            chunk.Tiles,
             chunk.Collision,
             chunk.Attributes.SetItem(TileGeometry.LocalIndex(tile), attribute)
         );

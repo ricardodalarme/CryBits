@@ -38,6 +38,14 @@ public sealed record SetMapEdit(MapId MapId, MapDefinition? Definition) : Worksp
         {
             throw EditValidation.Reject("A map needs a width and a height of at least one tile.");
         }
+        else if (MapLayer.Problem(Definition.Layers) is { } problem)
+        {
+            throw EditValidation.Reject(problem);
+        }
+        else if (Definition.AssetPalette is not [{ IsEmpty: true }, ..])
+        {
+            throw EditValidation.Reject("Slot 0 of a map palette is the empty, see-through cell.");
+        }
 
         return Definition;
     }

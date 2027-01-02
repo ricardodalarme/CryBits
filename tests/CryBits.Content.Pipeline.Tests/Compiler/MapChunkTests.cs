@@ -40,8 +40,7 @@ public sealed class MapChunkTests
         var payload = MapChunkCodec.Encode(
             new ChunkCoord(2, -1),
             17,
-            ground,
-            fringe,
+            Tiles(ground, fringe),
             collision,
             attributes.ToImmutable()
         );
@@ -51,11 +50,11 @@ public sealed class MapChunkTests
         Assert.Equal(new ChunkCoord(2, -1), decoded.Coord);
         Assert.Equal(17, decoded.Revision);
         Assert.Equal(ContentHash.From(payload), decoded.Hash);
-        Assert.Equal(ground.AssetIndex, decoded.Ground.AssetIndex);
-        Assert.Equal(ground.SourceX, decoded.Ground.SourceX);
-        Assert.Equal(ground.SourceY, decoded.Ground.SourceY);
-        Assert.Equal(ground.Flags, decoded.Ground.Flags);
-        Assert.Equal(fringe.Flags, decoded.Fringe.Flags);
+        Assert.Equal(ground.AssetIndex, decoded.Layer(MapLayer.Defaults[0].Id).AssetIndex);
+        Assert.Equal(ground.SourceX, decoded.Layer(MapLayer.Defaults[0].Id).SourceX);
+        Assert.Equal(ground.SourceY, decoded.Layer(MapLayer.Defaults[0].Id).SourceY);
+        Assert.Equal(ground.Flags, decoded.Layer(MapLayer.Defaults[0].Id).Flags);
+        Assert.Equal(fringe.Flags, decoded.Layer(MapLayer.Defaults[1].Id).Flags);
         Assert.True(decoded.Collision.IsBlocked(3, 4));
         Assert.True(decoded.Collision.IsBlocked(31, 31));
         Assert.Equal(2, decoded.Collision.Count);
@@ -78,16 +77,18 @@ public sealed class MapChunkTests
         var payload = MapChunkCodec.Encode(
             new ChunkCoord(0, 0),
             1,
-            ground,
-            TileLayer.Empty,
+            Tiles(ground),
             CollisionMask.Empty,
             attributes: null
         );
 
         var decoded = MapChunkCodec.Decode(payload);
 
-        Assert.Equal(TileFlags.FlipX | TileFlags.FlipY, decoded.Ground.Flags[0]);
-        Assert.Equal(TileFlags.Animated | TileFlags.Rotate90 | TileFlags.Autotile, decoded.Ground.Flags[1]);
+        Assert.Equal(TileFlags.FlipX | TileFlags.FlipY, decoded.Layer(MapLayer.Defaults[0].Id).Flags[0]);
+        Assert.Equal(
+            TileFlags.Animated | TileFlags.Rotate90 | TileFlags.Autotile,
+            decoded.Layer(MapLayer.Defaults[0].Id).Flags[1]
+        );
     }
 
     /// <summary>Encoding the same parts twice produces identical bytes.</summary>
@@ -99,22 +100,8 @@ public sealed class MapChunkTests
         var attributes = ImmutableDictionary.CreateBuilder<int, TileAttribute>();
         attributes[5] = new TileAttribute { Blocked = true };
 
-        var first = MapChunkCodec.Encode(
-            new ChunkCoord(0, 0),
-            1,
-            ground,
-            TileLayer.Empty,
-            collision,
-            attributes.ToImmutable()
-        );
-        var second = MapChunkCodec.Encode(
-            new ChunkCoord(0, 0),
-            1,
-            ground,
-            TileLayer.Empty,
-            collision,
-            attributes.ToImmutable()
-        );
+        var first = MapChunkCodec.Encode(new ChunkCoord(0, 0), 1, Tiles(ground), collision, attributes.ToImmutable());
+        var second = MapChunkCodec.Encode(new ChunkCoord(0, 0), 1, Tiles(ground), collision, attributes.ToImmutable());
 
         Assert.Equal(first, second);
     }
@@ -126,8 +113,7 @@ public sealed class MapChunkTests
         var payload = MapChunkCodec.Encode(
             new ChunkCoord(0, 0),
             1,
-            Layer(assetIndex: static _ => 0),
-            TileLayer.Empty,
+            Tiles(Layer(assetIndex: static _ => 0)),
             CollisionMask.Empty,
             null
         );
@@ -145,8 +131,7 @@ public sealed class MapChunkTests
         var payload = MapChunkCodec.Encode(
             new ChunkCoord(0, 0),
             1,
-            TileLayer.Empty,
-            TileLayer.Empty,
+            ImmutableSortedDictionary<MapLayerId, TileLayer>.Empty,
             CollisionMask.Empty,
             null
         );
@@ -163,8 +148,7 @@ public sealed class MapChunkTests
         var payload = MapChunkCodec.Encode(
             new ChunkCoord(0, 0),
             1,
-            TileLayer.Empty,
-            TileLayer.Empty,
+            ImmutableSortedDictionary<MapLayerId, TileLayer>.Empty,
             CollisionMask.Empty,
             null
         );
@@ -173,6 +157,25 @@ public sealed class MapChunkTests
 
         Assert.False(MapChunkCodec.TryDecode(padded, out _, out var error));
         Assert.Contains("trailing", error, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Every painted layer comes back under its own id, and blank ones are not stored.</summary>
+    [Fact]
+    public void MapChunkCodec_round_trips_many_layers()
+    {
+        var tiles = ImmutableSortedDictionary<MapLayerId, TileLayer>
+            .Empty.Add(new MapLayerId(9), Layer(assetIndex: static _ => 2))
+            .Add(new MapLayerId(1), Layer(assetIndex: static _ => 1))
+            .Add(new MapLayerId(4), TileLayer.Empty)
+            .Add(new MapLayerId(200), Layer(assetIndex: static _ => 3));
+
+        var decoded = MapChunkCodec.Decode(
+            MapChunkCodec.Encode(new ChunkCoord(0, 0), 1, tiles, CollisionMask.Empty, null)
+        );
+
+        Assert.Equal([1, 9, 200], decoded.Tiles.Keys.Select(static id => (int)id.Value));
+        Assert.Equal((ushort)2, decoded.Layer(new MapLayerId(9))[0].AssetIndex);
+        Assert.Same(TileLayer.Empty, decoded.Layer(new MapLayerId(4)));
     }
 
     /// <summary>Attributes out of ascending local-index order are rejected.</summary>
@@ -185,15 +188,14 @@ public sealed class MapChunkTests
         var payload = MapChunkCodec.Encode(
             new ChunkCoord(0, 0),
             1,
-            TileLayer.Empty,
-            TileLayer.Empty,
+            ImmutableSortedDictionary<MapLayerId, TileLayer>.Empty,
             CollisionMask.Empty,
             attributes.ToImmutable()
         );
 
         // Each attribute record is index (2 bytes) + flags (1 byte). Swap the two records.
-        const int First = 24;
-        const int Second = 27;
+        const int First = 25;
+        const int Second = 28;
         (payload[First], payload[Second]) = (payload[Second], payload[First]);
         (payload[First + 1], payload[Second + 1]) = (payload[Second + 1], payload[First + 1]);
         (payload[First + 2], payload[Second + 2]) = (payload[Second + 2], payload[First + 2]);
@@ -218,14 +220,13 @@ public sealed class MapChunkTests
         var payload = MapChunkCodec.Encode(
             new ChunkCoord(0, 0),
             1,
-            TileLayer.Empty,
-            TileLayer.Empty,
+            ImmutableSortedDictionary<MapLayerId, TileLayer>.Empty,
             CollisionMask.Empty,
             attributes.ToImmutable()
         );
 
-        // header 20 + count 4 + index 2 + flags 1 + guid 16 + x 4 + y 4 = the facing byte.
-        payload[51] = 99;
+        // header 20 + layer count 1 + count 4 + index 2 + flags 1 + guid 16 + x 4 + y 4 = the facing byte.
+        payload[52] = 99;
 
         Assert.False(MapChunkCodec.TryDecode(payload, out _, out var error));
         Assert.Contains("facing", error, StringComparison.OrdinalIgnoreCase);
@@ -243,16 +244,14 @@ public sealed class MapChunkTests
         var emptyPayload = MapChunkCodec.Encode(
             new ChunkCoord(0, 0),
             1,
-            TileLayer.Empty,
-            TileLayer.Empty,
+            ImmutableSortedDictionary<MapLayerId, TileLayer>.Empty,
             CollisionMask.Empty,
             empty.ToImmutable()
         );
         var absentPayload = MapChunkCodec.Encode(
             new ChunkCoord(0, 0),
             1,
-            TileLayer.Empty,
-            TileLayer.Empty,
+            ImmutableSortedDictionary<MapLayerId, TileLayer>.Empty,
             CollisionMask.Empty,
             absent.ToImmutable()
         );
@@ -287,7 +286,7 @@ public sealed class MapChunkTests
         using var workspace = CompilerTestWorkspace.Create(static files =>
             files.Authoring[CompilerTestWorkspace.FirstMapPath] = files
                 .Authoring[CompilerTestWorkspace.FirstMapPath]
-                .Replace("\"assetIndex\": [0,", "\"assetIndex\": [5,", StringComparison.Ordinal)
+                .Replace("\"assetIndex\": [1,", "\"assetIndex\": [5,", StringComparison.Ordinal)
         );
 
         var result = workspace.Compile();
@@ -339,4 +338,9 @@ public sealed class MapChunkTests
             ImmutableArray.Create(tileFlags)
         );
     }
+
+    private static ImmutableSortedDictionary<MapLayerId, TileLayer> Tiles(TileLayer ground, TileLayer? fringe = null) =>
+        ImmutableSortedDictionary<MapLayerId, TileLayer>
+            .Empty.Add(MapLayer.Defaults[0].Id, ground)
+            .Add(MapLayer.Defaults[1].Id, fringe ?? TileLayer.Empty);
 }

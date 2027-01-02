@@ -2,20 +2,83 @@
   x:Class="CryBits.Editor.Panels.Maps.MapLayersView"
   xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:behaviors="using:CryBits.Editor.Ui.Behaviors"
   xmlns:maps="using:CryBits.Editor.Panels.Maps"
   xmlns:nox="using:Nox.Avalonia"
   x:DataType="maps:MapEditorViewModel"
 >
+  <UserControl.Resources>
+    <StreamGeometry x:Key="PencilIcon">
+      M 11,2 L 14,5 L 5.5,13.5 L 2,14 L 2.5,10.5 Z M 9.5,3.5 L 12.5,6.5
+    </StreamGeometry>
+  </UserControl.Resources>
   <nox:Pane Header="Layers">
+    <nox:Pane.Actions>
+      <Button
+        Classes="icon"
+        AutomationProperties.Name="Add layer"
+        ToolTip.Tip="Add a layer above the selected one"
+        Command="{Binding Layers.AddCommand}"
+      >
+        <nox:Icon Size="12" Data="{DynamicResource NoxIconAdd}" />
+      </Button>
+      <Button
+        Classes="icon"
+        AutomationProperties.Name="Move layer up"
+        ToolTip.Tip="Move the layer up. Switch its kind to move it past the characters."
+        Command="{Binding Layers.MoveUpCommand}"
+      >
+        <nox:Icon Size="12" Data="{DynamicResource NoxIconUp}" />
+      </Button>
+      <Button
+        Classes="icon"
+        AutomationProperties.Name="Move layer down"
+        ToolTip.Tip="Move the layer down. Switch its kind to move it past the characters."
+        Command="{Binding Layers.MoveDownCommand}"
+      >
+        <nox:Icon Size="12" Data="{DynamicResource NoxIconDown}" />
+      </Button>
+      <Button
+        Classes="icon"
+        AutomationProperties.Name="Delete layer"
+        ToolTip.Tip="Delete the layer and what is painted on it"
+        Command="{Binding Layers.DeleteCommand}"
+      >
+        <nox:Icon Size="12" Data="{DynamicResource NoxIconRemove}" />
+      </Button>
+    </nox:Pane.Actions>
     <ListBox
+      x:Name="List"
       Classes="flush"
+      MaxHeight="216"
       AutomationProperties.Name="Tile layers"
       ItemsSource="{Binding Layers.Rows}"
       SelectedItem="{Binding Layers.Selected, Mode=TwoWay}"
     >
-      <ListBox.ItemTemplate>
+      <ListBox.Styles>
+        <Style Selector="ListBox.flush > ListBoxItem" x:DataType="maps:IMapLayerItem">
+          <Setter Property="IsEnabled" Value="{Binding IsLayer}" />
+        </Style>
+        <!-- A kind that cannot change still shows which one the layer is. -->
+        <Style Selector="ListBox.segmented:disabled > ListBoxItem:selected /template/ ContentPresenter">
+          <Setter Property="Background" Value="{DynamicResource NoxSurface3Brush}" />
+        </Style>
+      </ListBox.Styles>
+      <ListBox.DataTemplates>
+        <DataTemplate x:DataType="maps:MapCharacterDivider">
+          <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="8">
+            <Separator VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Classes="caption" Text="Characters" />
+            <Separator Grid.Column="2" VerticalAlignment="Center" />
+          </Grid>
+        </DataTemplate>
         <DataTemplate x:DataType="maps:MapLayerRow">
-          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+          <Grid
+            ColumnDefinitions="Auto,*,Auto"
+            RowDefinitions="Auto,Auto"
+            ColumnSpacing="8"
+            RowSpacing="4"
+          >
             <ToggleButton
               Classes="dockToggle"
               Padding="2"
@@ -36,16 +99,63 @@
                 />
               </Panel>
             </ToggleButton>
-            <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Name}" />
             <TextBlock
-              Grid.Column="2"
-              Classes="caption"
+              Grid.Column="1"
               VerticalAlignment="Center"
-              Text="{Binding Hint}"
+              Text="{Binding Name}"
+              TextTrimming="CharacterEllipsis"
+              IsVisible="{Binding !IsEditing}"
             />
+            <TextBox
+              Grid.Column="1"
+              AutomationProperties.Name="Layer name"
+              Text="{Binding DraftName, Mode=TwoWay}"
+              MaxLength="40"
+              IsVisible="{Binding IsEditing}"
+              behaviors:FocusAtEndWhen.Changed="{Binding EditCount}"
+            />
+            <Button
+              Grid.Column="2"
+              Classes="icon"
+              AutomationProperties.Name="{Binding EditButtonName}"
+              ToolTip.Tip="Edit name and kind (F2)"
+              Command="{Binding EditCommand}"
+              IsVisible="{Binding !IsEditing}"
+            >
+              <nox:Icon Size="12" Data="{StaticResource PencilIcon}" />
+            </Button>
+            <Button
+              Grid.Column="2"
+              Classes="icon"
+              AutomationProperties.Name="Save layer"
+              ToolTip.Tip="Save (Enter). Esc cancels."
+              Command="{Binding SaveCommand}"
+              IsVisible="{Binding IsEditing}"
+            >
+              <nox:Icon Size="12" Data="{DynamicResource NoxIconCheck}" />
+            </Button>
+            <ListBox
+              Grid.Row="1"
+              Grid.Column="1"
+              Classes="segmented"
+              HorizontalAlignment="Left"
+              AutoScrollToSelectedItem="False"
+              AutomationProperties.Name="Layer kind"
+              ToolTip.Tip="Ground is drawn below characters, fringe above them"
+              ItemsSource="{Binding KindOptions}"
+              SelectedIndex="{Binding DraftKindIndex, Mode=TwoWay}"
+              IsEnabled="{Binding CanSwitchKind}"
+              IsVisible="{Binding IsEditing}"
+            >
+              <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel />
+                </ItemsPanelTemplate>
+              </ListBox.ItemsPanel>
+            </ListBox>
           </Grid>
         </DataTemplate>
-      </ListBox.ItemTemplate>
+      </ListBox.DataTemplates>
     </ListBox>
   </nox:Pane>
 </UserControl>

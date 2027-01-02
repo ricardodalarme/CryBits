@@ -10,9 +10,10 @@ namespace CryBits.Content.Maps.Tiles;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A chunk carries its coordinate, content metadata, the ground and fringe layers, a collision mask,
-/// and the sparse table of authored tile attributes. Coordinates are the only spatial key: the chunk
-/// does not duplicate X and Y, and its layers store tiles by chunk-local index.
+/// A chunk carries its coordinate, content metadata, the painted tile layers, a collision mask, and the
+/// sparse table of authored tile attributes. Only layers with a painted tile are stored, keyed by the id of
+/// the map's layer; their draw order and kind belong to <see cref="MapDefinition.Layers"/>. Coordinates are
+/// the only spatial key: the chunk does not duplicate X and Y, and its layers store tiles by chunk-local index.
 /// </para>
 /// <para>
 /// Empty chunks are absent from both the map's chunk manifest and its payload lookup instead of being
@@ -38,16 +39,13 @@ public sealed class MapChunk
     /// <param name="coord">The coordinate of the chunk.</param>
     /// <param name="revision">The content revision of the chunk.</param>
     /// <param name="hash">The content hash of the chunk.</param>
-    /// <param name="ground">The ground layer.</param>
-    /// <param name="fringe">The fringe layer.</param>
+    /// <param name="tiles">The tile layers by layer id, or <see langword="null"/> for none. Blank layers are dropped.</param>
     /// <param name="collision">The collision mask.</param>
     /// <param name="attributes">
     /// The sparse tile attributes keyed by local tile index, or <see langword="null"/> for none. Every
     /// key must be in the range 0 through 1023.
     /// </param>
-    /// <exception cref="ArgumentNullException">
-    /// A layer or the collision mask is <see langword="null"/>.
-    /// </exception>
+    /// <exception cref="ArgumentNullException">The collision mask is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
     /// <paramref name="attributes"/> contains a key outside the chunk or a <see langword="null"/>
     /// value.
@@ -56,21 +54,17 @@ public sealed class MapChunk
         ChunkCoord coord,
         int revision,
         ContentHash hash,
-        TileLayer ground,
-        TileLayer fringe,
+        ImmutableSortedDictionary<MapLayerId, TileLayer>? tiles,
         CollisionMask collision,
         ImmutableDictionary<int, TileAttribute>? attributes = null
     )
     {
-        ArgumentNullException.ThrowIfNull(ground);
-        ArgumentNullException.ThrowIfNull(fringe);
         ArgumentNullException.ThrowIfNull(collision);
 
         Coord = coord;
         Revision = revision;
         Hash = hash;
-        Ground = ground;
-        Fringe = fringe;
+        Tiles = Painted(tiles);
         Collision = collision;
         Attributes = BuildAttributes(attributes, out _attributeKeys, out _sortedAttributes);
     }
@@ -84,11 +78,12 @@ public sealed class MapChunk
     /// <summary>The content hash of the chunk.</summary>
     public ContentHash Hash { get; }
 
-    /// <summary>The ground tile layer.</summary>
-    public TileLayer Ground { get; }
+    /// <summary>The painted tile layers by layer id, in ascending id order.</summary>
+    public ImmutableSortedDictionary<MapLayerId, TileLayer> Tiles { get; }
 
-    /// <summary>The fringe tile layer drawn above the ground layer.</summary>
-    public TileLayer Fringe { get; }
+    /// <summary>The tiles of one layer, <see cref="TileLayer.Empty"/> when nothing is painted on it.</summary>
+    /// <param name="layer">The layer identity.</param>
+    public TileLayer Layer(MapLayerId layer) => Tiles.TryGetValue(layer, out var tiles) ? tiles : TileLayer.Empty;
 
     /// <summary>The collision mask of the chunk.</summary>
     public CollisionMask Collision { get; }
@@ -106,14 +101,14 @@ public sealed class MapChunk
     public ImmutableArray<KeyValuePair<int, TileAttribute>> SortedAttributes => _sortedAttributes;
 
     /// <summary>
-    /// Returns <see langword="true"/> when the chunk carries no authored data: empty ground and fringe
-    /// layers, a fully walkable collision mask, and no attributes.
+    /// Returns <see langword="true"/> when the chunk carries no authored data: no painted
+    /// layer, a fully walkable collision mask, and no attributes.
     /// </summary>
     /// <remarks>
     /// An empty chunk is not published. The bundle compiler omits the payload and its manifest entry
     /// rather than storing a dense zero chunk.
     /// </remarks>
-    public bool IsEmpty => Ground.IsEmpty && Fringe.IsEmpty && Collision.Count == 0 && Attributes.Count == 0;
+    public bool IsEmpty => Tiles.IsEmpty && Collision.Count == 0 && Attributes.Count == 0;
 
     /// <summary>Gets the attribute authored on a chunk-local tile.</summary>
     /// <param name="localIndex">The local tile index in the range 0 through 1023.</param>
@@ -139,6 +134,26 @@ public sealed class MapChunk
     {
         TileGeometry.ValidateLocalIndex(localIndex);
         return Attributes.TryGetValue(localIndex, out attribute);
+    }
+
+    private static ImmutableSortedDictionary<MapLayerId, TileLayer> Painted(
+        ImmutableSortedDictionary<MapLayerId, TileLayer>? tiles
+    )
+    {
+        if (tiles is null)
+        {
+            return ImmutableSortedDictionary<MapLayerId, TileLayer>.Empty;
+        }
+
+        foreach (var (id, layer) in tiles)
+        {
+            if (layer.IsBlank)
+            {
+                tiles = tiles.Remove(id);
+            }
+        }
+
+        return tiles;
     }
 
     /// <summary>Copies, validates, and canonically orders the sparse attribute table.</summary>

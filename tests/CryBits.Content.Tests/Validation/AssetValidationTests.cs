@@ -108,7 +108,7 @@ public sealed class AssetValidationTests
     public void Animated_tile_with_a_frameless_asset_is_reported()
     {
         var definition = ValidationTestData.CreateFirstDefinition();
-        var layer = ValidationTestData.CreateLayer(0, TileFlags.Animated);
+        var layer = ValidationTestData.CreateLayer(1, TileFlags.Animated);
         var chunks = new[]
         {
             ValidationTestData.CreateChunkForDefinition(definition, new ChunkCoord(0, 0), ground: layer),
@@ -130,10 +130,10 @@ public sealed class AssetValidationTests
     {
         var definition = ValidationTestData.CreateFirstDefinition() with
         {
-            AssetPalette = [ValidationTestData.SpriteAssetId],
+            AssetPalette = [Core.Ids.AssetId.Empty, ValidationTestData.SpriteAssetId],
         };
 
-        var layer = ValidationTestData.CreateLayer(0, TileFlags.Animated);
+        var layer = ValidationTestData.CreateLayer(1, TileFlags.Animated);
         var chunks = new[]
         {
             ValidationTestData.CreateChunkForDefinition(definition, new ChunkCoord(0, 0), ground: layer),

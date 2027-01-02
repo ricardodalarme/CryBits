@@ -574,6 +574,71 @@ public sealed class ContentToolsTests
     }
 
     [Fact]
+    public async Task Map_layers_are_added_changed_and_removed()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var game = StarterCopy.Create();
+        try
+        {
+            await using var client = await ConnectAsync(ct);
+            await CallAsync(client, "open_project", new() { ["path"] = game }, ct);
+            var mapId = FirstLineId(
+                await CallAsync(client, "create_map", new() { ["project"] = game, ["name"] = "Garden" }, ct),
+                "created map/"
+            );
+            async Task<string> Layers() =>
+                (await CallAsync(client, "show_map", new() { ["project"] = game, ["map"] = mapId }, ct))
+                    .Split('\n')
+                    .Single(static line => line.StartsWith("layers", StringComparison.Ordinal))
+                    .TrimEnd();
+
+            await CallAsync(
+                client,
+                "add_map_layer",
+                new()
+                {
+                    ["project"] = game,
+                    ["map"] = mapId,
+                    ["name"] = "Roof",
+                    ["kind"] = "fringe",
+                },
+                ct
+            );
+            await CallAsync(
+                client,
+                "change_map_layer",
+                new()
+                {
+                    ["project"] = game,
+                    ["map"] = mapId,
+                    ["layer"] = "Roof",
+                    ["name"] = "Shade",
+                    ["move"] = "down",
+                },
+                ct
+            );
+            Assert.Equal("layers, bottom to top: Ground (ground), Shade (fringe), Fringe (fringe)", await Layers());
+
+            await CallAsync(
+                client,
+                "remove_map_layer",
+                new()
+                {
+                    ["project"] = game,
+                    ["map"] = mapId,
+                    ["layer"] = "Shade",
+                },
+                ct
+            );
+            Assert.Equal("layers, bottom to top: Ground (ground), Fringe (fringe)", await Layers());
+        }
+        finally
+        {
+            TestFolders.Delete(game);
+        }
+    }
+
+    [Fact]
     public async Task Map_painting_autotiles_and_show_map_work()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -612,7 +677,7 @@ public sealed class ContentToolsTests
                     ["width"] = 14,
                     ["height"] = 10,
                     ["tileset"] = NatureTileset,
-                    ["layer"] = "ground",
+                    ["layer"] = "Ground",
                     ["tile"] = 0,
                 },
                 ct
@@ -631,7 +696,7 @@ public sealed class ContentToolsTests
                     ["width"] = 2,
                     ["height"] = 2,
                     ["tileset"] = WaterTileset,
-                    ["layer"] = "ground",
+                    ["layer"] = "Ground",
                     ["autotile"] = "water",
                 },
                 ct
@@ -652,8 +717,14 @@ public sealed class ContentToolsTests
             Assert.NotEmpty(map["chunks"]!.AsArray());
 
             var chunk = map["chunks"]!.AsArray()[0]!.AsObject();
-            var sourceX = chunk["ground"]!["sourceX"]!.AsArray().Select(static node => node!.GetValue<int>()).ToArray();
-            var sourceY = chunk["ground"]!["sourceY"]!.AsArray().Select(static node => node!.GetValue<int>()).ToArray();
+            var sourceX = chunk["tiles"]!["1"]!["sourceX"]!
+                .AsArray()
+                .Select(static node => node!.GetValue<int>())
+                .ToArray();
+            var sourceY = chunk["tiles"]!["1"]!["sourceY"]!
+                .AsArray()
+                .Select(static node => node!.GetValue<int>())
+                .ToArray();
             var autotilePairs = new[] { (2, 2), (3, 2), (2, 3), (3, 3) }
                 .Select(pair => (X: sourceX[pair.Item2 * 32 + pair.Item1], Y: sourceY[pair.Item2 * 32 + pair.Item1]))
                 .ToArray();
@@ -756,7 +827,7 @@ public sealed class ContentToolsTests
                     ["width"] = 3,
                     ["height"] = 3,
                     ["tileset"] = NatureTileset,
-                    ["layer"] = "ground",
+                    ["layer"] = "Ground",
                     ["tile"] = 0,
                 },
                 ct
@@ -826,7 +897,7 @@ public sealed class ContentToolsTests
                     ["width"] = 1,
                     ["height"] = 1,
                     ["tileset"] = NatureTileset,
-                    ["layer"] = "ground",
+                    ["layer"] = "Ground",
                     ["tile"] = 0,
                 },
                 ct
@@ -841,10 +912,10 @@ public sealed class ContentToolsTests
             Assert.Equal(Guid.Empty.ToString("D"), palette[0]!.GetValue<string>());
             Assert.NotEqual(Guid.Empty.ToString("D"), palette[1]!.GetValue<string>());
             var chunk = Assert.Single(map["chunks"]!.AsArray())!.AsObject();
-            var assetIndex = chunk["ground"]!["assetIndex"]!.AsArray();
+            var assetIndex = chunk["tiles"]!["1"]!["assetIndex"]!.AsArray();
             Assert.Equal(1, assetIndex[0]!.GetValue<int>());
             Assert.Equal(0, assetIndex[1]!.GetValue<int>());
-            Assert.Equal(0, chunk["ground"]!["sourceX"]!.AsArray()[1]!.GetValue<int>());
+            Assert.Equal(0, chunk["tiles"]!["1"]!["sourceX"]!.AsArray()[1]!.GetValue<int>());
         }
         finally
         {

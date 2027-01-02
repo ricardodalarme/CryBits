@@ -68,7 +68,7 @@ public sealed class MapContentTests
     {
         var entry = new ChunkEntry(new ChunkCoord(-1, -1), ContentHash.FromUtf8("manifest chunk"));
         var definition = MapTestData.CreateDefinition() with { Chunks = new ChunkIndex([entry]) };
-        var chunk = new MapChunk(entry.Coord, 1, entry.Hash, TileLayer.Empty, TileLayer.Empty, CollisionMask.Empty);
+        var chunk = new MapChunk(entry.Coord, 1, entry.Hash, null, CollisionMask.Empty);
         var content = new MapContent(
             definition,
             ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(entry.Coord, chunk)

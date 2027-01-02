@@ -45,6 +45,7 @@ public sealed class MapCopyRoutingTests
         {
             Id = new MapId(Guid.NewGuid()),
             Zone = Shared,
+            Layers = MapLayer.Defaults,
             Name = new LocalizationKey("map.test"),
             Bounds = new TileRect(0, 0, 8, 8),
             Environment = new MapEnvironment(),

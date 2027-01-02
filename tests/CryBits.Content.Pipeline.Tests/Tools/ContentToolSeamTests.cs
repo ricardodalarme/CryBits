@@ -7,6 +7,7 @@ using CryBits.Content.Definitions.Items;
 using CryBits.Content.Definitions.Shops;
 using CryBits.Content.Definitions.Stats;
 using CryBits.Content.Pipeline.Folders;
+using CryBits.Content.Pipeline.Tests.Compiler;
 using CryBits.Content.Pipeline.Tools;
 using CryBits.Content.Reading;
 using CryBits.Core.Ids;
@@ -239,7 +240,7 @@ public sealed class ContentToolSeamTests : IDisposable
     public void Imported_asset_identities_are_derived_from_path_and_content()
     {
         var source = Path.Combine(_root, "blank.png");
-        File.WriteAllBytes(source, BlankTileAsset.Png());
+        File.WriteAllBytes(source, WorkspaceFiles.Texture(16, 16, 10, 20, 30));
         var first = ProjectFolder.Create(Path.Combine(_root, "first"));
         var second = ProjectFolder.Create(Path.Combine(_root, "second"));
         var beforeFirst = first.Snapshot.Assets.Items.Select(static asset => asset.Id).ToHashSet();
@@ -275,7 +276,7 @@ public sealed class ContentToolSeamTests : IDisposable
         Assert.DoesNotContain("\"minimap\"", project.ReadMapJson(map.Id), StringComparison.Ordinal);
 
         var png = Path.Combine(_root, "minimap-pic.png");
-        File.WriteAllBytes(png, BlankTileAsset.Png());
+        File.WriteAllBytes(png, WorkspaceFiles.Texture(16, 16, 10, 20, 30));
         var beforeAssets = project.Snapshot.Assets.Items.Select(static a => a.Id).ToHashSet();
         ProjectFolder.Open(game).Import(png, AssetUse.Icon);
         project = ContentProject.Open(game);

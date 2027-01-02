@@ -131,7 +131,7 @@ public sealed class ReferenceValidationTests
     {
         var definition = ValidationTestData.CreateFirstDefinition() with
         {
-            AssetPalette = [ValidationTestData.UnknownAssetId],
+            AssetPalette = [Core.Ids.AssetId.Empty, ValidationTestData.UnknownAssetId],
         };
 
         var report = ContentValidator.Validate(ValidationTestData.CreateSnapshotWithFirstMap(definition));
@@ -142,6 +142,52 @@ public sealed class ReferenceValidationTests
             DiagnosticSeverity.Error,
             FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}")
         );
+    }
+
+    /// <summary>Tiles on a layer the map does not list are reported.</summary>
+    [Fact]
+    public void Tiles_on_an_unknown_layer_are_reported()
+    {
+        var definition = ValidationTestData.CreateFirstDefinition();
+        var chunk = ValidationTestData.CreateChunkForDefinition(
+            definition,
+            new ChunkCoord(0, 0),
+            ground: ValidationTestData.CreateLayer(1)
+        );
+        var renumbered = definition with
+        {
+            Layers = [definition.Layers[0] with { Id = new MapLayerId(7) }, definition.Layers[1]],
+        };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshotWithFirstMap(renumbered, [chunk]));
+
+        ValidationAssertions.AssertContains(report, ValidationCodes.InvalidMapLayers, DiagnosticSeverity.Error);
+    }
+
+    /// <summary>A layer list without a fringe layer is reported.</summary>
+    [Fact]
+    public void A_map_without_a_fringe_layer_is_reported()
+    {
+        var definition = ValidationTestData.CreateFirstDefinition();
+        definition = definition with { Layers = [definition.Layers[0]] };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshotWithFirstMap(definition));
+
+        ValidationAssertions.AssertContains(report, ValidationCodes.InvalidMapLayers, DiagnosticSeverity.Error);
+    }
+
+    /// <summary>Slot 0 is the see-through cell of every layer.</summary>
+    [Fact]
+    public void A_picture_in_palette_slot_zero_is_reported()
+    {
+        var definition = ValidationTestData.CreateFirstDefinition() with
+        {
+            AssetPalette = [ValidationTestData.TilesetTextureAssetId],
+        };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshotWithFirstMap(definition));
+
+        ValidationAssertions.AssertContains(report, ValidationCodes.InvalidPaletteSlotZero, DiagnosticSeverity.Error);
     }
 
     /// <summary>An empty palette slot means "nothing here" and is not a missing asset.</summary>
@@ -184,7 +230,7 @@ public sealed class ReferenceValidationTests
     public void Empty_palette_with_a_populated_layer_is_reported()
     {
         var definition = ValidationTestData.CreateFirstDefinition() with { AssetPalette = [] };
-        var layer = ValidationTestData.CreateLayer(0);
+        var layer = ValidationTestData.CreateLayer(1);
         var chunks = new[]
         {
             ValidationTestData.CreateChunkForDefinition(definition, new ChunkCoord(0, 0), ground: layer),
@@ -201,10 +247,15 @@ public sealed class ReferenceValidationTests
     {
         var definition = ValidationTestData.CreateFirstDefinition() with
         {
-            AssetPalette = [ValidationTestData.TilesetTextureAssetId, ValidationTestData.IconAssetId],
+            AssetPalette =
+            [
+                Core.Ids.AssetId.Empty,
+                ValidationTestData.TilesetTextureAssetId,
+                ValidationTestData.IconAssetId,
+            ],
         };
 
-        var layer = ValidationTestData.CreateLayer(1);
+        var layer = ValidationTestData.CreateLayer(2);
         var chunks = new[]
         {
             ValidationTestData.CreateChunkForDefinition(definition, new ChunkCoord(0, 0), ground: layer),

@@ -41,15 +41,15 @@ public sealed record MapCanvasFrame(
 /// <remarks>
 /// <para>
 /// The builder reuses <see cref="MapSceneBuilder"/> for the per-chunk draw lists, so a chunk is built
-/// once per <c>(map, revision, chunk coordinate, chunk hash)</c>. A same-revision edit changes the
+/// once per <c>(map, revision, chunk coordinate, chunk hash, layer list)</c>. A same-revision edit changes the
 /// chunk hash and therefore misses the cache; a revision change drops every entry. This builder only
 /// adds the editor-specific part: a camera-first pass that walks the manifest and queries the chunks
 /// that intersect the visible world.
 /// </para>
 /// <para>
 /// Invisible chunks are skipped before the cache is asked for them, so panning a large map never
-/// builds the off-screen part of it. The ground lists are emitted first, then the fringe lists, which
-/// matches <see cref="SceneBuilder"/> and keeps the editor and the game on the same layer order.
+/// builds the off-screen part of it. Layers are emitted from the bottom one up, which matches
+/// <see cref="SceneBuilder"/> and keeps the editor and the game on the same layer order.
 /// </para>
 /// </remarks>
 public sealed class MapCanvasSceneBuilder
@@ -77,15 +77,13 @@ public sealed class MapCanvasSceneBuilder
     /// <exception cref="ArgumentNullException"><paramref name="map"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">The camera has a non-positive zoom or viewport.</exception>
     /// <param name="overlay">Markers and characters drawn over the tiles.</param>
-    /// <param name="showGround">Whether the ground layer is drawn.</param>
-    /// <param name="showFringe">Whether the fringe layer is drawn.</param>
+    /// <param name="shown">Which layers are drawn; all of them when omitted.</param>
     public MapCanvasFrame Build(
         MapContent map,
         ContentRevision revision,
         CameraView camera,
         IEnumerable<DrawCommand>? overlay = null,
-        bool showGround = true,
-        bool showFringe = true
+        Func<MapLayerId, bool>? shown = null
     )
     {
         ValidateCamera(camera);
@@ -105,21 +103,24 @@ public sealed class MapCanvasSceneBuilder
         var builder = new DrawListBuilder();
         builder.Add(new SetCamera(camera));
 
-        var layers = new List<MapChunkDrawList>(requested.Count);
+        var chunks = new List<MapChunkDrawList>(requested.Count);
         for (var index = 0; index < requested.Count; index++)
         {
-            // One cache lookup per chunk: the ground and fringe lists come from the same cached entry.
-            layers.Add(Chunks.GetChunk(map, revision, requested[index]));
+            chunks.Add(Chunks.GetChunk(map, revision, requested[index]));
         }
 
-        for (var index = 0; showGround && index < layers.Count; index++)
+        var layer = 0;
+        foreach (var definition in map.Definition.DrawOrder())
         {
-            builder.AddRange(layers[index].Ground);
-        }
+            if (shown?.Invoke(definition.Id) ?? true)
+            {
+                foreach (var chunk in chunks)
+                {
+                    builder.AddRange(chunk.Layers[layer].Tiles);
+                }
+            }
 
-        for (var index = 0; showFringe && index < layers.Count; index++)
-        {
-            builder.AddRange(layers[index].Fringe);
+            layer++;
         }
 
         foreach (var command in overlay ?? [])

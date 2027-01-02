@@ -4,7 +4,6 @@ using CryBits.Content.Definitions.Quests;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Session;
-using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Content.Tests.Validation;
 using CryBits.Core.Ids;
@@ -38,7 +37,7 @@ public sealed class WorkspaceMaterializationTests
             new SetTileEdit(
                 WorkspaceTestData.FirstMapId,
                 WorkspaceTestData.ChunkCoord,
-                MapTileLayer.Ground,
+                MapLayer.Defaults[0].Id,
                 LocalIndex: 0,
                 WorkspaceTestData.Tile()
             )
@@ -125,7 +124,13 @@ public sealed class WorkspaceMaterializationTests
         var mapId = ValidationTestData.FirstMapId;
 
         workspace.Apply(
-            new SetTileEdit(mapId, new ChunkCoord(0, 0), MapTileLayer.Ground, LocalIndex: 0, WorkspaceTestData.Tile())
+            new SetTileEdit(
+                mapId,
+                new ChunkCoord(0, 0),
+                MapLayer.Defaults[0].Id,
+                LocalIndex: 0,
+                WorkspaceTestData.Tile()
+            )
         );
 
         var draft = workspace.BuildDraftSnapshot();
@@ -150,7 +155,7 @@ public sealed class WorkspaceMaterializationTests
             new SetTileEdit(
                 WorkspaceTestData.FirstMapId,
                 new ChunkCoord(1, 0),
-                MapTileLayer.Ground,
+                MapLayer.Defaults[0].Id,
                 LocalIndex: 0,
                 WorkspaceTestData.Tile()
             )
@@ -159,7 +164,7 @@ public sealed class WorkspaceMaterializationTests
             new SetTileEdit(
                 WorkspaceTestData.FirstMapId,
                 new ChunkCoord(0, 0),
-                MapTileLayer.Ground,
+                MapLayer.Defaults[0].Id,
                 LocalIndex: 0,
                 WorkspaceTestData.Tile()
             )
@@ -190,7 +195,7 @@ public sealed class WorkspaceMaterializationTests
         var spawn = new SpawnPoint(2, new TilePosition(20, 20), Direction.Down, SpawnKind.Player);
 
         first.Apply(
-            new SetTileEdit(mapId, WorkspaceTestData.ChunkCoord, MapTileLayer.Ground, 0, WorkspaceTestData.Tile())
+            new SetTileEdit(mapId, WorkspaceTestData.ChunkCoord, MapLayer.Defaults[0].Id, 0, WorkspaceTestData.Tile())
         );
         first.Apply(new AddSpawnEdit(mapId, spawn));
         first.Apply(new SetLocalizationEdit("en", key, "Workspace"));
@@ -198,7 +203,7 @@ public sealed class WorkspaceMaterializationTests
         second.Apply(new SetLocalizationEdit("en", key, "Workspace"));
         second.Apply(new AddSpawnEdit(mapId, spawn));
         second.Apply(
-            new SetTileEdit(mapId, WorkspaceTestData.ChunkCoord, MapTileLayer.Ground, 0, WorkspaceTestData.Tile())
+            new SetTileEdit(mapId, WorkspaceTestData.ChunkCoord, MapLayer.Defaults[0].Id, 0, WorkspaceTestData.Tile())
         );
 
         Assert.Equal(first.Diff().Changes.ToArray(), second.Diff().Changes.ToArray());
@@ -228,7 +233,7 @@ public sealed class WorkspaceMaterializationTests
             new SetTileEdit(
                 WorkspaceTestData.FirstMapId,
                 coord,
-                MapTileLayer.Ground,
+                MapLayer.Defaults[0].Id,
                 LocalIndex: 0,
                 WorkspaceTestData.Tile()
             )
@@ -238,7 +243,7 @@ public sealed class WorkspaceMaterializationTests
         );
 
         workspace.Apply(
-            new SetTileEdit(WorkspaceTestData.FirstMapId, coord, MapTileLayer.Ground, LocalIndex: 0, Value: default)
+            new SetTileEdit(WorkspaceTestData.FirstMapId, coord, MapLayer.Defaults[0].Id, LocalIndex: 0, Value: default)
         );
 
         var map = workspace.BuildDraftSnapshot().Maps.Get(WorkspaceTestData.FirstMapId);

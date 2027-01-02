@@ -96,9 +96,30 @@ public sealed class MapScreenTests : IDisposable
             maps.Inspector.SelectTile(new(6, 6));
             AvaloniaTestHost.Pump();
             AvaloniaTestHost.Screenshot(window, "maps");
+            // The layer that is painted on stays marked after switching between maps.
+            var layerList = window
+                .GetVisualDescendants()
+                .OfType<ListBox>()
+                .Single(static box => AutomationProperties.GetName(box) == "Tile layers");
+            foreach (var entry in maps.Explorer.FilteredMaps.Concat(maps.Explorer.FilteredMaps).ToArray())
+            {
+                maps.Draft.SelectMap(entry.Id);
+                AvaloniaTestHost.Pump();
+                Assert.NotNull(layerList.SelectedItem);
+                Assert.Same(maps.Layers.Selected, layerList.SelectedItem);
+            }
+
+            maps.Draft.SelectMap(
+                EditorProjects
+                    .Open(_game)
+                    .Snapshot.Maps.Items.Single(static map => map.Definition.Name.Value == "map.village.name")
+                    .Definition.Id
+            );
+            maps.Inspector.SelectTile(new(6, 6));
+            AvaloniaTestHost.Pump();
             Assert.Contains(maps.Inspector.Rows, static row => row.Label == "Ground" && row.Value != "None");
 
-            var painted = maps.Inspector.Selection!.Ground!.Value;
+            var painted = maps.Inspector.Selection!.ActiveTile!.Value;
             maps.ActiveTool = MapToolKind.Select;
             maps.PickTile(new(6, 6));
             Assert.Equal(MapToolKind.Paint, maps.ActiveTool);
@@ -115,7 +136,7 @@ public sealed class MapScreenTests : IDisposable
 
             maps.Canvas.ShowGrid = false;
             var shown = maps.Canvas.BuildFrame(640, 480)!.CommandCount;
-            maps.Layers.Rows.Single(static row => row.Name == "Ground").IsShown = false;
+            maps.Layers.Rows.OfType<MapLayerRow>().Single(static row => row.Name == "Ground").IsShown = false;
             Assert.True(maps.Canvas.BuildFrame(640, 480)!.CommandCount < shown);
 
             var tilesets = (TilesetEditorViewModel)shell.Modules.Single(static module => module.Id == "tilesets");

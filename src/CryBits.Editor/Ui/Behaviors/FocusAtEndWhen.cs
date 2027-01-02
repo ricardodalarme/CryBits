@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Threading;
 
 namespace CryBits.Editor.Ui.Behaviors;
 
@@ -19,8 +20,15 @@ public static class FocusAtEndWhen
             {
                 if (e.GetNewValue<int>() > 0)
                 {
-                    box.Focus();
-                    box.CaretIndex = box.Text?.Length ?? 0;
+                    // Posted: a box that was just shown again cannot take the keyboard yet.
+                    Dispatcher.UIThread.Post(
+                        () =>
+                        {
+                            box.Focus();
+                            box.CaretIndex = box.Text?.Length ?? 0;
+                        },
+                        DispatcherPriority.Background
+                    );
                 }
             }
         );

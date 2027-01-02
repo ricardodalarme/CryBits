@@ -9,7 +9,6 @@ using CryBits.Content.Maps;
 using CryBits.Content.Maps.Areas;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Maps;
-using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -143,6 +142,7 @@ internal sealed class ContentProjectMaps
             Name = nameKey,
             Bounds = new TileRect(0, 0, width, height),
             Environment = MapEnvironment.Default,
+            Layers = MapLayer.Defaults,
             AssetPalette = palette,
             Revision = 1,
         };
@@ -167,20 +167,12 @@ internal sealed class ContentProjectMaps
         int y,
         int width,
         int height,
-        MapTileLayer layer,
+        string? layerName,
         Guid tilesetId,
         int? tile = null,
         string? autotile = null
     )
     {
-        if (layer is not (MapTileLayer.Ground or MapTileLayer.Fringe))
-        {
-            throw new ContentToolException(
-                "content.layer.invalid",
-                $"'{layer}' is not a map tile layer; use ground or fringe."
-            );
-        }
-
         if (width <= 0 || height <= 0)
         {
             throw new ContentToolException(
@@ -202,6 +194,9 @@ internal sealed class ContentProjectMaps
         var snapshot = _project.Snapshot;
         var map = RequireMap(mapId);
         var definition = map.Definition;
+        var layer = string.IsNullOrWhiteSpace(layerName)
+            ? definition.Layers.First(static candidate => candidate.Kind == MapLayerKind.Ground)
+            : RequireLayer(definition, layerName);
         if (
             (long)x + width > definition.Bounds.Right
             || (long)y + height > definition.Bounds.Bottom
@@ -226,14 +221,6 @@ internal sealed class ContentProjectMaps
         }
 
         var palette = definition.AssetPalette;
-        if (palette.Length > 0 && !IsBlankPaletteSlot(palette[0]))
-        {
-            throw new ContentToolException(
-                "content.map.palette-invalid",
-                "The map asset palette slot 0 must be blank so unpainted cells stay empty."
-            );
-        }
-
         var slot = IndexOfAsset(palette, tileset.Texture);
         if (slot < 0 && palette.Length >= MapDefinition.MaxAssetPaletteLength)
         {
@@ -299,11 +286,8 @@ internal sealed class ContentProjectMaps
             }
         }
 
-        var paint = new MapPaint(slot, tileset.Texture, sourceX, sourceY, flags, rule is null ? null : tileset, rule)
-        {
-            ReserveEmptyPaletteSlot = palette.Length == 0,
-        };
-        var painted = MapEditing.PaintTiles(map, snapshot.Definitions.Tilesets.Items, layer, positions, paint);
+        var paint = new MapPaint(slot, tileset.Texture, sourceX, sourceY, flags, rule is null ? null : tileset, rule);
+        var painted = MapEditing.PaintTiles(map, snapshot.Definitions.Tilesets.Items, layer.Id, positions, paint);
         if (painted.Problem is { } problem)
         {
             throw new ContentToolException(problem.Code, problem.Message);
@@ -311,6 +295,56 @@ internal sealed class ContentProjectMaps
 
         return _project.ApplyEdits([.. painted.Edits]);
     }
+
+    public ContentEditResult AddLayer(MapId mapId, string name, MapLayerKind kind)
+    {
+        var definition = RequireMap(mapId).Definition;
+        var layer = MapLayerEditing.New(definition, kind, name ?? throw new ArgumentNullException(nameof(name)));
+        return SetLayers(MapLayerEditing.Add(definition, layer));
+    }
+
+    public ContentEditResult ChangeLayer(
+        MapId mapId,
+        string layerName,
+        string? newName = null,
+        MapLayerKind? kind = null,
+        bool? moveUp = null
+    )
+    {
+        var definition = RequireMap(mapId).Definition;
+        var layer = RequireLayer(definition, layerName);
+        if (!MapLayerEditing.TryUpdate(definition, layer.Id, newName, kind, moveUp, out var updated, out var problem))
+        {
+            throw new ContentToolException("content.layer.invalid", problem);
+        }
+
+        return updated.Layers.SequenceEqual(definition.Layers)
+            ? new ContentEditResult(false, [], _project.Validate())
+            : SetLayers(updated);
+    }
+
+    public ContentEditResult RemoveLayer(MapId mapId, string layerName)
+    {
+        var map = RequireMap(mapId);
+        var layer = RequireLayer(map.Definition, layerName);
+        return MapLayerEditing.RemovalProblem(map.Definition, layer.Id) is { } problem
+            ? throw new ContentToolException("content.layer.invalid", problem)
+            : _project.ApplyEdits([.. MapLayerEditing.Remove(map, layer.Id)]);
+    }
+
+    private ContentEditResult SetLayers(MapDefinition definition) =>
+        MapLayer.Problem(definition.Layers) is { } problem
+            ? throw new ContentToolException("content.layer.invalid", problem)
+            : _project.ApplyEdits([MapEditing.SetMap(definition)]);
+
+    private static MapLayer RequireLayer(MapDefinition definition, string name) =>
+        definition.Layers.FirstOrDefault(layer =>
+            string.Equals(layer.Name, name.Trim(), StringComparison.OrdinalIgnoreCase)
+        )
+        ?? throw new ContentToolException(
+            "content.layer.not-found",
+            $"The map has no layer named '{name}'. Layers, bottom to top: {string.Join(", ", definition.DrawOrder().Select(static layer => layer.Name))}."
+        );
 
     public ContentEditResult PaintFloor(MapId mapId, int x, int y, int width, int height, bool bridge, bool stairs)
     {
@@ -789,8 +823,6 @@ internal sealed class ContentProjectMaps
         var slug = builder.ToString().Trim('-');
         return slug.Length == 0 ? fallback : slug;
     }
-
-    private static bool IsBlankPaletteSlot(AssetId asset) => asset.IsEmpty || asset == BlankTileAsset.Id;
 
     private static int IndexOfAsset(ImmutableArray<AssetId> palette, AssetId asset)
     {

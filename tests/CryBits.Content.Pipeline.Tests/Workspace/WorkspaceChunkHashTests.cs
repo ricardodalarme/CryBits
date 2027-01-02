@@ -1,7 +1,8 @@
+using System.Collections.Immutable;
 using CryBits.Content.Definitions.Items;
+using CryBits.Content.Maps;
 using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Pipeline.Session;
-using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Content.Tests.Validation;
 using CryBits.Core.Hashing;
@@ -29,7 +30,7 @@ public sealed class WorkspaceChunkHashTests
             new SetTileEdit(
                 WorkspaceTestData.FirstMapId,
                 WorkspaceTestData.ChunkCoord,
-                MapTileLayer.Ground,
+                MapLayer.Defaults[0].Id,
                 LocalIndex: 0,
                 WorkspaceTestData.Tile()
             )
@@ -40,7 +41,7 @@ public sealed class WorkspaceChunkHashTests
             .Maps.Get(WorkspaceTestData.FirstMapId)
             .GetChunk(WorkspaceTestData.ChunkCoord);
 
-        Assert.Equal("86e8363eca86e7e78dc4a978e3da3e45e3c94e7146ea5cf3c9286fb429ad71a6", chunk.Hash.ToHex());
+        Assert.Equal("b2db4d476a619902e9f2cfed796272d58936574effe1890030249c599ebab08b", chunk.Hash.ToHex());
     }
 
     /// <summary>An implicitly created chunk carries the owning map revision.</summary>
@@ -55,7 +56,7 @@ public sealed class WorkspaceChunkHashTests
             new SetTileEdit(
                 WorkspaceTestData.FirstMapId,
                 coord,
-                MapTileLayer.Ground,
+                MapLayer.Defaults[0].Id,
                 LocalIndex: 0,
                 WorkspaceTestData.Tile()
             )
@@ -66,8 +67,7 @@ public sealed class WorkspaceChunkHashTests
             MapChunkCodec.Encode(
                 chunk.Coord,
                 revision: 7,
-                chunk.Ground,
-                chunk.Fringe,
+                Tiles(chunk.Layer(MapLayer.Defaults[0].Id), chunk.Layer(MapLayer.Defaults[1].Id)),
                 chunk.Collision,
                 chunk.Attributes
             )
@@ -88,7 +88,7 @@ public sealed class WorkspaceChunkHashTests
             new SetTileEdit(
                 WorkspaceTestData.FirstMapId,
                 WorkspaceTestData.ChunkCoord,
-                MapTileLayer.Ground,
+                MapLayer.Defaults[0].Id,
                 LocalIndex: 0,
                 WorkspaceTestData.Tile()
             )
@@ -128,4 +128,9 @@ public sealed class WorkspaceChunkHashTests
         Assert.False(workspace.HasChanges);
         Assert.Empty(workspace.Diff().Changes);
     }
+
+    private static ImmutableSortedDictionary<MapLayerId, TileLayer> Tiles(TileLayer ground, TileLayer? fringe = null) =>
+        ImmutableSortedDictionary<MapLayerId, TileLayer>
+            .Empty.Add(MapLayer.Defaults[0].Id, ground)
+            .Add(MapLayer.Defaults[1].Id, fringe ?? TileLayer.Empty);
 }

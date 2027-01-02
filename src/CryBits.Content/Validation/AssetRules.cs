@@ -227,8 +227,10 @@ internal static class AssetRules
         foreach (var coord in MapIteration.SortedChunkCoordinates(map))
         {
             var chunk = map.Chunks[coord];
-            ValidateAnimatedLayer(context, map, coord, chunk.Ground, palette);
-            ValidateAnimatedLayer(context, map, coord, chunk.Fringe, palette);
+            foreach (var tiles in chunk.Tiles.Values)
+            {
+                ValidateAnimatedLayer(context, map, coord, tiles, palette);
+            }
         }
     }
 
@@ -240,11 +242,6 @@ internal static class AssetRules
         ImmutableArray<AssetId> palette
     )
     {
-        if (layer.IsEmpty)
-        {
-            return;
-        }
-
         var reported = new HashSet<ushort>();
         for (var i = 0; i < layer.AssetIndex.Length; i++)
         {

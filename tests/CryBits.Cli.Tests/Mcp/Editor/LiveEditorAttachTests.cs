@@ -137,8 +137,12 @@ public sealed class LiveEditorAttachTests
             var created = await tools.CreateMap("Cave", 16, 12, cts.Token, project);
             Assert.Contains("dirty=true", created, StringComparison.Ordinal);
 
-            var painted = await tools.PaintTiles(1, 1, 4, 4, 0, 0, 0, cts.Token, project);
+            var painted = await tools.PaintTiles(1, 1, 4, 4, 0, 0, "", cts.Token, project);
             Assert.Contains("dirty=true", painted, StringComparison.Ordinal);
+
+            await tools.AddLayer("Roof", "fringe", cts.Token, project);
+            await tools.ChangeLayer("Roof", "Shade", "", "up", cts.Token, project);
+            await tools.RemoveLayer("Shade", cts.Token, project);
 
             var ended = await tools.EndGroup(cts.Token, project);
             Assert.Contains("ended", ended, StringComparison.Ordinal);
@@ -147,7 +151,20 @@ public sealed class LiveEditorAttachTests
             Assert.Equal("closed", closed);
 
             await serverTask.WaitAsync(TimeSpan.FromSeconds(5), cts.Token);
-            Assert.Equal(["connect", "begin_group", "create_map", "paint_tiles", "end_group", "disconnect"], received);
+            Assert.Equal(
+                [
+                    "connect",
+                    "begin_group",
+                    "create_map",
+                    "paint_tiles",
+                    "add_layer",
+                    "change_layer",
+                    "remove_layer",
+                    "end_group",
+                    "disconnect",
+                ],
+                received
+            );
         }
         finally
         {

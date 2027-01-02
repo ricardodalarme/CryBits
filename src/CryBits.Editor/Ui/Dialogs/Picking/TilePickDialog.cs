@@ -134,7 +134,7 @@ public sealed class TilePickDialog : EditorDialog<TileChoice?>, IMapCanvasSource
 
         if (_frame is null || _frame.Camera != Viewport.Camera)
         {
-            _frame = _scene.Build(Map, _content.Revision, Viewport.Camera, Highlight(), true, true);
+            _frame = _scene.Build(Map, _content.Revision, Viewport.Camera, Highlight());
         }
 
         return _frame;

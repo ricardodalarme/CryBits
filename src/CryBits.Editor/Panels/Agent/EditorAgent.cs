@@ -11,7 +11,9 @@ using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using CryBits.Content.Maps;
 using CryBits.Core.Math;
+using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Ui.Controls;
 using Nox.Avalonia;
@@ -419,7 +421,7 @@ public sealed class EditorAgent
     /// <param name="height">How many tiles tall.</param>
     /// <param name="sourceX">The tileset source X coordinate.</param>
     /// <param name="sourceY">The tileset source Y coordinate.</param>
-    /// <param name="layer">The layer index.</param>
+    /// <param name="layer">The layer name; the first ground layer when empty.</param>
     /// <param name="ct">Cancels waiting for idle.</param>
     /// <returns>The snapshot after painting.</returns>
     public async Task<EditorSnapshot> PaintTilesAsync(
@@ -429,7 +431,7 @@ public sealed class EditorAgent
         int height,
         int sourceX = 0,
         int sourceY = 0,
-        int layer = 0,
+        string layer = "",
         CancellationToken ct = default
     )
     {
@@ -451,10 +453,9 @@ public sealed class EditorAgent
             maps.Brush.SelectedIndex = 0;
         }
 
-        if (layer >= 0 && layer < maps.LayerNames.Count)
-        {
-            maps.ActiveLayerIndex = layer;
-        }
+        maps.ActiveLayer = string.IsNullOrWhiteSpace(layer)
+            ? maps.Draft.Map!.Definition.Layers.First(found => found.Kind == MapLayerKind.Ground).Id
+            : RequireLayer(maps, layer).Id;
 
         maps.Brush.SourceX = sourceX;
         maps.Brush.SourceY = sourceY;
@@ -473,6 +474,72 @@ public sealed class EditorAgent
         await WaitIdleAsync(ct).ConfigureAwait(true);
         return Capture();
     }
+
+    /// <summary>Adds a layer to the open map.</summary>
+    /// <param name="name">Its name; a free one when empty.</param>
+    /// <param name="kind">Whether it is drawn below or above characters.</param>
+    /// <param name="ct">Cancels waiting for idle.</param>
+    /// <returns>The snapshot after the change.</returns>
+    public Task<EditorSnapshot> AddLayerAsync(string name, MapLayerKind kind, CancellationToken ct = default) =>
+        ChangeLayersAsync(maps => maps.Layers.Add(kind, string.IsNullOrWhiteSpace(name) ? null : name), ct);
+
+    /// <summary>Renames a layer of the open map, switches its kind or moves it among the layers of its kind.</summary>
+    /// <param name="layer">The current name.</param>
+    /// <param name="newName">The new name, or empty to keep it.</param>
+    /// <param name="kind">The new kind, or <see langword="null"/> to keep it.</param>
+    /// <param name="moveUp">Moves one step up or down, or <see langword="null"/> to stay.</param>
+    /// <param name="ct">Cancels waiting for idle.</param>
+    /// <returns>The snapshot after the change.</returns>
+    public Task<EditorSnapshot> ChangeLayerAsync(
+        string layer,
+        string newName,
+        MapLayerKind? kind,
+        bool? moveUp,
+        CancellationToken ct = default
+    ) =>
+        ChangeLayersAsync(
+            maps =>
+            {
+                var id = RequireLayer(maps, layer).Id;
+                maps.ActiveLayer = id;
+                return maps.Layers.Update(string.IsNullOrWhiteSpace(newName) ? null : newName, kind, moveUp);
+            },
+            ct
+        );
+
+    /// <summary>Deletes a layer of the open map with its tiles.</summary>
+    /// <param name="layer">The layer name.</param>
+    /// <param name="ct">Cancels waiting for idle.</param>
+    /// <returns>The snapshot after the change.</returns>
+    public Task<EditorSnapshot> RemoveLayerAsync(string layer, CancellationToken ct = default) =>
+        ChangeLayersAsync(
+            maps =>
+            {
+                maps.ActiveLayer = RequireLayer(maps, layer).Id;
+                return maps.Layers.Delete();
+            },
+            ct
+        );
+
+    private async Task<EditorSnapshot> ChangeLayersAsync(Func<MapEditorViewModel, bool> change, CancellationToken ct)
+    {
+        var shell = Workspace;
+        var maps = shell.MapModule;
+        shell.SelectedModule = maps;
+        if (!change(maps))
+        {
+            throw new InvalidOperationException(maps.Status);
+        }
+
+        await WaitIdleAsync(ct).ConfigureAwait(true);
+        return Capture();
+    }
+
+    private static MapLayer RequireLayer(MapEditorViewModel maps, string name) =>
+        maps.Layers.Find(name)
+        ?? throw new InvalidOperationException(
+            $"The open map has no layer named '{name}'. Layers: {string.Join(", ", maps.Draft.Map?.Definition.DrawOrder().Select(static layer => layer.Name) ?? [])}."
+        );
 
     /// <summary>Captures the current snapshot without waiting.</summary>
     /// <returns>The snapshot.</returns>

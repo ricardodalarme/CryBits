@@ -1,3 +1,5 @@
+using CryBits.Content.Maps;
+
 namespace CryBits.Rendering.DrawLists;
 
 /// <summary>
@@ -10,7 +12,7 @@ namespace CryBits.Rendering.DrawLists;
 /// </remarks>
 public static class SceneLayers
 {
-    /// <summary>The map ground tiles.</summary>
+    /// <summary>The bottom map ground layer; each ground layer above it takes the next number.</summary>
     public const int Ground = 0;
 
     /// <summary>Ground area warnings and markers painted over the tiles.</summary>
@@ -25,14 +27,19 @@ public static class SceneLayers
     /// <summary>Players and non-player characters.</summary>
     public const int Characters = 200;
 
-    /// <summary>The map fringe tiles, drawn above every character.</summary>
+    /// <summary>
+    /// The bottom map fringe layer, above every character; each fringe layer above it takes the next number.
+    /// </summary>
     public const int Fringe = 300;
 
+    /// <summary>Things drawn over the characters and over every fringe layer.</summary>
+    public const int AboveMap = Fringe + MapLayer.MaxPerKind;
+
     /// <summary>Ground area warnings on a raised floor, above the fringe and below the characters.</summary>
-    public const int RaisedWarnings = 305;
+    public const int RaisedWarnings = AboveMap + 5;
 
     /// <summary>Those on a bridge, whose art is painted on the fringe.</summary>
-    public const int RaisedCharacters = 310;
+    public const int RaisedCharacters = AboveMap + 10;
 
     /// <summary>Rain, snow and fog, drawn above the map and dimmed by the dark.</summary>
     public const int Weather = 360;

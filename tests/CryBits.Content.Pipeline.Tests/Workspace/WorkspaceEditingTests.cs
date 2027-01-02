@@ -120,7 +120,7 @@ public sealed class WorkspaceEditingTests
                 new SetTileEdit(
                     WorkspaceTestData.FirstMapId,
                     WorkspaceTestData.ChunkCoord,
-                    MapTileLayer.Ground,
+                    MapLayer.Defaults[0].Id,
                     LocalIndex: 1024,
                     WorkspaceTestData.Tile()
                 )
@@ -132,7 +132,7 @@ public sealed class WorkspaceEditingTests
                 new SetTileEdit(
                     WorkspaceTestData.FirstMapId,
                     new ChunkCoord(100, 100),
-                    MapTileLayer.Ground,
+                    MapLayer.Defaults[0].Id,
                     LocalIndex: 0,
                     WorkspaceTestData.Tile()
                 )
@@ -159,7 +159,7 @@ public sealed class WorkspaceEditingTests
             new SetTileEdit(
                 WorkspaceTestData.FirstMapId,
                 WorkspaceTestData.ChunkCoord,
-                MapTileLayer.Ground,
+                MapLayer.Defaults[0].Id,
                 LocalIndex: 0,
                 WorkspaceTestData.Tile()
             )
@@ -169,7 +169,7 @@ public sealed class WorkspaceEditingTests
             new SetTileEdit(
                 WorkspaceTestData.FirstMapId,
                 WorkspaceTestData.ChunkCoord,
-                MapTileLayer.Ground,
+                MapLayer.Defaults[0].Id,
                 LocalIndex: 1,
                 WorkspaceTestData.Tile()
             ),
@@ -200,7 +200,7 @@ public sealed class WorkspaceEditingTests
             new SetTileEdit(
                 WorkspaceTestData.FirstMapId,
                 WorkspaceTestData.ChunkCoord,
-                MapTileLayer.Fringe,
+                MapLayer.Defaults[1].Id,
                 LocalIndex: 2,
                 tile
             )
@@ -227,7 +227,7 @@ public sealed class WorkspaceEditingTests
             .Maps.Get(WorkspaceTestData.FirstMapId)
             .GetChunk(WorkspaceTestData.ChunkCoord);
 
-        Assert.Equal(tile, chunk.Fringe[2]);
+        Assert.Equal(tile, chunk.Layer(MapLayer.Defaults[1].Id)[2]);
         Assert.True(chunk.Collision.IsBlocked(2, 0));
         Assert.Equal(attribute, chunk.GetAttribute(2));
 
@@ -259,7 +259,7 @@ public sealed class WorkspaceEditingTests
             new SetTileEdit(
                 WorkspaceTestData.FirstMapId,
                 new ChunkCoord(1, 0),
-                MapTileLayer.Ground,
+                MapLayer.Defaults[0].Id,
                 LocalIndex: 0,
                 Value: default
             )
@@ -290,14 +290,7 @@ public sealed class WorkspaceEditingTests
     {
         var workspace = WorkspaceTestData.Open();
         var coord = new ChunkCoord(1, 0);
-        var chunk = new MapChunk(
-            coord,
-            revision: 0,
-            ContentHash.FromUtf8("empty"),
-            TileLayer.Empty,
-            TileLayer.Empty,
-            CollisionMask.Empty
-        );
+        var chunk = new MapChunk(coord, revision: 0, ContentHash.FromUtf8("empty"), null, CollisionMask.Empty);
 
         workspace.Apply(new AddChunkEdit(WorkspaceTestData.FirstMapId, chunk));
 

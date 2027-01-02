@@ -135,8 +135,7 @@ public sealed partial class MapCanvasView : ViewModelBase, IMapCanvasSource, IDi
                 _draft.Revision,
                 Viewport.Camera,
                 Overlay(_draft.Map),
-                _editor.Layers.GroundShown,
-                _editor.Layers.FringeShown
+                _editor.Layers.IsShown
             );
         }
 

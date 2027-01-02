@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using CryBits.Content.Definitions.Tilesets;
+using CryBits.Content.Maps;
 using CryBits.Content.Maps.Tiles;
 using CryBits.Core.Hashing;
 using CryBits.Core.Math;
@@ -19,13 +20,13 @@ public sealed class MapChunkTests
         var fringe = CreateUniformLayer(7);
         var collision = CollisionMask.Empty.WithBlocked(1, 2, true);
 
-        var chunk = new MapChunk(coord, 12, hash, ground, fringe, collision);
+        var chunk = new MapChunk(coord, 12, hash, Tiles(ground, fringe), collision);
 
         Assert.Equal(coord, chunk.Coord);
         Assert.Equal(12, chunk.Revision);
         Assert.Equal(hash, chunk.Hash);
-        Assert.Same(ground, chunk.Ground);
-        Assert.Same(fringe, chunk.Fringe);
+        Assert.Same(ground, chunk.Layer(MapLayer.Defaults[0].Id));
+        Assert.Same(fringe, chunk.Layer(MapLayer.Defaults[1].Id));
         Assert.Same(collision, chunk.Collision);
         Assert.Empty(chunk.Attributes);
         Assert.True(chunk.Collision.IsBlocked(1, 2));
@@ -98,21 +99,13 @@ public sealed class MapChunkTests
         Assert.Throws<ArgumentException>(() => MapTestData.CreateChunk(new ChunkCoord(0, 0), attributes));
     }
 
-    /// <summary>Null layers and masks are rejected.</summary>
+    /// <summary>A missing collision mask is rejected.</summary>
     [Fact]
     public void Null_payload_parts_are_rejected()
     {
         var hash = ContentHash.FromUtf8("chunk");
 
-        Assert.Throws<ArgumentNullException>(() =>
-            new MapChunk(new ChunkCoord(0, 0), 1, hash, null!, TileLayer.Empty, CollisionMask.Empty)
-        );
-        Assert.Throws<ArgumentNullException>(() =>
-            new MapChunk(new ChunkCoord(0, 0), 1, hash, TileLayer.Empty, null!, CollisionMask.Empty)
-        );
-        Assert.Throws<ArgumentNullException>(() =>
-            new MapChunk(new ChunkCoord(0, 0), 1, hash, TileLayer.Empty, TileLayer.Empty, null!)
-        );
+        Assert.Throws<ArgumentNullException>(() => new MapChunk(new ChunkCoord(0, 0), 1, hash, null, null!));
     }
 
     /// <summary>A null attribute table means "no attributes" rather than an error.</summary>
@@ -161,8 +154,8 @@ public sealed class MapChunkTests
         var chunk = MapTestData.CreateChunk(new ChunkCoord(-1, -1));
 
         Assert.True(chunk.IsEmpty);
-        Assert.True(chunk.Ground.IsEmpty);
-        Assert.True(chunk.Fringe.IsEmpty);
+        Assert.True(chunk.Layer(MapLayer.Defaults[0].Id).IsEmpty);
+        Assert.True(chunk.Layer(MapLayer.Defaults[1].Id).IsEmpty);
         Assert.Equal(0, chunk.Collision.Count);
         Assert.Empty(chunk.Attributes);
     }
@@ -175,8 +168,7 @@ public sealed class MapChunkTests
             new ChunkCoord(0, 0),
             1,
             ContentHash.FromUtf8("blocked"),
-            TileLayer.Empty,
-            TileLayer.Empty,
+            null,
             CollisionMask.Empty.WithBlocked(0, 0, true)
         );
         var withAttribute = MapTestData.CreateChunk(
@@ -187,16 +179,14 @@ public sealed class MapChunkTests
             new ChunkCoord(0, 0),
             1,
             ContentHash.FromUtf8("ground"),
-            CreateUniformLayer(1),
-            TileLayer.Empty,
+            Tiles(CreateUniformLayer(1)),
             CollisionMask.Empty
         );
         var withFringe = new MapChunk(
             new ChunkCoord(0, 0),
             1,
             ContentHash.FromUtf8("fringe"),
-            TileLayer.Empty,
-            CreateUniformLayer(1),
+            Tiles(TileLayer.Empty, CreateUniformLayer(1)),
             CollisionMask.Empty
         );
 
@@ -216,4 +206,9 @@ public sealed class MapChunkTests
             [.. Enumerable.Repeat((ushort)0, TileLayer.Length)],
             [.. Enumerable.Repeat(TileFlags.None, TileLayer.Length)]
         );
+
+    private static ImmutableSortedDictionary<MapLayerId, TileLayer> Tiles(TileLayer ground, TileLayer? fringe = null) =>
+        ImmutableSortedDictionary<MapLayerId, TileLayer>
+            .Empty.Add(MapLayer.Defaults[0].Id, ground)
+            .Add(MapLayer.Defaults[1].Id, fringe ?? TileLayer.Empty);
 }

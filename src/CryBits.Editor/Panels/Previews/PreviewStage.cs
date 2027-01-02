@@ -40,8 +40,10 @@ internal static class PreviewStage
             if (map.TryGetChunk(entry.Coord, out _))
             {
                 var chunk = maps.GetChunk(map, content.Revision, entry.Coord);
-                into.AddRange(chunk.Ground);
-                into.AddRange(chunk.Fringe);
+                foreach (var layer in chunk.Layers)
+                {
+                    into.AddRange(layer.Tiles);
+                }
             }
         }
     }

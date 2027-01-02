@@ -2,6 +2,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions.Dialogues;
 using CryBits.Content.Definitions.Items;
 using CryBits.Content.Definitions.Quests;
+using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Content.Tests.Validation;
@@ -85,7 +86,7 @@ public sealed class WorkspaceValidationTests
             new SetTileEdit(
                 WorkspaceTestData.FirstMapId,
                 WorkspaceTestData.ChunkCoord,
-                MapTileLayer.Ground,
+                MapLayer.Defaults[0].Id,
                 LocalIndex: 0,
                 WorkspaceTestData.PaletteTile(5)
             )
@@ -126,7 +127,7 @@ public sealed class WorkspaceValidationTests
             new SetTileEdit(
                 WorkspaceTestData.FirstMapId,
                 WorkspaceTestData.ChunkCoord,
-                MapTileLayer.Ground,
+                MapLayer.Defaults[0].Id,
                 LocalIndex: 0,
                 WorkspaceTestData.PaletteTile(5)
             )
@@ -183,7 +184,7 @@ public sealed class WorkspaceValidationTests
             new SetTileEdit(
                 WorkspaceTestData.FirstMapId,
                 WorkspaceTestData.ChunkCoord,
-                MapTileLayer.Ground,
+                MapLayer.Defaults[0].Id,
                 LocalIndex: 0,
                 WorkspaceTestData.PaletteTile(5)
             )

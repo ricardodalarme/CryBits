@@ -533,9 +533,10 @@ public sealed class PredictionSoakTests
 
         var coordinate = new ChunkCoord(0, 0);
         var hash = ContentHash.FromUtf8("prediction-soak-chunk");
-        var chunk = new MapChunk(coordinate, revision: 1, hash, TileLayer.Empty, TileLayer.Empty, collision);
+        var chunk = new MapChunk(coordinate, revision: 1, hash, null, collision);
         var definition = new MapDefinition
         {
+            Layers = MapLayer.Defaults,
             Id = Map,
             Zone = Zone,
             Name = new LocalizationKey("map.soak.name"),

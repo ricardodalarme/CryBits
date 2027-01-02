@@ -103,30 +103,6 @@ public sealed class ShellAssets
         }
     }
 
-    internal AssetId? EnsureBlankTile()
-    {
-        var session = _shell.Session;
-        var store = _shell.Projects.Folder;
-        try
-        {
-            if (!store.Folder.Snapshot.Assets.TryGet(BlankTileAsset.Id, out _))
-            {
-                var assets = store.Folder.EnsureBlankTile();
-                _images.Open(store.Folder.Path);
-                session.ReplaceAssets(assets);
-                _shell.AssetsModule.Show(session);
-            }
-
-            return BlankTileAsset.Id;
-        }
-        catch (Exception exception)
-            when (exception is ProjectFolderException or IOException or UnauthorizedAccessException)
-        {
-            _shell.StatusMessage = exception.Message;
-            return null;
-        }
-    }
-
     private async Task ImportAsync(Func<ProjectFolder, (Content.Assets.AssetCatalog Assets, string What)> import)
     {
         var session = _shell.Session;

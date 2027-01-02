@@ -41,15 +41,16 @@ internal static class MapTestData
     /// </remarks>
     public static ContentSnapshot PaintableBase()
     {
-        var chunk = FilledChunk(FirstChunk, assetIndex: 0, source: 7);
+        var chunk = FilledChunk(FirstChunk, assetIndex: 1, source: 7);
         var definition = new MapDefinition
         {
+            Layers = MapLayer.Defaults,
             Id = EditorTestData.MapId,
             Zone = EditorTestData.ZoneId,
             Name = EditorTestData.MapNameKey,
             Bounds = new TileRect(0, 0, 64, 64),
             Environment = MapEnvironment.Default,
-            AssetPalette = [EditorTestData.TextureId, SecondTextureId],
+            AssetPalette = [AssetId.Empty, EditorTestData.TextureId, SecondTextureId],
             Chunks = new ChunkIndex([new ChunkEntry(FirstChunk, chunk.Hash)]),
             Revision = 1,
         };
@@ -73,20 +74,6 @@ internal static class MapTestData
         );
     }
 
-    /// <summary>A snapshot whose palette reserves the empty slot at index one.</summary>
-    public static ContentSnapshot EraseBaseWithEmptyAtOne()
-    {
-        var chunk = FilledChunk(FirstChunk, assetIndex: 2, source: 7);
-        var definition = Definition([EditorTestData.TextureId, AssetId.Empty, SecondTextureId]) with
-        {
-            Chunks = new ChunkIndex([new ChunkEntry(FirstChunk, chunk.Hash)]),
-        };
-
-        return Snapshot(
-            new MapContent(definition, ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(FirstChunk, chunk))
-        );
-    }
-
     /// <summary>A snapshot over two maps; the second has a duplicate palette entry.</summary>
     public static ContentSnapshot TwoMapBase() => Snapshot(new MapCatalog([MapWithChunks(), SecondMap()]));
 
@@ -94,7 +81,10 @@ internal static class MapTestData
     public static MapContent SecondMap()
     {
         var chunk = FilledChunk(FirstChunk, assetIndex: 1, source: 7);
-        var definition = Definition(SecondMapId, [EditorTestData.TextureId, SecondTextureId, SecondTextureId]) with
+        var definition = Definition(
+            SecondMapId,
+            [AssetId.Empty, EditorTestData.TextureId, SecondTextureId, SecondTextureId]
+        ) with
         {
             Chunks = new ChunkIndex([new ChunkEntry(FirstChunk, chunk.Hash)]),
         };
@@ -135,12 +125,13 @@ internal static class MapTestData
     {
         var definition = new MapDefinition
         {
+            Layers = MapLayer.Defaults,
             Id = EditorTestData.MapId,
             Zone = EditorTestData.ZoneId,
             Name = EditorTestData.MapNameKey,
             Bounds = new TileRect(0, 0, 64, 64),
             Environment = MapEnvironment.Default,
-            AssetPalette = [EditorTestData.TextureId],
+            AssetPalette = [AssetId.Empty, EditorTestData.TextureId],
             Chunks = new ChunkIndex([
                 new ChunkEntry(FirstChunk, FirstChunkHash),
                 new ChunkEntry(SecondChunk, SecondChunkHash),
@@ -193,18 +184,20 @@ internal static class MapTestData
         var sourceX = new ushort[TileLayer.Length];
         var sourceY = new ushort[TileLayer.Length];
         var flags = new TileFlags[TileLayer.Length];
+        Array.Fill(assetIndex, (ushort)1);
 
         return new MapChunk(
             coord,
             1,
             hash,
-            new TileLayer(
-                ImmutableArray.Create(assetIndex),
-                ImmutableArray.Create(sourceX),
-                ImmutableArray.Create(sourceY),
-                ImmutableArray.Create(flags)
+            Tiles(
+                new TileLayer(
+                    ImmutableArray.Create(assetIndex),
+                    ImmutableArray.Create(sourceX),
+                    ImmutableArray.Create(sourceY),
+                    ImmutableArray.Create(flags)
+                )
             ),
-            TileLayer.Empty,
             CollisionMask.Empty
         );
     }
@@ -227,13 +220,14 @@ internal static class MapTestData
             coord,
             1,
             ContentHash.FromUtf8(FormattableString.Invariant($"chunk-{coord.X}-{coord.Y}-{assetIndex}-{source}")),
-            new TileLayer(
-                ImmutableArray.Create(assets),
-                ImmutableArray.Create(sourceX),
-                ImmutableArray.Create(sourceY),
-                ImmutableArray.Create(flags)
+            Tiles(
+                new TileLayer(
+                    ImmutableArray.Create(assets),
+                    ImmutableArray.Create(sourceX),
+                    ImmutableArray.Create(sourceY),
+                    ImmutableArray.Create(flags)
+                )
             ),
-            TileLayer.Empty,
             CollisionMask.Empty
         );
     }
@@ -253,6 +247,7 @@ internal static class MapTestData
         {
             Id = id,
             Zone = EditorTestData.ZoneId,
+            Layers = MapLayer.Defaults,
             Name = EditorTestData.MapNameKey,
             Bounds = new TileRect(0, 0, 64, 64),
             Environment = MapEnvironment.Default,
@@ -292,13 +287,14 @@ internal static class MapTestData
             FirstChunk,
             1,
             ContentHash.FromUtf8("map-editor-validation-chunk"),
-            new TileLayer(
-                ImmutableArray.Create(assets),
-                ImmutableArray.Create(sourceX),
-                ImmutableArray.Create(sourceY),
-                ImmutableArray.Create(flags)
+            Tiles(
+                new TileLayer(
+                    ImmutableArray.Create(assets),
+                    ImmutableArray.Create(sourceX),
+                    ImmutableArray.Create(sourceY),
+                    ImmutableArray.Create(flags)
+                )
             ),
-            TileLayer.Empty,
             CollisionMask.Empty
         );
     }
@@ -311,4 +307,9 @@ internal static class MapTestData
     /// <summary>Creates an NPC identity that the tool tests use without a definition.</summary>
     /// <returns>A non-empty NPC reference.</returns>
     public static ContentId<NpcDefinition> Npc() => new(Guid.Parse("55555555-0000-0000-0000-000000000005"));
+
+    private static ImmutableSortedDictionary<MapLayerId, TileLayer> Tiles(TileLayer ground, TileLayer? fringe = null) =>
+        ImmutableSortedDictionary<MapLayerId, TileLayer>
+            .Empty.Add(MapLayer.Defaults[0].Id, ground)
+            .Add(MapLayer.Defaults[1].Id, fringe ?? TileLayer.Empty);
 }

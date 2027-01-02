@@ -88,9 +88,9 @@ public sealed class AnimatedTileSceneTests
 
         var chunk = maps.GetChunk(edited, SceneFixture.RevisionA, coord);
 
-        Assert.Single(chunk.Ground.Items);
-        Assert.Empty(chunk.GroundWithoutAnimated.Items);
-        var template = Assert.Single(chunk.AnimatedTiles);
+        Assert.Single(chunk.Layers[0].Tiles.Items);
+        Assert.Empty(chunk.Layers[0].StaticTiles.Items);
+        var template = Assert.Single(chunk.Layers[0].AnimatedTiles);
         Assert.Equal(TileAsset, template.Asset);
         Assert.Equal(SceneLayers.Ground, template.Layer);
     }

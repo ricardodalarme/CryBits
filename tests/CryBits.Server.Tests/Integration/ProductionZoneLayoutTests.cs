@@ -1194,13 +1194,13 @@ public sealed class ProductionZoneLayoutTests
             new ChunkCoord(0, 0),
             1,
             ContentHash.FromUtf8("w7j.chunk.0.0"),
-            TileLayer.Empty,
-            TileLayer.Empty,
+            null,
             CollisionMask.Empty
         );
 
         var definition = new MapDefinition
         {
+            Layers = MapLayer.Defaults,
             Id = ReplicationTestKit.Map,
             Zone = TestData.Zone,
             Name = new LocalizationKey("map.w7j.name"),

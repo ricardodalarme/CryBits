@@ -105,6 +105,12 @@ public static class ValidationCodes
     /// <summary>An asset reference does not exist in the asset catalog.</summary>
     public const string MissingAsset = "content.reference.missing-asset";
 
+    /// <summary>A map's tile layers break the layer rules, or a chunk paints a layer the map does not have.</summary>
+    public const string InvalidMapLayers = "content.map.invalid-layers";
+
+    /// <summary>Slot 0 of a map palette is not the empty cell.</summary>
+    public const string InvalidPaletteSlotZero = "content.map.invalid-empty-slot";
+
     /// <summary>A tile layer asset index does not address the map's asset palette.</summary>
     public const string InvalidPaletteIndex = "content.reference.invalid-palette-index";
 

@@ -60,6 +60,7 @@ internal static class SceneFixture
 
         var definition = new MapDefinition
         {
+            Layers = MapLayer.Defaults,
             Id = id,
             Zone = Zone,
             Name = new LocalizationKey("map.fixture"),
@@ -80,8 +81,7 @@ internal static class SceneFixture
             coord,
             revision: 1,
             ChunkHash,
-            Layer((0, 1, 0, 0, TileFlags.FlipX)),
-            Layer((33, 2, 32, 0, TileFlags.None)),
+            Tiles(Layer((0, 1, 0, 0, TileFlags.FlipX)), Layer((33, 2, 32, 0, TileFlags.None))),
             CollisionMask.Empty
         );
 
@@ -95,14 +95,19 @@ internal static class SceneFixture
             coord,
             revision: 1,
             hash,
-            Layer((0, 1, 0, 0, TileFlags.FlipX)),
-            Layer((33, 2, 32, 0, TileFlags.None)),
+            Tiles(Layer((0, 1, 0, 0, TileFlags.FlipX)), Layer((33, 2, 32, 0, TileFlags.None))),
             CollisionMask.Empty
         );
 
     /// <summary>Creates a chunk with an explicit payload hash and layers.</summary>
     public static MapChunk Chunk(ChunkCoord coord, ContentHash hash, TileLayer ground, TileLayer fringe) =>
-        new(coord, revision: 1, hash, ground, fringe, CollisionMask.Empty);
+        new(coord, revision: 1, hash, Tiles(ground, fringe), CollisionMask.Empty);
+
+    /// <summary>The two default layers holding the given tiles.</summary>
+    public static ImmutableSortedDictionary<MapLayerId, TileLayer> Tiles(TileLayer ground, TileLayer fringe) =>
+        ImmutableSortedDictionary<MapLayerId, TileLayer>
+            .Empty.Add(MapLayer.Defaults[0].Id, ground)
+            .Add(MapLayer.Defaults[1].Id, fringe);
 
     /// <summary>Builds a full 32x32 tile layer with the given authored tiles.</summary>
     public static TileLayer Layer(params (int Index, ushort Asset, byte SourceX, byte SourceY, TileFlags Flags)[] tiles)

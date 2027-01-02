@@ -48,6 +48,7 @@ public sealed class MapDefinitionTests
     {
         var definition = new MapDefinition
         {
+            Layers = MapLayer.Defaults,
             Id = MapTestData.MapId,
             Zone = MapTestData.ZoneId,
             Name = new LocalizationKey("map.empty.name"),
@@ -56,7 +57,7 @@ public sealed class MapDefinitionTests
         };
 
         Assert.False(definition.AssetPalette.IsDefault);
-        Assert.Empty(definition.AssetPalette);
+        Assert.Equal([AssetId.Empty], definition.AssetPalette);
         Assert.False(definition.Spawns.IsDefault);
         Assert.Empty(definition.Spawns);
         Assert.False(definition.Npcs.IsDefault);
@@ -88,6 +89,7 @@ public sealed class MapDefinitionTests
     {
         var definition = new MapDefinition
         {
+            Layers = MapLayer.Defaults,
             Id = MapTestData.MapId,
             Zone = MapTestData.ZoneId,
             Name = new LocalizationKey("map.empty.name"),
@@ -116,11 +118,13 @@ public sealed class MapDefinitionTests
     {
         var definition = new MapDefinition
         {
+            Layers = MapLayer.Defaults,
             Id = MapTestData.MapId,
             Zone = MapTestData.ZoneId,
             Name = new LocalizationKey("map.empty.name"),
             Bounds = TileRect.Zero,
             Environment = MapEnvironment.Default,
+            AssetPalette = [],
         };
 
         Assert.False(definition.IsValidAssetIndex(0));

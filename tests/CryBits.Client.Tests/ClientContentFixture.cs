@@ -358,8 +358,7 @@ internal static class ClientContentFixture
             coord,
             original.Revision,
             original.Hash,
-            original.Ground,
-            original.Fringe,
+            Tiles(original.Layer(MapLayer.Defaults[0].Id), original.Layer(MapLayer.Defaults[1].Id)),
             original.Collision.WithBlocked(localX, localY, true),
             original.Attributes
         );
@@ -401,4 +400,9 @@ internal static class ClientContentFixture
             Shop = shop,
             RespawnSeconds = 5,
         };
+
+    private static ImmutableSortedDictionary<MapLayerId, TileLayer> Tiles(TileLayer ground, TileLayer? fringe = null) =>
+        ImmutableSortedDictionary<MapLayerId, TileLayer>
+            .Empty.Add(MapLayer.Defaults[0].Id, ground)
+            .Add(MapLayer.Defaults[1].Id, fringe ?? TileLayer.Empty);
 }

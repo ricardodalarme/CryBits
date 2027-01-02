@@ -16,7 +16,8 @@ namespace CryBits.Content.Maps.Tiles;
 /// <remarks>
 /// <para>
 /// The payload is the canonical form of a <see cref="MapChunk"/>: magic, version, coordinate,
-/// revision, the optional ground and fringe structure-of-arrays layers, the optional 1024-bit
+/// revision, the number of painted layers and each as its id and structure-of-arrays tiles in ascending id order, the
+/// optional 1024-bit
 /// collision mask, and the sparse tile attributes sorted by ascending local index. Every integer is
 /// little-endian, the revision UUID is written in canonical RFC 9562 byte order, and no padding,
 /// timestamp, path, or culture-dependent text is emitted.
@@ -27,8 +28,8 @@ namespace CryBits.Content.Maps.Tiles;
 /// omits empty chunks from a manifest instead of publishing them.
 /// </para>
 /// <para>
-/// Version 1 is the only version. A change to the field order or meaning requires a new version
-/// because a reader rejects what it cannot interpret.
+/// Version 1 is the only version: nothing published has to stay readable yet, so the layout changes in
+/// place. A reader rejects any other version.
 /// </para>
 /// </remarks>
 public static class MapChunkCodec
@@ -52,64 +53,43 @@ public static class MapChunkCodec
     public static byte[] Encode(MapChunk chunk)
     {
         ArgumentNullException.ThrowIfNull(chunk);
-        return Encode(chunk.Coord, chunk.Revision, chunk.Ground, chunk.Fringe, chunk.Collision, chunk.Attributes);
+        return Encode(chunk.Coord, chunk.Revision, chunk.Tiles, chunk.Collision, chunk.Attributes);
     }
 
     /// <summary>Encodes chunk parts into a canonical payload.</summary>
     /// <param name="coord">The chunk coordinate.</param>
     /// <param name="revision">The chunk revision.</param>
-    /// <param name="ground">The ground layer.</param>
-    /// <param name="fringe">The fringe layer.</param>
+    /// <param name="tiles">The layers by layer id. A blank layer is not written.</param>
     /// <param name="collision">The collision mask.</param>
     /// <param name="attributes">The sparse attributes keyed by local index, or <see langword="null"/>.</param>
     /// <returns>The canonical payload.</returns>
-    /// <exception cref="ArgumentNullException">A layer or the collision mask is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException">The layers or the collision mask are <see langword="null"/>.</exception>
     public static byte[] Encode(
         ChunkCoord coord,
         int revision,
-        TileLayer ground,
-        TileLayer fringe,
+        ImmutableSortedDictionary<MapLayerId, TileLayer> tiles,
         CollisionMask collision,
         ImmutableDictionary<int, TileAttribute>? attributes
     )
     {
-        ArgumentNullException.ThrowIfNull(ground);
-        ArgumentNullException.ThrowIfNull(fringe);
+        ArgumentNullException.ThrowIfNull(tiles);
         ArgumentNullException.ThrowIfNull(collision);
 
         var flags = ChunkFlags.None;
-        if (!ground.IsEmpty)
-        {
-            flags |= ChunkFlags.Ground;
-        }
-
-        if (!fringe.IsEmpty)
-        {
-            flags |= ChunkFlags.Fringe;
-        }
-
         if (collision.Count > 0)
         {
             flags |= ChunkFlags.Collision;
         }
 
+        var painted = tiles.Where(static pair => !pair.Value.IsBlank).ToArray();
         var sorted = SortAttributes(attributes);
         if (sorted.Length > 0)
         {
             flags |= ChunkFlags.Attributes;
         }
 
-        var length = HeaderSize;
-        if ((flags & ChunkFlags.Ground) != 0)
-        {
-            length += LayerPrefixSize + FourLayerArraysSize;
-        }
-
-        if ((flags & ChunkFlags.Fringe) != 0)
-        {
-            length += LayerPrefixSize + FourLayerArraysSize;
-        }
-
+        var length =
+            HeaderSize + sizeof(byte) + (painted.Length * (sizeof(byte) + LayerPrefixSize + FourLayerArraysSize));
         if ((flags & ChunkFlags.Collision) != 0)
         {
             length += CollisionMask.WordCount * sizeof(ulong);
@@ -134,14 +114,11 @@ public static class MapChunkCodec
         BinaryPrimitives.WriteInt32LittleEndian(span[16..], revision);
 
         var offset = HeaderSize;
-        if ((flags & ChunkFlags.Ground) != 0)
+        span[offset++] = checked((byte)painted.Length);
+        foreach (var (id, layer) in painted)
         {
-            offset = WriteLayer(span, offset, ground);
-        }
-
-        if ((flags & ChunkFlags.Fringe) != 0)
-        {
-            offset = WriteLayer(span, offset, fringe);
+            span[offset++] = id.Value;
+            offset = WriteLayer(span, offset, layer);
         }
 
         if ((flags & ChunkFlags.Collision) != 0)
@@ -237,8 +214,28 @@ public static class MapChunkCodec
         var revision = BinaryPrimitives.ReadInt32LittleEndian(payload[16..]);
 
         var offset = HeaderSize;
-        var ground = (flags & ChunkFlags.Ground) != 0 ? ReadLayer(payload, ref offset) : TileLayer.Empty;
-        var fringe = (flags & ChunkFlags.Fringe) != 0 ? ReadLayer(payload, ref offset) : TileLayer.Empty;
+        EnsureAvailable(payload, offset, sizeof(byte));
+        var layers = payload[offset++];
+        var tiles = ImmutableSortedDictionary.CreateBuilder<MapLayerId, TileLayer>();
+        var previousLayer = 0;
+        for (var i = 0; i < layers; i++)
+        {
+            EnsureAvailable(payload, offset, sizeof(byte));
+            var id = payload[offset++];
+            if (id <= previousLayer)
+            {
+                throw new InvalidDataException("The chunk layers are not sorted by ascending layer id.");
+            }
+
+            previousLayer = id;
+            var layer = ReadLayer(payload, ref offset);
+            if (layer.IsBlank)
+            {
+                throw new InvalidDataException("The chunk payload carries a layer with nothing painted on it.");
+            }
+
+            tiles.Add(new MapLayerId(id), layer);
+        }
 
         var collision = CollisionMask.Empty;
         if ((flags & ChunkFlags.Collision) != 0)
@@ -291,8 +288,7 @@ public static class MapChunkCodec
             coord,
             revision,
             ContentHash.From(payload),
-            ground,
-            fringe,
+            tiles.ToImmutable(),
             collision,
             attributes.ToImmutable()
         );
@@ -709,11 +705,9 @@ public static class MapChunkCodec
     private enum ChunkFlags : ushort
     {
         None = 0,
-        Ground = 1,
-        Fringe = 2,
-        Collision = 4,
-        Attributes = 8,
-        All = Ground | Fringe | Collision | Attributes,
+        Collision = 1,
+        Attributes = 2,
+        All = Collision | Attributes,
     }
 
     [Flags]

@@ -84,9 +84,12 @@ public sealed class MapCatalogCollision : IMapCollision
             return true;
         }
 
-        if (!chunk.Ground.IsEmpty && !content.Definition.IsValidAssetIndex(chunk.Ground.AssetIndex[localIndex]))
+        foreach (var (_, layer) in chunk.Tiles)
         {
-            return true;
+            if (!content.Definition.IsValidAssetIndex(layer.AssetIndex[localIndex]))
+            {
+                return true;
+            }
         }
 
         return false;

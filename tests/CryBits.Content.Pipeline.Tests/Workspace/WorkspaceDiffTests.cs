@@ -1,5 +1,6 @@
 using CryBits.Content.Definitions.Items;
 using CryBits.Content.Localization;
+using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Workspace.Diffs;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
@@ -52,7 +53,7 @@ public sealed class WorkspaceDiffTests
             new SetTileEdit(
                 WorkspaceTestData.FirstMapId,
                 WorkspaceTestData.ChunkCoord,
-                MapTileLayer.Ground,
+                MapLayer.Defaults[0].Id,
                 LocalIndex: 0,
                 WorkspaceTestData.Tile()
             )
@@ -76,7 +77,7 @@ public sealed class WorkspaceDiffTests
             new SetTileEdit(
                 WorkspaceTestData.FirstMapId,
                 new ChunkCoord(1, 0),
-                MapTileLayer.Ground,
+                MapLayer.Defaults[0].Id,
                 LocalIndex: 0,
                 WorkspaceTestData.Tile()
             )
@@ -151,7 +152,7 @@ public sealed class WorkspaceDiffTests
             new SetTileEdit(
                 WorkspaceTestData.FirstMapId,
                 WorkspaceTestData.ChunkCoord,
-                MapTileLayer.Ground,
+                MapLayer.Defaults[0].Id,
                 LocalIndex: 0,
                 WorkspaceTestData.Tile()
             )

@@ -46,11 +46,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         dialogs.Tiles = new TileSource(() => Session.TryGetDraftSnapshot(out var draft) ? draft : null, _images);
         Projects = new ShellProjects(this, editor, _images, folder);
         Assets = new ShellAssets(this, dialogs, _images);
-        MapModule = new MapEditorViewModel(session, _images)
-        {
-            Explorer = { BlankTile = Assets.EnsureBlankTile },
-            Draft = { AssetName = _images.NameOf },
-        };
+        MapModule = new MapEditorViewModel(session, _images) { Draft = { AssetName = _images.NameOf } };
         MapModule.Objects.EditEventRequested += OnEditEventRequested;
         DefinitionModule = new DefinitionEditorViewModel(
             session,

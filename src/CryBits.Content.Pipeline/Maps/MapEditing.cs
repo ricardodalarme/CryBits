@@ -3,7 +3,6 @@ using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Maps;
 using CryBits.Content.Maps.Areas;
 using CryBits.Content.Maps.Tiles;
-using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -26,14 +25,7 @@ public sealed record MapPaint(
     TileFlags Flags,
     TilesetDefinition? Tileset = null,
     AutotileDefinition? Autotile = null
-)
-{
-    /// <summary>
-    /// Whether an empty map palette gets a blank first slot so unpainted cells stay empty. The tile tools
-    /// set it; the editor's brush adds its asset where the palette ends.
-    /// </summary>
-    public bool ReserveEmptyPaletteSlot { get; init; }
-}
+);
 
 /// <summary>A reason a paint produced no edits.</summary>
 /// <param name="Code">The stable tool error code.</param>
@@ -57,14 +49,7 @@ public sealed record MapPaintResult(ImmutableArray<WorkspaceEdit> Edits, MapPain
 /// </remarks>
 public static class MapEditing
 {
-    /// <summary>The index-0 default cell: palette slot 0, source 0,0, and no flags.</summary>
-    /// <remarks>
-    /// The content model has no per-cell "absent" value: a complete layer addresses every cell and the
-    /// palette entry decides whether a cell draws. This value is the canonical fully-default cell, not the
-    /// erasure result: <see cref="Erase"/> resolves the first empty slot and may therefore target a
-    /// different palette index. A map must reserve an empty palette slot for an erased cell to be
-    /// invisible.
-    /// </remarks>
+    /// <summary>The see-through cell: palette slot 0, which is always empty, source 0,0 and no flags.</summary>
     public static readonly MapTile EmptyTile = new(0, 0, 0, TileFlags.None);
 
     private static readonly (int X, int Y)[] NeighborOffsets =
@@ -82,28 +67,11 @@ public static class MapEditing
     /// <summary>Builds a tile assignment on the layer that owns a global tile.</summary>
     /// <param name="mapId">The owning map identity.</param>
     /// <param name="position">The global tile position.</param>
-    /// <param name="layer">The layer slot to edit.</param>
+    /// <param name="layer">The layer to edit.</param>
     /// <param name="tile">The tile value to store.</param>
     /// <returns>The typed tile edit.</returns>
-    public static WorkspaceEdit Paint(MapId mapId, TilePosition position, MapTileLayer layer, MapTile tile) =>
+    public static WorkspaceEdit Paint(MapId mapId, TilePosition position, MapLayerId layer, MapTile tile) =>
         new SetTileEdit(mapId, TileGeometry.ChunkOf(position), layer, TileGeometry.LocalIndex(position), tile);
-
-    /// <summary>Builds a tile erasure on the layer that owns a global tile.</summary>
-    /// <param name="definition">The map whose palette decides the empty tile.</param>
-    /// <param name="position">The global tile position.</param>
-    /// <param name="layer">The layer slot to clear.</param>
-    /// <returns>
-    /// The typed tile edit that stores the empty tile, or <see langword="null"/> when the palette has
-    /// no <see cref="AssetId.Empty"/> slot to clear into.
-    /// </returns>
-    public static WorkspaceEdit? Erase(MapDefinition definition, TilePosition position, MapTileLayer layer)
-    {
-        ArgumentNullException.ThrowIfNull(definition);
-
-        return FindEmptyPaletteIndex(definition) is { } emptyIndex
-            ? Paint(definition.Id, position, layer, new MapTile(checked((ushort)emptyIndex), 0, 0, TileFlags.None))
-            : null;
-    }
 
     /// <summary>Paints cells from a palette entry, tileset tile or autotile rule.</summary>
     /// <param name="map">The map to paint on.</param>
@@ -115,7 +83,7 @@ public static class MapEditing
     public static MapPaintResult PaintTiles(
         MapContent map,
         IReadOnlyList<TilesetDefinition> tilesets,
-        MapTileLayer layer,
+        MapLayerId layer,
         IReadOnlyList<TilePosition> positions,
         MapPaint paint
     )
@@ -141,26 +109,12 @@ public static class MapEditing
 
         var edits = ImmutableArray.CreateBuilder<WorkspaceEdit>();
         var definition = map.Definition;
-        int slot;
-        if (paint.PaletteIndex >= 0)
+        var slot = paint.PaletteIndex;
+        if (slot < 0)
         {
-            slot = paint.PaletteIndex;
-        }
-        else
-        {
-            var palette = definition.AssetPalette;
-            if (palette.Length == 0 && paint.ReserveEmptyPaletteSlot)
-            {
-                slot = 1;
-                edits.Add(
-                    new SetMapEdit(definition.Id, definition with { AssetPalette = [AssetId.Empty, paint.Asset] })
-                );
-            }
-            else
-            {
-                slot = palette.Length;
-                edits.Add(new SetMapEdit(definition.Id, definition with { AssetPalette = palette.Add(paint.Asset) }));
-            }
+            slot = definition.AssetPalette.Length;
+            var grown = definition.AssetPalette.Add(paint.Asset);
+            edits.Add(new SetMapEdit(definition.Id, definition with { AssetPalette = grown }));
         }
 
         if (slot is < 0 or > ushort.MaxValue)
@@ -177,7 +131,7 @@ public static class MapEditing
         return PaintCore(map, tilesets, layer, positions, slot, plain, pattern, edits);
     }
 
-    /// <summary>Clears a cell through the first empty palette slot, or the default cell when none exists.</summary>
+    /// <summary>Clears one cell, re-resolving the autotile neighbours around it.</summary>
     /// <param name="map">The map to clear on.</param>
     /// <param name="tilesets">The tilesets of the game, for autotile rules and their source cells.</param>
     /// <param name="layer">The layer to clear.</param>
@@ -186,18 +140,15 @@ public static class MapEditing
     public static MapPaintResult EraseTile(
         MapContent map,
         IReadOnlyList<TilesetDefinition> tilesets,
-        MapTileLayer layer,
+        MapLayerId layer,
         TilePosition position
     )
     {
         ArgumentNullException.ThrowIfNull(map);
         ArgumentNullException.ThrowIfNull(tilesets);
 
-        var value = FindEmptyPaletteIndex(map.Definition) is { } emptyIndex
-            ? new MapTile(checked((ushort)emptyIndex), 0, 0, TileFlags.None)
-            : EmptyTile;
         var edits = ImmutableArray.CreateBuilder<WorkspaceEdit>();
-        return PaintCore(map, tilesets, layer, [position], value.AssetIndex, value, null, edits);
+        return PaintCore(map, tilesets, layer, [position], EmptyTile.AssetIndex, EmptyTile, null, edits);
     }
 
     /// <summary>Finds an autotile rule of a tileset by name when its tile table and pattern cells are usable.</summary>
@@ -216,25 +167,6 @@ public static class MapEditing
             )
             {
                 return rule;
-            }
-        }
-
-        return null;
-    }
-
-    /// <summary>Finds the palette slot an erasure should use.</summary>
-    /// <param name="definition">The map to inspect.</param>
-    /// <returns>The first <see cref="AssetId.Empty"/> slot, or <see langword="null"/> when none exists.</returns>
-    public static int? FindEmptyPaletteIndex(MapDefinition definition)
-    {
-        ArgumentNullException.ThrowIfNull(definition);
-
-        var palette = definition.AssetPalette;
-        for (var index = 0; index < palette.Length; index++)
-        {
-            if (palette[index].IsEmpty)
-            {
-                return index;
             }
         }
 
@@ -553,7 +485,7 @@ public static class MapEditing
     /// <param name="position">The global tile position.</param>
     /// <param name="layer">The layer to read.</param>
     /// <returns>The tile, or <see langword="null"/> when the layer has no cell there.</returns>
-    public static MapTile? ReadTile(MapContent map, TilePosition position, MapTileLayer layer)
+    public static MapTile? ReadTile(MapContent map, TilePosition position, MapLayerId layer)
     {
         ArgumentNullException.ThrowIfNull(map);
 
@@ -563,7 +495,7 @@ public static class MapEditing
             return null;
         }
 
-        var tiles = layer == MapTileLayer.Ground ? chunk.Ground : chunk.Fringe;
+        var tiles = chunk.Layer(layer);
         return tiles.IsEmpty ? null : tiles[TileGeometry.LocalIndex(position)];
     }
 
@@ -627,7 +559,7 @@ public static class MapEditing
     private static MapPaintResult PaintCore(
         MapContent map,
         IReadOnlyList<TilesetDefinition> tilesets,
-        MapTileLayer layer,
+        MapLayerId layer,
         IReadOnlyList<TilePosition> positions,
         int slot,
         MapTile? plain,
@@ -842,7 +774,7 @@ public static class MapEditing
         MapContent map,
         IReadOnlyList<TilesetDefinition> tilesets,
         TilePosition position,
-        MapTileLayer layer
+        MapLayerId layer
     )
     {
         if (
@@ -877,7 +809,7 @@ public static class MapEditing
     private static bool IsRuleMember(
         MapContent map,
         TilePosition position,
-        MapTileLayer layer,
+        MapLayerId layer,
         AutotilePattern pattern,
         int slot
     )

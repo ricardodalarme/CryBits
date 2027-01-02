@@ -1,3 +1,4 @@
+using CryBits.Content.Maps;
 using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Ids;
@@ -16,10 +17,10 @@ namespace CryBits.Content.Pipeline.Workspace.Editing;
 /// </remarks>
 /// <param name="MapId">The owning map identity.</param>
 /// <param name="ChunkCoord">The chunk coordinate.</param>
-/// <param name="Layer">The layer slot to edit.</param>
+/// <param name="Layer">The layer to edit, one of the map's layers.</param>
 /// <param name="LocalIndex">The chunk-local tile index, from 0 through 1023.</param>
 /// <param name="Value">The tile value to store.</param>
-public sealed record SetTileEdit(MapId MapId, ChunkCoord ChunkCoord, MapTileLayer Layer, int LocalIndex, MapTile Value)
+public sealed record SetTileEdit(MapId MapId, ChunkCoord ChunkCoord, MapLayerId Layer, int LocalIndex, MapTile Value)
     : WorkspaceEdit
 {
     /// <inheritdoc />
@@ -31,7 +32,10 @@ public sealed record SetTileEdit(MapId MapId, ChunkCoord ChunkCoord, MapTileLaye
         var definition = EditValidation.RequireMap(context, MapId);
         EditValidation.RequireLocalIndex(LocalIndex);
         EditValidation.RequireTileInBounds(definition, ChunkCoord, LocalIndex);
-        RequireLayer(Layer);
+        if (definition.FindLayer(Layer) is null)
+        {
+            throw EditValidation.Reject(FormattableString.Invariant($"The map has no layer {Layer}."));
+        }
 
         var chunk = EditValidation.ReadChunk(context, MapId, ChunkCoord, definition.Revision);
         return ChunkEditing.CanonicalizeOrAbsent(
@@ -39,13 +43,25 @@ public sealed record SetTileEdit(MapId MapId, ChunkCoord ChunkCoord, MapTileLaye
             definition.Revision
         );
     }
+}
 
-    private static void RequireLayer(MapTileLayer layer)
+/// <summary>
+/// Drops the tiles one layer holds in a chunk, which a deleted layer takes with it.
+/// </summary>
+/// <param name="MapId">The owning map identity.</param>
+/// <param name="ChunkCoord">The chunk coordinate.</param>
+/// <param name="Layer">The layer whose tiles are dropped.</param>
+public sealed record RemoveChunkLayerEdit(MapId MapId, ChunkCoord ChunkCoord, MapLayerId Layer) : WorkspaceEdit
+{
+    /// <inheritdoc />
+    public override DocumentPath Path => DocumentPath.Chunk(MapId, ChunkCoord);
+
+    /// <inheritdoc />
+    internal override object? ApplyTo(IWorkspaceEditContext context, object? current)
     {
-        if (layer is not (MapTileLayer.Ground or MapTileLayer.Fringe))
-        {
-            throw EditValidation.Reject(FormattableString.Invariant($"'{layer}' is not a map tile layer."));
-        }
+        var definition = EditValidation.RequireMap(context, MapId);
+        var chunk = EditValidation.ReadChunk(context, MapId, ChunkCoord, definition.Revision);
+        return ChunkEditing.CanonicalizeOrAbsent(ChunkEditing.WithoutLayer(chunk, Layer), definition.Revision);
     }
 }
 

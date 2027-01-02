@@ -29,6 +29,10 @@ game rules are a record too: `rules.json` is `GameRules` plus the fallback local
 `MapDefinition` record plus its painted chunks, one line of text per tile row; a bundle holds the
 same record JSON, and only the tile chunks are binary.
 
+A map lists its own tile layers, each `ground` (below characters) or `fringe` (above them), and a
+chunk keys its tiles by layer id; collision and attributes belong to the chunk
+([ADR-094](../decisions/0094-maps-have-their-own-list-of-tile-layers.md)).
+
 `ContentType`, made from `[Definition]`, is the one description of a content type, built-in or
 from a module. One walk, `ContentWalk`, finds every reference, asset and text key in any
 definition or map; validation, find-uses, asset usage and translation checks all use it.
@@ -76,6 +80,8 @@ flowchart TB
   ([ADR-085](../decisions/0085-the-editor-uses-nox.md)).
 - **Panels** can be moved, floated and closed. The editor remembers the layout.
 - **Maps** are painted with tiles, autotiles, areas, spawns, warps and events.
+- **Layers** of a map are added, named, ordered, switched between ground and fringe, hidden and
+  deleted in their own pane.
 - **Tiles** have a collision shape: whole, part or one side. Objects can be placed anywhere,
   with snapping to the grid.
 - **Animations** cuts a sheet into frames, names them and previews all layers together.

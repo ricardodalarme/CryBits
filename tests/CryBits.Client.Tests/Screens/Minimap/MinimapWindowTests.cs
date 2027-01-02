@@ -241,6 +241,7 @@ public sealed class MinimapWindowTests
         var enabledMap = new MapContent(
             new MapDefinition
             {
+                Layers = MapLayer.Defaults,
                 Id = EnabledMapId,
                 Zone = zone,
                 Name = new LocalizationKey("map.town.name"),
@@ -253,6 +254,7 @@ public sealed class MinimapWindowTests
         var disabledMap = new MapContent(
             new MapDefinition
             {
+                Layers = MapLayer.Defaults,
                 Id = DisabledMapId,
                 Zone = zone,
                 Name = new LocalizationKey("map.maze.name"),

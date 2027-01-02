@@ -5,7 +5,6 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Maps.Tiles;
-using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Editor.Rendering;
@@ -274,7 +273,7 @@ public sealed class MapBrush : ViewModelBase
             var palette = map.Definition.AssetPalette;
             for (var index = 0; index < palette.Length; index++)
             {
-                if (!palette[index].IsEmpty && palette[index] != BlankTileAsset.Id)
+                if (!palette[index].IsEmpty)
                 {
                     AddEntry(index, palette[index]);
                 }

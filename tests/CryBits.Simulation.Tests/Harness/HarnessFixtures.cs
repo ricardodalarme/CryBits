@@ -334,14 +334,14 @@ internal static class HarnessFixtures
             coordinate,
             revision: 1,
             ContentHash.FromUtf8("harness-fixture-chunk"),
-            TileLayer.Empty,
-            TileLayer.Empty,
+            null,
             CollisionMask.Empty,
             []
         );
 
         var definition = new MapDefinition
         {
+            Layers = MapLayer.Defaults,
             Id = Map,
             Zone = Zone,
             Name = new LocalizationKey("map.harness.name"),

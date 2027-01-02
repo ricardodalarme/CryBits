@@ -517,7 +517,7 @@ internal sealed class WorldView : IDisposable
             var layer = page.Layer switch
             {
                 EventLayer.Below => SceneLayers.GroundEntities,
-                EventLayer.Above => SceneLayers.Fringe,
+                EventLayer.Above => SceneLayers.AboveMap,
                 _ => SceneLayers.Characters,
             };
             for (var y = 0; y < placement.Height; y++)

@@ -20,14 +20,14 @@ public sealed class MapSceneBuilderTests
 
         var chunk = builder.GetChunk(map, SceneFixture.RevisionA, new ChunkCoord(0, 0));
 
-        var ground = Assert.IsType<DrawSprite>(Assert.Single(chunk.Ground.Items));
+        var ground = Assert.IsType<DrawSprite>(Assert.Single(chunk.Layers[0].Tiles.Items));
         Assert.Equal(SceneFixture.Tileset, ground.Asset);
         Assert.Equal(new RectF(0, 0, 1024, 1024), ground.Destination);
         Assert.Equal(new RectF(0, 0, 32, 32), ground.Source);
         Assert.Equal(SceneLayers.Ground, ground.Layer);
         Assert.Equal(SpriteFlip.Horizontal, ground.Flip);
 
-        var fringe = Assert.IsType<DrawSprite>(Assert.Single(chunk.Fringe.Items));
+        var fringe = Assert.IsType<DrawSprite>(Assert.Single(chunk.Layers[1].Tiles.Items));
         Assert.Equal(SceneFixture.Fringe, fringe.Asset);
         Assert.Equal(new RectF(1024, 1024, 1024, 1024), fringe.Destination);
         Assert.Equal(new RectF(32, 0, 32, 32), fringe.Source);
@@ -43,7 +43,7 @@ public sealed class MapSceneBuilderTests
 
         var chunk = builder.GetChunk(map, SceneFixture.RevisionA, new ChunkCoord(1, 2));
 
-        var ground = Assert.IsType<DrawSprite>(Assert.Single(chunk.Ground.Items));
+        var ground = Assert.IsType<DrawSprite>(Assert.Single(chunk.Layers[0].Tiles.Items));
         Assert.Equal(new RectF(32 * 1024, 64 * 1024, 1024, 1024), ground.Destination);
     }
 
@@ -104,7 +104,10 @@ public sealed class MapSceneBuilderTests
         Assert.NotSame(first, second);
         Assert.Equal(2, builder.Misses);
         Assert.Equal(0, builder.Hits);
-        Assert.Equal(new RectF(32, 0, 32, 32), Assert.IsType<DrawSprite>(Assert.Single(second.Ground.Items)).Source);
+        Assert.Equal(
+            new RectF(32, 0, 32, 32),
+            Assert.IsType<DrawSprite>(Assert.Single(second.Layers[0].Tiles.Items)).Source
+        );
     }
 
     [Fact]
@@ -180,8 +183,8 @@ public sealed class MapSceneBuilderTests
 
         var chunk = builder.GetChunk(map, SceneFixture.RevisionA, new ChunkCoord(0, 0));
 
-        Assert.Empty(chunk.Ground.Items);
-        Assert.Single(chunk.Fringe.Items);
+        Assert.Empty(chunk.Layers[0].Tiles.Items);
+        Assert.Single(chunk.Layers[1].Tiles.Items);
     }
 
     [Fact]
@@ -199,8 +202,8 @@ public sealed class MapSceneBuilderTests
 
         var chunk = builder.GetChunk(map, SceneFixture.RevisionA, new ChunkCoord(0, 0));
 
-        Assert.True(chunk.Ground.IsEmpty);
-        Assert.True(chunk.Fringe.IsEmpty);
+        Assert.True(chunk.Layers[0].Tiles.IsEmpty);
+        Assert.True(chunk.Layers[1].Tiles.IsEmpty);
         Assert.Equal(0, chunk.CommandCount);
     }
 

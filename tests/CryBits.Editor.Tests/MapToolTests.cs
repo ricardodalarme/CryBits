@@ -5,7 +5,6 @@ using CryBits.Content.Maps.Areas;
 using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Pipeline.Maps;
 using CryBits.Content.Pipeline.Session;
-using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Content.Validation;
 using CryBits.Core.Ids;
@@ -31,7 +30,7 @@ public sealed class MapToolTests
 
         Assert.True(module.Tiles.Paint(new TilePosition(1, 1), continueStroke: false));
 
-        var ground = Chunk(session).Ground;
+        var ground = Chunk(session).Layer(MapLayer.Defaults[0].Id);
         var row = Enumerable.Range(1, 4).Select(x => (int)ground[TileGeometry.LocalIndex(new(x, 2))].SourceX);
         Assert.Equal([size, size * 2, size, size * 2], row);
         session.Undo();
@@ -78,7 +77,7 @@ public sealed class MapToolTests
         Assert.True(module.Tiles.Paint(tile, continueStroke: false));
 
         module.Inspector.SelectTile(tile);
-        var painted = module.Inspector.Selection!.Ground!.Value;
+        var painted = module.Inspector.Selection!.ActiveTile!.Value;
         Assert.Equal((256, 1024), (painted.SourceX, painted.SourceY));
     }
 
@@ -117,15 +116,18 @@ public sealed class MapToolTests
 
         Assert.True(module.Tiles.Paint(tile, continueStroke: false));
         var painted = Chunk(session);
-        Assert.Equal((ushort)1, painted.Ground[TileGeometry.LocalIndex(tile)].AssetIndex);
+        Assert.Equal((ushort)2, painted.Layer(MapLayer.Defaults[0].Id)[TileGeometry.LocalIndex(tile)].AssetIndex);
 
         session.Undo();
         var undone = Chunk(session);
-        Assert.Equal((ushort)0, undone.Ground[TileGeometry.LocalIndex(tile)].AssetIndex);
-        Assert.Equal((ushort)7, undone.Ground[TileGeometry.LocalIndex(tile)].SourceX);
+        Assert.Equal((ushort)1, undone.Layer(MapLayer.Defaults[0].Id)[TileGeometry.LocalIndex(tile)].AssetIndex);
+        Assert.Equal((ushort)7, undone.Layer(MapLayer.Defaults[0].Id)[TileGeometry.LocalIndex(tile)].SourceX);
 
         session.Redo();
-        Assert.Equal((ushort)1, Chunk(session).Ground[TileGeometry.LocalIndex(tile)].AssetIndex);
+        Assert.Equal(
+            (ushort)2,
+            Chunk(session).Layer(MapLayer.Defaults[0].Id)[TileGeometry.LocalIndex(tile)].AssetIndex
+        );
         _ = gateway;
     }
 
@@ -137,31 +139,17 @@ public sealed class MapToolTests
         using var module = Module(session);
         var tile = new TilePosition(2, 2);
 
-        Assert.Equal(0, MapEditing.FindEmptyPaletteIndex(Map(session).Definition));
         Assert.True(module.Tiles.Paint(tile, continueStroke: false));
-        Assert.Equal((ushort)2, Chunk(session).Ground[TileGeometry.LocalIndex(tile)].AssetIndex);
+        Assert.Equal(
+            (ushort)2,
+            Chunk(session).Layer(MapLayer.Defaults[0].Id)[TileGeometry.LocalIndex(tile)].AssetIndex
+        );
 
         Assert.True(module.Tiles.Erase(tile, continueStroke: false));
-        var erased = Chunk(session).Ground[TileGeometry.LocalIndex(tile)];
+        var erased = Chunk(session).Layer(MapLayer.Defaults[0].Id)[TileGeometry.LocalIndex(tile)];
         Assert.Equal(MapEditing.EmptyTile, erased);
         Assert.Equal(0, erased.AssetIndex);
         Assert.True(Map(session).Definition.AssetPalette[erased.AssetIndex].IsEmpty);
-    }
-
-    [Fact]
-    public void Erase_WithoutAnEmptySlot_WritesTheFirstCell()
-    {
-        using var session = Session(out _);
-        using var module = Module(session);
-        var tile = new TilePosition(2, 2);
-
-        Assert.Null(MapEditing.FindEmptyPaletteIndex(Map(session).Definition));
-        Assert.True(module.Tiles.Paint(tile, continueStroke: false));
-
-        Assert.True(module.Tiles.Erase(tile, continueStroke: false));
-
-        var ground = Chunk(session).Ground;
-        Assert.True(ground.IsEmpty || ground[TileGeometry.LocalIndex(tile)] == MapEditing.EmptyTile);
     }
 
     [Fact]
@@ -192,17 +180,17 @@ public sealed class MapToolTests
         Assert.True(module.Tiles.Paint(new TilePosition(2, 0), continueStroke: true));
 
         var chunk = Chunk(session);
-        Assert.Equal((ushort)1, chunk.Ground[0].AssetIndex);
-        Assert.Equal((ushort)1, chunk.Ground[1].AssetIndex);
-        Assert.Equal((ushort)1, chunk.Ground[2].AssetIndex);
+        Assert.Equal((ushort)2, chunk.Layer(MapLayer.Defaults[0].Id)[0].AssetIndex);
+        Assert.Equal((ushort)2, chunk.Layer(MapLayer.Defaults[0].Id)[1].AssetIndex);
+        Assert.Equal((ushort)2, chunk.Layer(MapLayer.Defaults[0].Id)[2].AssetIndex);
 
         session.Undo();
         var undone = Chunk(session);
-        Assert.Equal((ushort)0, undone.Ground[0].AssetIndex);
-        Assert.Equal((ushort)7, undone.Ground[0].SourceX);
+        Assert.Equal((ushort)1, undone.Layer(MapLayer.Defaults[0].Id)[0].AssetIndex);
+        Assert.Equal((ushort)7, undone.Layer(MapLayer.Defaults[0].Id)[0].SourceX);
 
         session.Redo();
-        Assert.Equal((ushort)1, Chunk(session).Ground[2].AssetIndex);
+        Assert.Equal((ushort)2, Chunk(session).Layer(MapLayer.Defaults[0].Id)[2].AssetIndex);
         _ = gateway;
     }
 
@@ -372,8 +360,8 @@ public sealed class MapToolTests
 
         Assert.True(module.Tiles.Paint(tile, continueStroke: false));
 
-        var painted = Chunk(session).Ground[TileGeometry.LocalIndex(tile)];
-        Assert.Equal((ushort)1, painted.AssetIndex);
+        var painted = Chunk(session).Layer(MapLayer.Defaults[0].Id)[TileGeometry.LocalIndex(tile)];
+        Assert.Equal((ushort)2, painted.AssetIndex);
         Assert.Equal((ushort)64, painted.SourceX);
         Assert.Equal((ushort)32, painted.SourceY);
         Assert.Equal(TileFlags.FlipX, painted.Flags);
@@ -441,20 +429,23 @@ public sealed class MapToolTests
         var valid = MapEditing.Paint(
             EditorTestData.MapId,
             new TilePosition(1, 1),
-            MapTileLayer.Ground,
+            MapLayer.Defaults[0].Id,
             new MapTile(1, 0, 0, TileFlags.None)
         );
         var invalid = MapEditing.Paint(
             MapId.Empty,
             new TilePosition(2, 2),
-            MapTileLayer.Ground,
+            MapLayer.Defaults[0].Id,
             new MapTile(1, 0, 0, TileFlags.None)
         );
 
         Assert.False(module.Draft.ApplySequence([valid, invalid]));
 
         Assert.Empty(session.Diff().Changes);
-        Assert.Equal((ushort)7, Chunk(session).Ground[TileGeometry.LocalIndex(new TilePosition(1, 1))].SourceX);
+        Assert.Equal(
+            (ushort)7,
+            Chunk(session).Layer(MapLayer.Defaults[0].Id)[TileGeometry.LocalIndex(new TilePosition(1, 1))].SourceX
+        );
     }
 
     [Fact]
@@ -513,14 +504,14 @@ public sealed class MapToolTests
         var tile = new TilePosition(3, 2);
 
         module.Brush.SelectedIndex = 1;
-        Assert.StartsWith("1:", module.Brush.Summary, StringComparison.Ordinal);
+        Assert.StartsWith("2:", module.Brush.Summary, StringComparison.Ordinal);
         Assert.True(module.Tiles.Paint(tile, continueStroke: false));
 
         module.Inspector.SelectTile(tile);
         Assert.True(module.Inspector.HasSelection);
         Assert.Equal(tile, module.Inspector.SelectedTile);
         Assert.NotNull(module.Inspector.Selection);
-        Assert.Equal(1, module.Inspector.Selection!.ActivePaletteIndex);
+        Assert.Equal(2, module.Inspector.Selection!.ActivePaletteIndex);
         Assert.Contains(module.Inspector.Rows, static row => row.Label == "Ground" && row.Value != "None");
 
         Assert.True(module.Tiles.SetCollision(tile, blocked: true));
@@ -693,7 +684,10 @@ public sealed class MapToolTests
         Assert.True(module.Canvas.ApplyToolAt(32 * 2 + 17, 32 * 3 + 9, beginStroke: true));
 
         Assert.Equal(new TilePosition(2, 3), module.Inspector.SelectedTile);
-        Assert.Equal((ushort)1, Chunk(session).Ground[TileGeometry.LocalIndex(new TilePosition(2, 3))].AssetIndex);
+        Assert.Equal(
+            (ushort)2,
+            Chunk(session).Layer(MapLayer.Defaults[0].Id)[TileGeometry.LocalIndex(new TilePosition(2, 3))].AssetIndex
+        );
     }
 
     [Fact]
@@ -738,26 +732,6 @@ public sealed class MapToolTests
             definition,
             ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(MapTestData.FirstChunk, chunk)
         );
-    }
-
-    [Fact]
-    public void Erase_UsesAnEmptyPaletteSlotAtAnyIndex()
-    {
-        var gateway = new FakeContentStore();
-        using var session = new ProjectSession(MapTestData.EraseBaseWithEmptyAtOne(), gateway);
-        using var module = Module(session);
-        module.Brush.SelectedIndex = 2;
-        var tile = new TilePosition(2, 2);
-
-        Assert.Equal(1, MapEditing.FindEmptyPaletteIndex(Map(session).Definition));
-        Assert.True(module.Tiles.Paint(tile, continueStroke: false));
-        Assert.Equal((ushort)2, Chunk(session).Ground[TileGeometry.LocalIndex(tile)].AssetIndex);
-
-        Assert.True(module.Tiles.Erase(tile, continueStroke: false));
-
-        var erased = Chunk(session).Ground[TileGeometry.LocalIndex(tile)];
-        Assert.Equal(1, erased.AssetIndex);
-        Assert.True(Map(session).Definition.AssetPalette[erased.AssetIndex].IsEmpty);
     }
 
     [Fact]

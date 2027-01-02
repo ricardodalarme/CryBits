@@ -158,8 +158,7 @@ internal static class ReplicationTestKit
                         coord,
                         1,
                         Core.Hashing.ContentHash.FromUtf8($"open.{coord.X}.{coord.Y}"),
-                        TileLayer.Empty,
-                        TileLayer.Empty,
+                        null,
                         CollisionMask.Empty
                     )
                 );
@@ -168,6 +167,7 @@ internal static class ReplicationTestKit
 
         var definition = new MapDefinition
         {
+            Layers = MapLayer.Defaults,
             Id = Map,
             Zone = TestData.Zone,
             Name = new LocalizationKey("map.open.name"),

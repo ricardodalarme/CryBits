@@ -12,7 +12,7 @@
       <CheckBox
         Content="Bridge (walk over and under)"
         AutomationProperties.Name="Bridge"
-        ToolTip.Tip="A walkway on the raised floor. Paint its picture on the Fringe layer. The Blocked mark and collision of the tile are about the ground below."
+        ToolTip.Tip="A walkway on the raised floor. Paint its picture on a fringe layer. The Blocked mark and collision of the tile are about the ground below."
         IsChecked="{Binding Attribute.Bridge, Mode=TwoWay}"
       />
       <CheckBox

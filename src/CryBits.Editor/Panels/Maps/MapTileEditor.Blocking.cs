@@ -18,15 +18,10 @@ public sealed partial class MapTileEditor
         }
 
         var index = TileGeometry.LocalIndex(cell);
-        return Blocks(chunk.Ground) || Blocks(chunk.Fringe);
+        return chunk.Tiles.Values.Any(Blocks);
 
         bool Blocks(TileLayer layer)
         {
-            if (layer.IsEmpty)
-            {
-                return false;
-            }
-
             var tile = layer[index];
             var palette = map.Definition.AssetPalette;
             return tile.AssetIndex < palette.Length

@@ -283,7 +283,7 @@ public sealed class ContentProject : IDisposable
     /// <param name="y">The top tile Y coordinate.</param>
     /// <param name="width">The rectangle width in tiles.</param>
     /// <param name="height">The rectangle height in tiles.</param>
-    /// <param name="layer">The tile layer to paint.</param>
+    /// <param name="layer">The name of the layer to paint, or <see langword="null"/> for the first ground layer.</param>
     /// <param name="tilesetId">The tileset definition identity.</param>
     /// <param name="tile">The tileset tile index to paint, or <see langword="null"/> for autotile painting.</param>
     /// <param name="autotile">The autotile rule name to paint, or <see langword="null"/> for one tile.</param>
@@ -295,11 +295,42 @@ public sealed class ContentProject : IDisposable
         int y,
         int width,
         int height,
-        MapTileLayer layer,
+        string? layer,
         Guid tilesetId,
         int? tile = null,
         string? autotile = null
     ) => _maps.PaintArea(mapId, x, y, width, height, layer, tilesetId, tile, autotile);
+
+    /// <summary>Adds a tile layer on top of the layers of its kind.</summary>
+    /// <param name="mapId">The map identity.</param>
+    /// <param name="name">The layer name, unique within the map.</param>
+    /// <param name="kind">Whether it is drawn below or above characters.</param>
+    /// <returns>The save and validation outcome.</returns>
+    /// <exception cref="ContentToolException">The map is missing or would break a layer rule.</exception>
+    public ContentEditResult AddLayer(MapId mapId, string name, MapLayerKind kind) => _maps.AddLayer(mapId, name, kind);
+
+    /// <summary>Renames a layer, switches its kind or moves it among the layers of its kind.</summary>
+    /// <param name="mapId">The map identity.</param>
+    /// <param name="layer">The current name of the layer.</param>
+    /// <param name="newName">The new name, or <see langword="null"/> to keep it.</param>
+    /// <param name="kind">The new kind, or <see langword="null"/> to keep it.</param>
+    /// <param name="moveUp">Moves one step up or down, or <see langword="null"/> to stay.</param>
+    /// <returns>The save and validation outcome.</returns>
+    /// <exception cref="ContentToolException">The layer is missing or the change breaks a layer rule.</exception>
+    public ContentEditResult ChangeLayer(
+        MapId mapId,
+        string layer,
+        string? newName = null,
+        MapLayerKind? kind = null,
+        bool? moveUp = null
+    ) => _maps.ChangeLayer(mapId, layer, newName, kind, moveUp);
+
+    /// <summary>Deletes a layer and everything painted on it.</summary>
+    /// <param name="mapId">The map identity.</param>
+    /// <param name="layer">The layer name.</param>
+    /// <returns>The save and validation outcome.</returns>
+    /// <exception cref="ContentToolException">The layer is missing or is the last of its kind.</exception>
+    public ContentEditResult RemoveLayer(MapId mapId, string layer) => _maps.RemoveLayer(mapId, layer);
 
     /// <summary>Marks the tiles of a rectangle as bridge, stairs or neither.</summary>
     /// <param name="mapId">The map identity.</param>

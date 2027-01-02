@@ -5,8 +5,8 @@ stairs.
 
 ## Make one
 
-1. Paint the picture of the bridge on the **Fringe** layer, and the picture of the stairs on the
-   **Ground** layer.
+1. Paint the picture of the bridge on a fringe layer, such as **Fringe**, and the picture of the
+   stairs on a ground layer, such as **Ground**.
 2. Choose the **Attribute** tool. Check **Bridge** and click every tile of the deck.
 3. Check **Stairs** and click the tiles where players climb up, at the ends of the deck.
 

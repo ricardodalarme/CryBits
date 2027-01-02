@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Maps;
 using CryBits.Content.Maps.Tiles;
-using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Hashing;
 using CryBits.Core.Math;
 
@@ -19,8 +18,8 @@ namespace CryBits.Content.Pipeline.Workspace.Editing;
 /// drops a chunk that became empty.
 /// </para>
 /// <para>
-/// A layer that becomes entirely default tiles is normalized back to <see cref="TileLayer.Empty"/> so
-/// a painted-over chunk disappears instead of being published as a dense zero chunk.
+/// A layer that becomes entirely default tiles is dropped by <see cref="MapChunk"/>, so a painted-over chunk
+/// disappears instead of being published as a dense zero chunk.
 /// </para>
 /// <para>
 /// The chunk hash is the SHA-256 of <see cref="MapChunkCodec"/>'s canonical payload, which is owned by
@@ -36,7 +35,7 @@ internal static class ChunkEditing
     /// <param name="revision">The owning map revision, which the compiler stamps on every chunk.</param>
     /// <returns>An empty chunk at the coordinate.</returns>
     internal static MapChunk Empty(ChunkCoord coord, int revision) =>
-        new(coord, revision, ContentHash.Empty, TileLayer.Empty, TileLayer.Empty, CollisionMask.Empty);
+        new(coord, revision, ContentHash.Empty, null, CollisionMask.Empty);
 
     /// <summary>Recomputes the canonical content hash of a chunk.</summary>
     /// <param name="chunk">The chunk to canonicalize.</param>
@@ -48,10 +47,10 @@ internal static class ChunkEditing
     internal static MapChunk Canonicalize(MapChunk chunk, int revision)
     {
         var hash = ContentHash.From(
-            MapChunkCodec.Encode(chunk.Coord, revision, chunk.Ground, chunk.Fringe, chunk.Collision, chunk.Attributes)
+            MapChunkCodec.Encode(chunk.Coord, revision, chunk.Tiles, chunk.Collision, chunk.Attributes)
         );
 
-        return new MapChunk(chunk.Coord, revision, hash, chunk.Ground, chunk.Fringe, chunk.Collision, chunk.Attributes);
+        return new MapChunk(chunk.Coord, revision, hash, chunk.Tiles, chunk.Collision, chunk.Attributes);
     }
 
     /// <summary>Canonicalizes a chunk and reports it as absent when it carries no content.</summary>
@@ -63,40 +62,28 @@ internal static class ChunkEditing
 
     /// <summary>Returns a chunk with one tile assigned.</summary>
     /// <param name="chunk">The chunk to edit.</param>
-    /// <param name="layer">The layer slot to edit.</param>
+    /// <param name="layer">The layer to edit.</param>
     /// <param name="localIndex">The chunk-local tile index.</param>
     /// <param name="tile">The tile value to store.</param>
     /// <returns>The updated chunk, or the input when the tile already has the requested value.</returns>
-    internal static MapChunk WithTile(MapChunk chunk, MapTileLayer layer, int localIndex, MapTile tile)
+    internal static MapChunk WithTile(MapChunk chunk, MapLayerId layer, int localIndex, MapTile tile)
     {
-        var current = layer == MapTileLayer.Ground ? chunk.Ground : chunk.Fringe;
+        var current = chunk.Layer(layer);
         var existing = current.IsEmpty ? default : current[localIndex];
-        if (existing == tile)
-        {
-            return chunk;
-        }
-
-        var updated = SetTile(current, localIndex, tile);
-        return layer == MapTileLayer.Ground
-            ? new MapChunk(
-                chunk.Coord,
-                chunk.Revision,
-                chunk.Hash,
-                updated,
-                chunk.Fringe,
-                chunk.Collision,
-                chunk.Attributes
-            )
-            : new MapChunk(
-                chunk.Coord,
-                chunk.Revision,
-                chunk.Hash,
-                chunk.Ground,
-                updated,
-                chunk.Collision,
-                chunk.Attributes
-            );
+        return existing == tile
+            ? chunk
+            : WithTiles(chunk, chunk.Tiles.SetItem(layer, SetTile(current, localIndex, tile)));
     }
+
+    /// <summary>Returns a chunk without the tiles of one layer.</summary>
+    /// <param name="chunk">The chunk to edit.</param>
+    /// <param name="layer">The layer to drop.</param>
+    /// <returns>The updated chunk, or the input when the layer holds nothing.</returns>
+    internal static MapChunk WithoutLayer(MapChunk chunk, MapLayerId layer) =>
+        chunk.Tiles.ContainsKey(layer) ? WithTiles(chunk, chunk.Tiles.Remove(layer)) : chunk;
+
+    private static MapChunk WithTiles(MapChunk chunk, ImmutableSortedDictionary<MapLayerId, TileLayer> tiles) =>
+        new(chunk.Coord, chunk.Revision, chunk.Hash, tiles, chunk.Collision, chunk.Attributes);
 
     /// <summary>Returns a chunk with one tile blocked or cleared.</summary>
     /// <param name="chunk">The chunk to edit.</param>
@@ -113,15 +100,7 @@ internal static class ChunkEditing
 
         return ReferenceEquals(collision, chunk.Collision)
             ? chunk
-            : new MapChunk(
-                chunk.Coord,
-                chunk.Revision,
-                chunk.Hash,
-                chunk.Ground,
-                chunk.Fringe,
-                collision,
-                chunk.Attributes
-            );
+            : new MapChunk(chunk.Coord, chunk.Revision, chunk.Hash, chunk.Tiles, collision, chunk.Attributes);
     }
 
     /// <summary>Returns a chunk with one sparse attribute assigned or removed.</summary>
@@ -151,15 +130,7 @@ internal static class ChunkEditing
             attributes = attributes.SetItem(localIndex, value);
         }
 
-        return new MapChunk(
-            chunk.Coord,
-            chunk.Revision,
-            chunk.Hash,
-            chunk.Ground,
-            chunk.Fringe,
-            chunk.Collision,
-            attributes
-        );
+        return new MapChunk(chunk.Coord, chunk.Revision, chunk.Hash, chunk.Tiles, chunk.Collision, attributes);
     }
 
     private static TileLayer SetTile(TileLayer layer, int localIndex, MapTile tile)
@@ -174,31 +145,11 @@ internal static class ChunkEditing
             );
         }
 
-        var assetIndex = layer.AssetIndex.SetItem(localIndex, tile.AssetIndex);
-        var sourceX = layer.SourceX.SetItem(localIndex, tile.SourceX);
-        var sourceY = layer.SourceY.SetItem(localIndex, tile.SourceY);
-        var flags = layer.Flags.SetItem(localIndex, tile.Flags);
-
-        return IsDefault(assetIndex, sourceX, sourceY, flags)
-            ? TileLayer.Empty
-            : new TileLayer(assetIndex, sourceX, sourceY, flags);
-    }
-
-    private static bool IsDefault(
-        ImmutableArray<ushort> assetIndex,
-        ImmutableArray<ushort> sourceX,
-        ImmutableArray<ushort> sourceY,
-        ImmutableArray<TileFlags> flags
-    )
-    {
-        for (var i = 0; i < TileLayer.Length; i++)
-        {
-            if (assetIndex[i] != 0 || sourceX[i] != 0 || sourceY[i] != 0 || flags[i] != TileFlags.None)
-            {
-                return false;
-            }
-        }
-
-        return true;
+        return new TileLayer(
+            layer.AssetIndex.SetItem(localIndex, tile.AssetIndex),
+            layer.SourceX.SetItem(localIndex, tile.SourceX),
+            layer.SourceY.SetItem(localIndex, tile.SourceY),
+            layer.Flags.SetItem(localIndex, tile.Flags)
+        );
     }
 }

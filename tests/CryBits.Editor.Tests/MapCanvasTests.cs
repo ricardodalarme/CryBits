@@ -61,7 +61,7 @@ public sealed class MapCanvasTests
             new Content.Pipeline.Workspace.Editing.SetTileEdit(
                 EditorTestData.MapId,
                 TileGeometry.ChunkOf(tile),
-                Content.Pipeline.Workspace.Documents.MapTileLayer.Ground,
+                MapLayer.Defaults[0].Id,
                 TileGeometry.LocalIndex(tile),
                 new MapTile(0, 4, 0, TileFlags.None)
             )

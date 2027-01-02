@@ -1,7 +1,6 @@
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions.Tilesets;
-using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 
@@ -85,9 +84,7 @@ public sealed class TilesetCreator : ViewModelBase
             :
             [
                 .. assets.Where(choice =>
-                    draft.Assets.TryGet(choice.Id, out var asset)
-                    && asset.Kind == AssetKind.Texture
-                    && choice.Id != BlankTileAsset.Id
+                    draft.Assets.TryGet(choice.Id, out var asset) && asset.Kind == AssetKind.Texture
                 ),
             ];
         OnPropertyChanged(nameof(Images));

@@ -76,6 +76,23 @@ public sealed class TileLayer
     /// <summary>Returns <see langword="true"/> when the layer carries no authored tiles.</summary>
     public bool IsEmpty => AssetIndex.Length == 0;
 
+    /// <summary>Whether no cell shows anything: no tiles at all, or only the default see-through cell.</summary>
+    public bool IsBlank
+    {
+        get
+        {
+            for (var i = 0; i < AssetIndex.Length; i++)
+            {
+                if (AssetIndex[i] != 0 || SourceX[i] != 0 || SourceY[i] != 0 || Flags[i] != TileFlags.None)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
+
     /// <summary>Gets one tile by chunk-local index.</summary>
     /// <param name="localIndex">The local tile index in the range 0 through 1023.</param>
     /// <returns>The tile stored at <paramref name="localIndex"/>.</returns>

@@ -24,7 +24,8 @@ window and the same frame.
 - The scene builder turns the replica into an immutable draw list. MonoGame executes it
   and never reads the replica.
 - Sprites are ordered so that neighbours share an atlas, which keeps draw calls low.
-- Ground layers are cached per map chunk and redrawn only when they change.
+- Map layers are cached per map chunk and rebuilt only when the chunk or the layer list changes.
+  Ground layers are drawn below characters and fringe layers above them.
 - The camera snaps to whole pixels at integer zoom, so tiles have no seams.
 - Name plates and damage numbers are part of the world. All other text belongs to Gum.
 

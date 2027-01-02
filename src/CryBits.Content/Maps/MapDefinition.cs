@@ -15,11 +15,11 @@ namespace CryBits.Content.Maps;
 /// <remarks>
 /// <para>
 /// A definition carries everything that is shared by the map's chunks: its identity, bounds,
-/// environment, map-scoped asset palette, chunk manifest, spawns, NPC placements, warp edges, and
+/// environment, tile layers, map-scoped asset palette, chunk manifest, spawns, NPC placements, warp edges, and
 /// revision. Chunk payloads live in <see cref="MapContent"/>.
 /// </para>
 /// <para>
-/// <see cref="AssetPalette"/> is map-scoped and shared by every chunk and both tile layers; every
+/// <see cref="AssetPalette"/> is map-scoped and shared by every chunk and every tile layer; every
 /// <see cref="TileLayer.AssetIndex"/> is an index into it. The initializer rejects a palette longer
 /// than <see cref="MaxAssetPaletteLength"/> entries, because indices are <see cref="ushort"/> values;
 /// W2-D validates that every authored index addresses the palette.
@@ -88,8 +88,19 @@ public sealed record MapDefinition
     public required MapEnvironment Environment { get; init; }
 
     /// <summary>
+    /// The tile layers. List order is draw order within a kind; see <see cref="MapLayer.Problem"/> for the
+    /// rules a map's layers follow.
+    /// </summary>
+    [Form(Hidden = true)]
+    public required ImmutableArray<MapLayer> Layers
+    {
+        get;
+        init => field = ContentArrays.Normalize(value);
+    }
+
+    /// <summary>
     /// The map-scoped asset palette. Every tile asset index in every chunk and layer indexes this
-    /// array.
+    /// array. Slot 0 is always <see cref="AssetId.Empty"/>, so a cell nobody painted is see-through.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">
     /// The palette contains more than <see cref="MaxAssetPaletteLength"/> entries.
@@ -117,7 +128,7 @@ public sealed record MapDefinition
 
             field = palette;
         }
-    } = [];
+    } = [AssetId.Empty];
 
     /// <summary>
     /// The manifest of the chunks that belong to the map, in ascending coordinate order.
@@ -203,6 +214,16 @@ public sealed record MapDefinition
 
     /// <summary>The number of assets in <see cref="AssetPalette"/>.</summary>
     public int AssetPaletteLength => AssetPalette.Length;
+
+    /// <summary>The layers from the bottom one up: ground layers in list order, then fringe layers.</summary>
+    public IEnumerable<MapLayer> DrawOrder() =>
+        Layers
+            .Where(static layer => layer.Kind == MapLayerKind.Ground)
+            .Concat(Layers.Where(static layer => layer.Kind == MapLayerKind.Fringe));
+
+    /// <summary>The layer with an id, or <see langword="null"/> when the map has none.</summary>
+    /// <param name="id">The layer identity.</param>
+    public MapLayer? FindLayer(MapLayerId id) => Layers.FirstOrDefault(layer => layer.Id == id);
 
     /// <summary>Determines whether a tile lies inside <see cref="Bounds"/>.</summary>
     /// <param name="position">The global tile position to test.</param>

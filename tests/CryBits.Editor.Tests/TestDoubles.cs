@@ -92,12 +92,13 @@ internal static class EditorTestData
     {
         var definition = new MapDefinition
         {
+            Layers = MapLayer.Defaults,
             Id = MapId,
             Zone = ZoneId,
             Name = MapNameKey,
             Bounds = new TileRect(0, 0, 64, 64),
             Environment = MapEnvironment.Default,
-            AssetPalette = [TextureId],
+            AssetPalette = [AssetId.Empty, TextureId],
             Revision = 1,
         };
         var localization = new LocalizationSet(
@@ -232,9 +233,9 @@ internal static class EditorTestData
         new SetTileEdit(
             MapId,
             new ChunkCoord(0, 0),
-            MapTileLayer.Ground,
+            MapLayer.Defaults[0].Id,
             localIndex,
-            new MapTile(0, (ushort)(localIndex + 1), 0, TileFlags.None)
+            new MapTile(1, (ushort)(localIndex + 1), 0, TileFlags.None)
         );
 
     /// <summary>A base snapshot that already contains the default localization entry.</summary>

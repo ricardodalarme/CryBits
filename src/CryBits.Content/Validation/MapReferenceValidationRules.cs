@@ -15,6 +15,20 @@ internal static class MapReferenceValidationRules
 
         ValidateChunkLayers(context, map);
 
+        if (MapLayer.Problem(definition.Layers) is { } layerProblem)
+        {
+            context.Error(ValidationCodes.InvalidMapLayers, layerProblem, ValidationSources.Map(definition.Id));
+        }
+
+        if (definition.AssetPalette is not [{ IsEmpty: true }, ..])
+        {
+            context.Error(
+                ValidationCodes.InvalidPaletteSlotZero,
+                "Slot 0 of a map palette is the empty, see-through cell.",
+                ValidationSources.Map(definition.Id)
+            );
+        }
+
         foreach (var asset in definition.AssetPalette)
         {
             // An empty palette slot is the model's "nothing here" cell, not a broken reference.
@@ -126,13 +140,26 @@ internal static class MapReferenceValidationRules
     /// </remarks>
     private static void ValidateChunkLayers(ValidationContext context, MapContent map)
     {
-        var paletteLength = map.Definition.AssetPaletteLength;
+        var definition = map.Definition;
+        var paletteLength = definition.AssetPaletteLength;
 
         foreach (var coord in MapIteration.SortedChunkCoordinates(map))
         {
-            var chunk = map.Chunks[coord];
-            ValidateLayer(context, map, coord, chunk.Ground, "ground", paletteLength);
-            ValidateLayer(context, map, coord, chunk.Fringe, "fringe", paletteLength);
+            foreach (var (id, tiles) in map.Chunks[coord].Tiles)
+            {
+                if (definition.FindLayer(id) is { } layer)
+                {
+                    ValidateLayer(context, map, coord, tiles, layer.Name, paletteLength);
+                }
+                else
+                {
+                    context.Error(
+                        ValidationCodes.InvalidMapLayers,
+                        FormattableString.Invariant($"Tiles are painted on layer {id}, which the map does not have."),
+                        ValidationSources.Chunk(definition.Id, coord)
+                    );
+                }
+            }
         }
     }
 
@@ -145,11 +172,6 @@ internal static class MapReferenceValidationRules
         int paletteLength
     )
     {
-        if (layer.IsEmpty)
-        {
-            return;
-        }
-
         var source = ValidationSources.Chunk(map.Definition.Id, coord);
         var reported = new HashSet<ushort>();
 
@@ -163,7 +185,7 @@ internal static class MapReferenceValidationRules
             context.Error(
                 ValidationCodes.InvalidPaletteIndex,
                 FormattableString.Invariant(
-                    $"The {layerName} layer asset index {index} is outside the {paletteLength}-entry map asset palette."
+                    $"The '{layerName}' layer asset index {index} is outside the {paletteLength}-entry map asset palette."
                 ),
                 source
             );

@@ -9,7 +9,6 @@ using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Pipeline;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Tools;
-using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Validation;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Diagnostics;
@@ -643,7 +642,7 @@ public sealed class ContentTools(ContentSession projects)
     [
         McpServerTool(Name = "create_map"),
         Description(
-            "Create an empty map with a generated localization key and display-name text. Width and height are tiles (1 to 1024). Optionally pass a tileset definition id to seed the map palette, or an explicit map id/zone id. Returns the map id and check result."
+            "Create an empty map with a generated localization key and display-name text. Width and height are tiles (1 to 1024). The map starts with a ground layer named Ground and a fringe layer named Fringe. Optionally pass a tileset definition id to seed the map palette, or an explicit map id/zone id. Returns the map id and check result."
         )
     ]
     public Task<string> CreateMap(
@@ -765,6 +764,121 @@ public sealed class ContentTools(ContentSession projects)
                 .ConfigureAwait(false)
         );
 
+    /// <summary>Adds a tile layer to a map.</summary>
+    /// <param name="project">The project folder path.</param>
+    /// <param name="map">The map UUID.</param>
+    /// <param name="name">The layer name.</param>
+    /// <param name="kind">ground or fringe.</param>
+    /// <param name="cancellationToken">Cancels waiting for the project lock or the tool call.</param>
+    /// <returns>The save result.</returns>
+    [
+        McpServerTool(Name = "add_map_layer"),
+        Description(
+            "Add a tile layer to a map, on top of the layers of its kind. Ground layers are drawn below characters, fringe layers above them. A map has 1 to 8 of each kind."
+        )
+    ]
+    public Task<string> AddMapLayer(
+        string project,
+        [Description("Map UUID")] string map,
+        [Description("Layer name, unique within the map")] string name,
+        [Description("ground or fringe")] string kind = "ground",
+        CancellationToken cancellationToken = default
+    ) =>
+        Run(async () =>
+            await projects
+                .WithProjectAsync(
+                    project,
+                    content =>
+                        Mutation(
+                            $"add layer {name}",
+                            content.AddLayer(ParseMapId(map), name, ParseEnum<MapLayerKind>(kind, "layer kind"))
+                        ),
+                    cancellationToken
+                )
+                .ConfigureAwait(false)
+        );
+
+    /// <summary>Renames a layer, switches its kind or moves it.</summary>
+    /// <param name="project">The project folder path.</param>
+    /// <param name="map">The map UUID.</param>
+    /// <param name="layer">The current name of the layer.</param>
+    /// <param name="name">The new name, or empty.</param>
+    /// <param name="kind">ground, fringe or empty.</param>
+    /// <param name="move">up, down or empty.</param>
+    /// <param name="cancellationToken">Cancels waiting for the project lock or the tool call.</param>
+    /// <returns>The save result.</returns>
+    [
+        McpServerTool(Name = "change_map_layer"),
+        Description(
+            "Rename a map tile layer, switch it between ground and fringe, or move it one step up or down among the layers of its kind. The tiles painted on it stay."
+        )
+    ]
+    public Task<string> ChangeMapLayer(
+        string project,
+        [Description("Map UUID")] string map,
+        [Description("Current layer name")] string layer,
+        [Description("New name, or empty to keep it")] string name = "",
+        [Description("ground or fringe, or empty to keep it")] string kind = "",
+        [Description("up or down, or empty to stay")] string move = "",
+        CancellationToken cancellationToken = default
+    ) =>
+        Run(async () =>
+            await projects
+                .WithProjectAsync(
+                    project,
+                    content =>
+                        Mutation(
+                            $"change layer {layer}",
+                            content.ChangeLayer(
+                                ParseMapId(map),
+                                layer,
+                                string.IsNullOrWhiteSpace(name) ? null : name,
+                                string.IsNullOrWhiteSpace(kind) ? null : ParseEnum<MapLayerKind>(kind, "layer kind"),
+                                move.Trim().ToLowerInvariant() switch
+                                {
+                                    "" => null,
+                                    "up" => true,
+                                    "down" => false,
+                                    _ => throw new ContentToolException(
+                                        "content.layer.invalid",
+                                        "'move' is up or down."
+                                    ),
+                                }
+                            )
+                        ),
+                    cancellationToken
+                )
+                .ConfigureAwait(false)
+        );
+
+    /// <summary>Deletes a layer and its tiles.</summary>
+    /// <param name="project">The project folder path.</param>
+    /// <param name="map">The map UUID.</param>
+    /// <param name="layer">The layer name.</param>
+    /// <param name="cancellationToken">Cancels waiting for the project lock or the tool call.</param>
+    /// <returns>The save result.</returns>
+    [
+        McpServerTool(Name = "remove_map_layer"),
+        Description(
+            "Delete a map tile layer and everything painted on it. The last ground layer and the last fringe layer cannot be deleted."
+        )
+    ]
+    public Task<string> RemoveMapLayer(
+        string project,
+        [Description("Map UUID")] string map,
+        [Description("Layer name")] string layer,
+        CancellationToken cancellationToken = default
+    ) =>
+        Run(async () =>
+            await projects
+                .WithProjectAsync(
+                    project,
+                    content => Mutation($"remove layer {layer}", content.RemoveLayer(ParseMapId(map), layer)),
+                    cancellationToken
+                )
+                .ConfigureAwait(false)
+        );
+
     /// <summary>Paints a rectangle with a tileset tile or autotile rule.</summary>
     /// <param name="project">The project folder path.</param>
     /// <param name="map">The map UUID.</param>
@@ -772,7 +886,7 @@ public sealed class ContentTools(ContentSession projects)
     /// <param name="y">The top tile Y coordinate.</param>
     /// <param name="width">The rectangle width in tiles.</param>
     /// <param name="height">The rectangle height in tiles.</param>
-    /// <param name="layer">The layer: ground or fringe.</param>
+    /// <param name="layer">The layer name; the first ground layer when empty.</param>
     /// <param name="tileset">The tileset definition UUID.</param>
     /// <param name="tile">The tileset tile index to paint.</param>
     /// <param name="autotile">The autotile rule name to paint.</param>
@@ -792,7 +906,7 @@ public sealed class ContentTools(ContentSession projects)
         [Description("Rectangle width in tiles")] int width,
         [Description("Rectangle height in tiles")] int height,
         [Description("Tileset definition UUID")] string tileset,
-        [Description("Layer: ground or fringe")] string layer = "ground",
+        [Description("Layer name, such as Ground or Fringe; empty paints the first ground layer")] string layer = "",
         [Description("Tileset tile index to paint")] int? tile = null,
         [Description("Autotile rule name to paint")] string autotile = "",
         CancellationToken cancellationToken = default
@@ -809,7 +923,7 @@ public sealed class ContentTools(ContentSession projects)
                             y,
                             width,
                             height,
-                            ParseLayer(layer),
+                            layer,
                             ParseId(tileset, "tileset"),
                             tile,
                             string.IsNullOrWhiteSpace(autotile) ? null : autotile
@@ -825,7 +939,7 @@ public sealed class ContentTools(ContentSession projects)
     [
         McpServerTool(Name = "paint_floor"),
         Description(
-            "Mark a rectangle of map tiles as a bridge (walked over and under), as stairs (the way up from the ground to every touching bridge tile), or as neither ('ground'). The tile's blocked mark stays the ground's. Paint the bridge picture on the fringe layer with paint_area."
+            "Mark a rectangle of map tiles as a bridge (walked over and under), as stairs (the way up from the ground to every touching bridge tile), or as neither ('ground'). The tile's blocked mark stays the ground's. Paint the bridge picture on a fringe layer with paint_area."
         )
     ]
     public Task<string> PaintFloor(
@@ -1482,6 +1596,17 @@ public sealed class ContentTools(ContentSession projects)
         }
 
         text.AppendLine(
+            "layers, bottom to top: "
+                + string.Join(
+                    ", ",
+                    definition
+                        .DrawOrder()
+                        .Select(static layer =>
+                            $"{layer.Name} ({(layer.Kind == MapLayerKind.Ground ? "ground" : "fringe")})"
+                        )
+                )
+        );
+        text.AppendLine(
             "legend: # blocked, . walkable, N NPC, W warp, P player spawn, E event spawn, = bridge, ^ stairs"
         );
         if (definition.Npcs.Length > 0)
@@ -1695,17 +1820,6 @@ public sealed class ContentTools(ContentSession projects)
 
     private static Guid? OptionalId(string? text, string label) =>
         string.IsNullOrWhiteSpace(text) ? null : ParseId(text, label);
-
-    private static MapTileLayer ParseLayer(string? text) =>
-        text?.Trim().ToLowerInvariant() switch
-        {
-            "ground" or "" or null => MapTileLayer.Ground,
-            "fringe" => MapTileLayer.Fringe,
-            _ => throw new ContentToolException(
-                "content.layer.invalid",
-                $"'{text}' is not a map tile layer; use ground or fringe."
-            ),
-        };
 
     private static TEnum ParseEnum<TEnum>(string? text, string label)
         where TEnum : struct, Enum

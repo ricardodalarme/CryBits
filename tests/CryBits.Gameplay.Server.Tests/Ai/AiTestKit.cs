@@ -287,14 +287,14 @@ internal static class AiTestKit
             coordinate,
             revision: 1,
             ContentHash.FromUtf8(hashSeed),
-            TileLayer.Empty,
-            TileLayer.Empty,
+            null,
             collision,
             Attributes(coordinate, attributes)
         );
 
         var definition = new MapDefinition
         {
+            Layers = MapLayer.Defaults,
             Id = id,
             Zone = zone,
             Name = new LocalizationKey("map.ai.name"),

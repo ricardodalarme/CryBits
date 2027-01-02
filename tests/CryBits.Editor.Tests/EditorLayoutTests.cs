@@ -123,7 +123,7 @@ public sealed class EditorLayoutTests
             Assert.Equal(module.Brush.Entries.Count, palette.ItemCount);
             var picker = Assert.Single(view.GetVisualDescendants().OfType<TilePickerControl>());
             var layers = Named<ListBox>(view, "Tile layers");
-            Assert.Equal(module.LayerNames.Count, layers.ItemCount);
+            Assert.Equal(module.Layers.Rows.Count, layers.ItemCount);
 
             var paint = Named<ToggleButton>(view, "Tool Paint");
             Assert.True(paint.IsChecked);

@@ -22,14 +22,12 @@ internal sealed record MapSource(MapDefinition Definition, ImmutableArray<ChunkS
 
 /// <summary>The tiles of one chunk, before the compiler adds what the map record mirrors onto them.</summary>
 /// <param name="Coord">The chunk coordinate.</param>
-/// <param name="Ground">The ground layer.</param>
-/// <param name="Fringe">The fringe layer.</param>
+/// <param name="Tiles">The painted layers by layer id.</param>
 /// <param name="Collision">The blocked tiles.</param>
 /// <param name="Attributes">The authored attributes by local index.</param>
 internal sealed record ChunkSource(
     ChunkCoord Coord,
-    TileLayer Ground,
-    TileLayer Fringe,
+    ImmutableSortedDictionary<MapLayerId, TileLayer> Tiles,
     CollisionMask Collision,
     ImmutableDictionary<int, TileAttribute> Attributes
 );
@@ -190,8 +188,7 @@ internal static class MapFile
 
             return new ChunkSource(
                 new ChunkCoord(chunk.X, chunk.Y),
-                Layer(chunk.Ground),
-                Layer(chunk.Fringe),
+                ReadTiles(chunk.Tiles),
                 collision,
                 attributes.ToImmutable()
             );
@@ -209,9 +206,36 @@ internal static class MapFile
         }
     }
 
-    private static TileLayer Layer(LayerText? layer)
+    private static ImmutableSortedDictionary<MapLayerId, TileLayer> ReadTiles(
+        ImmutableDictionary<string, LayerText>? tiles
+    )
     {
-        if (layer is null || layer.AssetIndex.IsDefaultOrEmpty)
+        var read = ImmutableSortedDictionary.CreateBuilder<MapLayerId, TileLayer>();
+        foreach (var (key, text) in tiles ?? [])
+        {
+            // One spelling per id, so "1" and "01" cannot name the same layer twice.
+            if (
+                !byte.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var id)
+                || id == 0
+                || id.ToString(CultureInfo.InvariantCulture) != key
+            )
+            {
+                throw new FormatException($"'{key}' is not a layer id; 'tiles' is keyed by the id of a layer.");
+            }
+
+            var layer = Layer(text);
+            if (!layer.IsBlank)
+            {
+                read.Add(new MapLayerId(id), layer);
+            }
+        }
+
+        return read.ToImmutable();
+    }
+
+    private static TileLayer Layer(LayerText layer)
+    {
+        if (layer.AssetIndex.IsDefaultOrEmpty)
         {
             return TileLayer.Empty;
         }
@@ -231,8 +255,11 @@ internal static class MapFile
             Invariant($"      \"x\": {chunk.Coord.X}"),
             Invariant($"      \"y\": {chunk.Coord.Y}"),
         };
-        Layer(parts, "ground", chunk.Ground, vocabulary);
-        Layer(parts, "fringe", chunk.Fringe, vocabulary);
+        if (!chunk.Tiles.IsEmpty)
+        {
+            var layers = chunk.Tiles.Select(pair => LayerBlock(pair.Key, pair.Value, vocabulary));
+            parts.Add($"      \"tiles\": {{\n{string.Join(",\n", layers)}\n      }}");
+        }
 
         var blocked = new List<(int X, int Y)>();
         for (var index = 0; index < TileLayer.Length; index++)
@@ -269,18 +296,8 @@ internal static class MapFile
         return $"    {{\n{string.Join(",\n", parts)}\n    }}";
     }
 
-    private static void Layer(
-        List<string> parts,
-        string name,
-        TileLayer layer,
-        Definitions.ContentVocabulary vocabulary
-    )
+    private static string LayerBlock(MapLayerId id, TileLayer layer, Definitions.ContentVocabulary vocabulary)
     {
-        if (layer.IsEmpty)
-        {
-            return;
-        }
-
         var arrays = new List<string>
         {
             Rows("assetIndex", layer.AssetIndex.Select(static value => value.ToString(CultureInfo.InvariantCulture))),
@@ -299,15 +316,15 @@ internal static class MapFile
             );
         }
 
-        parts.Add($"      \"{name}\": {{\n{string.Join(",\n", arrays)}\n      }}");
+        return Invariant($"        \"{id.Value}\": {{\n") + $"{string.Join(",\n", arrays)}\n        }}";
     }
 
     private static readonly JsonSerializerOptions Compact = new();
 
     private static string Rows(string name, IEnumerable<string> values)
     {
-        var rows = values.Chunk(Width).Select(static row => "          " + string.Join(", ", row));
-        return $"        \"{name}\": [\n{string.Join(",\n", rows)}\n        ]";
+        var rows = values.Chunk(Width).Select(static row => "            " + string.Join(", ", row));
+        return $"          \"{name}\": [\n{string.Join(",\n", rows)}\n          ]";
     }
 
     /// <summary>
@@ -381,8 +398,7 @@ internal static class MapFile
     private sealed record ChunkText(
         int X,
         int Y,
-        LayerText? Ground = null,
-        LayerText? Fringe = null,
+        ImmutableDictionary<string, LayerText>? Tiles = null,
         CollisionText? Collision = null,
         ImmutableArray<JsonObject> Attributes = default
     );

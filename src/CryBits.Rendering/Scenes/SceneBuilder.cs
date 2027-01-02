@@ -1,6 +1,7 @@
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions.Statuses;
+using CryBits.Content.Maps;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -16,8 +17,8 @@ namespace CryBits.Rendering.Scenes;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The frame order is fixed: the map ground layer, ground entities, characters, the map fringe layer,
-/// then caller-supplied overlays. Each map layer is made of cached per-chunk lists, so a frame only
+/// The frame order is fixed: the map ground layers in list order, ground entities, characters, the map fringe
+/// layers in list order, then caller-supplied overlays. Each map layer is made of cached per-chunk lists, so a frame only
 /// walks the chunks the camera can see and never rebuilds tile sprites.
 /// </para>
 /// <para>
@@ -81,19 +82,9 @@ public sealed class SceneBuilder
         var visible = request.Camera.VisibleWorld;
         var chunks = CollectChunks(request, visible);
 
-        for (var index = 0; index < chunks.Count; index++)
-        {
-            builder.AddRange(StaticLayer(chunks[index], SceneLayers.Ground));
-            AddAnimatedTiles(builder, request, chunks[index], SceneLayers.Ground);
-        }
-
+        AddMapLayers(builder, request, chunks, MapLayerKind.Ground);
         AddEntities(builder, request, visible);
-
-        for (var index = 0; index < chunks.Count; index++)
-        {
-            builder.AddRange(StaticLayer(chunks[index], SceneLayers.Fringe));
-            AddAnimatedTiles(builder, request, chunks[index], SceneLayers.Fringe);
-        }
+        AddMapLayers(builder, request, chunks, MapLayerKind.Fringe);
 
         if (request.Overlays is { } overlays)
         {
@@ -142,45 +133,48 @@ public sealed class SceneBuilder
         return chunks;
     }
 
-    /// <summary>Gets the static commands of one chunk layer for this frame.</summary>
-    /// <param name="chunk">The cached chunk templates.</param>
-    /// <param name="layer">The map layer to read.</param>
-    /// <returns>
-    /// The layer list without animated tiles. When that list is empty and the layer has no animated
-    /// tiles, the full layer list is used so a hand-built chunk with default init properties still
-    /// draws its tiles.
-    /// </returns>
-    private static DrawList StaticLayer(MapChunkDrawList chunk, int layer)
+    /// <summary>Adds the map layers of one kind, each across every visible chunk before the next.</summary>
+    /// <param name="builder">The destination builder.</param>
+    /// <param name="request">The frame inputs, including the shared animation tick.</param>
+    /// <param name="chunks">The visible chunks of one map.</param>
+    /// <param name="kind">The layers to add.</param>
+    private void AddMapLayers(
+        DrawListBuilder builder,
+        SceneBuildRequest request,
+        List<MapChunkDrawList> chunks,
+        MapLayerKind kind
+    )
     {
-        var withoutAnimated = layer == SceneLayers.Ground ? chunk.GroundWithoutAnimated : chunk.FringeWithoutAnimated;
-        if (!withoutAnimated.IsEmpty)
+        if (chunks.Count == 0)
         {
-            return withoutAnimated;
+            return;
         }
 
-        foreach (var tile in chunk.AnimatedTiles)
+        for (var layer = 0; layer < chunks[0].Layers.Length; layer++)
         {
-            if (tile.Layer == layer)
+            if (chunks[0].Layers[layer].Kind != kind)
             {
-                return withoutAnimated;
+                continue;
+            }
+
+            foreach (var chunk in chunks)
+            {
+                builder.AddRange(chunk.Layers[layer].StaticTiles);
+                AddAnimatedTiles(builder, request, chunk.Layers[layer]);
             }
         }
-
-        return layer == SceneLayers.Ground ? chunk.Ground : chunk.Fringe;
     }
 
     /// <summary>Adds the current frame of each animated tile on one layer.</summary>
     /// <param name="builder">The destination builder.</param>
     /// <param name="request">The frame inputs, including the shared animation tick.</param>
-    /// <param name="chunk">The cached chunk templates.</param>
-    /// <param name="layer">The render layer to add.</param>
-    private void AddAnimatedTiles(DrawListBuilder builder, SceneBuildRequest request, MapChunkDrawList chunk, int layer)
+    /// <param name="layer">The cached layer of one chunk.</param>
+    private void AddAnimatedTiles(DrawListBuilder builder, SceneBuildRequest request, MapLayerDrawList layer)
     {
-        foreach (var tile in chunk.AnimatedTiles)
+        foreach (var tile in layer.AnimatedTiles)
         {
             if (
-                tile.Layer != layer
-                || !_assets.TryGet(tile.Asset, out var descriptor)
+                !_assets.TryGet(tile.Asset, out var descriptor)
                 || AnimationFrameResolver.Resolve(descriptor, request.AnimationTick) is not { } source
             )
             {

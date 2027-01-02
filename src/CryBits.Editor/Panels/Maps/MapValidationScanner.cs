@@ -128,8 +128,11 @@ public static class MapValidationScanner
                 continue;
             }
 
-            ScanLayer(definition, palette, assets, entry.Coord, chunk.Ground, "ground", tileSize, diagnostics);
-            ScanLayer(definition, palette, assets, entry.Coord, chunk.Fringe, "fringe", tileSize, diagnostics);
+            foreach (var (id, layer) in chunk.Tiles)
+            {
+                var name = definition.FindLayer(id)?.Name ?? id.ToString();
+                ScanLayer(definition, palette, assets, entry.Coord, layer, name, tileSize, diagnostics);
+            }
         }
     }
 
@@ -153,11 +156,6 @@ public static class MapValidationScanner
         ImmutableArray<Diagnostic>.Builder diagnostics
     )
     {
-        if (layer.IsEmpty)
-        {
-            return;
-        }
-
         var source = FormattableString.Invariant($"map/{definition.Id.Value:D}/chunk/{coord.X},{coord.Y}");
 
         for (var index = 0; index < TileLayer.Length; index++)
@@ -186,7 +184,7 @@ public static class MapValidationScanner
                         EmptyPaletteTile,
                         DiagnosticSeverity.Warning,
                         FormattableString.Invariant(
-                            $"The {layerName} tile at local index {index} addresses empty palette slot {assetIndex} and draws nothing."
+                            $"The '{layerName}' layer tile at local index {index} addresses empty palette slot {assetIndex} and draws nothing."
                         ),
                         source
                     )

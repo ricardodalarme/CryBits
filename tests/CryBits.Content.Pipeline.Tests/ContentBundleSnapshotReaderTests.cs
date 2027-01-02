@@ -593,8 +593,8 @@ public sealed class ContentBundleSnapshotReaderTests
             first.Definition.Environment.Weather!.Value.Value
         );
         Assert.Null(first.Definition.Environment.FogTexture);
-        Assert.Single(first.Definition.AssetPalette);
-        Assert.Equal(CompilerTestWorkspace.TilesetTextureAssetId, first.Definition.AssetPalette[0].Value);
+        Assert.Equal(2, first.Definition.AssetPaletteLength);
+        Assert.Equal(CompilerTestWorkspace.TilesetTextureAssetId, first.Definition.AssetPalette[1].Value);
         Assert.Equal(1, first.Definition.Revision);
         Assert.Single(first.Definition.Spawns);
         Assert.Equal(SpawnKind.Player, first.Definition.Spawns[0].Kind);

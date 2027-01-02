@@ -1,6 +1,6 @@
+using CryBits.Content.Maps;
 using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Pipeline.Maps;
-using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Math;
 
 namespace CryBits.Editor.Panels.Maps;
@@ -10,10 +10,10 @@ public sealed partial class MapTileEditor
 {
     private readonly MapDraft _draft;
     private readonly MapBrush _brush;
-    private readonly Func<MapTileLayer> _layer;
+    private readonly Func<MapLayerId> _layer;
     private TilePosition _anchor;
 
-    internal MapTileEditor(MapDraft draft, MapBrush brush, Func<MapTileLayer> layer)
+    internal MapTileEditor(MapDraft draft, MapBrush brush, Func<MapLayerId> layer)
     {
         _draft = draft;
         _brush = brush;

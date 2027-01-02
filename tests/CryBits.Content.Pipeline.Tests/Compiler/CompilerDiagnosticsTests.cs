@@ -298,7 +298,7 @@ public sealed class CompilerDiagnosticsTests
         using var workspace = CompilerTestWorkspace.Create(static files =>
             files.Authoring[CompilerTestWorkspace.FirstMapPath] = ReplaceFirst(
                 files.Authoring[CompilerTestWorkspace.FirstMapPath],
-                "\"assetIndex\": [0,",
+                "\"assetIndex\": [1,",
                 "\"assetIndex\": [70000,"
             )
         );
@@ -311,6 +311,26 @@ public sealed class CompilerDiagnosticsTests
         );
         Assert.DoesNotContain(result.Diagnostics, static diagnostic =>
             diagnostic.Code == CompileDiagnosticCodes.MalformedJson
+        );
+    }
+
+    /// <summary>A layer id has one spelling, so two keys cannot name the same layer.</summary>
+    [Fact]
+    public void Compile_rejects_a_layer_key_that_is_not_canonical()
+    {
+        using var workspace = CompilerTestWorkspace.Create(static files =>
+            files.Authoring[CompilerTestWorkspace.FirstMapPath] = ReplaceFirst(
+                files.Authoring[CompilerTestWorkspace.FirstMapPath],
+                "\"1\": {",
+                "\"01\": {"
+            )
+        );
+
+        var result = Compile(workspace);
+
+        Assert.False(result.Success);
+        Assert.Contains(result.Diagnostics, static diagnostic =>
+            diagnostic.Code == CompileDiagnosticCodes.InvalidChunk
         );
     }
 

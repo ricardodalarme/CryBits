@@ -1,3 +1,4 @@
+using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Diagnostics;
@@ -73,7 +74,7 @@ public sealed class WorkspaceSessionTests
                 new Content.Pipeline.Workspace.Editing.SetTileEdit(
                     new Core.Ids.MapId(Guid.NewGuid()),
                     new Core.Math.ChunkCoord(0, 0),
-                    MapTileLayer.Ground,
+                    MapLayer.Defaults[0].Id,
                     0,
                     new Content.Maps.Tiles.MapTile(0, 1, 0, Content.Definitions.Tilesets.TileFlags.None)
                 )

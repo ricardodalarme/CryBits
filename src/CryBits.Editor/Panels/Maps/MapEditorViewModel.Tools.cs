@@ -1,4 +1,3 @@
-using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Math;
 
 namespace CryBits.Editor.Panels.Maps;
@@ -56,7 +55,7 @@ public sealed partial class MapEditorViewModel
         Inspector.SelectTile(position);
         if (Draft.Map is { } map && MapSelection.Read(map, position, ActiveLayer) is var selection)
         {
-            var tile = ActiveLayer == MapTileLayer.Ground ? selection.Ground : selection.Fringe;
+            var tile = selection.ActiveTile;
             if (tile is { } picked && Brush.Pick(map.Definition.AssetPalette, picked))
             {
                 ActiveTool = MapToolKind.Paint;

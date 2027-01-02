@@ -602,7 +602,14 @@ internal sealed class WorkspaceFiles
             "darkness": 3,
             "weather": "5eaa0000-0000-4000-8000-000000000001"
           },
-          "assetPalette": ["{{CompilerTestWorkspace.TilesetTextureAssetId}}"],
+          "layers": [
+            { "id": 1, "name": "Ground", "kind": "ground" },
+            { "id": 2, "name": "Fringe", "kind": "fringe" }
+          ],
+          "assetPalette": [
+            "00000000-0000-0000-0000-000000000000",
+            "{{CompilerTestWorkspace.TilesetTextureAssetId}}"
+          ],
           "spawns": [
             {
               "id": 1,
@@ -629,8 +636,10 @@ internal sealed class WorkspaceFiles
             {
               "x": 0,
               "y": 0,
-              "ground": {
-                "assetIndex": [{{Zeros(1024)}}]
+              "tiles": {
+                "1": {
+                  "assetIndex": [{{Ones(1024)}}]
+                }
               },
               "collision": {
                 "blocked": [ { "x": 5, "y": 5 } ]
@@ -650,7 +659,14 @@ internal sealed class WorkspaceFiles
           "name": "map.fields.name",
           "bounds": { "x": 0, "y": 0, "width": 32, "height": 32 },
           "environment": { "darkness": 0 },
-          "assetPalette": ["{{CompilerTestWorkspace.TilesetTextureAssetId}}"],
+          "layers": [
+            { "id": 1, "name": "Ground", "kind": "ground" },
+            { "id": 2, "name": "Fringe", "kind": "fringe" }
+          ],
+          "assetPalette": [
+            "00000000-0000-0000-0000-000000000000",
+            "{{CompilerTestWorkspace.TilesetTextureAssetId}}"
+          ],
           "spawns": [
             {
               "id": 1,
@@ -664,8 +680,10 @@ internal sealed class WorkspaceFiles
             {
               "x": 0,
               "y": 0,
-              "ground": {
-                "assetIndex": [{{Zeros(1024)}}]
+              "tiles": {
+                "1": {
+                  "assetIndex": [{{Ones(1024)}}]
+                }
               },
               "collision": {
                 "blocked": [ { "x": 2, "y": 2 } ]
@@ -761,5 +779,5 @@ internal sealed class WorkspaceFiles
         }
         """;
 
-    private static string Zeros(int count) => string.Join(",", Enumerable.Repeat("0", count));
+    private static string Ones(int count) => string.Join(",", Enumerable.Repeat("1", count));
 }

@@ -42,6 +42,7 @@ internal static class MapTestData
         {
             Id = id ?? MapId,
             Zone = ZoneId,
+            Layers = MapLayer.Defaults,
             Name = new LocalizationKey("map.test.name"),
             Bounds = Bounds,
             Environment = new MapEnvironment(
@@ -75,16 +76,7 @@ internal static class MapTestData
         ChunkCoord coord,
         ImmutableDictionary<int, TileAttribute>? attributes = null,
         ContentHash? hash = null
-    ) =>
-        new(
-            coord,
-            revision: 1,
-            hash ?? DefaultChunkHash(coord),
-            TileLayer.Empty,
-            TileLayer.Empty,
-            CollisionMask.Empty,
-            attributes
-        );
+    ) => new(coord, revision: 1, hash ?? DefaultChunkHash(coord), null, CollisionMask.Empty, attributes);
 
     /// <summary>Creates the coordinate-derived content hash used by <see cref="CreateChunk"/>.</summary>
     /// <param name="coord">The chunk coordinate.</param>

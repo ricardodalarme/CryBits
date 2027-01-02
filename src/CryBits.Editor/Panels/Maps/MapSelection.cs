@@ -1,10 +1,10 @@
+using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Maps;
 using CryBits.Content.Maps.Areas;
 using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Pipeline.Maps;
-using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
@@ -76,8 +76,7 @@ public sealed record MapPaletteEntry(int Index, AssetId Asset, AssetDescriptor? 
 /// </remarks>
 /// <param name="Position">The selected global tile.</param>
 /// <param name="Layer">The layer the selection is inspected on.</param>
-/// <param name="Ground">The ground tile, or <see langword="null"/> when the layer has no authored cell.</param>
-/// <param name="Fringe">The fringe tile, or <see langword="null"/> when the layer has no authored cell.</param>
+/// <param name="Tiles">The tiles by layer; a layer with nothing painted in the chunk has no entry.</param>
 /// <param name="Blocked">Whether the collision mask blocks the tile.</param>
 /// <param name="Attribute">The authored sparse attribute, or <see langword="null"/> when none.</param>
 /// <param name="Spawn">The authored spawn on the tile, or <see langword="null"/> when none.</param>
@@ -85,9 +84,8 @@ public sealed record MapPaletteEntry(int Index, AssetId Asset, AssetDescriptor? 
 /// <param name="Warp">The warp that starts on the tile, or <see langword="null"/> when none.</param>
 public sealed record MapSelection(
     TilePosition Position,
-    MapTileLayer Layer,
-    MapTile? Ground,
-    MapTile? Fringe,
+    MapLayerId Layer,
+    ImmutableDictionary<MapLayerId, MapTile> Tiles,
     bool Blocked,
     TileAttribute? Attribute,
     SpawnPoint? Spawn,
@@ -101,28 +99,19 @@ public sealed record MapSelection(
     /// <param name="layer">The layer the selection is inspected on.</param>
     /// <returns>The immutable selection snapshot.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="map"/> is <see langword="null"/>.</exception>
-    public static MapSelection Read(MapContent map, TilePosition position, MapTileLayer layer)
+    public static MapSelection Read(MapContent map, TilePosition position, MapLayerId layer)
     {
         var definition = map.Definition;
         var coord = TileGeometry.ChunkOf(position);
         var localIndex = TileGeometry.LocalIndex(position);
 
-        MapTile? ground = null;
-        MapTile? fringe = null;
+        var tiles = ImmutableDictionary<MapLayerId, MapTile>.Empty;
         var blocked = false;
         TileAttribute? attribute = null;
 
         if (map.TryGetChunk(coord, out var chunk))
         {
-            if (!chunk.Ground.IsEmpty)
-            {
-                ground = chunk.Ground[localIndex];
-            }
-
-            if (!chunk.Fringe.IsEmpty)
-            {
-                fringe = chunk.Fringe[localIndex];
-            }
+            tiles = chunk.Tiles.ToImmutableDictionary(static pair => pair.Key, pair => pair.Value[localIndex]);
 
             blocked = chunk.Collision.IsBlocked(TileGeometry.LocalX(localIndex), TileGeometry.LocalY(localIndex));
             chunk.TryGetAttribute(localIndex, out attribute);
@@ -131,8 +120,7 @@ public sealed record MapSelection(
         return new MapSelection(
             position,
             layer,
-            ground,
-            fringe,
+            tiles,
             blocked,
             attribute,
             MapEditing.FindSpawn(definition, position),
@@ -142,7 +130,11 @@ public sealed record MapSelection(
     }
 
     /// <summary>The tile value addressed by the active layer.</summary>
-    public MapTile? ActiveTile => Layer == MapTileLayer.Ground ? Ground : Fringe;
+    public MapTile? ActiveTile => TileOn(Layer);
+
+    /// <summary>The tile on a layer, or <see langword="null"/> when nothing is painted there.</summary>
+    /// <param name="layer">The layer.</param>
+    public MapTile? TileOn(MapLayerId layer) => Tiles.TryGetValue(layer, out var tile) ? tile : null;
 
     /// <summary>The palette index addressed by the active layer, or <see langword="null"/> when no cell is authored.</summary>
     public int? ActivePaletteIndex => ActiveTile?.AssetIndex;

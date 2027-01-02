@@ -617,17 +617,11 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             }
         }
 
-        var chunk = new MapChunk(
-            new ChunkCoord(0, 0),
-            1,
-            ContentHash.FromUtf8("w7k.chunk.0.0"),
-            TileLayer.Empty,
-            TileLayer.Empty,
-            collisionMask
-        );
+        var chunk = new MapChunk(new ChunkCoord(0, 0), 1, ContentHash.FromUtf8("w7k.chunk.0.0"), null, collisionMask);
 
         var mapDefinition = new MapDefinition
         {
+            Layers = MapLayer.Defaults,
             Id = TestData.Map,
             Zone = TestData.Zone,
             Name = new LocalizationKey("map.w7k.test"),

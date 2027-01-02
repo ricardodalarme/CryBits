@@ -398,7 +398,7 @@ public sealed class EditorTools
     /// <param name="height">Height in tiles.</param>
     /// <param name="sourceX">Tileset source X.</param>
     /// <param name="sourceY">Tileset source Y.</param>
-    /// <param name="layer">Layer index.</param>
+    /// <param name="layer">Layer name; the first ground layer when empty.</param>
     /// <param name="project">Optional project folder.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>Only what changed.</returns>
@@ -415,7 +415,7 @@ public sealed class EditorTools
         [Description("Rectangle height in tiles")] int height,
         [Description("Left edge of the tile in the tileset image, in pixels")] int sourceX = 0,
         [Description("Top edge of the tile in the tileset image, in pixels")] int sourceY = 0,
-        [Description("Layer index (0 = ground)")] int layer = 0,
+        [Description("Layer name; empty paints the first ground layer")] string layer = "",
         CancellationToken cancellationToken = default,
         [Description("Optional project folder to target")] string project = ""
     ) =>
@@ -434,6 +434,83 @@ public sealed class EditorTools
             project,
             cancellationToken
         );
+
+    /// <summary>Adds a tile layer to the open map.</summary>
+    /// <param name="name">The layer name.</param>
+    /// <param name="kind">ground or fringe.</param>
+    /// <param name="project">Optional project folder.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>Only what changed.</returns>
+    [
+        McpServerTool(Name = "editor_add_layer"),
+        Description("Add a tile layer to the map open in the editor. Ground is drawn below characters, fringe above.")
+    ]
+    public Task<string> AddLayer(
+        [Description("Layer name; empty for a free one")] string name = "",
+        [Description("ground or fringe")] string kind = "ground",
+        CancellationToken cancellationToken = default,
+        [Description("Optional project folder to target")] string project = ""
+    ) =>
+        ActAsync(
+            new JsonObject
+            {
+                ["command"] = "add_layer",
+                ["name"] = name,
+                ["kind"] = kind,
+            },
+            project,
+            cancellationToken
+        );
+
+    /// <summary>Renames a layer of the open map, switches its kind or moves it.</summary>
+    /// <param name="layer">The current name.</param>
+    /// <param name="name">The new name, or empty.</param>
+    /// <param name="kind">ground, fringe or empty.</param>
+    /// <param name="move">up, down or empty.</param>
+    /// <param name="project">Optional project folder.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>Only what changed.</returns>
+    [
+        McpServerTool(Name = "editor_change_layer"),
+        Description(
+            "Rename a layer of the map open in the editor, switch it between ground and fringe, or move it one step among the layers of its kind."
+        )
+    ]
+    public Task<string> ChangeLayer(
+        [Description("Current layer name")] string layer,
+        [Description("New name, or empty to keep it")] string name = "",
+        [Description("ground or fringe, or empty to keep it")] string kind = "",
+        [Description("up or down, or empty to stay")] string move = "",
+        CancellationToken cancellationToken = default,
+        [Description("Optional project folder to target")] string project = ""
+    ) =>
+        ActAsync(
+            new JsonObject
+            {
+                ["command"] = "change_layer",
+                ["layer"] = layer,
+                ["name"] = name,
+                ["kind"] = kind,
+                ["move"] = move,
+            },
+            project,
+            cancellationToken
+        );
+
+    /// <summary>Deletes a layer of the open map with its tiles.</summary>
+    /// <param name="layer">The layer name.</param>
+    /// <param name="project">Optional project folder.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>Only what changed.</returns>
+    [
+        McpServerTool(Name = "editor_remove_layer"),
+        Description("Delete a layer of the map open in the editor and everything painted on it.")
+    ]
+    public Task<string> RemoveLayer(
+        [Description("Layer name")] string layer,
+        CancellationToken cancellationToken = default,
+        [Description("Optional project folder to target")] string project = ""
+    ) => ActAsync(new JsonObject { ["command"] = "remove_layer", ["layer"] = layer }, project, cancellationToken);
 
     /// <summary>Closes the headless editor or disconnects from an attached live editor.</summary>
     /// <param name="project">Optional project folder; empty closes every open editor.</param>

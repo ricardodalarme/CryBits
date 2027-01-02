@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Diagnostics;
@@ -28,7 +29,6 @@ namespace CryBits.Editor.Panels.Maps;
 /// </remarks>
 public sealed partial class MapEditorViewModel : EditorModuleViewModel, IDisposable
 {
-    private readonly ImmutableArray<string> _layerNames = ["Ground", "Fringe"];
     private ImmutableArray<Diagnostic> _diagnostics = [];
     private bool _strokeHasEdit;
     private bool _disposed;
@@ -63,7 +63,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IDisposa
         Areas = new MapAreaPanel(Draft, Warp);
         Properties = new MapPropertiesPanel(Draft, assetImages);
 
-        Layers = new MapLayers(this, Canvas.Invalidate);
+        Layers = new MapLayers(Draft, this, Canvas.Invalidate);
         string[] titles = ["Select", "Paint", "Erase", "Collision", "Attribute", "Spawn", "NPC", "Warp", "Object"];
         Tools = [.. titles.Select((title, index) => new MapToolButton(this, (MapToolKind)index, title))];
         PaintCommand = new RelayCommand(() => ActiveTool = MapToolKind.Paint);
@@ -135,9 +135,6 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IDisposa
     /// <summary>The tile layers.</summary>
     public MapLayers Layers { get; }
 
-    /// <summary>The layer list labels.</summary>
-    public IReadOnlyList<string> LayerNames => _layerNames;
-
     /// <summary>The editor-only map diagnostics.</summary>
     public override IReadOnlyList<Diagnostic> EditorDiagnostics => _diagnostics;
 
@@ -185,26 +182,18 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IDisposa
         }
     } = MapToolKind.Paint;
 
-    /// <summary>The active tile layer.</summary>
-    public MapTileLayer ActiveLayer
+    /// <summary>The layer of the open map that is painted on.</summary>
+    public MapLayerId ActiveLayer
     {
         get;
         set
         {
             if (SetProperty(ref field, value))
             {
-                OnPropertyChanged(nameof(ActiveLayerIndex));
-                Layers.Refresh();
+                Layers.RefreshSelection();
                 Inspector.Refresh();
             }
         }
-    } = MapTileLayer.Ground;
-
-    /// <summary>The active layer index for the layer list.</summary>
-    public int ActiveLayerIndex
-    {
-        get => (int)ActiveLayer;
-        set => ActiveLayer = (MapTileLayer)Math.Clamp(value, 0, 1);
     }
 
     /// <summary>Whether a placed object snaps to the tile grid; on by default.</summary>
@@ -302,6 +291,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IDisposa
         Draft.Forget();
         Canvas.Forget();
         Inspector.Clear();
+        Layers.Clear();
         Brush.Clear();
         Npcs.Clear();
         Rules.Clear();
@@ -325,6 +315,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IDisposa
         var previousMapId = Draft.Map?.Definition.Id ?? MapId.Empty;
         var previousDefinition = Draft.Map?.Definition;
         Draft.Load(snapshot);
+        Layers.Refresh();
         Canvas.Load(snapshot, previousMapId, previousDefinition);
 
         Explorer.Rebuild();

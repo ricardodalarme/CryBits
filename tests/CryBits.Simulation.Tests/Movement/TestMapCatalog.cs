@@ -70,6 +70,7 @@ internal static class TestMapCatalog
 
         var definition = new MapDefinition
         {
+            Layers = MapLayer.Defaults,
             Id = MapId,
             Zone = ZoneId,
             Name = new LocalizationKey("map.test.name"),
@@ -141,10 +142,14 @@ internal static class TestMapCatalog
             coord,
             revision: 1,
             ContentHash.FromUtf8(FormattableString.Invariant($"chunk-{coord.X}-{coord.Y}")),
-            groundLayer,
-            TileLayer.Empty,
+            Tiles(groundLayer),
             collision,
             authored.ToImmutable()
         );
     }
+
+    private static ImmutableSortedDictionary<MapLayerId, TileLayer> Tiles(TileLayer ground, TileLayer? fringe = null) =>
+        ImmutableSortedDictionary<MapLayerId, TileLayer>
+            .Empty.Add(MapLayer.Defaults[0].Id, ground)
+            .Add(MapLayer.Defaults[1].Id, fringe ?? TileLayer.Empty);
 }

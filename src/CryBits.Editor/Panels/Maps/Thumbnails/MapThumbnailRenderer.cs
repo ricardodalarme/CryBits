@@ -49,8 +49,10 @@ public static class MapThumbnailRenderer
 
                 var index = TileGeometry.LocalIndex(tile);
                 var at = pixels.AsSpan(((y * width) + x) * 4, 4);
-                Blend(at, chunk.Ground, index, sheets);
-                Blend(at, chunk.Fringe, index, sheets);
+                foreach (var layer in map.Definition.DrawOrder())
+                {
+                    Blend(at, chunk.Layer(layer.Id), index, sheets);
+                }
             }
         }
 

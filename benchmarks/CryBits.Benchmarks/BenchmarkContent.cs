@@ -118,8 +118,7 @@ internal static class BenchmarkContent
                         coord,
                         1,
                         ContentHash.FromUtf8(string.Create(CultureInfo.InvariantCulture, $"bench.chunk.{x}.{y}")),
-                        TileLayer.Empty,
-                        TileLayer.Empty,
+                        null,
                         CollisionMask.Empty
                     )
                 );
@@ -128,6 +127,7 @@ internal static class BenchmarkContent
 
         var definition = new MapDefinition
         {
+            Layers = MapLayer.Defaults,
             Id = MapId,
             Zone = ZoneId,
             Name = new LocalizationKey("map.bench.name"),

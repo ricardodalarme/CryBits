@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Definitions.Tilesets;
 using CryBits.Content.Maps;
@@ -14,8 +15,8 @@ namespace CryBits.Rendering.Map;
 /// <remarks>
 /// <para>
 /// A chunk is a 32x32 block of tiles and never animates as a whole, so its draw list is built once per
-/// <c>(map, revision, chunk, chunk hash)</c> and reused for every frame. The builder is the only place
-/// that turns authored tile data into sprites: ground and fringe layers, tile source rectangles, flips,
+/// <c>(map, revision, chunk, chunk hash, layer list)</c> and reused for every frame. The builder is the only place
+/// that turns authored tile data into sprites: map layers, tile source rectangles, flips,
 /// and world-unit destinations.
 /// </para>
 /// <para>
@@ -141,7 +142,7 @@ public sealed class MapSceneBuilder
         ArgumentNullException.ThrowIfNull(map);
 
         var chunk = map.GetChunk(coord);
-        var key = new MapChunkKey(map.Definition.Id, revision, coord, chunk.Hash);
+        var key = new MapChunkKey(map.Definition.Id, revision, coord, chunk.Hash, map.Definition.Layers);
         lock (_gate)
         {
             if (_revision != revision)
@@ -222,18 +223,23 @@ public sealed class MapSceneBuilder
     /// <returns>The immutable chunk draw lists.</returns>
     private MapChunkDrawList Build(MapContent map, MapChunkKey key, MapChunk chunk)
     {
-        var ground = BuildLayer(map, key, chunk.Ground, SceneLayers.Ground, out var staticGround, out var groundTiles);
-        var fringe = BuildLayer(map, key, chunk.Fringe, SceneLayers.Fringe, out var staticFringe, out var fringeTiles);
-        var animated = new List<AnimatedTileTemplate>(groundTiles.Count + fringeTiles.Count);
-        animated.AddRange(groundTiles);
-        animated.AddRange(fringeTiles);
-
-        return new MapChunkDrawList(key, ground, fringe)
+        var layers = ImmutableArray.CreateBuilder<MapLayerDrawList>(map.Definition.Layers.Length);
+        var ground = SceneLayers.Ground;
+        var fringe = SceneLayers.Fringe;
+        foreach (var layer in map.Definition.DrawOrder())
         {
-            GroundWithoutAnimated = groundTiles.Count == 0 ? ground : staticGround,
-            FringeWithoutAnimated = fringeTiles.Count == 0 ? fringe : staticFringe,
-            AnimatedTiles = [.. animated],
-        };
+            var renderLayer = layer.Kind == MapLayerKind.Ground ? ground++ : fringe++;
+            var tiles = BuildLayer(map, key, chunk.Layer(layer.Id), renderLayer, out var still, out var animated);
+            layers.Add(
+                new MapLayerDrawList(layer.Id, layer.Kind, renderLayer, tiles)
+                {
+                    StaticTiles = animated.Count == 0 ? tiles : still,
+                    AnimatedTiles = [.. animated],
+                }
+            );
+        }
+
+        return new MapChunkDrawList(key, layers.ToImmutable());
     }
 
     /// <summary>Builds one tile layer of a chunk.</summary>
@@ -330,7 +336,7 @@ public sealed class MapSceneBuilder
         return flip;
     }
 
-    /// <summary>Drops older hashes of the same chunk so an edited chunk keeps one cache entry.</summary>
+    /// <summary>Drops older builds of the same chunk so an edited chunk keeps one cache entry.</summary>
     /// <param name="key">The key about to be inserted.</param>
     private void PruneSuperseded(MapChunkKey key)
     {
@@ -340,7 +346,7 @@ public sealed class MapSceneBuilder
                 existing.Map == key.Map
                 && existing.Revision == key.Revision
                 && existing.Coord == key.Coord
-                && existing.Hash != key.Hash
+                && existing != key
             )
             {
                 _cache.Remove(existing);

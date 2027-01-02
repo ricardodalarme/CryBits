@@ -199,7 +199,7 @@ public sealed class ValidationReportTests
                     ValidationTestData.CreateFirstDefinition() with
                     {
                         Bounds = new Core.Math.TileRect(0, 0, int.MaxValue, int.MaxValue),
-                        AssetPalette = default,
+                        AssetPalette = [Core.Ids.AssetId.Empty],
                         Spawns = default,
                         Npcs = default,
                         Warps = default,

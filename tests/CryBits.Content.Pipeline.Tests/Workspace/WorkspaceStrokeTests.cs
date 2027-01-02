@@ -1,5 +1,5 @@
+using CryBits.Content.Maps;
 using CryBits.Content.Maps.Tiles;
-using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Math;
 
@@ -86,7 +86,7 @@ public sealed class WorkspaceStrokeTests
         var workspace = WorkspaceTestData.Open();
 
         workspace.Apply(Tile(0));
-        workspace.Apply(Tile(1, layer: MapTileLayer.Fringe), coalesceWithPrevious: true);
+        workspace.Apply(Tile(1, layer: MapLayer.Defaults[1].Id), coalesceWithPrevious: true);
 
         workspace.Undo();
         Assert.True(workspace.HasChanges);
@@ -97,13 +97,13 @@ public sealed class WorkspaceStrokeTests
     private static SetTileEdit Tile(
         int localIndex,
         ChunkCoord? coord = null,
-        MapTileLayer layer = MapTileLayer.Ground,
+        MapLayerId? layer = null,
         MapTile? value = null
     ) =>
         new(
             WorkspaceTestData.FirstMapId,
             coord ?? WorkspaceTestData.ChunkCoord,
-            layer,
+            layer ?? MapLayer.Defaults[0].Id,
             localIndex,
             value ?? WorkspaceTestData.Tile((byte)(localIndex + 1))
         );

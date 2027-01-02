@@ -1,9 +1,9 @@
 using Avalonia.Headless;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions.Tilesets;
+using CryBits.Content.Maps;
 using CryBits.Content.Maps.Tiles;
 using CryBits.Content.Pipeline.Session;
-using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Content.Rules;
 using CryBits.Core.Math;
@@ -33,8 +33,8 @@ public sealed class StarterGameEditingTests : IDisposable
         var map = folder.Snapshot.Maps.Items.Single(map => map.Definition.Name.Value == $"map.{name}.name");
         var before = Read();
         var chunk = new ChunkCoord(0, 0);
-        var original = map.GetChunk(chunk).Ground[0];
-        SetTileEdit Paint(MapTile tile) => new(map.Definition.Id, chunk, MapTileLayer.Ground, 0, tile);
+        var original = map.GetChunk(chunk).Layer(MapLayer.Defaults[0].Id)[0];
+        SetTileEdit Paint(MapTile tile) => new(map.Definition.Id, chunk, MapLayer.Defaults[0].Id, 0, tile);
 
         folder.Save(Apply(folder.Snapshot, Paint(new MapTile(1, 32, 32, TileFlags.FlipX))));
         Assert.NotEqual(before[$"maps/{name}.json"], Read()[$"maps/{name}.json"]);
@@ -56,7 +56,7 @@ public sealed class StarterGameEditingTests : IDisposable
             new SetTileEdit(
                 village.Definition.Id,
                 new ChunkCoord(0, 0),
-                MapTileLayer.Ground,
+                MapLayer.Defaults[0].Id,
                 5 * 32 + 5,
                 new MapTile(0, 64, 0, TileFlags.None)
             ),
@@ -79,7 +79,7 @@ public sealed class StarterGameEditingTests : IDisposable
         var chunk = reopened
             .Maps.Items.Single(map => map.Definition.Id == village.Definition.Id)
             .GetChunk(new ChunkCoord(0, 0));
-        Assert.Equal(64, chunk.Ground[5 * 32 + 5].SourceX);
+        Assert.Equal(64, chunk.Layer(MapLayer.Defaults[0].Id)[5 * 32 + 5].SourceX);
         Assert.True(chunk.Collision.IsBlocked(5, 5));
     }
 
@@ -136,7 +136,8 @@ public sealed class StarterGameEditingTests : IDisposable
             Assert.Contains("\"baseDamage\": 12", File.ReadAllText(Path.Combine(_game, "rules.json")));
             var saved = EditorProjects.Open(_game).Snapshot;
             Assert.Contains(saved.Maps.Items, map =>
-                map.GetChunk(new ChunkCoord(0, 0)).Ground[3 * 32 + 3] is { AssetIndex: 2, SourceX: 32 }
+                map.GetChunk(new ChunkCoord(0, 0)).Layer(MapLayer.Defaults[0].Id)[3 * 32 + 3]
+                    is { AssetIndex: 2, SourceX: 32 }
             );
             window.Close();
         });

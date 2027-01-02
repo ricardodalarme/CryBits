@@ -104,12 +104,6 @@ public sealed class MapExplorer : ViewModelBase
         }
     }
 
-    /// <summary>
-    /// Makes sure the game has the transparent tile that unpainted cells show, and returns it. The host
-    /// sets this; without it a new map starts with no palette.
-    /// </summary>
-    public Func<AssetId?>? BlankTile { get; set; }
-
     /// <summary>The dialogs of the module, when it has them.</summary>
     internal Func<IEditorDialogs?>? Dialogs { get; set; }
 
@@ -199,7 +193,6 @@ public sealed class MapExplorer : ViewModelBase
             return false;
         }
 
-        var blank = BlankTile?.Invoke();
         var (name, text) = GameText.Write(_draft.Localization, default, NewMapName, "map", "name");
         var id = new MapId(Guid.NewGuid());
         var definition = new MapDefinition
@@ -209,7 +202,7 @@ public sealed class MapExplorer : ViewModelBase
             Name = name,
             Bounds = new TileRect(0, 0, NewMapWidth, NewMapHeight),
             Environment = MapEnvironment.Default,
-            AssetPalette = blank is { } asset ? [asset] : [],
+            Layers = MapLayer.Defaults,
             Revision = 1,
         };
 
