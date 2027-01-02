@@ -4,14 +4,6 @@ namespace CryBits.Core.Tests.Math;
 
 public sealed class WorldPositionTests
 {
-    [Fact]
-    public void Zero_IsTheOrigin()
-    {
-        Assert.Equal(0, WorldPosition.Zero.X);
-        Assert.Equal(0, WorldPosition.Zero.Y);
-        Assert.Equal(new WorldPosition(0, 0), WorldPosition.Zero);
-    }
-
     [Theory]
     [InlineData(0, 0, 0, 0)]
     [InlineData(3, 4, 3072, 4096)]

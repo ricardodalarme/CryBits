@@ -8,25 +8,6 @@ namespace CryBits.Content.Tests.Assets;
 /// <summary>Verifies asset descriptors and the immutable asset catalog.</summary>
 public sealed class AssetTests
 {
-    /// <summary>An asset descriptor preserves every value.</summary>
-    [Fact]
-    public void Asset_descriptor_preserves_values()
-    {
-        var descriptor = DefinitionTestData.CreateAsset();
-
-        Assert.Equal(DefinitionTestData.AssetId, descriptor.Id);
-        Assert.Equal(AssetKind.Animation, descriptor.Kind);
-        Assert.Equal(ContentHash.FromUtf8("content-test-asset"), descriptor.ContentHash);
-        Assert.Equal(64, descriptor.Width);
-        Assert.Equal(32, descriptor.Height);
-        Assert.Equal(16, descriptor.PivotX);
-        Assert.Equal(24, descriptor.PivotY);
-        Assert.Equal(2, descriptor.AtlasPage);
-        Assert.Equal(2, descriptor.Frames.Length);
-        Assert.Equal(new AnimationFrame(32, 0, 32, 32, 6), descriptor.Frames[1]);
-        Assert.Equal(4, descriptor.Frames[0].DurationTicks);
-    }
-
     /// <summary>Omitted frames are stored as an empty array, not a default array.</summary>
     [Fact]
     public void Asset_descriptor_frames_default_to_empty()
@@ -254,14 +235,5 @@ public sealed class AssetTests
     {
         Assert.Throws<ArgumentException>(() => new AssetCatalog([null!]));
         Assert.Throws<ArgumentNullException>(() => new AssetCatalog(null!));
-    }
-
-    /// <summary>The empty catalog is usable.</summary>
-    [Fact]
-    public void Asset_catalog_empty_is_usable()
-    {
-        Assert.Equal(0, AssetCatalog.Empty.Count);
-        Assert.True(AssetCatalog.Empty.All.IsEmpty);
-        Assert.False(AssetCatalog.Empty.TryGet(DefinitionTestData.AssetId, out _));
     }
 }

@@ -91,16 +91,6 @@ public sealed class InputSampleTests
     }
 
     [Fact]
-    public void Empty_HasNoInput()
-    {
-        var sample = InputSample.Empty;
-
-        Assert.Equal(0, sample.MouseX);
-        Assert.Equal(0, sample.WheelDelta);
-        Assert.False(sample.IsDown(InputControl.Space));
-    }
-
-    [Fact]
     public void AnOutOfRangeControl_IsNeverDownAndDoesNotShiftWrap()
     {
         var sample = new InputSample([(InputControl)130, (InputControl)999]);

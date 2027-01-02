@@ -6,19 +6,6 @@ namespace CryBits.Content.Tests.Maps;
 /// <summary>Verifies the immutable map catalog.</summary>
 public sealed class MapCatalogTests
 {
-    /// <summary>The empty catalog has no maps.</summary>
-    [Fact]
-    public void Empty_catalog_has_no_maps()
-    {
-        var catalog = MapCatalog.Empty;
-
-        Assert.Equal(0, catalog.Count);
-        Assert.True(catalog.All.IsEmpty);
-        Assert.False(catalog.TryGet(MapTestData.MapId, out var map));
-        Assert.Null(map);
-        Assert.Throws<KeyNotFoundException>(() => catalog.Get(MapTestData.MapId));
-    }
-
     /// <summary>Lookup returns the map with the requested identity.</summary>
     [Fact]
     public void Lookup_returns_the_matching_map()

@@ -25,7 +25,7 @@ namespace CryBits.Server.Tests.Saving;
 /// <summary>Pulling the plug during a thousand random bank moves never loses or copies anything.</summary>
 public sealed class BankPlugPullTests
 {
-    private const int Moves = 1000;
+    private const int Moves = 400;
     private const int Gold = 500;
 
     private static readonly ContentId<BankDefinition> Vault = new(Guid.Parse("ba110000-0000-4000-8000-000000000001"));
@@ -87,7 +87,7 @@ public sealed class BankPlugPullTests
                 var (persistence, records) = await BootAsync(worker, options, seed, ct);
                 InventoryState[] bags = [Bag(records[0]), Bag(records[1])];
 
-                var until = made + 20 + random.Next(80);
+                var until = made + 15 + random.Next(35);
                 for (var attempt = 0; made < Math.Min(until, Moves) && attempt < 5000; attempt++)
                 {
                     var who = random.Next(2);

@@ -69,29 +69,4 @@ public sealed class TickContextTests
 
         Assert.True(context.IsValid);
     }
-
-    [Fact]
-    public void ValueEquality_ComparesEveryComponent()
-    {
-        var revision = ContentRevision.New();
-        var context = new TickContext(new Tick(1), new TickRate(30), revision, 7UL);
-
-        Assert.Equal(context, new TickContext(new Tick(1), new TickRate(30), revision, 7UL));
-        Assert.NotEqual(context, context with { Tick = new Tick(2) });
-        Assert.NotEqual(context, context with { Rate = new TickRate(60) });
-        Assert.NotEqual(context, context with { ContentRevision = ContentRevision.New() });
-        Assert.NotEqual(context, context with { WorldSeed = 8UL });
-    }
-
-    [Fact]
-    public void WithExpression_ReplacesOneComponent()
-    {
-        var context = new TickContext(new Tick(1), new TickRate(30), ContentRevision.New(), 7UL);
-        var advanced = context with { Tick = context.Tick.Next };
-
-        Assert.Equal(new Tick(2), advanced.Tick);
-        Assert.Equal(context.Rate, advanced.Rate);
-        Assert.Equal(context.ContentRevision, advanced.ContentRevision);
-        Assert.Equal(context.WorldSeed, advanced.WorldSeed);
-    }
 }

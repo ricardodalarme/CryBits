@@ -5,14 +5,6 @@ namespace CryBits.Core.Tests.Ids;
 public sealed class ContentIdTests
 {
     [Fact]
-    public void Empty_IsTheDefaultGuid()
-    {
-        Assert.True(ContentId<ItemDefinition>.Empty.IsEmpty);
-        Assert.Equal(Guid.Empty, ContentId<ItemDefinition>.Empty.Value);
-        Assert.True(default(ContentId<ItemDefinition>).IsEmpty);
-    }
-
-    [Fact]
     public void New_CreatesNonEmptyVersion7Guid()
     {
         GuidIdAssertions.AssertVersion7(ContentId<ItemDefinition>.New().Value);

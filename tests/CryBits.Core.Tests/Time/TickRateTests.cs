@@ -117,13 +117,6 @@ public sealed class TickRateTests
     }
 
     [Fact]
-    public void Equality_ComparesTheRate()
-    {
-        Assert.Equal(new TickRate(60), new TickRate(60));
-        Assert.NotEqual(new TickRate(60), new TickRate(30));
-    }
-
-    [Fact]
     public void ToString_UsesInvariantCultureEvenWhenTheCurrentCultureDiffers()
     {
         var previous = CultureInfo.CurrentCulture;

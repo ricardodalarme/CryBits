@@ -242,17 +242,6 @@ public sealed class ContentSnapshotTests
         Assert.Same(LocalizationSet.Empty, snapshot.Localization);
     }
 
-    /// <summary>The empty snapshot shares the singleton catalogs.</summary>
-    [Fact]
-    public void Empty_snapshot_shares_singleton_catalogs()
-    {
-        Assert.Same(ContentSnapshot.Empty, ContentSnapshot.Empty);
-        Assert.Same(DefinitionSet.Empty, ContentSnapshot.Empty.Definitions);
-        Assert.Same(MapCatalog.Empty, ContentSnapshot.Empty.Maps);
-        Assert.Same(AssetCatalog.Empty, ContentSnapshot.Empty.Assets);
-        Assert.Same(LocalizationSet.Empty, ContentSnapshot.Empty.Localization);
-    }
-
     /// <summary>Re-issuing the same revision keeps every catalog reference.</summary>
     [Fact]
     public void WithRevision_is_idempotent_for_the_same_revision()

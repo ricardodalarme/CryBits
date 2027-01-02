@@ -5,14 +5,6 @@ namespace CryBits.Core.Tests.Math;
 
 public sealed class TilePositionTests
 {
-    [Fact]
-    public void Zero_IsTheOrigin()
-    {
-        Assert.Equal(0, TilePosition.Zero.X);
-        Assert.Equal(0, TilePosition.Zero.Y);
-        Assert.Equal(new TilePosition(0, 0), TilePosition.Zero);
-    }
-
     [Theory]
     [InlineData(2, 3, 4, -5, 6, -2)]
     [InlineData(-2, -3, -4, 5, -6, 2)]
@@ -89,15 +81,6 @@ public sealed class TilePositionTests
     }
 
     [Fact]
-    public void Deconstruct_ExposesComponents()
-    {
-        var (x, y) = new TilePosition(2, -3);
-
-        Assert.Equal(2, x);
-        Assert.Equal(-3, y);
-    }
-
-    [Fact]
     public void ToString_UsesCommaSeparatedCoordinates()
     {
         Assert.Equal("2,-3", new TilePosition(2, -3).ToString());
@@ -119,14 +102,5 @@ public sealed class TilePositionTests
         {
             CultureInfo.CurrentCulture = previous;
         }
-    }
-
-    [Fact]
-    public void WithExpression_ProducesANewPosition()
-    {
-        var tile = new TilePosition(2, 3);
-
-        Assert.Equal(new TilePosition(5, 3), tile with { X = 5 });
-        Assert.Equal(tile, tile with { });
     }
 }

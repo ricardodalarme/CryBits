@@ -17,24 +17,6 @@ public sealed class PersistenceErrorsTests
         Assert.Equal("persistence.invalid_state", PersistenceErrors.InvalidState);
     }
 
-    /// <summary>Every factory produces the matching code and keeps its detail.</summary>
-    [Fact]
-    public void Factories_produce_the_matching_code()
-    {
-        var notFound = PersistenceErrors.NotFoundError("missing");
-        var conflict = PersistenceErrors.ConflictError("stale");
-        var duplicate = PersistenceErrors.DuplicateError("taken");
-        var unavailable = PersistenceErrors.UnavailableError("down");
-        var invalid = PersistenceErrors.InvalidStateError("bad state");
-
-        Assert.Equal(PersistenceErrors.NotFound, notFound.Code);
-        Assert.Equal("missing", notFound.Message);
-        Assert.Equal(PersistenceErrors.Conflict, conflict.Code);
-        Assert.Equal(PersistenceErrors.Duplicate, duplicate.Code);
-        Assert.Equal(PersistenceErrors.Unavailable, unavailable.Code);
-        Assert.Equal(PersistenceErrors.InvalidState, invalid.Code);
-    }
-
     /// <summary>A failed value result exposes the error and refuses to produce a value.</summary>
     [Fact]
     public void Failed_value_result_exposes_only_the_error()

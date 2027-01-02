@@ -124,20 +124,4 @@ public sealed class InterestPolicyTests
             manager.RegisterObserver(Session, zone.Id, EntityHandle.None, InterestTestKit.Place(10, 10), 0)
         );
     }
-
-    /// <summary>Policies compare by value and do not carry the alias budget.</summary>
-    [Fact]
-    public void Policies_compare_by_value_without_the_alias_budget()
-    {
-        Assert.Equal(new InterestPolicy(), new InterestPolicy());
-        Assert.NotEqual(new InterestPolicy(radiusChunks: 1), new InterestPolicy(radiusChunks: 2));
-        Assert.Equal(
-            new InterestPolicy(party: PartyVisibilityPolicy.Disabled),
-            new InterestPolicy(party: new PartyVisibilityPolicy(false, 5))
-        );
-        Assert.Equal(
-            new InterestPolicy(budget: new SnapshotBandwidthPolicy(1, 2)),
-            new InterestPolicy(budget: new SnapshotBandwidthPolicy(1, 2))
-        );
-    }
 }

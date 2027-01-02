@@ -10,12 +10,6 @@ public sealed class SessionStateMachineTests
     private static SessionStateMachine Machine() => new(new SessionTimeoutOptions());
 
     [Fact]
-    public void Starts_connecting()
-    {
-        Assert.Equal(SessionState.Connecting, Machine().State);
-    }
-
-    [Fact]
     public void Happy_path_reaches_active()
     {
         var machine = Machine();

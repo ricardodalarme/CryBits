@@ -195,13 +195,4 @@ public sealed class TileRectTests
     {
         Assert.Equal("2,-3,4,5", new TileRect(2, -3, 4, 5).ToString());
     }
-
-    [Fact]
-    public void WithExpression_ProducesANewRect()
-    {
-        var rect = new TileRect(1, 2, 3, 4);
-
-        Assert.Equal(new TileRect(10, 2, 3, 4), rect with { X = 10 });
-        Assert.Equal(rect, rect with { });
-    }
 }

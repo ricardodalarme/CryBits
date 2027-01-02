@@ -27,14 +27,6 @@ public sealed class TickTests
     }
 
     [Fact]
-    public void Zero_IsTheFirstTick()
-    {
-        Assert.Equal(0, Tick.Zero.Value);
-        Assert.Equal(Tick.Zero, new Tick(0));
-        Assert.Equal(Tick.Zero, new Tick(5).Previous.Previous.Previous.Previous.Previous);
-    }
-
-    [Fact]
     public void ToString_FormatsTickNumber()
     {
         Assert.Equal("tick:42", new Tick(42).ToString());

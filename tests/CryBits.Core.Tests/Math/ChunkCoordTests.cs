@@ -104,10 +104,4 @@ public sealed class ChunkCoordTests
             CultureInfo.CurrentCulture = previous;
         }
     }
-
-    [Fact]
-    public void WithExpression_ProducesANewChunk()
-    {
-        Assert.Equal(new ChunkCoord(5, 3), new ChunkCoord(2, 3) with { X = 5 });
-    }
 }

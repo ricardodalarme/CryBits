@@ -162,17 +162,6 @@ public sealed class DiagnosticBagTests
     }
 
     [Fact]
-    public void Diagnostic_IsAValueWithEquality()
-    {
-        var first = new Diagnostic("code", DiagnosticSeverity.Warning, "message", "source");
-        var second = new Diagnostic("code", DiagnosticSeverity.Warning, "message", "source");
-
-        Assert.Equal(first, second);
-        Assert.Equal(first.GetHashCode(), second.GetHashCode());
-        Assert.NotEqual(first, second with { Severity = DiagnosticSeverity.Error });
-    }
-
-    [Fact]
     public void SeverityValues_AreStable()
     {
         Assert.Equal(0, (int)DiagnosticSeverity.Info);

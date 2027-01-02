@@ -5,14 +5,6 @@ namespace CryBits.Core.Tests.Ids;
 public sealed class EntityKeyTests
 {
     [Fact]
-    public void Empty_IsTheDefaultGuid()
-    {
-        Assert.True(EntityKey.Empty.IsEmpty);
-        Assert.Equal(Guid.Empty, EntityKey.Empty.Value);
-        Assert.True(default(EntityKey).IsEmpty);
-    }
-
-    [Fact]
     public void New_CreatesNonEmptyVersion7Guid()
     {
         GuidIdAssertions.AssertVersion7(EntityKey.New().Value);

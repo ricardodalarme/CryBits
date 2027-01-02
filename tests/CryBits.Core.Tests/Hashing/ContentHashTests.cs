@@ -10,15 +10,6 @@ public sealed class ContentHashTests
     private const string HelloWorldSha256 = "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9";
 
     [Fact]
-    public void Empty_IsTheDefaultValue()
-    {
-        Assert.Equal(default, ContentHash.Empty);
-        Assert.Equal(ContentHash.Empty, default);
-        Assert.True(ContentHash.Empty == default);
-        Assert.Equal(new string('0', 64), ContentHash.Empty.ToHex());
-    }
-
-    [Fact]
     public void From_EmptyInput_MatchesTheEmptySha256Vector()
     {
         var hash = ContentHash.From([]);

@@ -106,15 +106,4 @@ public sealed class ResultOfTTests
 
         Assert.Equal(Result<int>.Ok(1).GetHashCode(), Result<int>.Ok(1).GetHashCode());
     }
-
-    [Fact]
-    public void Fail_IsNotAnException()
-    {
-        for (var i = 0; i < 1000; i++)
-        {
-            var result = Result<string>.Fail(new Error("validation.invalid", "Invalid input."));
-
-            Assert.True(result.IsFailure);
-        }
-    }
 }

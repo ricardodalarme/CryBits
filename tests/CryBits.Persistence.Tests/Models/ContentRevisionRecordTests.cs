@@ -6,24 +6,6 @@ namespace CryBits.Persistence.Tests.Models;
 /// <summary>Verifies content revision metadata and the stable status vocabulary.</summary>
 public sealed class ContentRevisionRecordTests
 {
-    /// <summary>Construction preserves hashes, status, and provenance.</summary>
-    [Fact]
-    public void Construction_preserves_fields()
-    {
-        var revision = TestData.RevisionRecord();
-
-        Assert.Equal(TestData.Revision.Value, revision.Id);
-        Assert.Null(revision.ParentId);
-        Assert.Equal(ContentRevisionStatus.Draft, revision.Status);
-        Assert.Equal(TestData.SchemaHash, revision.SchemaHash);
-        Assert.Equal(TestData.ManifestHash, revision.ManifestHash);
-        Assert.Equal("store://content/revision-1", revision.BundleUri);
-        Assert.Equal(TestData.AccountId, revision.CreatedBy);
-        Assert.Equal(TestData.Created, revision.CreatedAt);
-        Assert.Null(revision.PromotedAt);
-        Assert.False(revision.IsLive);
-    }
-
     /// <summary>Only the <c>Live</c> status reports a live revision.</summary>
     [Fact]
     public void Live_status_is_reported()

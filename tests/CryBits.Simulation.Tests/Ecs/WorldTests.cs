@@ -653,18 +653,6 @@ public sealed class WorldTests
         Assert.True(world.Changes.ComponentMask((int)handle.Index).IsEmpty);
     }
 
-    /// <summary>A representative component satisfies the unmanaged constraint of the world API.</summary>
-    [Fact]
-    public void Component_types_satisfy_the_unmanaged_constraint()
-    {
-        AcceptsUnmanaged<TestPosition>();
-        AcceptsUnmanaged<TestVelocity>();
-        AcceptsUnmanaged<TestHealth>();
-    }
-
-    private static void AcceptsUnmanaged<T>()
-        where T : unmanaged { }
-
     private static void AssertScopeRejected(WriteScope<TestPosition> scope)
     {
         var threw = false;

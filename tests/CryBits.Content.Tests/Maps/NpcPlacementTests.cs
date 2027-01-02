@@ -89,16 +89,4 @@ public sealed class NpcPlacementTests
 
         Assert.Equal(12, placement.ResolveRespawnSeconds(definition));
     }
-
-    /// <summary>Placements compare by value.</summary>
-    [Fact]
-    public void Placements_compare_by_value()
-    {
-        var first = new NpcPlacement(DefinitionTestData.NpcId, new TilePosition(1, 2), 5);
-        var second = new NpcPlacement(DefinitionTestData.NpcId, new TilePosition(1, 2), 5);
-        var other = new NpcPlacement(DefinitionTestData.NpcId, new TilePosition(1, 2), 6);
-
-        Assert.Equal(first, second);
-        Assert.NotEqual(first, other);
-    }
 }

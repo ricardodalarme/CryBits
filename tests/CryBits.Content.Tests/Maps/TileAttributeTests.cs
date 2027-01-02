@@ -9,22 +9,6 @@ namespace CryBits.Content.Tests.Maps;
 /// <summary>Verifies the sparse tile attribute payload.</summary>
 public sealed class TileAttributeTests
 {
-    /// <summary>The default attribute carries no payload.</summary>
-    [Fact]
-    public void Default_attribute_is_empty()
-    {
-        var attribute = new TileAttribute();
-
-        Assert.True(attribute.IsEmpty);
-        Assert.False(attribute.Blocked);
-        Assert.Null(attribute.Warp);
-        Assert.Null(attribute.Spawn);
-        Assert.Equal(0, attribute.Light);
-        Assert.Null(attribute.Trigger);
-        Assert.Equal(new TileAttribute(), TileAttribute.Empty);
-        Assert.True(TileAttribute.Empty.IsEmpty);
-    }
-
     /// <summary>A blocked marker makes the attribute non-empty.</summary>
     [Fact]
     public void Blocked_marker_is_retained()

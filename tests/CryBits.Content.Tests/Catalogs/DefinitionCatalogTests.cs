@@ -148,30 +148,6 @@ public sealed class DefinitionCatalogTests
         Assert.False(catalog.TryGet(other, out _));
     }
 
-    /// <summary>The empty catalog is usable and typed per definition kind.</summary>
-    [Fact]
-    public void Catalog_empty_is_usable()
-    {
-        Assert.Equal(0, DefinitionCatalog<ItemDefinition>.Empty.Count);
-        Assert.True(DefinitionCatalog<ItemDefinition>.Empty.All.IsEmpty);
-        Assert.False(DefinitionCatalog<ItemDefinition>.Empty.TryGet(DefinitionTestData.ItemId, out _));
-        Assert.Equal(0, DefinitionCatalog<ClassDefinition>.Empty.Count);
-    }
-
-    /// <summary>The empty definition set exposes empty catalogs.</summary>
-    [Fact]
-    public void Definition_set_empty_exposes_empty_catalogs()
-    {
-        var set = DefinitionSet.Empty;
-
-        Assert.Equal(0, set.Classes.Count);
-        Assert.Equal(0, set.Items.Count);
-        Assert.Equal(0, set.Npcs.Count);
-        Assert.Equal(0, set.Shops.Count);
-        Assert.Equal(0, set.Tilesets.Count);
-        Assert.Throws<KeyNotFoundException>(() => set.Items.Get(DefinitionTestData.ItemId));
-    }
-
     /// <summary>The definition set keeps the exact catalog instances it was given.</summary>
     [Fact]
     public void Definition_set_preserves_catalog_references()

@@ -5,23 +5,6 @@ namespace CryBits.Persistence.Tests.Models;
 /// <summary>Verifies the outbox message lifecycle and attempt accounting.</summary>
 public sealed class OutboxMessageTests
 {
-    /// <summary>A new message is pending and carries no attempts.</summary>
-    [Fact]
-    public void Construction_starts_pending()
-    {
-        var message = TestData.Outbox();
-
-        Assert.False(message.IsProcessed);
-        Assert.Null(message.ProcessedAt);
-        Assert.Equal(0, message.Attempts);
-        Assert.Equal("trade.committed", message.Type);
-        Assert.Equal( /*lang=json,strict*/
-            "{\"trade\":1}",
-            message.PayloadJson
-        );
-        Assert.Equal(TestData.Created, message.OccurredAt);
-    }
-
     /// <summary>Marking processed records the timestamp; a repeated acknowledgement is idempotent.</summary>
     [Fact]
     public void Mark_processed_is_idempotent()

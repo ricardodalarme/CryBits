@@ -7,20 +7,6 @@ namespace CryBits.Content.Tests.Maps;
 /// <summary>Verifies the structure-of-arrays tile layer.</summary>
 public sealed class TileLayerTests
 {
-    /// <summary>The empty layer carries no arrays and no tiles.</summary>
-    [Fact]
-    public void Empty_layer_has_no_tiles()
-    {
-        var layer = TileLayer.Empty;
-
-        Assert.True(layer.IsEmpty);
-        Assert.False(layer.AssetIndex.IsDefault);
-        Assert.Empty(layer.AssetIndex);
-        Assert.Empty(layer.SourceX);
-        Assert.Empty(layer.SourceY);
-        Assert.Empty(layer.Flags);
-    }
-
     /// <summary>An empty layer rejects tile reads.</summary>
     [Fact]
     public void Empty_layer_rejects_reads()

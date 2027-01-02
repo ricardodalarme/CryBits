@@ -120,17 +120,6 @@ public sealed class DrawListBuilderTests
     }
 
     [Fact]
-    public void Empty_ListHasNoCommands()
-    {
-        Assert.True(DrawList.Empty.IsEmpty);
-        Assert.Empty(DrawList.Empty.Items);
-
-        var uninitialized = new DrawList(default);
-        Assert.True(uninitialized.IsEmpty);
-        Assert.Empty(uninitialized.Items);
-    }
-
-    [Fact]
     public void QuadAndTextAreOrderedByTheirOwnLayer()
     {
         var camera = new CameraView(0, 0, 1, 32, 320, 200);

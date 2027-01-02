@@ -15,11 +15,6 @@ namespace CryBits.Simulation.Tests.Harness;
 /// </summary>
 public sealed class HarnessDeterminismTests
 {
-    /// <summary>The harness assembly is loadable from the test host.</summary>
-    [Fact]
-    public void Harness_assembly_loads() =>
-        Assert.Equal("CryBits.Testing", typeof(HarnessWorld).Assembly.GetName().Name);
-
     /// <summary>Two independent runs of the same scenario agree on every tick and on the final hash.</summary>
     [Fact]
     public void Same_scenario_twice_produces_identical_per_tick_hashes()

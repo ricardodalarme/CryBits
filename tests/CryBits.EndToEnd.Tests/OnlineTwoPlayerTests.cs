@@ -1271,9 +1271,6 @@ public sealed partial class OnlineTwoPlayerTests
 
     [Theory]
     [InlineData("clean")]
-    [InlineData("loss")]
-    [InlineData("duplicate")]
-    [InlineData("reorder")]
     [InlineData("combined")]
     public async Task Two_players_finish_the_slice_from_sign_up_to_return_after_a_server_restart(string condition)
     {

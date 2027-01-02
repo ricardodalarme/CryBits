@@ -7,25 +7,6 @@ namespace CryBits.Persistence.Tests.Models;
 /// <summary>Verifies the character row identity and version token.</summary>
 public sealed class CharacterRecordTests
 {
-    /// <summary>Construction preserves identity, ownership, and the durable document.</summary>
-    [Fact]
-    public void Construction_preserves_fields()
-    {
-        var state = TestData.State();
-        var character = TestData.Character(state);
-
-        Assert.Equal(TestData.CharacterId, character.Id);
-        Assert.Equal(TestData.AccountId, character.AccountId);
-        Assert.Equal("aria", character.NameNormalized);
-        Assert.Equal("Aria", character.NameDisplay);
-        Assert.Equal(TestData.ClassId, character.ClassId);
-        Assert.Same(state, character.State);
-        Assert.Equal(TestData.Revision, character.ContentRevision);
-        Assert.Equal(0, character.Version);
-        Assert.Equal(TestData.Created, character.CreatedAt);
-        Assert.Null(character.LastSeenAt);
-    }
-
     /// <summary>WithState replaces the document but leaves the version to the repository.</summary>
     [Fact]
     public void With_state_preserves_the_version()

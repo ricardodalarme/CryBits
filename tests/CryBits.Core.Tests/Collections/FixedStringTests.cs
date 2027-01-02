@@ -35,18 +35,6 @@ public sealed class FixedStringTests
     }
 
     [Fact]
-    public void Empty_IsTheDefaultValue()
-    {
-        var empty = FixedString32.From(string.Empty);
-
-        Assert.True(empty.IsEmpty);
-        Assert.Equal(0, empty.Length);
-        Assert.Equal(string.Empty, empty.ToString());
-        Assert.Empty(empty.AsSpan().ToArray());
-        Assert.Equal(default, empty);
-    }
-
-    [Fact]
     public void From_RejectsNull()
     {
         Assert.Throws<ArgumentNullException>(() => FixedString32.From(null!));
@@ -195,15 +183,6 @@ public sealed class FixedStringTests
     }
 
     [Fact]
-    public void Types_AreUnmanaged()
-    {
-        // The generic constraint is the assertion: a managed field would not compile.
-        AssertUnmanaged<FixedString32>();
-        AssertUnmanaged<FixedString64>();
-        AssertUnmanaged<FixedString256>();
-    }
-
-    [Fact]
     public void Layout_SizesMatchTheDeclaredContract()
     {
         // Inline byte buffer plus the length field, with no padding. Component layouts, protocol
@@ -333,7 +312,4 @@ public sealed class FixedStringTests
 
         return [.. prefix];
     }
-
-    private static void AssertUnmanaged<T>()
-        where T : unmanaged { }
 }

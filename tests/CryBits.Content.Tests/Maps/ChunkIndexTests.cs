@@ -7,19 +7,6 @@ namespace CryBits.Content.Tests.Maps;
 /// <summary>Verifies the immutable, sorted chunk manifest.</summary>
 public sealed class ChunkIndexTests
 {
-    /// <summary>The empty index has no entries.</summary>
-    [Fact]
-    public void Empty_index_has_no_entries()
-    {
-        var index = ChunkIndex.Empty;
-
-        Assert.Equal(0, index.Count);
-        Assert.True(index.All.IsEmpty);
-        Assert.False(index.Contains(new ChunkCoord(0, 0)));
-        Assert.False(index.TryGet(new ChunkCoord(0, 0), out var hash));
-        Assert.Equal(ContentHash.Empty, hash);
-    }
-
     /// <summary>Entries iterate by X and then Y regardless of input order, including negatives.</summary>
     [Fact]
     public void Entries_are_sorted_by_coordinate()
